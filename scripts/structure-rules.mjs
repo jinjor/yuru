@@ -286,19 +286,22 @@ export const rules = [
   },
   {
     id: "infra-isolation",
-    rule: "main/infra は main のほかのディレクトリを import しない。",
+    rule: "main/infra と renderer/lib は、同じプロセスのほかのディレクトリを import しない。",
     reason:
-      "main/infra は Yuru を知らない外部の包み。Yuru の判断が包みの中に紛れると、見つけられなくなる。",
-    fix: "infra で要る汎用の処理は infra に置く。Yuru の用語が出てくる処理は、infra を呼ぶ側（main/features など）に置く。",
+      "main/infra と renderer/lib は Yuru を知らない部分。Yuru の判断が紛れると、見つけられなくなる。",
+    fix: "汎用の処理だけを main/infra・renderer/lib に置く。Yuru の用語が出てくる処理は、それを呼ぶ側（features）に置く。",
     check(project) {
       const violations = [];
-      for (const { file, imports } of project.files) {
-        if (!isUnder(file, "main/infra")) {
-          continue;
-        }
-        for (const { target } of imports) {
-          if (target && topDirectory(target) === "main" && !isUnder(target, "main/infra")) {
-            violations.push({ file, detail: `imports ${target}` });
+      for (const generic of ["main/infra", "renderer/lib"]) {
+        const process = topDirectory(generic);
+        for (const { file, imports } of project.files) {
+          if (!isUnder(file, generic)) {
+            continue;
+          }
+          for (const { target } of imports) {
+            if (target && topDirectory(target) === process && !isUnder(target, generic)) {
+              violations.push({ file, detail: `imports ${target}` });
+            }
           }
         }
       }

@@ -129,6 +129,19 @@ test("agents の外からは agents/index.ts だけを import でき、agent 同
   ]);
 });
 
+test("renderer/lib から renderer のほかのディレクトリへの import を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/lib/Button.tsx":
+      'import { label } from "../repos/label.js";\nexport const b = label;\n',
+    "renderer/lib/format.ts": "export const f = 1;\n",
+    "renderer/repos/label.ts": 'import { f } from "../lib/format.js";\nexport const label = f;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "infra-isolation"), [
+    "renderer/lib/Button.tsx: imports renderer/repos/label.ts",
+  ]);
+});
+
 test("main/infra から main のほかのディレクトリへの import を違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/infra/fs.ts": "export const read = 1;\n",
