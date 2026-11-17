@@ -1,5 +1,3 @@
-export const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
-
 export interface GitDiffDocument {
   path: string;
   // null は元側にファイルが無いこと (例: 新規追加されたファイル)。
@@ -54,3 +52,9 @@ export interface PdfPreviewGrant {
   id: string;
   url: string;
 }
+
+// PDF を表示できるか。too-large は大きさの上限を超えたことを表し、上限の値を添える。
+export type PdfPreviewOutcome =
+  | { kind: "ready"; grant: PdfPreviewGrant }
+  | { kind: "too-large"; maxBytes: number }
+  | { kind: "unavailable" };

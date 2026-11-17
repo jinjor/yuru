@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import fs from "fs";
-import { type PdfPreviewGrant, MAX_PDF_PREVIEW_BYTES } from "../../shared/preview.js";
+import type { PdfPreviewOutcome } from "../../shared/preview.js";
+
+const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 
 export const PDF_PREVIEW_SCHEME = "yuru-pdf";
 export const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
@@ -22,7 +24,7 @@ export class PdfPreviewGrants {
   private readonly grants = new Map<string, Buffer>();
   private generation = 0;
 
-  async create(absolutePath: string): Promise<PdfPreviewGrant | null> {
+  async create(absolutePath: string): Promise<PdfPreviewOutcome> {
     const generation = this.generation;
     // stat 後のファイル差替えで symlink を辿らない。open 済みの同じファイルだけを読む。
     const file = await fs.promises.open(
@@ -32,8 +34,11 @@ export class PdfPreviewGrants {
     let body: Buffer;
     try {
       const stat = await file.stat();
-      if (!stat.isFile() || stat.size > MAX_PDF_PREVIEW_BYTES) {
-        return null;
+      if (!stat.isFile()) {
+        return { kind: "unavailable" };
+      }
+      if (stat.size > MAX_PDF_PREVIEW_BYTES) {
+        return { kind: "too-large", maxBytes: MAX_PDF_PREVIEW_BYTES };
       }
       // 読込み中にファイルが伸びても無制限にメモリを使わない。
       const buffer = Buffer.alloc(stat.size + 1);
@@ -46,18 +51,18 @@ export class PdfPreviewGrants {
         length += bytesRead;
       }
       if (length !== stat.size) {
-        return null;
+        return { kind: "unavailable" };
       }
       body = buffer.subarray(0, length);
     } finally {
       await file.close();
     }
     if (generation !== this.generation) {
-      return null;
+      return { kind: "unavailable" };
     }
     const id = randomUUID();
     this.grants.set(id, body);
-    return { id, url: `${PDF_PREVIEW_SCHEME}://${id}/document.pdf` };
+    return { kind: "ready", grant: { id, url: `${PDF_PREVIEW_SCHEME}://${id}/document.pdf` } };
   }
 
   release(id: string): void {

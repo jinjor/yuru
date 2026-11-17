@@ -7,7 +7,7 @@ import type {
   GitBlame,
   GitDiffDocument,
   HtmlPreviewGrant,
-  PdfPreviewGrant,
+  PdfPreviewOutcome,
   PreviewDiffDocument,
 } from "./preview.js";
 import type { GitReviewState } from "./review.js";
@@ -149,7 +149,7 @@ export interface ElectronAPI {
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ) => Promise<Result<PdfPreviewGrant | null>>;
+  ) => Promise<Result<PdfPreviewOutcome>>;
   releasePdfPreview: (grantId: string) => Promise<void>;
   // 絶対パス rootPath の下の、relativePath のディレクトリ 1 段ぶん。ディレクトリが無ければ null
   // (表示中に消えるのは普通に起こる)。

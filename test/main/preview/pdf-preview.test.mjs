@@ -4,7 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { PdfPreviewGrants } from "../../../src/main/preview/pdf-preview.ts";
-import { MAX_PDF_PREVIEW_BYTES } from "../../../src/shared/preview.ts";
+
+const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
+
+async function createGrant(grants, file) {
+  const outcome = await grants.create(file);
+  assert.equal(outcome.kind, "ready");
+  return outcome.grant;
+}
 
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "yuru-pdf-preview-"));
@@ -17,8 +24,7 @@ async function fixture(t) {
 test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル・パス逸脱・別 method を拒否する", async (t) => {
   const { file } = await fixture(t);
   const grants = new PdfPreviewGrants();
-  const grant = await grants.create(file);
-  assert.ok(grant);
+  const grant = await createGrant(grants, file);
   assert.equal(grant.url.includes(file), false);
   await fs.writeFile(file, "new content");
   const response = grants.respond(grant.url, "GET");
@@ -41,8 +47,8 @@ test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル
 test("表示終了・再読み込みで許可を解放すると、同じ URL からは読めない", async (t) => {
   const { file } = await fixture(t);
   const grants = new PdfPreviewGrants();
-  const first = await grants.create(file);
-  const second = await grants.create(file);
+  const first = await createGrant(grants, file);
+  const second = await createGrant(grants, file);
   assert.equal(grants.isActive(first.url), true);
   grants.release(first.id);
   assert.equal(grants.respond(first.url, "GET").status, 404);
@@ -51,7 +57,7 @@ test("表示終了・再読み込みで許可を解放すると、同じ URL か
   assert.equal(grants.respond(second.url, "GET").status, 404);
   const pending = grants.create(file);
   grants.clear();
-  assert.equal(await pending, null);
+  assert.deepEqual(await pending, { kind: "unavailable" });
 });
 
 test("サイズ上限は開いた実ファイルに適用する", async (t) => {
@@ -60,7 +66,10 @@ test("サイズ上限は開いた実ファイルに適用する", async (t) => {
   const handle = await fs.open(file, "r+");
   await handle.truncate(MAX_PDF_PREVIEW_BYTES + 1);
   await handle.close();
-  assert.equal(await grants.create(file), null);
+  assert.deepEqual(await grants.create(file), {
+    kind: "too-large",
+    maxBytes: MAX_PDF_PREVIEW_BYTES,
+  });
 });
 
 test("読込み前に symlink に差し替えられたファイルは辿らない", async (t) => {

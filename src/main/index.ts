@@ -716,15 +716,17 @@ function registerIpcHandlers(): void {
       }
       // PDF のビューアに渡すのは .pdf のファイルだけ。
       if (path.extname(filePath).toLowerCase() !== ".pdf") {
-        return { ok: true, data: null } as const;
+        return { ok: true, data: { kind: "unavailable" } } as const;
       }
       const result = await service.getPreviewDiffDocument(worktreeId, filePath, scope);
       if (!result.ok) {
         return result;
       }
       const source = result.data?.current ?? result.data?.original;
-      const grant = source ? await pdfPreviewGrants.create(source.absolutePath) : null;
-      return { ok: true, data: grant } as const;
+      const outcome = source
+        ? await pdfPreviewGrants.create(source.absolutePath)
+        : ({ kind: "unavailable" } as const);
+      return { ok: true, data: outcome } as const;
     },
   );
 

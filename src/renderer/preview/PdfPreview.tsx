@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
-import {
-  type PdfPreviewGrant,
-  type PreviewSide,
-  MAX_PDF_PREVIEW_BYTES,
-} from "../../shared/preview";
+import type { PdfPreviewOutcome, PreviewSide } from "../../shared/preview";
 import { EmptyState } from "../ui/EmptyState";
 import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
@@ -53,9 +49,6 @@ export default function PdfPreview({ path, scope, worktreeId, poll }: PdfPreview
       </EmptyState>
     );
   }
-  if (state.source.byteLength > MAX_PDF_PREVIEW_BYTES) {
-    return <EmptyState>PDF files larger than 50 MiB cannot be previewed</EmptyState>;
-  }
   return (
     <PdfDocument
       key={JSON.stringify([worktreeId, path, scope, state.source.contentId])}
@@ -67,28 +60,26 @@ export default function PdfPreview({ path, scope, worktreeId, poll }: PdfPreview
 }
 
 function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">) {
-  const [grant, setGrant] = useState<PdfPreviewGrant | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  const [outcome, setOutcome] = useState<PdfPreviewOutcome | null>(null);
   useEffect(() => {
     let cancelled = false;
     let grantId: string | null = null;
     void window.electronAPI
       .createPdfPreview(worktreeId, path, scope)
       .then((result) => {
-        const next = resultDataOrNull(result);
-        grantId = next?.id ?? null;
+        const next = resultDataOrNull(result) ?? { kind: "unavailable" };
+        grantId = next.kind === "ready" ? next.grant.id : null;
         if (cancelled) {
           if (grantId) {
             void window.electronAPI.releasePdfPreview(grantId);
           }
           return;
         }
-        setGrant(next);
-        setUnavailable(next === null);
+        setOutcome(next);
       })
       .catch(() => {
         if (!cancelled) {
-          setUnavailable(true);
+          setOutcome({ kind: "unavailable" });
         }
       });
     return () => {
@@ -99,15 +90,22 @@ function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">)
     };
   }, [path, scope, worktreeId]);
 
-  if (!grant) {
-    return <EmptyState>{unavailable ? "PDF preview is not available" : "Loading PDF…"}</EmptyState>;
+  if (!outcome) {
+    return <EmptyState>Loading PDF…</EmptyState>;
+  }
+  if (outcome.kind === "too-large") {
+    const maxMiB = outcome.maxBytes / (1024 * 1024);
+    return <EmptyState>{`PDF files larger than ${maxMiB} MiB cannot be previewed`}</EmptyState>;
+  }
+  if (outcome.kind === "unavailable") {
+    return <EmptyState>PDF preview is not available</EmptyState>;
   }
   // HTML sandbox 属性は Chromium の PDF plugin 自体を無効にするため付けない。
   // 専用 origin・PDF 固定の MIME・main の通信/遷移制限で隔離し、preload API は公開しない。
   return (
     <iframe
       className="pdf-preview-frame"
-      src={`${grant.url}#view=FitH&navpanes=0`}
+      src={`${outcome.grant.url}#view=FitH&navpanes=0`}
       referrerPolicy="no-referrer"
       title={`PDF preview of ${path}`}
     />
