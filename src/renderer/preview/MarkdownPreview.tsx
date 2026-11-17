@@ -1,6 +1,5 @@
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Highlighter } from "shiki";
-import { isExternalUrlProtocol } from "../../shared/external-url.js";
 import { useMarkdownFind } from "./MarkdownFind";
 import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
@@ -37,10 +36,8 @@ export default function MarkdownPreview({ content, hunks }: MarkdownPreviewProps
     if (!href || !URL.canParse(href)) {
       return;
     }
-    const url = new URL(href);
-    if (isExternalUrlProtocol(url.protocol)) {
-      void window.electronAPI.openExternal(url.toString());
-    }
+    // 外部で開いてよいスキームかは main が判断する。
+    void window.electronAPI.openExternal(new URL(href).toString());
   };
 
   return (

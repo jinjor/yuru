@@ -141,7 +141,7 @@ import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";
-import { isExternalUrlProtocol } from "../shared/external-url.js";
+import { isExternalUrlProtocol } from "./external-url.js";
 import {
   clearErrorNotices,
   dismissErrorNotice,
@@ -1230,8 +1230,9 @@ export class YuruService {
 
   async openExternal(url: string): Promise<void> {
     const parsedUrl = new URL(url);
+    // 外部で開いてよいスキームか、ここで判断する。Markdown の mailto: のように対応しないリンクは開かない。
     if (!isExternalUrlProtocol(parsedUrl.protocol)) {
-      throw new Error("Unsupported external URL protocol.");
+      return;
     }
 
     // chrome:// に OS の既定ハンドラはいないので、バンドル ID で Chrome を指定して開く。

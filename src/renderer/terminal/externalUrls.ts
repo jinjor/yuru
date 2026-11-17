@@ -1,5 +1,3 @@
-import { isExternalUrlProtocol } from "../../shared/external-url.js";
-
 export interface ExternalUrlMatch {
   url: string;
   startIndex: number;
@@ -17,7 +15,7 @@ export function findExternalUrls(text: string): ExternalUrlMatch[] {
   urlPattern.lastIndex = 0;
   while ((match = urlPattern.exec(text)) !== null) {
     const url = trimTrailingUrlPunctuation(match[0]);
-    if (!isExternalUrl(url)) {
+    if (!URL.canParse(url)) {
       continue;
     }
 
@@ -65,14 +63,6 @@ function countCharacter(text: string, character: string): number {
     }
   }
   return count;
-}
-
-function isExternalUrl(text: string): boolean {
-  try {
-    return isExternalUrlProtocol(new URL(text).protocol);
-  } catch {
-    return false;
-  }
 }
 
 const openingBrackets: Record<string, string> = {

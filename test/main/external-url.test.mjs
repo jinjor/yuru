@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isExternalUrlProtocol } from "../../src/shared/external-url.ts";
+import { isExternalUrlProtocol } from "../../src/main/external-url.ts";
 
 test("isExternalUrlProtocol は外部で開けるスキームだけを許可する", () => {
   for (const protocol of ["http:", "https:", "chrome:"]) {
