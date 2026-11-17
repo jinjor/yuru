@@ -8,9 +8,9 @@ import test from "node:test";
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
-const { removeFileReviews } = await import("../../../src/main/review/store.ts");
+const { removeFileReviews } = await import("../../../../src/main/features/review/store.ts");
 const { getReviewState, setFileReviewed } =
-  await import("../../../src/main/review/review-state.ts");
+  await import("../../../../src/main/features/review/review-state.ts");
 
 function cleanGitEnv() {
   const env = { ...process.env };

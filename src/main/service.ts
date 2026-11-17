@@ -17,16 +17,12 @@ import {
   removeTaskWorktreeByPath,
   upsertTaskWorktree,
 } from "./repos/metadata.js";
-import { removeFileReviews } from "./review/store.js";
+import { removeFileReviews } from "./features/review/index.js";
 import {
   loadAllBookmarks,
   removeWorktreeBookmarks,
   updateBookmarkTitles,
 } from "./features/bookmarks/index.js";
-import {
-  getReviewState as loadReviewState,
-  setFileReviewed as saveFileReviewed,
-} from "./review/review-state.js";
 import { loadRepoList } from "./repos/repo-list.js";
 import {
   toPrimarySessionListItems,
@@ -123,7 +119,6 @@ import type { AppError, AppErrorNotice } from "../shared/errors.js";
 import type { FileTreeNode, PathTarget } from "../shared/files.js";
 import type { GitDiffScope } from "../shared/changes.js";
 import type { GitBlame, GitDiffDocument, PreviewDiffDocument } from "../shared/preview.js";
-import type { GitReviewState } from "../shared/review.js";
 import type { CodeSearchResult } from "../shared/search.js";
 import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
@@ -1250,38 +1245,6 @@ export class YuruService {
       return ok(null);
     }
     return ok(await getHeadSha(workingRoot));
-  }
-
-  async getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok(null);
-    }
-    try {
-      return ok(await loadReviewState(workingRoot));
-    } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
-    }
-  }
-
-  async setFileReviewed(
-    worktreeId: string,
-    filePath: string,
-    scope: GitDiffScope | undefined,
-    reviewed: boolean,
-  ) {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    try {
-      return ok(await saveFileReviewed(workingRoot, filePath, scope, reviewed));
-    } catch (error) {
-      return failAndReport<void>(toAppError(error, { command: "git" }));
-    }
   }
 
   async getGitDiffDocument(

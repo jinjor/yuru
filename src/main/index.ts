@@ -17,6 +17,7 @@ import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
 import { Bookmarks } from "./features/bookmarks/index.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
+import { reviewHandlers } from "./features/review/handlers.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
@@ -474,6 +475,7 @@ function registerIpcHandlers(): void {
   registerCommandHandlers(
     {
       ...bookmarkHandlers(bookmarks),
+      ...reviewHandlers,
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -594,21 +596,8 @@ function registerIpcHandlers(): void {
         return service.getGitPathStates(worktreeId);
       },
 
-      "git:reviewState": (worktreeId: string) => {
-        return service.getReviewState(worktreeId);
-      },
-
       "git:headSha": (worktreeId: string) => {
         return service.getGitHeadSha(worktreeId);
-      },
-
-      "git:setFileReviewed": (
-        worktreeId: string,
-        filePath: string,
-        scope: GitDiffScope | undefined,
-        reviewed: boolean,
-      ) => {
-        return service.setFileReviewed(worktreeId, filePath, scope, reviewed);
       },
 
       "git:diffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {

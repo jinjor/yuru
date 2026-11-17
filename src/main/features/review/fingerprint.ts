@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
-import { exec } from "../infra/exec.js";
-import { parseRawDiffZ, type RawDiffEntry } from "../infra/git/diff.js";
+import { exec } from "../../infra/exec.js";
+import { parseRawDiffZ, type RawDiffEntry } from "../../infra/git/diff.js";
 
 // レビュー済み宣言が指す内容がどの層にあるか。renderer には出さない。
 export type GitReviewLayer = "worktree" | "index" | "head";
