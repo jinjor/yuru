@@ -1,11 +1,11 @@
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
-import type { Result } from "../../shared/ipc.js";
-import type { AppError } from "../../shared/errors.js";
-import { resolveCommandPaths } from "../agents/index.js";
-import { getManagedRepoDir, getYuruHome } from "../yuru-paths.js";
-import type { YuruUpdateRunner } from "./updater.js";
+import type { Result } from "../../../shared/ipc.js";
+import type { AppError } from "../../../shared/errors.js";
+import { resolveCommandPaths } from "../../agents/index.js";
+import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
+import type { YuruUpdateRunner } from "./yuru-updater.js";
 
 // scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。
 const UPDATE_CHECKOUT_FLAG = "--update-checkout";

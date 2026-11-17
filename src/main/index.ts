@@ -27,11 +27,15 @@ import { CodeSearch } from "./features/code-search/index.js";
 import { searchHandlers } from "./features/code-search/handlers.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
-import { YuruUpdater } from "./yuru-update/updater.js";
-import { createYuruUpdateRunner } from "./yuru-update/runner.js";
-import { canUpdateYuru } from "./yuru-update/can-update.js";
+import {
+  canUpdateYuru,
+  createYuruUpdateRunner,
+  YuruUpdater,
+} from "./features/yuru-update/index.js";
+import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
+import { errorsHandlers } from "./features/errors/handlers.js";
 import type { AppErrorNotice } from "../shared/errors.js";
-import type { YuruUpdateState } from "../shared/update.js";
+import type { YuruUpdateState } from "../shared/yuru-update.js";
 import type { WorktreeProcessRef, WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import type { SessionProvider } from "../shared/sessions.js";
@@ -504,6 +508,8 @@ function registerIpcHandlers(): void {
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
       ...githubHandlers(github),
+      ...errorsHandlers,
+      ...yuruUpdateHandlers(yuruUpdater),
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -542,22 +548,6 @@ function registerIpcHandlers(): void {
 
       "rateLimitStops:setContinue": (terminalRuntimeId: string, continueWhenReset: boolean) => {
         service.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset);
-      },
-
-      "yuruUpdate:getState": () => yuruUpdater.getState(),
-
-      "yuruUpdate:start": () => yuruUpdater.start(),
-
-      "yuruUpdate:restart": () => yuruUpdater.restart(),
-
-      "errors:list": () => service.getErrors(),
-
-      "errors:dismiss": (id: string) => {
-        service.dismissError(id);
-      },
-
-      "errors:clear": () => {
-        service.clearErrors();
       },
 
       "worktreeSession:resumePrimary": (worktreeId: string, agentSessionKey: string) => {

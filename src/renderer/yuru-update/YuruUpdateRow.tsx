@@ -1,6 +1,6 @@
 import { ArrowDownToLine, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { YuruUpdateState } from "../../shared/update";
+import type { YuruUpdateState } from "../../shared/yuru-update";
 import { IconButton } from "../ui/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
 import { invoke, subscribe } from "../utils/ipc";

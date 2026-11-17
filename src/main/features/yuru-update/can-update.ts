@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { getApplicationsDir, getManagedRepoDir } from "../yuru-paths.js";
+import { getApplicationsDir, getManagedRepoDir } from "../../yuru-paths.js";
 
 export type CanUpdateYuru = { ok: true } | { ok: false; reason: string };
 

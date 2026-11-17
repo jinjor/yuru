@@ -3,9 +3,9 @@
     "main/agents/command.ts: imports child_process",
     "main/agents/plan-usage-io.ts: imports child_process",
     "main/features/code-search/ripgrep.ts: imports child_process",
+    "main/features/yuru-update/runner.ts: imports child_process",
     "main/index.ts: imports electron",
-    "main/service.ts: imports electron",
-    "main/yuru-update/runner.ts: imports child_process"
+    "main/service.ts: imports electron"
   ],
   "agent-name-branching": [
     "main/terminal/env.ts: branches on \"codex\"",

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clearErrorNotices } from "../../../src/main/errors/center.ts";
-import { YuruUpdater } from "../../../src/main/yuru-update/updater.ts";
+import { clearErrorNotices } from "../../../../src/main/errors/center.ts";
+import { YuruUpdater } from "../../../../src/main/features/yuru-update/yuru-updater.ts";
 
 function createUpdater(overrides = {}) {
   const pushed = [];

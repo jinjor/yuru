@@ -18,7 +18,7 @@ import type {
   TerminalRuntimeId,
   WorktreeSessionSelection,
 } from "./sessions.js";
-import type { YuruUpdateState } from "./update.js";
+import type { YuruUpdateState } from "./yuru-update.js";
 import type { ProviderPlanUsage, RateLimitStop } from "./usage.js";
 import type {
   CreatedTaskWorktree,

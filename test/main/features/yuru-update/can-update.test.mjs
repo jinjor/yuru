@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { canUpdateYuru } from "../../../src/main/yuru-update/can-update.ts";
+import { canUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
 
 function createInstallation(t, { withManagedRepo = true } = {}) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-can-update-"));

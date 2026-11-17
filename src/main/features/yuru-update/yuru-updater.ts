@@ -1,6 +1,6 @@
-import type { Result } from "../../shared/ipc.js";
-import type { AppError } from "../../shared/errors.js";
-import type { YuruUpdateState } from "../../shared/update.js";
+import type { Result } from "../../../shared/ipc.js";
+import type { AppError } from "../../../shared/errors.js";
+import type { YuruUpdateState } from "../../../shared/yuru-update.js";
 import type { CanUpdateYuru } from "./can-update.js";
 
 export interface YuruUpdateRunner {

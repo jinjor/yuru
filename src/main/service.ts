@@ -76,7 +76,7 @@ import type {
 } from "../shared/worktrees.js";
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
-import type { AppError, AppErrorNotice } from "../shared/errors.js";
+import type { AppError } from "../shared/errors.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
@@ -84,13 +84,7 @@ import { fail, failAndReport, failAndWarn, ok } from "./errors/result.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "./external-url.js";
-import {
-  clearErrorNotices,
-  dismissErrorNotice,
-  listErrorNotices,
-  recordAppError,
-  recordAppWarning,
-} from "./errors/center.js";
+import { recordAppError, recordAppWarning } from "./errors/center.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import { deliverInitialInput } from "./terminal/initial-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
@@ -498,18 +492,6 @@ export class YuruService {
 
   detachPty(terminalRuntimeId: string): void {
     this.ptyAttachments.delete(terminalRuntimeId);
-  }
-
-  getErrors(): AppErrorNotice[] {
-    return listErrorNotices();
-  }
-
-  dismissError(id: string): boolean {
-    return dismissErrorNotice(id);
-  }
-
-  clearErrors(): boolean {
-    return clearErrorNotices();
   }
 
   async resumePrimarySession(
