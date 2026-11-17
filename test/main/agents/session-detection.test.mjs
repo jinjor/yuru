@@ -440,7 +440,6 @@ test("detectCodexWorktreeSessions は既知 worktree の絶対 path 文字列だ
   assert.deepEqual(hints, []);
 });
 
-
 test("detectKimiWorkDirHint は workDir が一致する worktree を rank 0 で返す", () => {
   const ref = {
     agentSessionId: "session_1",
@@ -449,10 +448,7 @@ test("detectKimiWorkDirHint は workDir が一致する worktree を rank 0 で�
   };
 
   assert.deepEqual(
-    detectKimiWorkDirHint(
-      ref,
-      normalizeWorktreePaths(["/repo", "/repo/.yuru/worktrees/task-a"]),
-    ),
+    detectKimiWorkDirHint(ref, normalizeWorktreePaths(["/repo", "/repo/.yuru/worktrees/task-a"])),
     {
       provider: "kimi",
       agentSessionId: "session_1",
@@ -507,7 +503,10 @@ test("detectKimiMentionHints は注入プロンプトの言及から worktree �
       worktreeRank: 1,
     },
   ]);
-  assert.deepEqual(detectKimiMentionHints(ref, ["no path here"], ["/repo/.yuru/worktrees/task-a"]), []);
+  assert.deepEqual(
+    detectKimiMentionHints(ref, ["no path here"], ["/repo/.yuru/worktrees/task-a"]),
+    [],
+  );
 });
 
 test("detectKimiMentionHints は注入マーカーのない行の path 言及を hint にしない", () => {

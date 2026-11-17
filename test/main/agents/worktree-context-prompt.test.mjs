@@ -8,9 +8,8 @@ const previousYuruHome = process.env.YURU_HOME;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-worktree-context-test-"));
 process.env.YURU_HOME = tempDir;
 
-const { loadWorktreeContextPrompt, worktreeContextPromptPath } = await import(
-  "../../../src/main/agents/worktree-context-prompt.ts"
-);
+const { loadWorktreeContextPrompt, worktreeContextPromptPath } =
+  await import("../../../src/main/agents/worktree-context-prompt.ts");
 
 const context = {
   branchName: "feature-link",

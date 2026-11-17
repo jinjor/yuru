@@ -153,7 +153,9 @@ test("ファイル検索パレットは Enter で先頭候補を開ける", asyn
 
     await window.keyboard.press("Meta+P");
     await window.locator(".file-search .text-input").fill("target");
-    await expect(window.locator(".file-search-row.selected", { hasText: "target-note.md" })).toBeVisible();
+    await expect(
+      window.locator(".file-search-row.selected", { hasText: "target-note.md" }),
+    ).toBeVisible();
     await window.keyboard.press("Enter");
 
     await expect(window.locator(".file-search")).toBeHidden();

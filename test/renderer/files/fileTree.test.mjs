@@ -43,15 +43,7 @@ const tree = [
 ];
 
 test("normalizeExpandedDirectories は存在する path かつ祖先が開いているものだけ残す", () => {
-  const expanded = normalizeExpandedDirectories(
-    [
-      "src/components",
-      "docs",
-      "missing",
-      "src",
-    ],
-    tree,
-  );
+  const expanded = normalizeExpandedDirectories(["src/components", "docs", "missing", "src"], tree);
 
   assert.deepEqual(Array.from(expanded), ["docs", "src", "src/components"]);
 });

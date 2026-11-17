@@ -62,9 +62,7 @@ test("Markdown プレビューを Cmd+F で検索できる", async () => {
     await expect(sessionView.locator(".find-count")).toHaveText("2/3");
     await window.keyboard.press("Enter");
     await expect(sessionView.locator(".find-count")).toHaveText("3/3");
-    await expect
-      .poll(() => preview.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(0);
+    await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     // 段落をまたいだ文字列は繋げない
     await sessionView.locator(".find-input").fill("endofblock");

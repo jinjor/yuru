@@ -31,5 +31,8 @@ test("シェルが即座に終わったときは失敗にする (未インスト
 });
 
 test("シェルが存在しないときも失敗にする", async () => {
-  await assert.rejects(() => resolveCommandPaths(["sh"], { SHELL: "/nonexistent/shell" }), /ENOENT/);
+  await assert.rejects(
+    () => resolveCommandPaths(["sh"], { SHELL: "/nonexistent/shell" }),
+    /ENOENT/,
+  );
 });

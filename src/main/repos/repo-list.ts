@@ -1,10 +1,6 @@
 import path from "path";
-import type {
-  RepoListItem,
-  RepoMetadata,
-  WorktreeListItem,
-  YuruMetadata,
-} from "../../shared/metadata.js";
+import type { RepoListItem, WorktreeListItem } from "../../shared/metadata.js";
+import type { RepoMetadata, YuruMetadata } from "./metadata.js";
 import {
   getCurrentBranch,
   getHeadCommittedAt,

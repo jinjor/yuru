@@ -54,9 +54,10 @@ test("collectKeepAliveWorktrees は repo 順で main・訪問済み・選択中�
 
   // 選択中は visited に無くても単独で含む。
   assert.deepEqual(
-    collectKeepAliveWorktrees(repos, "unvisited", new Set()).map(
-      ({ repo, worktree }) => [repo.id, worktree.worktreeId],
-    ),
+    collectKeepAliveWorktrees(repos, "unvisited", new Set()).map(({ repo, worktree }) => [
+      repo.id,
+      worktree.worktreeId,
+    ]),
     [
       ["repo-a", "repo-a-main"],
       ["repo-a", "unvisited"],
@@ -70,9 +71,10 @@ test("collectKeepAliveWorktrees は選択中の main worktree を重複させな
   const repos = [repo("repo-a", []), repo("repo-b", [duplicateMainId])];
 
   assert.deepEqual(
-    collectKeepAliveWorktrees(repos, "repo-a-main", new Set()).map(
-      ({ repo, worktree }) => [repo.id, worktree.worktreeId],
-    ),
+    collectKeepAliveWorktrees(repos, "repo-a-main", new Set()).map(({ repo, worktree }) => [
+      repo.id,
+      worktree.worktreeId,
+    ]),
     [
       ["repo-a", "repo-a-main"],
       ["repo-b", "repo-b-main"],

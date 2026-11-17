@@ -283,7 +283,12 @@ test("HTML プレビューの上までドラッグしても分割を動かせ、
   }
 });
 
-async function dragHandle(window: Page, handle: Locator, deltaX: number, deltaY: number): Promise<void> {
+async function dragHandle(
+  window: Page,
+  handle: Locator,
+  deltaX: number,
+  deltaY: number,
+): Promise<void> {
   const box = await handle.boundingBox();
   expect(box).not.toBeNull();
   const startX = box!.x + box!.width / 2;

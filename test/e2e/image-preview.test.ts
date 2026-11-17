@@ -35,9 +35,7 @@ test("変更した画像は前後を同じ倍率で並べてプレビューす�
 
     // 両側が寸法とファイルサイズ付きで並ぶ
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".diff-side", { hasText: "Before" })).toContainText(
-      "40 × 20",
-    );
+    await expect(sessionView.locator(".diff-side", { hasText: "Before" })).toContainText("40 × 20");
     await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("60 × 20");
 
     // 寸法が違っても両側を同じ倍率で置く (描画幅の比が元の幅の比と一致する)
@@ -78,12 +76,9 @@ test("開いている間に画像が書き換わったら表示も追従する",
     // 表示中に別の内容へ書き換える。Reviewed は押した時点の内容を記録するので、
     // 画面が古い画像のまま取り残されると、見ていない内容を承認できてしまう。
     await writeFile(path.join(repoDir, "live.png"), makePng(80, 20, [120, 200, 140]));
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText(
-      "80 × 20",
-      {
-        timeout: 10_000,
-      },
-    );
+    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("80 × 20", {
+      timeout: 10_000,
+    });
   } finally {
     await closeYuru(app);
     await context.cleanup();

@@ -9,7 +9,8 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
 const { removeFileReviews } = await import("../../../src/main/review/store.ts");
-const { getReviewState, setFileReviewed } = await import("../../../src/main/review/review-state.ts");
+const { getReviewState, setFileReviewed } =
+  await import("../../../src/main/review/review-state.ts");
 
 function cleanGitEnv() {
   const env = { ...process.env };
@@ -31,14 +32,7 @@ function makeRepo(name, defaultBranch = "main") {
   fs.writeFileSync(path.join(dir, "app.txt"), "base\n");
   commitAll(dir, "base");
   git(["update-ref", `refs/remotes/origin/${defaultBranch}`, "HEAD"], dir);
-  git(
-    [
-      "symbolic-ref",
-      "refs/remotes/origin/HEAD",
-      `refs/remotes/origin/${defaultBranch}`,
-    ],
-    dir,
-  );
+  git(["symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${defaultBranch}`], dir);
   return dir;
 }
 
@@ -181,13 +175,20 @@ test("untracked file の worktree 内容も Git blob OID として commit 後へ
   await setCurrentFileReviewed(dir, "new.txt", "worktree");
   let state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
-  assert.equal(state.workingChecks.find((check) => check.path === "new.txt")?.unstagedReviewed, true);
+  assert.equal(
+    state.workingChecks.find((check) => check.path === "new.txt")?.unstagedReviewed,
+    true,
+  );
 
   commitAll(dir, "add file");
   state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.deepEqual(
-    state.committedFiles.map((file) => ({ path: file.path, status: file.status, reviewed: file.reviewed })),
+    state.committedFiles.map((file) => ({
+      path: file.path,
+      status: file.status,
+      reviewed: file.reviewed,
+    })),
     [{ path: "new.txt", status: "A", reviewed: true }],
   );
 });
@@ -202,7 +203,11 @@ test("rename は移動先 path を key にしつつ fork 元 blob を fingerprin
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.deepEqual(
-    state.committedFiles.map((file) => ({ path: file.path, status: file.status, reviewed: file.reviewed })),
+    state.committedFiles.map((file) => ({
+      path: file.path,
+      status: file.status,
+      reviewed: file.reviewed,
+    })),
     [{ path: "renamed.txt", status: "R", reviewed: true }],
   );
 
@@ -257,7 +262,10 @@ test("default branch が master の repository は from master にする", async
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.equal(state.baseBranch, "master");
-  assert.deepEqual(state.committedFiles.map((file) => file.path), ["feature.txt"]);
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
 });
 
 test("origin/HEAD が無くても local main を基準にする", async () => {
@@ -270,7 +278,10 @@ test("origin/HEAD が無くても local main を基準にする", async () => {
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.equal(state.baseBranch, "main");
-  assert.deepEqual(state.committedFiles.map((file) => file.path), ["feature.txt"]);
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
 });
 
 test("他の local branch が同じ commit を指していても main を表示する", async () => {
@@ -309,10 +320,10 @@ test("origin/main が local main より新しくても local main を基準に�
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.equal(state.baseBranch, "main");
-  assert.deepEqual(
-    state.committedFiles.map((file) => file.path).sort(),
-    ["base-only.txt", "feature.txt"],
-  );
+  assert.deepEqual(state.committedFiles.map((file) => file.path).sort(), [
+    "base-only.txt",
+    "feature.txt",
+  ]);
 });
 
 test("複数 branch を merge した HEAD も main からの差分として扱う", async () => {
@@ -330,10 +341,7 @@ test("複数 branch を merge した HEAD も main からの差分として扱�
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.equal(state.baseBranch, "main");
-  assert.deepEqual(
-    state.committedFiles.map((file) => file.path).sort(),
-    ["left.txt", "right.txt"],
-  );
+  assert.deepEqual(state.committedFiles.map((file) => file.path).sort(), ["left.txt", "right.txt"]);
 });
 
 test("rebase しても fork 元で対象 file の blob が変わらなければレビューは残る", async () => {

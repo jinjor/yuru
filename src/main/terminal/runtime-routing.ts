@@ -1,4 +1,4 @@
-import type { TaskWorktreeMetadata } from "../../shared/metadata.js";
+import type { TaskWorktreeMetadata } from "../repos/metadata.js";
 import type { SessionProvider } from "../../shared/session.js";
 import { toSessionKey } from "../session-identity.js";
 import { toWorktreePathKey } from "../worktree-identity.js";

@@ -281,9 +281,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
             primarySessionKeys: detail.primarySessions.map((session) => session.agentSessionKey),
           });
           if (
-            detail.primarySessions.some(
-              (session) => session.agentSessionKey === resolvedSessionKey,
-            )
+            detail.primarySessions.some((session) => session.agentSessionKey === resolvedSessionKey)
           ) {
             return { resolved: true, snapshots };
           }

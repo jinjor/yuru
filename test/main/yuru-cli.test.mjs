@@ -29,7 +29,10 @@ function writeExecutable(filePath, contents) {
   fs.chmodSync(filePath, 0o755);
 }
 
-function createLatestFixture(t, { auditExitCode = 0, npmVersion = "11.16.0", psRunningCalls = 0 } = {}) {
+function createLatestFixture(
+  t,
+  { auditExitCode = 0, npmVersion = "11.16.0", psRunningCalls = 0 } = {},
+) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-latest-"));
   t.after(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });

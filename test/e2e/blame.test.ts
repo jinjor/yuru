@@ -40,9 +40,9 @@ test("閲覧モードで行をクリックすると行末に blame が出て、�
     await expect(annotation).toHaveCount(0);
 
     await sessionView.locator('.source-line[data-line="2"]').click();
-    await expect(sessionView.locator('.source-line[data-line="2"] .blame-annotation')).toContainText(
-      "E2E, now • init",
-    );
+    await expect(
+      sessionView.locator('.source-line[data-line="2"] .blame-annotation'),
+    ).toContainText("E2E, now • init");
 
     await annotation.hover();
     const card = window.locator(".blame-card");
@@ -95,9 +95,9 @@ test("クリックした場所に注記が出ても、マウスを動かすま�
     const x = annotationBox.x + annotationBox.width / 2;
     const y = secondLineBox.y + secondLineBox.height / 2;
     await window.mouse.click(x, y);
-    await expect(sessionView.locator('.source-line[data-line="2"] .blame-annotation')).toContainText(
-      "init",
-    );
+    await expect(
+      sessionView.locator('.source-line[data-line="2"] .blame-annotation'),
+    ).toContainText("init");
 
     const card = window.locator(".blame-card");
     await window.waitForTimeout(1000);
@@ -200,9 +200,9 @@ test("行指定で開くとその行の blame が出て、別の行をクリッ�
     await expect(highlighted.locator(".blame-annotation")).toContainText("init");
 
     await sessionView.locator('.source-line[data-line="1"]').click();
-    await expect(sessionView.locator('.source-line[data-line="1"] .blame-annotation')).toContainText(
-      "init",
-    );
+    await expect(
+      sessionView.locator('.source-line[data-line="1"] .blame-annotation'),
+    ).toContainText("init");
     await expect(highlighted).toHaveAttribute("data-line", "2");
     await expect(highlighted.locator(".blame-annotation")).toHaveCount(0);
   } finally {

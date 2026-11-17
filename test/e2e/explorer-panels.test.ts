@@ -73,7 +73,9 @@ test("gitignore されたファイルのプレビューも書き換えに追従�
 
     await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
     await window.locator(".file-tree-row", { hasText: "out" }).click();
-    await expect(window.locator(".file-tree-name.ignored", { hasText: "result.txt" })).toBeVisible();
+    await expect(
+      window.locator(".file-tree-name.ignored", { hasText: "result.txt" }),
+    ).toBeVisible();
     await window.locator(".file-tree-row", { hasText: "result.txt" }).click();
     await expectPreviewPath(window, "out/result.txt");
     await expect(window.locator(".source-viewer")).toContainText("first build");
@@ -610,7 +612,9 @@ test("Changes タブは変更が無いと No changes を表示する", async () 
     await expect(window.locator(".changes-list .empty-state")).toHaveText("No changes");
     // 0 件のときはカウントのバッジを出さない。
     await expect(
-      window.locator(".panel-tabs .tab.selected", { hasText: "Changes" }).locator(".panel-tab-count"),
+      window
+        .locator(".panel-tabs .tab.selected", { hasText: "Changes" })
+        .locator(".panel-tab-count"),
     ).toHaveCount(0);
   } finally {
     await closeYuru(app);

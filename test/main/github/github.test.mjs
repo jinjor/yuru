@@ -141,7 +141,13 @@ test("parseGitHubItemsResponse は state と isDraft を PR の状態へ写す",
   });
   const result = parseGitHubItemsResponse(raw, new Map([["jinjor/yuru", targets]]));
   assert.deepEqual(result.get(gitHubTargetKey(targets[0])), {
-    status: { kind: "pr", number: 1, state: "open", isApproved: true, url: "https://example.com/1" },
+    status: {
+      kind: "pr",
+      number: 1,
+      state: "open",
+      isApproved: true,
+      url: "https://example.com/1",
+    },
     title: "Add a thing",
     headRefOid: "sha-1",
   });

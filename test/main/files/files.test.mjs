@@ -21,7 +21,10 @@ test("resolvePathTarget は worktree 内のファイルとディレクトリを�
   fs.mkdirSync(path.join(dir, "src", "renderer"), { recursive: true });
   fs.writeFileSync(path.join(dir, "src", "app.ts"), "");
 
-  assert.deepEqual(await resolvePathTarget(dir, "src/app.ts"), { kind: "file", path: "src/app.ts" });
+  assert.deepEqual(await resolvePathTarget(dir, "src/app.ts"), {
+    kind: "file",
+    path: "src/app.ts",
+  });
   assert.deepEqual(await resolvePathTarget(dir, "./src/app.ts"), {
     kind: "file",
     path: "src/app.ts",
@@ -132,7 +135,10 @@ test("listDirectory はルートの下のディレクトリ 1 段を、ルート
     ],
   );
   assert.deepEqual(
-    (await listDirectory(root, "sub")).map(({ path: nodePath, kind }) => ({ path: nodePath, kind })),
+    (await listDirectory(root, "sub")).map(({ path: nodePath, kind }) => ({
+      path: nodePath,
+      kind,
+    })),
     [
       { path: "sub/inner", kind: "directory" },
       { path: "sub/a.md", kind: "file" },

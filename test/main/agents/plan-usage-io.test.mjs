@@ -56,7 +56,10 @@ for (const completes of [true, false]) {
     });
     const pending = withPlanUsageProcess(
       node,
-      ["-e", "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 60000);"],
+      [
+        "-e",
+        "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 60000);",
+      ],
       1_000,
       (spawned) => {
         child = spawned;
@@ -73,11 +76,15 @@ for (const completes of [true, false]) {
   });
 }
 
-test("終了済み CLI と起動できなかった CLI の後片付けは待ち続けない", { timeout: 5_000 }, async () => {
-  assert.equal(await runPlanUsageCommand(node, ["-e", "console.log('done')"], 1_000), "done\n");
-  await assert.rejects(
-    runPlanUsageCommand({ ...node, path: "/nonexistent-yuru-usage-cli" }, [], 1_000),
-    { code: "ENOENT" },
-  );
-  await stopPlanUsageProcesses();
-});
+test(
+  "終了済み CLI と起動できなかった CLI の後片付けは待ち続けない",
+  { timeout: 5_000 },
+  async () => {
+    assert.equal(await runPlanUsageCommand(node, ["-e", "console.log('done')"], 1_000), "done\n");
+    await assert.rejects(
+      runPlanUsageCommand({ ...node, path: "/nonexistent-yuru-usage-cli" }, [], 1_000),
+      { code: "ENOENT" },
+    );
+    await stopPlanUsageProcesses();
+  },
+);

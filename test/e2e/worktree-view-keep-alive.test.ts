@@ -101,7 +101,9 @@ test("worktree の表示状態は session の有無に関わらず保持され�
 
     // preview・Files tab・展開済み directory は同じ instance の local state のまま残る。
     await expectPreviewPath(window, "src/kept.ts");
-    await expect(sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" })).toBeVisible();
+    await expect(
+      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" }),
+    ).toBeVisible();
     await expect(sessionView.locator(".file-tree-name", { hasText: "kept.ts" })).toBeVisible();
 
     // 復帰時に polling effect が即時再実行され、hidden 中の変更へ 1 周期以内に追いつく。
@@ -122,7 +124,9 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     await expectPreviewPath(window, "src/kept.ts");
     await worktreeCard(window, "keep-alive-active").click();
     await worktreeCard(window, "keep-alive-idle").click();
-    await expect(sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" })).toBeVisible();
+    await expect(
+      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" }),
+    ).toBeVisible();
     await expectPreviewPath(window, "src/kept.ts");
 
     // session が hidden 中に終了しても、worktree は訪問済みとして生き続けるので instance は
@@ -141,7 +145,9 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
     await expect(sessionView.locator(".new-session-action", { hasText: "Codex" })).toBeVisible();
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
-    await expect(sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" })).toBeVisible();
+    await expect(
+      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" }),
+    ).toBeVisible();
     await expect(sessionView.locator(".source-line.diff-added")).toContainText(
       "changed while hidden",
     );
@@ -158,7 +164,9 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     await expect(worktreeCard(window, "keep-alive-active")).toBeVisible();
     await worktreeCard(window, "keep-alive-active").click();
 
-    await expect(sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" })).toBeVisible();
+    await expect(
+      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" }),
+    ).toBeVisible();
     await expect(sessionView.locator(".preview-panel")).toHaveCount(0);
   } finally {
     await closeYuru(app);
@@ -189,7 +197,9 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     // Changes を経由して Search を開き、検索語を入力する
     await sessionView.locator(".panel-tabs .tab", { hasText: "Changes" }).click();
     await sessionView.locator(".panel-tabs .tab", { hasText: "Search" }).click();
-    await sessionView.locator(".code-search-input-wrap .text-input").fill("YURU_TAB_KEEPALIVE_NEEDLE");
+    await sessionView
+      .locator(".code-search-input-wrap .text-input")
+      .fill("YURU_TAB_KEEPALIVE_NEEDLE");
     await expect(sessionView.locator(".code-search-status")).toContainText("1 matches", {
       timeout: 10_000,
     });

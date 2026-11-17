@@ -1,15 +1,39 @@
 import fs from "fs";
 import path from "path";
-import type {
-  PrimarySessionMetadata,
-  RepoMetadata,
-  TaskWorktreeMetadata,
-  YuruMetadata,
-} from "../../shared/metadata.js";
+
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/session.js";
 import { toSessionKey } from "../session-identity.js";
 import { toWorktreePathKey } from "../worktree-identity.js";
 import { getYuruHome } from "../yuru-paths.js";
+
+// metadata.json の中身の形。
+export interface RepoMetadata {
+  id: string;
+  repoPath: string;
+  // task worktree の表示順 (worktreePath の配列)。ユーザーが並び替えた時にだけ書かれる。
+  // 実在しない path は読み出し時に捨て、ここに無い worktree は作成日時順で末尾に並ぶ。
+  worktreeOrder?: string[];
+}
+
+export interface PrimarySessionMetadata {
+  provider: SessionProvider;
+  agentSessionId: string;
+  // Directory to resume the session in (where the agent stored it). Optional
+  // for backward compatibility with metadata written before this was recorded;
+  // such entries predate promote support and were all created at the repo root.
+  cwd?: string;
+}
+
+export interface TaskWorktreeMetadata {
+  repoId: string;
+  worktreePath: string;
+  primarySessions: PrimarySessionMetadata[];
+}
+
+export interface YuruMetadata {
+  repos: RepoMetadata[];
+  taskWorktrees: TaskWorktreeMetadata[];
+}
 
 export function loadMetadata(): YuruMetadata {
   const metadataPath = getMetadataPath();

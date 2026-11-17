@@ -17,7 +17,10 @@ function setupPage(t, visibilityState, { focused = true, saveEnergy = true } = {
     target.set(type, list);
   };
   const removeFrom = (target) => (type, fn) => {
-    target.set(type, (target.get(type) ?? []).filter((f) => f !== fn));
+    target.set(
+      type,
+      (target.get(type) ?? []).filter((f) => f !== fn),
+    );
   };
   globalThis.document = {
     visibilityState,

@@ -365,7 +365,10 @@ test("初期化済み submodule がある clean な worktree は force 確認後
   try {
     const submoduleDir = await createCommittedRepo(context, { "sub.txt": "submodule\n" });
     const repoDir = await createCommittedRepo(context);
-    git(["-c", "protocol.file.allow=always", "submodule", "add", submoduleDir, "deps/sub"], repoDir);
+    git(
+      ["-c", "protocol.file.allow=always", "submodule", "add", submoduleDir, "deps/sub"],
+      repoDir,
+    );
     git(["commit", "-m", "add submodule"], repoDir);
     const worktreePath = await createGitWorktree(context, repoDir, "feature/submodule");
     git(["-c", "protocol.file.allow=always", "submodule", "update", "--init"], worktreePath);
@@ -380,7 +383,9 @@ test("初期化済み submodule がある clean な worktree は force 確認後
     await window.locator(".removal-foot .button.danger").click();
     await expect(window.locator(".removal-dialog-head")).toContainText("Force remove worktree");
     await expect(window.locator(".removal-note.force")).toContainText("initialized submodule");
-    await expect(window.locator(".removal-text")).toContainText("local changes in it will be discarded");
+    await expect(window.locator(".removal-text")).toContainText(
+      "local changes in it will be discarded",
+    );
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 
     await window.locator(".removal-foot .button.danger").click();

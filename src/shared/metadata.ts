@@ -1,22 +1,5 @@
 import type { AgentActivityState, GitHubPullRequest, SessionProvider } from "./session.js";
 
-export interface RepoMetadata {
-  id: string;
-  repoPath: string;
-  // task worktree の表示順 (worktreePath の配列)。ユーザーが並び替えた時にだけ書かれる。
-  // 実在しない path は読み出し時に捨て、ここに無い worktree は作成日時順で末尾に並ぶ。
-  worktreeOrder?: string[];
-}
-
-export interface PrimarySessionMetadata {
-  provider: SessionProvider;
-  agentSessionId: string;
-  // Directory to resume the session in (where the agent stored it). Optional
-  // for backward compatibility with metadata written before this was recorded;
-  // such entries predate promote support and were all created at the repo root.
-  cwd?: string;
-}
-
 export interface SuggestedSessionListItem {
   provider: SessionProvider;
   agentSessionKey: string;
@@ -25,12 +8,6 @@ export interface SuggestedSessionListItem {
   activityState: AgentActivityState;
   preview: string;
   timestamp: number;
-}
-
-export interface TaskWorktreeMetadata {
-  repoId: string;
-  worktreePath: string;
-  primarySessions: PrimarySessionMetadata[];
 }
 
 export type WorktreeSessionState = "active" | "inactive";
@@ -80,9 +57,4 @@ export interface WorktreeDetail {
   // null は「この branch に PR が無い」ことと「まだ GitHub から取れていない」ことの両方。
   // どちらもバッジを出さないので区別しない。
   githubPullRequest: GitHubPullRequest | null;
-}
-
-export interface YuruMetadata {
-  repos: RepoMetadata[];
-  taskWorktrees: TaskWorktreeMetadata[];
 }

@@ -117,7 +117,8 @@ import type {
   TerminalRuntimeInfo,
 } from "./terminal/runtime.js";
 import { FileTreeWatcher } from "./files/tree-watcher.js";
-import type { SuggestedSessionListItem, WorktreeDetail, YuruMetadata } from "../shared/metadata.js";
+import type { SuggestedSessionListItem, WorktreeDetail } from "../shared/metadata.js";
+import type { YuruMetadata } from "./repos/metadata.js";
 import {
   type AppError,
   type AppErrorNotice,

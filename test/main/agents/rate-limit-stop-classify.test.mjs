@@ -13,14 +13,22 @@ const claude = {
     error: "rate_limit",
     apiErrorStatus: 429,
     isApiErrorMessage: true,
-    message: { model: "<synthetic>", role: "assistant", content: [{ type: "text", text: "You've hit your session limit · resets 5am (Asia/Tokyo)" }] },
+    message: {
+      model: "<synthetic>",
+      role: "assistant",
+      content: [{ type: "text", text: "You've hit your session limit · resets 5am (Asia/Tokyo)" }],
+    },
   }),
   loggedOut: JSON.stringify({
     type: "assistant",
     timestamp: "2026-07-26T01:41:05.763Z",
     error: "authentication_failed",
     isApiErrorMessage: true,
-    message: { model: "<synthetic>", role: "assistant", content: [{ type: "text", text: "Login expired · Please run /login" }] },
+    message: {
+      model: "<synthetic>",
+      role: "assistant",
+      content: [{ type: "text", text: "Login expired · Please run /login" }],
+    },
   }),
   turnDuration: JSON.stringify({
     type: "system",
@@ -124,10 +132,10 @@ test("codex: conversation items alone do not decide", () => {
 
 const kimi = {
   refused:
-    '2026-08-15T15:15:49.889Z WARN  llm request failed  turnStep=0.4 attempt=1/10 model=k3 ' +
+    "2026-08-15T15:15:49.889Z WARN  llm request failed  turnStep=0.4 attempt=1/10 model=k3 " +
     'errorName=APIStatusError errorMessage="403 You\'ve reached your usage limit for this billing cycle." statusCode=403',
   refusedInSubagent:
-    '2026-08-15T15:15:49.149Z WARN  llm request failed  turnStep=0.1 attempt=1/10 model=k3 ' +
+    "2026-08-15T15:15:49.149Z WARN  llm request failed  turnStep=0.1 attempt=1/10 model=k3 " +
     'errorName=APIStatusError errorMessage="403 ..." statusCode=403 agentId=agent-0',
   turnFailed: "2026-08-15T15:15:49.892Z ERROR turn failed  turnId=0",
   resume: "2026-08-15T15:24:59.987Z INFO  session resume  app_version=0.29.2",

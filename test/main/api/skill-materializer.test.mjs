@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { getYuruClaudePluginDir, materializeYuruSkill } from "../../../src/main/api/skill-materializer.ts";
+import {
+  getYuruClaudePluginDir,
+  materializeYuruSkill,
+} from "../../../src/main/api/skill-materializer.ts";
 
 test("materializeYuruSkill は共有 skill と Claude plugin を毎回上書きする", async (t) => {
   const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "yuru-skill-test-"));

@@ -61,7 +61,15 @@ function writeKimiSession({ sessionId, workDir, state, wireMessages }) {
 }
 
 function kimiWireLogPath(sessionId) {
-  return path.join(kimiDir, "sessions", "wd_fixture_000000000000", sessionId, "agents", "main", "wire.jsonl");
+  return path.join(
+    kimiDir,
+    "sessions",
+    "wd_fixture_000000000000",
+    sessionId,
+    "agents",
+    "main",
+    "wire.jsonl",
+  );
 }
 
 function toWireLines(wireMessages) {
@@ -72,7 +80,10 @@ function appendKimiUserMessage(sessionId, content) {
   fs.appendFileSync(
     kimiWireLogPath(sessionId),
     toWireLines([
-      { type: "context.append_message", message: { role: "user", content, origin: { kind: "user" } } },
+      {
+        type: "context.append_message",
+        message: { role: "user", content, origin: { kind: "user" } },
+      },
     ]),
   );
 }

@@ -42,10 +42,12 @@ for (const shutdown of ["SIGTERM", "repeated quit"] as const) {
       );
       app = await launchYuru(context, { env: { SHELL: shell } });
       parent = app.process();
-      await expect.poll(async () => {
-        childPid = Number(await readFile(pidFile, "utf8").catch(() => "0"));
-        return childPid > 0;
-      }).toBe(true);
+      await expect
+        .poll(async () => {
+          childPid = Number(await readFile(pidFile, "utf8").catch(() => "0"));
+          return childPid > 0;
+        })
+        .toBe(true);
       const parentPid = parent.pid!;
       if (shutdown === "SIGTERM") {
         parent.kill("SIGTERM");

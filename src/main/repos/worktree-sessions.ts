@@ -1,8 +1,5 @@
-import type {
-  PrimarySessionListItem,
-  PrimarySessionMetadata,
-  SuggestedSessionListItem,
-} from "../../shared/metadata.js";
+import type { PrimarySessionListItem, SuggestedSessionListItem } from "../../shared/metadata.js";
+import type { PrimarySessionMetadata } from "./metadata.js";
 import type {
   AgentActivityState,
   SessionProvider,

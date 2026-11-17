@@ -30,13 +30,10 @@ test("searchCode は rg の JSON 結果をファイルごとにまとめる", as
   const files = result.files
     .map((file) => [file.path, file.matches.map((match) => match.lineNumber)])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  assert.deepEqual(
-    files,
-    [
-      ["README.md", [1]],
-      ["src/alpha.ts", [1, 2]],
-    ],
-  );
+  assert.deepEqual(files, [
+    ["README.md", [1]],
+    ["src/alpha.ts", [1, 2]],
+  ]);
 });
 
 test("searchCode は Unicode 行でも highlight range を文字位置で返す", async () => {

@@ -28,7 +28,10 @@ test("waits for the last of the exhausted windows to reset", () => {
 });
 
 test("ignores the reset time of a window that is not exhausted", () => {
-  assert.equal(exhaustedUntil(ok({ fiveHour: window(100, 10_000), weekly: window(40, 90_000) })), 10_000);
+  assert.equal(
+    exhaustedUntil(ok({ fiveHour: window(100, 10_000), weekly: window(40, 90_000) })),
+    10_000,
+  );
 });
 
 test("reports an exhausted window with no reset time as unknown", () => {

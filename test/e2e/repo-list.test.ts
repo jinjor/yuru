@@ -28,7 +28,9 @@ test("repo 未登録なら空状態とセッション未選択メッセージが
     const window = launched.window;
 
     await expect(window.locator(".sidebar-section .empty-state")).toHaveText("No repositories");
-    await expect(window.locator(".terminal-container .empty-state")).toContainText("Select a worktree");
+    await expect(window.locator(".terminal-container .empty-state")).toContainText(
+      "Select a worktree",
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -285,9 +287,7 @@ test("provider store から消えた primary session は通知して detach さ�
       "claude session missing-claude-session was not found in saved conversations.",
     );
 
-    await expect(
-      sessionView.locator(".session-home-row", { hasText: "Claude" }),
-    ).toHaveCount(0);
+    await expect(sessionView.locator(".session-home-row", { hasText: "Claude" })).toHaveCount(0);
     await expect(sessionView.locator(".session-home-row", { hasText: "Codex" })).toBeVisible();
     await expect(window.locator(".sidebar-errors-row .error-count-badge:not(.warning)")).toHaveText(
       "1",

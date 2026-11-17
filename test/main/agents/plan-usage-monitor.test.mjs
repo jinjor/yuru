@@ -20,10 +20,7 @@ function createMonitor(overrides = {}) {
     listProviders: () => allProviders,
     resolveCommandPaths: async (commands) =>
       new Map(
-        commands.map((command) => [
-          command,
-          { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" },
-        ]),
+        commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" }]),
       ),
     loadPlanUsage: async () => ({ state: "ok", fiveHour: null, weekly: null }),
     planUsageChanged: (usages) => pushed.push(usages),
@@ -159,7 +156,9 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
       new Promise((resolve) => {
         resolvePaths = () =>
           resolve(
-            new Map(commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin" }])),
+            new Map(
+              commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin" }]),
+            ),
           );
       }),
     loadPlanUsage: async () => {

@@ -54,14 +54,19 @@ test("同じブロックで追加と削除が混ざると緑と赤の両方が�
 });
 
 test("文末の削除は最後にマーカーを置く", () => {
-  const html = renderMarkdown("first\n", [{ line: 1, addedCount: 0, removedCount: 1, atEnd: true }]);
+  const html = renderMarkdown("first\n", [
+    { line: 1, addedCount: 0, removedCount: 1, atEnd: true },
+  ]);
   assert.equal(html, `<p>first</p>\n${removedMarker}`);
 });
 
 test("highlighter を渡すとコードフェンスに色が付く", async () => {
   const highlighter = await getHighlighter();
   const html = renderMarkdown("```ts\nconst a = 1;\n```\n", [], highlighter);
-  assert.match(html, /^<pre><code class="language-ts"><span style="color:#[0-9A-Fa-f]{6}">const<\/span>/);
+  assert.match(
+    html,
+    /^<pre><code class="language-ts"><span style="color:#[0-9A-Fa-f]{6}">const<\/span>/,
+  );
   // 色を付けても中身のテキストは変わらない。
   assert.equal(stripTags(html), stripTags(renderMarkdown("```ts\nconst a = 1;\n```\n", [])));
 });
