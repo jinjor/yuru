@@ -22,6 +22,7 @@ import {
   updateBookmarkTitles,
 } from "./features/bookmarks/index.js";
 import { removeFileReviews } from "./features/review/index.js";
+import { openExternalUrl } from "./open-external.js";
 import { Worktrees } from "./features/worktrees/index.js";
 import { worktreesHandlers } from "./features/worktrees/handlers.js";
 import { GitHubStatus } from "./features/github/index.js";
@@ -590,7 +591,7 @@ function registerIpcHandlers(): void {
       },
 
       "shell:openExternal": (url: string) => {
-        return service.openExternal(url);
+        return openExternalUrl(url);
       },
 
       "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
@@ -627,7 +628,7 @@ function registerIpcHandlers(): void {
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
         return;
       }
-      void service.openExternal(parsed.href).catch((error: unknown) => {
+      void openExternalUrl(parsed.href).catch((error: unknown) => {
         recordAppError(toAppError(error));
       });
     },

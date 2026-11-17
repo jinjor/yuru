@@ -1,6 +1,4 @@
-import { shell } from "electron";
 import { randomUUID } from "crypto";
-import os from "os";
 import path from "path";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import * as pty from "node-pty";
@@ -52,8 +50,6 @@ import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { fail, failAndReport, ok } from "./errors/result.js";
-import { exec } from "./infra/exec.js";
-import { isExternalUrlProtocol } from "./external-url.js";
 import { recordAppError, recordAppWarning } from "./errors/center.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import { deliverInitialInput } from "./terminal/initial-input.js";
@@ -633,28 +629,6 @@ export class YuruService {
       return;
     }
     await killPtyAndWait(proc);
-  }
-
-  async openExternal(url: string): Promise<void> {
-    const parsedUrl = new URL(url);
-    // 外部で開いてよいスキームか、ここで判断する。Markdown の mailto: のように対応しないリンクは開かない。
-    if (!isExternalUrlProtocol(parsedUrl.protocol)) {
-      return;
-    }
-
-    // chrome:// に OS の既定ハンドラはいないので、バンドル ID で Chrome を指定して開く。
-    if (parsedUrl.protocol === "chrome:") {
-      try {
-        await exec("open", ["-b", "com.google.Chrome", parsedUrl.toString()], os.homedir());
-      } catch (error) {
-        // 失敗理由 (Chrome 未インストールなど) は環境に依るので、事実だけの文に
-        // 内部メッセージを添えて出す。
-        const detail = error instanceof Error ? error.message : String(error);
-        throw new Error(`Failed to open Chrome. ${detail}`);
-      }
-      return;
-    }
-    await shell.openExternal(parsedUrl.toString());
   }
 
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
