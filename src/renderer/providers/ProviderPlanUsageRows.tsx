@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/session";
 import { providerLabel } from "./providerLabel";
 import { formatRemaining } from "./planUsageRemaining";
+import { useNow } from "../utils/useNow";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;
@@ -15,7 +15,7 @@ interface ProviderPlanUsageRowsProps {
 // インストールされていない provider は usages に現れないため、行ごと出ない。
 export function ProviderPlanUsageRows({ usages }: ProviderPlanUsageRowsProps) {
   // 残り時間の再計算だけのために App 全体を再描画したくないので、時計はここで持つ。
-  const now = useNow();
+  const now = useNow(CLOCK_INTERVAL_MS);
   if (usages.length === 0) {
     return null;
   }
@@ -49,19 +49,6 @@ export function ProviderPlanUsageRows({ usages }: ProviderPlanUsageRowsProps) {
       ))}
     </div>
   );
-}
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, CLOCK_INTERVAL_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
 }
 
 function PlanUsageCell({ window, now }: { window: PlanUsageWindow | null; now: number }) {
