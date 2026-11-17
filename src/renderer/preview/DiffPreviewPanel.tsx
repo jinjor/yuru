@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import type { GitReviewState } from "../../shared/review";
-import { getPreviewInfo } from "../../shared/preview";
+import { getPreviewInfo } from "./previewInfo";
 import { buildIgnoredPathSet, isIgnoredPath } from "../git/status";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";

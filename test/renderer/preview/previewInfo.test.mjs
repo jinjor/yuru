@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPreviewInfo } from "../../src/shared/preview.ts";
+import { getPreviewInfo } from "../../../src/renderer/preview/previewInfo.ts";
 
 test("テキストとして扱うプレビューには SVG も含む", () => {
   for (const [file, kind] of [
