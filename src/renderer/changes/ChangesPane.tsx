@@ -7,9 +7,9 @@ import type { PreviewSelection } from "../preview/previewSelection";
 import { statusColor, statusLabel } from "../git/status";
 import { LineStatLabel } from "../git/LineStatLabel";
 import { buildChangeSections, type ChangeSection } from "./changes";
-import { EmptyState } from "../ui/EmptyState";
-import { beginPastePathDrag, endPastePathDrag } from "../utils/fileDrag";
-import { invoke } from "../utils/ipc";
+import { EmptyState } from "../lib/EmptyState";
+import { beginPastePathDrag, endPastePathDrag } from "../lib/fileDrag";
+import { invoke } from "../lib/ipc";
 
 interface ChangesPaneProps {
   conflictedFiles: readonly GitFileStatus[];

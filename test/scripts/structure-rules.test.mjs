@@ -82,7 +82,7 @@ test("preload で ipcRenderer に channel 名を直接渡すと違反にする",
 
 test("renderer で window.yuru に触れるのは utils/ipc.ts だけ", (t) => {
   const root = createSourceTree(t, {
-    "renderer/utils/ipc.ts": "export const invoke = (name: string) => window.yuru.invoke(name);\n",
+    "renderer/lib/ipc.ts": "export const invoke = (name: string) => window.yuru.invoke(name);\n",
     "renderer/App.tsx": 'export const repos = () => window.yuru.invoke("repos:list");\n',
   });
 
@@ -234,9 +234,9 @@ test("コメントの中の backlog の ID を違反にする", (t) => {
   assert.deepEqual(violationsOf(root, "no-backlog-id-in-comment"), ["main/a.ts: mentions F42"]);
 });
 
-test("renderer/utils の外での setInterval を違反にする", (t) => {
+test("renderer/lib の外での setInterval を違反にする", (t) => {
   const root = createSourceTree(t, {
-    "renderer/utils/useNow.ts": "export const start = () => setInterval(() => {}, 1000);\n",
+    "renderer/lib/useNow.ts": "export const start = () => setInterval(() => {}, 1000);\n",
     "renderer/preview/Poll.tsx":
       "export const poll = () => window.setInterval(() => {}, 3000);\nexport const once = () => setTimeout(() => {}, 0);\n",
   });

@@ -195,13 +195,13 @@ export const rules = [
   },
   {
     id: "renderer-ipc-entry",
-    rule: "renderer で preload の橋（window.yuru）に触れるのは renderer/utils/ipc.ts だけ。",
+    rule: "renderer で preload の橋（window.yuru）に触れるのは renderer/lib/ipc.ts だけ。",
     reason: "main とのやりとりの入口を 1 つにし、呼び方と結果の扱いをそろえる。",
-    fix: "renderer/utils/ipc.ts の invoke・send・subscribe を使う。",
+    fix: "renderer/lib/ipc.ts の invoke・send・subscribe を使う。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {
-        if (!isUnder(file, "renderer") || file === "renderer/utils/ipc.ts") {
+        if (!isUnder(file, "renderer") || file === "renderer/lib/ipc.ts") {
           continue;
         }
         let found = false;
@@ -365,14 +365,14 @@ export const rules = [
   },
   {
     id: "renderer-polling",
-    rule: "renderer で setInterval を使うのは renderer/utils だけ。",
+    rule: "renderer で setInterval を使うのは renderer/lib だけ。",
     reason:
       "画面に出す main の値をいつ読み直すかは、main の live が決める。renderer が自分で定期的に取り直すと、読み直しの決まりが 2 か所に分かれる。",
-    fix: "main の値なら topic にして useLive で購読する。今の時刻のように main の値でないものは、renderer/utils のフックにする。",
+    fix: "main の値なら topic にして useLive で購読する。今の時刻のように main の値でないものは、renderer/lib のフックにする。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {
-        if (!isUnder(file, "renderer") || isUnder(file, "renderer/utils")) {
+        if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
           continue;
         }
         visitNodes(parseResult.program, (node) => {

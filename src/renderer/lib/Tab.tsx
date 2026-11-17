@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ReorderDrag } from "../utils/useReorderDrag";
+import type { ReorderDrag } from "./useReorderDrag";
 
 interface TabProps {
   children: ReactNode;

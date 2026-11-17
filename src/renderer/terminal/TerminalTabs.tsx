@@ -2,9 +2,9 @@ import { useRef } from "react";
 import { House, X } from "lucide-react";
 import type { PrimarySessionListItem, TerminalRuntimeId } from "../../shared/sessions";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
-import { IconButton } from "../ui/IconButton";
-import { Tab } from "../ui/Tab";
-import { useReorderDrag } from "../utils/useReorderDrag";
+import { IconButton } from "../lib/IconButton";
+import { Tab } from "../lib/Tab";
+import { useReorderDrag } from "../lib/useReorderDrag";
 import { toPrimarySessionOrder } from "./primarySessionOrder";
 
 export interface TerminalTabsProps {

@@ -1,12 +1,12 @@
 import { type Ref, useEffect, useImperativeHandle } from "react";
 import { ChevronsDownUp, Folder, X } from "lucide-react";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
-import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../utils/filePath";
+import { Button } from "../lib/Button";
+import { IconButton } from "../lib/IconButton";
+import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { useDirectoryTree } from "./useDirectoryTree";
-import { invoke } from "../utils/ipc";
+import { invoke } from "../lib/ipc";
 
 interface ExternalDirectoryTreeProps {
   // 表示するディレクトリの絶対パス。

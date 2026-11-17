@@ -1,5 +1,5 @@
 import { type MouseEvent as ReactMouseEvent, type RefObject, useCallback, useState } from "react";
-import { clamp, runPointerDrag } from "../utils/layout";
+import { clamp, runPointerDrag } from "../lib/layout";
 
 interface UsePaneLayoutOptions {
   appRef: RefObject<HTMLDivElement | null>;

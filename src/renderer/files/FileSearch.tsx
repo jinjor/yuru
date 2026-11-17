@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { resultDataOrNull } from "../utils/result";
-import { useCommandShortcut } from "../utils/useCommandShortcut";
-import { Modal } from "../ui/Modal";
-import { TextInput } from "../ui/TextInput";
-import { invoke } from "../utils/ipc";
+import { resultDataOrNull } from "../lib/result";
+import { useCommandShortcut } from "../lib/useCommandShortcut";
+import { Modal } from "../lib/Modal";
+import { TextInput } from "../lib/TextInput";
+import { invoke } from "../lib/ipc";
 
 interface FileSearchProps {
   onSelectFile: (path: string) => void;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { setFileDownloadDrag } from "../../../src/renderer/utils/fileDrag.ts";
+import { setFileDownloadDrag } from "../../../src/renderer/lib/fileDrag.ts";
 
 function fakeDataTransfer() {
   const data = new Map();

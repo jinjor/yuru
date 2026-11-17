@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatRelativeTime } from "../../../src/renderer/utils/format.ts";
+import { formatRelativeTime } from "../../../src/renderer/lib/format.ts";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;

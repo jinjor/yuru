@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 import type { CommitPullRequest } from "../../../shared/github";
 import type { GitDiffScope } from "../../../shared/changes";
-import { resultDataOrNull } from "../../utils/result";
-import { invoke } from "../../utils/ipc";
+import { resultDataOrNull } from "../../lib/result";
+import { invoke } from "../../lib/ipc";
 
 // カードの中身。undefined は取得中、null は取れなかったこと。
 export interface CommitDetails {

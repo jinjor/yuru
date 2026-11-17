@@ -5,7 +5,7 @@ import {
   splitDirectoryPath,
   toAbsolutePath,
   toRootRelativePath,
-} from "../../../src/renderer/utils/filePath.ts";
+} from "../../../src/renderer/lib/filePath.ts";
 
 test("toRootRelativePath はルートの下のパスだけを相対パスにする", () => {
   assert.equal(toRootRelativePath("/tmp/out", "/tmp/out"), "");

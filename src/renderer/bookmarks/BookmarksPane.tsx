@@ -3,11 +3,11 @@ import { Pencil, X } from "lucide-react";
 import type { AppError } from "../../shared/errors";
 import type { Bookmark } from "../../shared/bookmarks";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState } from "../lib/EmptyState";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
-import { IconButton } from "../ui/IconButton";
-import { TextInput } from "../ui/TextInput";
-import { invoke } from "../utils/ipc";
+import { IconButton } from "../lib/IconButton";
+import { TextInput } from "../lib/TextInput";
+import { invoke } from "../lib/ipc";
 
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。

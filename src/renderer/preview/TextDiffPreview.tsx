@@ -10,9 +10,9 @@ import { computeDiffHunks } from "./diffHunks";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
-import { resultDataOrNull } from "../utils/result";
-import { EmptyState } from "../ui/EmptyState";
-import { useLive } from "../utils/useLive";
+import { resultDataOrNull } from "../lib/result";
+import { EmptyState } from "../lib/EmptyState";
+import { useLive } from "../lib/useLive";
 
 const EditModeEditor = lazy(() => import("./editor/EditModeEditor"));
 const HtmlPreview = lazy(() => import("./HtmlPreview"));

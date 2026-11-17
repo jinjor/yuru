@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { IconButton } from "../ui/IconButton";
+import { IconButton } from "../lib/IconButton";
 
 interface Find {
   /** 検索バーを表示しているか。 */

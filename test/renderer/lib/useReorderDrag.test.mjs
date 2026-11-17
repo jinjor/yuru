@@ -5,7 +5,7 @@ import {
   moveItem,
   resolveTargetIndex,
   toSlotSize,
-} from "../../../src/renderer/utils/useReorderDrag.ts";
+} from "../../../src/renderer/lib/useReorderDrag.ts";
 
 // 大きさ 50px の項目が 10px 間隔で 4 つ並ぶ (スロットの大きさは 60px)。
 function metrics(sizes = [50, 50, 50, 50]) {

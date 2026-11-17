@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { HtmlPreviewGrant } from "../../shared/preview";
-import { EmptyState } from "../ui/EmptyState";
-import { invoke } from "../utils/ipc";
+import { EmptyState } from "../lib/EmptyState";
+import { invoke } from "../lib/ipc";
 
 interface HtmlPreviewProps {
   content: string;

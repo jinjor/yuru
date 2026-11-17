@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PdfPreviewOutcome, PreviewSide } from "../../shared/preview";
-import { EmptyState } from "../ui/EmptyState";
-import { resultDataOrNull } from "../utils/result";
-import { invoke } from "../utils/ipc";
-import { useLive } from "../utils/useLive";
+import { EmptyState } from "../lib/EmptyState";
+import { resultDataOrNull } from "../lib/result";
+import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface PdfPreviewProps {
   path: string;

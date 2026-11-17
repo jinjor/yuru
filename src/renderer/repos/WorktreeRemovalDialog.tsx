@@ -2,10 +2,10 @@ import { AlertTriangle, GitBranch, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { WorktreeProcessInfo, WorktreeListItem } from "../../shared/worktrees";
 import { worktreeLabelText } from "./worktreeLabel";
-import { Button } from "../ui/Button";
-import { Modal } from "../ui/Modal";
+import { Button } from "../lib/Button";
+import { Modal } from "../lib/Modal";
 import { useWorktreeDetail } from "../worktrees/useWorktreeDetail";
-import { invoke } from "../utils/ipc";
+import { invoke } from "../lib/ipc";
 
 interface WorktreeRemovalDialogProps {
   worktree: WorktreeListItem;

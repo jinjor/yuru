@@ -12,7 +12,7 @@ import {
   type VisibleTreeRow,
 } from "./fileTree";
 import type { Result } from "../../shared/ipc";
-import { watch, type LiveWatch } from "../utils/ipc";
+import { watch, type LiveWatch } from "../lib/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 export type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PreviewSide } from "../../shared/preview";
-import { formatBytes } from "../utils/format";
-import { resultDataOrNull } from "../utils/result";
-import { EmptyState } from "../ui/EmptyState";
+import { formatBytes } from "../lib/format";
+import { resultDataOrNull } from "../lib/result";
+import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
-import { useLive } from "../utils/useLive";
+import { useLive } from "../lib/useLive";
 
 interface ImagePreviewProps {
   path: string;

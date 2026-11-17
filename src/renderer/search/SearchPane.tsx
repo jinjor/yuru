@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppError } from "../../shared/errors";
 import type { CodeSearchFileResult, CodeSearchMatch, CodeSearchRange } from "../../shared/search";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { TextInput } from "../ui/TextInput";
-import { invoke } from "../utils/ipc";
+import { TextInput } from "../lib/TextInput";
+import { invoke } from "../lib/ipc";
 
 interface SearchPaneProps {
   focusRequest: number;

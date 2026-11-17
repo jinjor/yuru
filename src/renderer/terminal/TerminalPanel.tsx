@@ -1,9 +1,9 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
 import { type DragEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hasPastePathDrag, readPastePathDrag } from "../utils/fileDrag";
+import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
-import { invoke, send, subscribe } from "../utils/ipc";
+import { invoke, send, subscribe } from "../lib/ipc";
 
 interface TerminalPanelProps {
   changesPanelWidth: number;

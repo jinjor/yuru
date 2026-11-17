@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "./errors/AppErrorBoundary";
 import "./style.css";
-import { send } from "./utils/ipc";
+import { send } from "./lib/ipc";
 
 // 描画エラー (ErrorBoundary 行き) 以外の uncaught error / unhandled rejection は
 // 画面を壊さないが、後から調べられるように error center に記録だけ残す。

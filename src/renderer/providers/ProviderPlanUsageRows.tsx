@@ -1,7 +1,7 @@
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/usage";
 import { providerLabel } from "./providerLabel";
 import { formatRemaining } from "./planUsageRemaining";
-import { useNow } from "../utils/useNow";
+import { useNow } from "../lib/useNow";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;

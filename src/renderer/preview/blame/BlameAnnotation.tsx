@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { GitBlameCommit } from "../../../shared/preview";
 import { GitHubBadge } from "../../pull-requests/GitHubBadge";
-import { formatRelativeTime } from "../../utils/format";
+import { formatRelativeTime } from "../../lib/format";
 import type { BlameLoad } from "./useBlame";
 import type { CommitDetails } from "./useCommitDetails";
-import { invoke } from "../../utils/ipc";
+import { invoke } from "../../lib/ipc";
 
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;

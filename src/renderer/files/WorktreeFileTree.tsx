@@ -9,11 +9,11 @@ import {
   isIgnoredPath,
   treeStatusClass,
 } from "../git/status";
-import { Button } from "../ui/Button";
-import { toAbsolutePath } from "../utils/filePath";
+import { Button } from "../lib/Button";
+import { toAbsolutePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { useDirectoryTree } from "./useDirectoryTree";
-import { invoke } from "../utils/ipc";
+import { invoke } from "../lib/ipc";
 
 interface WorktreeFileTreeProps {
   changedFiles: readonly GitFileStatus[];

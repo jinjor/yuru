@@ -19,16 +19,16 @@ import { RepoList } from "./repos/RepoList";
 import { YuruUpdateRow } from "./yuru-update/YuruUpdateRow";
 import { WorktreeView } from "./worktrees/WorktreeView";
 import { WorktreeRemovalDialog } from "./repos/WorktreeRemovalDialog";
-import { EmptyState } from "./ui/EmptyState";
-import { clamp, runPointerDrag } from "./utils/layout";
+import { EmptyState } from "./lib/EmptyState";
+import { clamp, runPointerDrag } from "./lib/layout";
 import {
   collectKeepAliveWorktrees,
   findWorktree,
   sortReposByIds,
   sortTaskWorktreesByPaths,
 } from "./repos/repoListState";
-import { invoke } from "./utils/ipc";
-import { useLive } from "./utils/useLive";
+import { invoke } from "./lib/ipc";
+import { useLive } from "./lib/useLive";
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noPlanUsages: ProviderPlanUsage[] = [];

@@ -27,8 +27,8 @@ import { TerminalHome } from "../terminal/TerminalHome";
 import { usePaneLayout } from "./usePaneLayout";
 import { useWorktreeDetail } from "./useWorktreeDetail";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { invoke, subscribe } from "../utils/ipc";
-import { useLive } from "../utils/useLive";
+import { invoke, subscribe } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;

@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import type { PrimarySessionListItem } from "../../shared/sessions";
 import type { WorktreeDetail } from "../../shared/worktrees";
-import { invoke } from "../utils/ipc";
-import { useLive } from "../utils/useLive";
+import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 export interface WorktreeDetailStore {
   detail: WorktreeDetail;

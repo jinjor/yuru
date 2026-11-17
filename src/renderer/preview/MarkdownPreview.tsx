@@ -4,7 +4,7 @@ import { useMarkdownFind } from "./MarkdownFind";
 import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
 import { renderMarkdown } from "./markdownRender";
-import { invoke } from "../utils/ipc";
+import { invoke } from "../lib/ipc";
 
 interface MarkdownPreviewProps {
   content: string;

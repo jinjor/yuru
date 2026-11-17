@@ -2,7 +2,7 @@ import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState 
 import { flushSync } from "react-dom";
 import type { GitFileStatus, GitPathState } from "../../shared/changes";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
-import { toRootRelativePath } from "../utils/filePath";
+import { toRootRelativePath } from "../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
 import type { FileTreeHandle } from "./FileTreeList";
 import { WorktreeFileTree } from "./WorktreeFileTree";

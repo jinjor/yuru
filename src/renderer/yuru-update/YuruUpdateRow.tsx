@@ -1,10 +1,10 @@
 import { ArrowDownToLine, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { YuruUpdateState } from "../../shared/yuru-update";
-import { IconButton } from "../ui/IconButton";
+import { IconButton } from "../lib/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
-import { invoke } from "../utils/ipc";
-import { useLive } from "../utils/useLive";
+import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 const idleState: YuruUpdateState = { phase: "idle" };
 

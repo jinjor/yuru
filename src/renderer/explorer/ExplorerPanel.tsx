@@ -14,8 +14,8 @@ import type { AppError } from "../../shared/errors";
 import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
 import type { GitPathState } from "../../shared/changes";
 import type { GitReviewState } from "../../shared/review";
-import { useCommandShortcut } from "../utils/useCommandShortcut";
-import { useElementSize } from "../utils/useElementSize";
+import { useCommandShortcut } from "../lib/useCommandShortcut";
+import { useElementSize } from "../lib/useElementSize";
 import type { PreviewSelection } from "../preview/previewSelection";
 import {
   buildChangedFiles,
@@ -27,9 +27,9 @@ import { ChangesPane } from "../changes/ChangesPane";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
 import { SearchPane } from "../search/SearchPane";
-import { Tab } from "../ui/Tab";
-import { resultDataOrNull } from "../utils/result";
-import { useLive } from "../utils/useLive";
+import { Tab } from "../lib/Tab";
+import { resultDataOrNull } from "../lib/result";
+import { useLive } from "../lib/useLive";
 
 const noBookmarks: BookmarkItem[] = [];
 

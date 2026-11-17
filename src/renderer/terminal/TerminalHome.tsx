@@ -8,8 +8,8 @@ import type {
 } from "../../shared/sessions";
 import { providerLabel } from "../providers/providerLabel";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
-import { useReorderDrag, type ReorderDrag } from "../utils/useReorderDrag";
-import { useLive } from "../utils/useLive";
+import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
+import { useLive } from "../lib/useLive";
 
 const noSuggestedSessions: SuggestedSessionListItem[] = [];
 

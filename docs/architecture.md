@@ -585,7 +585,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 ## ディレクトリの役割
 
 - `src/shared`: main と renderer の間で渡す値の型と定数。関数は置かない。ファイルは機能の名前で分ける
-- `src/shared/ipc.ts`: main と renderer の間の IPC の契約。command（返事を待つ要求）・message（返事を待たない通知）・event（main からの通知）を channel 名で並べる。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/utils/ipc.ts` から呼ぶ。main は契約から型を作った表（`src/main/app/ipc.ts`）に処理を登録し、メインフレーム以外からの command は受け付けない
+- `src/shared/ipc.ts`: main と renderer の間の IPC の契約。command（返事を待つ要求）・message（返事を待たない通知）・event（main からの通知）を channel 名で並べる。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/lib/ipc.ts` から呼ぶ。main は契約から型を作った表（`src/main/app/ipc.ts`）に処理を登録し、メインフレーム以外からの command は受け付けない
 - `src/main/agents`: agent CLI ごとの知識。agents の外からは `index.ts` だけを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り）
 - `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・changes・review・worktree-files・code-search・preview・bookmarks・github・yuru-update・errors）。各機能は、ほかの機能に使わせるものを `index.ts` で、プロセスの外から呼ばれる処理を `handlers.ts` で export する。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う

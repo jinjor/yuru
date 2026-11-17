@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { generateDefaultBranch } from "./defaultBranch";
-import { Button } from "../ui/Button";
-import { Modal } from "../ui/Modal";
-import { TextInput } from "../ui/TextInput";
+import { Button } from "../lib/Button";
+import { Modal } from "../lib/Modal";
+import { TextInput } from "../lib/TextInput";
 
 // worktree の作成方法。new-branch は HEAD から新しい branch を切り、
 // from-origin は origin の同名 branch を取り込む。

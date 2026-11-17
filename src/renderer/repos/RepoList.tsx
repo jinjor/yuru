@@ -15,9 +15,9 @@ import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { worktreeLabelText } from "./worktreeLabel";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
-import { EmptyState } from "../ui/EmptyState";
-import { IconButton } from "../ui/IconButton";
-import { useReorderDrag, type ReorderDrag } from "../utils/useReorderDrag";
+import { EmptyState } from "../lib/EmptyState";
+import { IconButton } from "../lib/IconButton";
+import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useWorktreeDetail } from "../worktrees/useWorktreeDetail";
 
 interface RepoListProps {

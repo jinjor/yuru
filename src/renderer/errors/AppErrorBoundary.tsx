@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Button } from "../ui/Button";
-import { send } from "../utils/ipc";
+import { Button } from "../lib/Button";
+import { send } from "../lib/ipc";
 
 interface AppErrorBoundaryProps {
   children: ReactNode;

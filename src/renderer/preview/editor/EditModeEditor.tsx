@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { resultDataOrNull } from "../../utils/result";
+import { resultDataOrNull } from "../../lib/result";
 import CodeEditor from "./CodeEditor";
-import { EmptyState } from "../../ui/EmptyState";
-import { invoke } from "../../utils/ipc";
+import { EmptyState } from "../../lib/EmptyState";
+import { invoke } from "../../lib/ipc";
 
 interface EditModeEditorProps {
   worktreeId: string;

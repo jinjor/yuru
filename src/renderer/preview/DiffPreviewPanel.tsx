@@ -6,7 +6,7 @@ import { buildIgnoredPathSet, isIgnoredPath } from "../git/status";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
 import { PreviewHeader } from "./PreviewHeader";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState } from "../lib/EmptyState";
 import TextDiffPreview from "./TextDiffPreview";
 
 const ImagePreview = lazy(() => import("./ImagePreview"));

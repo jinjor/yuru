@@ -2,11 +2,11 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
-import { resultDataOrNull } from "../utils/result";
-import { formatBytes, formatDuration } from "../utils/format";
-import { EmptyState } from "../ui/EmptyState";
+import { resultDataOrNull } from "../lib/result";
+import { formatBytes, formatDuration } from "../lib/format";
+import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
-import { useLive } from "../utils/useLive";
+import { useLive } from "../lib/useLive";
 
 interface MediaPreviewProps {
   path: string;

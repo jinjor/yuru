@@ -1,10 +1,10 @@
 import { AlertTriangle, CircleAlert, X } from "lucide-react";
 import type { AppErrorNotice } from "../../shared/errors";
-import { Button } from "../ui/Button";
-import { EmptyState } from "../ui/EmptyState";
-import { IconButton } from "../ui/IconButton";
-import { Modal } from "../ui/Modal";
-import { invoke } from "../utils/ipc";
+import { Button } from "../lib/Button";
+import { EmptyState } from "../lib/EmptyState";
+import { IconButton } from "../lib/IconButton";
+import { Modal } from "../lib/Modal";
+import { invoke } from "../lib/ipc";
 
 interface ErrorLogModalProps {
   notices: AppErrorNotice[];
