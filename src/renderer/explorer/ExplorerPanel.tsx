@@ -22,7 +22,7 @@ import {
   buildConflictedFiles,
   buildStagedFiles,
   buildUnstagedFiles,
-} from "../git/status";
+} from "../lib/gitStatus";
 import { ChangesPane } from "../changes/ChangesPane";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";

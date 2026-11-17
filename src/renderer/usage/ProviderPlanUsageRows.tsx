@@ -1,5 +1,5 @@
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/usage";
-import { providerLabel } from "./providerLabel";
+import { providerLabel } from "../sessions/providerLabel";
 import { formatRemaining } from "./planUsageRemaining";
 import { useNow } from "../lib/useNow";
 

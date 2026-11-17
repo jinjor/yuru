@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GitBlameCommit } from "../../../shared/preview";
-import { GitHubBadge } from "../../pull-requests/GitHubBadge";
+import { GitHubBadge } from "../../github/GitHubBadge";
 import { formatRelativeTime } from "../../lib/format";
 import type { BlameLoad } from "./useBlame";
 import type { CommitDetails } from "./useCommitDetails";

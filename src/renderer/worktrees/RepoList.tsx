@@ -13,12 +13,12 @@ import {
 import type { PrimarySessionListItem } from "../../shared/sessions";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { worktreeLabelText } from "./worktreeLabel";
-import { GitHubBadge } from "../pull-requests/GitHubBadge";
-import { SessionProviderDot } from "../providers/SessionProviderDot";
+import { GitHubBadge } from "../github/GitHubBadge";
+import { SessionProviderDot } from "../sessions/SessionProviderDot";
 import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
-import { useWorktreeDetail } from "../worktrees/useWorktreeDetail";
+import { useWorktreeDetail } from "./useWorktreeDetail";
 
 interface RepoListProps {
   repos: RepoListItem[];

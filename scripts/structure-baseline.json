@@ -9,9 +9,9 @@
   "agent-name-branching": [
     "main/features/sessions/terminal/env.ts: branches on \"codex\"",
     "main/features/sessions/terminal/env.ts: branches on \"devin\"",
-    "renderer/providers/providerLabel.ts: branches on \"claude\"",
-    "renderer/providers/providerLabel.ts: branches on \"codex\"",
-    "renderer/providers/providerLabel.ts: branches on \"devin\"",
-    "renderer/providers/providerLabel.ts: branches on \"kimi\""
+    "renderer/sessions/providerLabel.ts: branches on \"claude\"",
+    "renderer/sessions/providerLabel.ts: branches on \"codex\"",
+    "renderer/sessions/providerLabel.ts: branches on \"devin\"",
+    "renderer/sessions/providerLabel.ts: branches on \"kimi\""
   ]
 }

@@ -5,7 +5,7 @@ import {
   collectKeepAliveWorktrees,
   sortReposByIds,
   sortTaskWorktreesByPaths,
-} from "../../../src/renderer/repos/repoListState.ts";
+} from "../../../src/renderer/worktrees/repoListState.ts";
 
 function worktree(worktreeId, options = {}) {
   return {

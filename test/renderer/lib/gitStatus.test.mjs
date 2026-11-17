@@ -9,7 +9,7 @@ import {
   buildTreeStatusMap,
   buildUnstagedFiles,
   isIgnoredPath,
-} from "../../../src/renderer/git/status.ts";
+} from "../../../src/renderer/lib/gitStatus.ts";
 
 test("buildStagedFiles と buildUnstagedFiles は staged/unstaged を分けて行数を引き継ぐ", () => {
   const pathStates = [

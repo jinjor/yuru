@@ -4,7 +4,7 @@ import type { AppError } from "../../shared/errors";
 import type { Bookmark } from "../../shared/bookmarks";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { EmptyState } from "../lib/EmptyState";
-import { GitHubBadge } from "../pull-requests/GitHubBadge";
+import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";

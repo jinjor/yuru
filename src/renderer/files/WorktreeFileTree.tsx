@@ -8,7 +8,7 @@ import {
   buildTreeStatusMap,
   isIgnoredPath,
   treeStatusClass,
-} from "../git/status";
+} from "../lib/gitStatus";
 import { Button } from "../lib/Button";
 import { toAbsolutePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";

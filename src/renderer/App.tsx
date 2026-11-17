@@ -12,13 +12,13 @@ import type { AppError, AppErrorNotice } from "../shared/errors";
 import type { RepoListItem } from "../shared/worktrees";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage";
 import { AppErrorToast } from "./errors/AppErrorToast";
-import { CreateWorktreeModal, type CreateWorktreeMode } from "./repos/CreateWorktreeModal";
+import { CreateWorktreeModal, type CreateWorktreeMode } from "./worktrees/CreateWorktreeModal";
 import { ErrorLogModal } from "./errors/ErrorLogModal";
-import { ProviderPlanUsageRows } from "./providers/ProviderPlanUsageRows";
-import { RepoList } from "./repos/RepoList";
+import { ProviderPlanUsageRows } from "./usage/ProviderPlanUsageRows";
+import { RepoList } from "./worktrees/RepoList";
 import { YuruUpdateRow } from "./yuru-update/YuruUpdateRow";
 import { WorktreeView } from "./worktrees/WorktreeView";
-import { WorktreeRemovalDialog } from "./repos/WorktreeRemovalDialog";
+import { WorktreeRemovalDialog } from "./worktrees/WorktreeRemovalDialog";
 import { EmptyState } from "./lib/EmptyState";
 import { clamp, runPointerDrag } from "./lib/layout";
 import {
@@ -26,7 +26,7 @@ import {
   findWorktree,
   sortReposByIds,
   sortTaskWorktreesByPaths,
-} from "./repos/repoListState";
+} from "./worktrees/repoListState";
 import { invoke } from "./lib/ipc";
 import { useLive } from "./lib/useLive";
 

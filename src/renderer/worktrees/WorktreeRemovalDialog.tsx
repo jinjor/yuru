@@ -4,7 +4,7 @@ import type { WorktreeProcessInfo, WorktreeListItem } from "../../shared/worktre
 import { worktreeLabelText } from "./worktreeLabel";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
-import { useWorktreeDetail } from "../worktrees/useWorktreeDetail";
+import { useWorktreeDetail } from "./useWorktreeDetail";
 import { invoke } from "../lib/ipc";
 
 interface WorktreeRemovalDialogProps {

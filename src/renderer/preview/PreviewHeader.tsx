@@ -1,7 +1,7 @@
 import { BookOpen, Check, Eye, Pencil, X } from "lucide-react";
 import type { GitLineStat } from "../../shared/changes";
 import type { FileViewMode } from "./fileViewMode";
-import { LineStatLabel } from "../git/LineStatLabel";
+import { LineStatLabel } from "../lib/LineStatLabel";
 import { IconButton } from "../lib/IconButton";
 
 interface PreviewHeaderProps {
