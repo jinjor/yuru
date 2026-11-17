@@ -10,7 +10,6 @@ import {
 import type { Result } from "../../shared/ipc";
 import type { AppError } from "../../shared/errors";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
-import type { GitReviewState } from "../../shared/review";
 import type {
   WorktreeSessionSelection,
   SessionProvider,
@@ -28,13 +27,8 @@ import { TerminalHome } from "../terminal/TerminalHome";
 import { usePaneLayout } from "./usePaneLayout";
 import { useWorktreeDetail } from "./useWorktreeDetail";
 import type { PreviewSelection } from "../preview/previewSelection";
-import {
-  isEnergySavingPollingEnabled,
-  isWindowFocusedAndVisible,
-  startPollingLoop,
-} from "../utils/polling";
-import { resultDataOrNull } from "../utils/result";
 import { invoke, subscribe } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
 
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
@@ -50,10 +44,8 @@ interface WorktreeViewContentProps extends Omit<WorktreeViewProps, "repo"> {
   githubRepoSlug: string | null;
 }
 
-// ポーリングの結果が前回と同じ内容なら前の参照を返し、再レンダーを省く。
-function keepIfUnchanged<T>(prev: T, next: T): T {
-  return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
-}
+// git の状態が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
+const noGitPathStates: GitPathState[] = [];
 
 export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
   return <WorktreeViewContent {...props} githubRepoSlug={repo.githubRepoSlug ?? null} />;
@@ -101,10 +93,10 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     rateLimitStops.find((stop) => stop.terminalRuntimeId === displayedTerminalRuntimeId) ?? null;
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
-  const [gitPathStates, setGitPathStates] = useState<GitPathState[]>([]);
-  const [reviewState, setReviewState] = useState<GitReviewState | null>(null);
-  const [headSha, setHeadSha] = useState<string | null>(null);
-  const reviewMutationVersionRef = useRef(0);
+  const gitState = useLive("worktree:gitState", worktreeId);
+  const gitPathStates = gitState?.pathStates ?? noGitPathStates;
+  const reviewState = gitState?.reviewState ?? null;
+  const headSha = gitState?.headSha ?? null;
   const paneLayout = usePaneLayout({
     appRef,
     sidebarWidth,
@@ -216,54 +208,10 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     [worktreeId],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchGitState = async (): Promise<void> => {
-      const reviewMutationVersion = reviewMutationVersionRef.current;
-      const [pathStatesResult, reviewStateResult, headShaResult] = await Promise.all([
-        invoke("git:pathStates", worktreeId),
-        invoke("git:reviewState", worktreeId),
-        invoke("git:headSha", worktreeId),
-      ]);
-      if (cancelled) {
-        return;
-      }
-
-      setGitPathStates((prev) => keepIfUnchanged(prev, resultDataOrNull(pathStatesResult) ?? []));
-      setHeadSha(resultDataOrNull(headShaResult));
-      if (reviewMutationVersion === reviewMutationVersionRef.current) {
-        setReviewState((prev) => keepIfUnchanged(prev, resultDataOrNull(reviewStateResult)));
-      }
-    };
-
-    const stopPolling = startPollingLoop(
-      fetchGitState,
-      3000,
-      isEnergySavingPollingEnabled() ? isWindowFocusedAndVisible : undefined,
-    );
-
-    return () => {
-      cancelled = true;
-      stopPolling();
-    };
-  }, [worktreeId]);
-
   const handleReviewedChange = useCallback(
     async (path: string, scope: GitDiffScope | undefined, reviewed: boolean): Promise<void> => {
-      // 記録してから読み直すまでの間に返ってくる polling は、まだ古い状態を持っている。
-      // version を進めておき、その結果で上書きされないようにする。
-      const reviewMutationVersion = reviewMutationVersionRef.current + 1;
-      reviewMutationVersionRef.current = reviewMutationVersion;
-      const result = await invoke("git:setFileReviewed", worktreeId, path, scope, reviewed);
-      if (!result.ok) {
-        return;
-      }
-      const nextReviewState = await invoke("git:reviewState", worktreeId);
-      if (nextReviewState.ok && reviewMutationVersion === reviewMutationVersionRef.current) {
-        reviewMutationVersionRef.current += 1;
-        setReviewState(nextReviewState.data);
-      }
+      // 記録した結果は、main が git の状態の購読に送り直す。
+      await invoke("git:setFileReviewed", worktreeId, path, scope, reviewed);
     },
     [worktreeId],
   );

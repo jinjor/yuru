@@ -399,14 +399,21 @@ visible に戻ると effect は再実行され、大半の state (git status、d
   (一般的なエディタの検索結果と同じ挙動に合わせた設計判断)。query 自体はユーザー
   操作でしか変わらない state として保持する
 
-polling (`startPollingLoop`) は固定間隔で回し、ウィンドウのフォーカス・再表示では次の予約を
-待たずに即座に 1 回実行する。git status /
-review state のようにリポジトリの大きさに比例して重くなる polling は、さらにウィンドウの
-フォーカス中だけに絞る (`isWindowFocusedAndVisible`)。polling の結果は前回と内容が同じなら
-state を更新せず、再レンダーを発生させない。
-この省エネ方針は `YURU_SAVE_ENERGY=0` を付けて起動すると無効になり、polling はフォーカスを
-考慮しなくなる。画面の鮮度への影響を比較するためのスイッチであり、
-値は preload が `window.__yuruSaveEnergy` に公開する。
+main が持つ値は、renderer が購読する (`useLive`)。購読を始めると今の値が届き、以後は
+値が変わったときだけ届く。何をいつ読み直すかは main (`src/main/app/live.ts` と、
+`src/main/index.ts` が渡す topic ごとの読み方) だけが決める。決まった間隔で読み直す topic は、
+画面が見えている間だけ読み直し、次までは間隔と前回かかった時間の長い方だけ待つ。git status /
+review state のようにリポジトリの大きさに比例して重くなる topic は、さらにフォーカス中だけに
+絞る。フォーカスが戻ったときと見え方が変わったときは、次の予約を待たずにすぐ読み直す。
+画面が見えているか・フォーカスがあるか (iframe の中を含む) は renderer が main に知らせる。
+値が前回と同じなら送らないので、再レンダーも起きない。hidden な画面は effect が止まって
+購読をやめるので、その間は読み直さない。表示に戻ると購読し直し、今の値が届く。
+この省エネ方針は `YURU_SAVE_ENERGY=0` を付けて起動すると無効になり、すぐの読み直しをやめ、
+フォーカスも考慮しなくなる。画面の鮮度への影響を比較するためのスイッチである。
+
+renderer に残っているポーリング (`startPollingLoop`) は、プレビューの中身の読み直しだけ。
+固定間隔で回し、ウィンドウのフォーカス・再表示では次の予約を待たずに即座に 1 回実行する。
+`YURU_SAVE_ENERGY` の値は preload が `window.__yuruSaveEnergy` に公開する。
 
 ホームは複数 primary をすべて表示し、active 行は既存 runtime タブの選択、inactive 行は
 resume を行う。fresh mount はホームを表示し、session 操作 (resume / promote / 新規 session /

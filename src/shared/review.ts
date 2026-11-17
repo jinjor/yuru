@@ -1,4 +1,4 @@
-import type { GitFileStatus } from "./changes.js";
+import type { GitFileStatus, GitPathState } from "./changes.js";
 
 export interface GitWorkingReviewCheck {
   path: string;
@@ -14,3 +14,10 @@ export type GitReviewState =
       committedFiles: GitFileStatus[];
       workingChecks: GitWorkingReviewCheck[];
     };
+
+// worktree の Changes とレビューの表示に要る git の状態。
+export interface WorktreeGitState {
+  pathStates: GitPathState[];
+  reviewState: GitReviewState | null;
+  headSha: string | null;
+}

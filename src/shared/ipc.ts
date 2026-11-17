@@ -1,5 +1,5 @@
 import type { Bookmark } from "./bookmarks.js";
-import type { GitDiffScope, GitPathState } from "./changes.js";
+import type { GitDiffScope } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
 import type { FileTreeNode, PathTarget } from "./files.js";
 import type { CommitPullRequest } from "./github.js";
@@ -10,7 +10,7 @@ import type {
   PdfPreviewOutcome,
   PreviewDiffDocument,
 } from "./preview.js";
-import type { GitReviewState } from "./review.js";
+import type { WorktreeGitState } from "./review.js";
 import type { CodeSearchResult } from "./search.js";
 import type {
   SessionProvider,
@@ -116,10 +116,6 @@ export interface Commands {
   // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
   // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
   "contextMenu:filePath": { args: [worktreeId: string, filePath: string]; result: void };
-  "git:pathStates": { args: [worktreeId: string]; result: Result<GitPathState[]> };
-  "git:reviewState": { args: [worktreeId: string]; result: Result<GitReviewState | null> };
-  // HEAD の commit の OID。commit がまだ無い repo では null。
-  "git:headSha": { args: [worktreeId: string]; result: Result<string | null> };
   "git:setFileReviewed": {
     args: [worktreeId: string, path: string, scope: GitDiffScope | undefined, reviewed: boolean];
     result: Result<void>;
@@ -232,6 +228,8 @@ export interface Topics {
   "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
+  // worktree の Changes とレビューの表示に要る git の状態。
+  "worktree:gitState": { params: [worktreeId: string]; value: WorktreeGitState };
 }
 
 export type CommandName = keyof Commands;
