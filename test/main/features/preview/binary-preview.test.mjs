@@ -8,7 +8,7 @@ import test from "node:test";
 import {
   getPreviewDiffDocument,
   getPreviewFileDocument,
-} from "../../../src/main/preview/binary-preview.ts";
+} from "../../../../src/main/features/preview/binary-preview.ts";
 
 // 16bit PCM モノラルの WAV (RIFF/WAVE の仕様どおりのヘッダ + サンプル)
 function makeWav(sampleCount, value) {

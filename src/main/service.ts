@@ -31,11 +31,6 @@ import {
 } from "./repos/worktree-sessions.js";
 import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./sessions/suggested.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import {
-  getGitBlame as loadGitBlame,
-  getGitCommitMessage as loadGitCommitMessage,
-} from "./infra/git/blame.js";
-import { getFileDocument, getGitDiffDocument as loadGitDiffDocument } from "./infra/git/diff.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "./infra/git/repo.js";
 import {
   branchExists,
@@ -50,10 +45,6 @@ import {
   unlockWorktree as unlockGitWorktree,
   type WorktreeInfo,
 } from "./infra/git/worktree.js";
-import {
-  getPreviewDiffDocument as loadPreviewDiffDocument,
-  getPreviewFileDocument,
-} from "./preview/binary-preview.js";
 import { hasLiveProcessInWorktree, listLiveProcessesInWorktree } from "./repos/process-check.js";
 import {
   fetchCommitPullRequests,
@@ -66,7 +57,6 @@ import {
   type GitHubTarget,
 } from "./github/github.js";
 import { GitHubStatusMonitor } from "./github/status-monitor.js";
-import { resolveHtmlPreviewEntry as resolveHtmlPreviewEntryPath } from "./features/worktree-files/file-io.js";
 import type { WorktreeFiles } from "./features/worktree-files/index.js";
 import type { CodeSearch } from "./features/code-search/index.js";
 import {
@@ -101,14 +91,11 @@ import type {
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
 import type { AppError, AppErrorNotice } from "../shared/errors.js";
-import type { GitDiffScope } from "../shared/changes.js";
-import type { GitBlame, GitDiffDocument, PreviewDiffDocument } from "../shared/preview.js";
 import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { fail, failAndReport, failAndWarn, ok } from "./errors/result.js";
-import { resolveWorktreeRoot } from "./features/worktrees/index.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "./external-url.js";
@@ -1197,60 +1184,6 @@ export class YuruService {
     await shell.openExternal(parsedUrl.toString());
   }
 
-  async getGitDiffDocument(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<Result<GitDiffDocument | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok(null);
-    }
-    try {
-      // worktree 外のファイル (絶対パス) は git が絡まない。
-      // 差分なしの単純表示にする (scope は来ない前提だが、来ても無視する)。
-      if (path.isAbsolute(filePath)) {
-        return ok(await getFileDocument(filePath));
-      }
-      return ok(await loadGitDiffDocument(workingRoot, filePath, scope));
-    } catch (error) {
-      // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
-      // Result の失敗として返し、renderer の表示を Loading のままにしない。
-      return failAndReport(
-        toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
-      );
-    }
-  }
-
-  async getGitBlame(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<Result<GitBlame | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    // worktree 外のファイル (絶対パス) は git の履歴を持たない。
-    if (!workingRoot || path.isAbsolute(filePath)) {
-      return ok(null);
-    }
-    try {
-      return ok(await loadGitBlame(workingRoot, filePath, scope));
-    } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
-    }
-  }
-
-  async getGitCommitMessage(worktreeId: string, oid: string): Promise<Result<string | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok(null);
-    }
-    try {
-      return ok(await loadGitCommitMessage(workingRoot, oid));
-    } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
-    }
-  }
-
   async getCommitPullRequests(worktreeId: string, oid: string) {
     const worktree = await this.findGitWorktree(worktreeId);
     const repoSlug = worktree ? await getGitHubRepoSlug(worktree.repoPath) : null;
@@ -1258,48 +1191,6 @@ export class YuruService {
       return ok(null);
     }
     return ok(await fetchCommitPullRequests(repoSlug, oid));
-  }
-
-  async getPreviewDiffDocument(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<Result<PreviewDiffDocument | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok(null);
-    }
-    try {
-      if (path.isAbsolute(filePath)) {
-        return ok(await getPreviewFileDocument(filePath));
-      }
-      return ok(await loadPreviewDiffDocument(workingRoot, filePath, scope));
-    } catch (error) {
-      return failAndReport(
-        toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
-      );
-    }
-  }
-
-  async resolveHtmlPreviewEntry(
-    worktreeId: string,
-    filePath: string,
-  ): Promise<Result<{ root: string; path: string }>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return fail({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    const entry = await resolveHtmlPreviewEntryPath(workingRoot, filePath);
-    if (!entry) {
-      return fail({
-        code: "invalid_path",
-        message: "HTML preview file is no longer available.",
-      });
-    }
-    return ok(entry);
   }
 
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {

@@ -30,7 +30,6 @@ import { createYuruUpdateRunner } from "./yuru-update/runner.js";
 import { canUpdateYuru } from "./yuru-update/can-update.js";
 import type { AppErrorNotice } from "../shared/errors.js";
 import type { YuruUpdateState } from "../shared/update.js";
-import type { GitDiffScope } from "../shared/changes.js";
 import type { WorktreeProcessRef, WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import type { SessionProvider } from "../shared/sessions.js";
@@ -38,8 +37,12 @@ import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
   HtmlPreviewGrants,
-} from "./preview/html-preview.js";
-import { PDF_PREVIEW_SCHEME, PDF_VIEWER_ORIGIN, PdfPreviewGrants } from "./preview/pdf-preview.js";
+  PDF_PREVIEW_SCHEME,
+  PDF_VIEWER_ORIGIN,
+  PdfPreviewGrants,
+  Preview,
+} from "./features/preview/index.js";
+import { previewHandlers } from "./features/preview/handlers.js";
 import {
   createApiRequestHandler,
   getApiSocketPath,
@@ -79,6 +82,7 @@ protocol.registerSchemesAsPrivileged([
 
 const htmlPreviewGrants = new HtmlPreviewGrants();
 const pdfPreviewGrants = new PdfPreviewGrants();
+const preview = new Preview({ htmlGrants: htmlPreviewGrants, pdfGrants: pdfPreviewGrants });
 
 const files = new WorktreeFiles({ notifyChanged: sendFileTreeChanged });
 const codeSearch = new CodeSearch();
@@ -488,6 +492,7 @@ function registerIpcHandlers(): void {
       ...changesHandlers,
       ...filesHandlers(files),
       ...searchHandlers(codeSearch),
+      ...previewHandlers(preview),
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -604,57 +609,8 @@ function registerIpcHandlers(): void {
         showFilePathContextMenu(paths.absolutePath, paths.relativePath);
       },
 
-      "git:diffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-        return service.getGitDiffDocument(worktreeId, filePath, scope);
-      },
-
-      "git:blame": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-        return service.getGitBlame(worktreeId, filePath, scope);
-      },
-
-      "git:commitMessage": (worktreeId: string, oid: string) => {
-        return service.getGitCommitMessage(worktreeId, oid);
-      },
-
       "github:commitPullRequests": (worktreeId: string, oid: string) => {
         return service.getCommitPullRequests(worktreeId, oid);
-      },
-
-      "git:previewDiffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-        return service.getPreviewDiffDocument(worktreeId, filePath, scope);
-      },
-
-      "htmlPreview:create": async (worktreeId: string, filePath: string, content: string) => {
-        const target = await service.resolveHtmlPreviewEntry(worktreeId, filePath);
-        if (!target.ok) {
-          return target;
-        }
-        const grant = await htmlPreviewGrants.create(target.data.root, target.data.path, content);
-        return { ok: true, data: grant } as const;
-      },
-
-      "htmlPreview:release": (grantId: string) => {
-        htmlPreviewGrants.release(grantId);
-      },
-
-      "pdfPreview:create": async (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-        // PDF のビューアに渡すのは .pdf のファイルだけ。
-        if (path.extname(filePath).toLowerCase() !== ".pdf") {
-          return { ok: true, data: { kind: "unavailable" } } as const;
-        }
-        const result = await service.getPreviewDiffDocument(worktreeId, filePath, scope);
-        if (!result.ok) {
-          return result;
-        }
-        const source = result.data?.current ?? result.data?.original;
-        const outcome = source
-          ? await pdfPreviewGrants.create(source.absolutePath)
-          : ({ kind: "unavailable" } as const);
-        return { ok: true, data: outcome } as const;
-      },
-
-      "pdfPreview:release": (grantId: string) => {
-        pdfPreviewGrants.release(grantId);
       },
     },
     isMainFrameSender,

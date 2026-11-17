@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { PdfPreviewGrants } from "../../../src/main/preview/pdf-preview.ts";
+import { PdfPreviewGrants } from "../../../../src/main/features/preview/pdf-preview.ts";
 
 const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 

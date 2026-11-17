@@ -8,7 +8,7 @@ import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
   HtmlPreviewGrants,
-} from "../../../src/main/preview/html-preview.ts";
+} from "../../../../src/main/features/preview/html-preview.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-html-preview-"));

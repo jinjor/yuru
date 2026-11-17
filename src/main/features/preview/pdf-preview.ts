@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import fs from "fs";
-import type { PdfPreviewOutcome } from "../../shared/preview.js";
+import type { PdfPreviewOutcome } from "../../../shared/preview.js";
 
 const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 
