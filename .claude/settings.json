@@ -4,5 +4,17 @@
       "Bash(npx prettier:*)",
       "Bash(prettier:*)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/self-review-gate.mjs\" check"
+          }
+        ]
+      }
+    ]
   }
 }
