@@ -135,6 +135,38 @@ export const rules = [
     },
   },
   {
+    id: "shared-no-functions",
+    rule: "shared には関数（とクラス）を書かない。置けるのは、プロセス間で渡す値の型と定数だけ。",
+    reason:
+      "main と renderer が同じ関数を使いたくなるのは、本来どちらかの責務の判断が両側に散らばっている合図。shared に置くと、その分散を固定してしまう。",
+    fix: "判断をどちらかのプロセスに寄せ、もう一方には結果を渡す。入力の形の規則なら、スキーマとして契約に書く。",
+    check(project) {
+      const violations = [];
+      const functionTypes = new Set([
+        "FunctionDeclaration",
+        "FunctionExpression",
+        "ArrowFunctionExpression",
+        "ClassDeclaration",
+        "ClassExpression",
+      ]);
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "shared")) {
+          continue;
+        }
+        let found = false;
+        visitNodes(parseResult.program, (node) => {
+          if (functionTypes.has(node.type)) {
+            found = true;
+          }
+        });
+        if (found) {
+          violations.push({ file, detail: "defines a function" });
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "agent-encapsulation",
     rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
     reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",

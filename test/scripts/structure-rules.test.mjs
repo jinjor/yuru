@@ -55,6 +55,16 @@ test("shared から shared の外やモジュールへの import を違反にす
   ]);
 });
 
+test("shared の関数とクラスを違反にし、型と定数は許す", (t) => {
+  const root = createSourceTree(t, {
+    "shared/ok.ts":
+      'export const IDS = ["a", "b"] as const;\nexport type Id = (typeof IDS)[number];\n',
+    "shared/ng.ts": "export const isA = (id: string) => id === 'a';\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "shared-no-functions"), ["shared/ng.ts: defines a function"]);
+});
+
 test("agents の外からは agents/index.ts だけを import でき、agent 同士は import できない", (t) => {
   const root = createSourceTree(t, {
     "main/agents/index.ts": 'export { r } from "./registry.js";\n',

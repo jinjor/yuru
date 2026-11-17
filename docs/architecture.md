@@ -575,7 +575,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 
 ## ディレクトリの役割
 
-- `src/shared`: main と renderer の間で渡す型。ファイルは機能の名前で分ける
+- `src/shared`: main と renderer の間で渡す値の型と定数。関数は置かない。ファイルは機能の名前で分ける
 - `src/main/agents`: agent CLI ごとの知識。agents の外からは `index.ts` だけを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り）
 
