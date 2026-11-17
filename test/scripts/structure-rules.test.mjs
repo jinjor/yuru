@@ -156,3 +156,11 @@ test("CLI は baseline に無い違反で失敗し、理由と直し方を出す
   );
   assert.equal(passing.status, 0, passing.stderr);
 });
+
+test("コメントの中の backlog の ID を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": "// origin から取り込む (F42)。\nexport const a = 1; // P2P は対象外\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "no-backlog-id-in-comment"), ["main/a.ts: mentions F42"]);
+});

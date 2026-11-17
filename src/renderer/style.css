@@ -3519,7 +3519,7 @@ button.github-badge {
   user-select: text;
 }
 
-/* rate limit で止まっている session の帯。止まっている間だけ出る (F58)。 */
+/* rate limit で止まっている session の帯。止まっている間だけ出る。 */
 .rate-limit-stop-bar {
   flex-shrink: 0;
   display: flex;

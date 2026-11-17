@@ -219,6 +219,24 @@ export const rules = [
       return violations;
     },
   },
+  {
+    id: "no-backlog-id-in-comment",
+    rule: "コードのコメントに backlog の ID（F43 など）を書かない。",
+    reason:
+      "コメントは、そのファイルを初めて読む人のために現在の姿を書く。ID は経緯への参照で、初めて読む人には意味が無い。",
+    fix: "ID を消す。経緯はコミットメッセージや設計のドキュメントに書く。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        for (const comment of parseResult.comments) {
+          for (const match of comment.value.matchAll(/\b[BFIP]\d{1,3}\b/g)) {
+            violations.push({ file, detail: `mentions ${match[0]}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
 ];
 
 export function violationKey(violation) {

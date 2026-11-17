@@ -5,7 +5,7 @@ import { Modal } from "../ui/Modal";
 import { TextInput } from "../ui/TextInput";
 
 // worktree の作成方法。new-branch は HEAD から新しい branch を切り、
-// from-origin は origin の同名 branch を取り込む (F42)。
+// from-origin は origin の同名 branch を取り込む。
 export type CreateWorktreeMode = "new-branch" | "from-origin";
 
 interface CreateWorktreeModalProps {

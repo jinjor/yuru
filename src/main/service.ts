@@ -1036,7 +1036,7 @@ export class YuruService {
     });
   }
 
-  // 第 2 の worktree 作成方法 (F42)。branch を HEAD から切る代わりに origin から取り込む。
+  // 第 2 の worktree 作成方法。branch を HEAD から切る代わりに origin から取り込む。
   async createTaskWorktreeFromRemoteBranch(
     repoPath: string,
     branchName: string,
