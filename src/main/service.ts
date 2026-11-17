@@ -141,6 +141,7 @@ import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
+import { fail, failAndReport, failAndWarn, ok } from "./errors/result.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "./external-url.js";
@@ -287,20 +288,6 @@ interface SessionMonitorState {
 interface BookmarkTitleTarget {
   worktreePath: string;
   worktreeId: string;
-}
-
-function ok<T>(data: T): Result<T> {
-  return {
-    ok: true,
-    data,
-  };
-}
-
-function fail<T>(error: AppError): Result<T> {
-  return {
-    ok: false,
-    error,
-  };
 }
 
 // Files のツリーのルートは renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
@@ -853,7 +840,7 @@ export class YuruService {
   async detachPrimarySession(worktreeId: string, agentSessionKey: string): Promise<Result<void>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "unknown",
         message: "This primary session no longer exists.",
       });
@@ -861,7 +848,7 @@ export class YuruService {
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
     if (activeTerminalRuntimeId && this.ptyProcesses.has(activeTerminalRuntimeId)) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "unknown",
         message: "This session is still running. Exit it in the terminal before detaching.",
       });
@@ -883,7 +870,7 @@ export class YuruService {
   ): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.findGitWorktree(worktreeId);
     if (!worktree) {
-      return this.failAndReport<WorktreeSessionSelection>({
+      return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -911,7 +898,7 @@ export class YuruService {
       const appError = toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
         ? fail<WorktreeSessionSelection>(appError)
-        : this.failAndReport<WorktreeSessionSelection>(appError);
+        : failAndReport<WorktreeSessionSelection>(appError);
     }
   }
 
@@ -931,10 +918,10 @@ export class YuruService {
     try {
       repo = await findRepoByWorktreePath(worktreePath);
     } catch (error) {
-      return this.failAndReport(toAppError(error, { command: "git" }));
+      return failAndReport(toAppError(error, { command: "git" }));
     }
     if (!repo) {
-      return this.failAndReport({
+      return failAndReport({
         code: "unknown",
         message: `Worktree "${worktreePath}" does not belong to a repository registered in Yuru.`,
       });
@@ -962,7 +949,7 @@ export class YuruService {
   async openWorktreeTerminal(worktreeId: string): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.findGitWorktree(worktreeId);
     if (!worktree) {
-      return this.failAndReport<WorktreeSessionSelection>({
+      return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -996,7 +983,7 @@ export class YuruService {
       const appError = toAppError(error, { command: pending?.command });
       return pending?.startupFailureReported
         ? fail<WorktreeSessionSelection>(appError)
-        : this.failAndReport<WorktreeSessionSelection>(appError);
+        : failAndReport<WorktreeSessionSelection>(appError);
     }
   }
 
@@ -1057,20 +1044,20 @@ export class YuruService {
 
     const repo = findRepoByPath(repoPath);
     if (!repo) {
-      return this.failAndReport<CreatedTaskWorktree>({
+      return failAndReport<CreatedTaskWorktree>({
         code: "unknown",
         message: `Repository "${repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`,
       });
     }
 
     if (fs.existsSync(worktreePath)) {
-      return this.failAndReport<CreatedTaskWorktree>({
+      return failAndReport<CreatedTaskWorktree>({
         code: "filesystem_failed",
         message: `Worktree "${worktreeName}" already exists`,
       });
     }
     if (await branchExists(repoPath, branchName)) {
-      return this.failAndReport<CreatedTaskWorktree>({
+      return failAndReport<CreatedTaskWorktree>({
         code: "git_failed",
         message: `Branch "${branchName}" already exists`,
       });
@@ -1079,7 +1066,7 @@ export class YuruService {
     try {
       await runGitCreate(worktreePath);
     } catch (error) {
-      return this.failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
+      return failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
     }
     upsertTaskWorktree(repo.id, worktreePath);
     this.events.addWorktreeWatcherRepo(repoPath);
@@ -1097,7 +1084,7 @@ export class YuruService {
   ): Promise<Result<WorktreeRemovalPreparationOutcome>> {
     const worktree = await this.findGitWorktree(worktreeId);
     if (!worktree) {
-      return this.failAndReport<WorktreeRemovalPreparationOutcome>({
+      return failAndReport<WorktreeRemovalPreparationOutcome>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -1162,7 +1149,7 @@ export class YuruService {
 
       return ok({ status: "ready" });
     } catch (error) {
-      return this.failAndReport<WorktreeRemovalPreparationOutcome>(toAppError(error));
+      return failAndReport<WorktreeRemovalPreparationOutcome>(toAppError(error));
     }
   }
 
@@ -1172,7 +1159,7 @@ export class YuruService {
   async executeWorktreeRemoval(worktreeId: string, force: boolean): Promise<Result<void>> {
     const worktree = await this.findGitWorktree(worktreeId);
     if (!worktree) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -1185,7 +1172,7 @@ export class YuruService {
         worktree.repoPath,
       );
       if (liveProcesses.length > 0) {
-        return this.failAndWarn<void>({
+        return failAndWarn<void>({
           code: "unknown",
           message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
           detail: `${liveProcesses.length} process${
@@ -1194,7 +1181,7 @@ export class YuruService {
         });
       }
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
 
     try {
@@ -1210,13 +1197,13 @@ export class YuruService {
       }
     } catch (error) {
       if (!force && (await isWorktreeDirty(worktree.worktreePath))) {
-        return this.failAndWarn<void>({
+        return failAndWarn<void>({
           code: "git_failed",
           message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
           detail: "It has uncommitted changes. Try removing it again.",
         });
       }
-      return this.failAndReport<void>(toAppError(error, { command: "git" }));
+      return failAndReport<void>(toAppError(error, { command: "git" }));
     }
 
     // worktree ディレクトリが消えた以上、そこに紐づく file 監視と進行中の code 検索はもう無効。
@@ -1282,7 +1269,7 @@ export class YuruService {
     try {
       return ok(await loadReviewState(workingRoot));
     } catch (error) {
-      return this.failAndReport(toAppError(error, { command: "git" }));
+      return failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -1294,7 +1281,7 @@ export class YuruService {
   ) {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Selected worktree is no longer available.",
       });
@@ -1302,7 +1289,7 @@ export class YuruService {
     try {
       return ok(await saveFileReviewed(workingRoot, filePath, scope, reviewed));
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error, { command: "git" }));
+      return failAndReport<void>(toAppError(error, { command: "git" }));
     }
   }
 
@@ -1314,7 +1301,7 @@ export class YuruService {
     try {
       return ok(loadBookmarks(workingRoot).map((bookmark) => this.toBookmarkView(bookmark)));
     } catch (error) {
-      return this.failAndReport(toAppError(error));
+      return failAndReport(toAppError(error));
     }
   }
 
@@ -1335,7 +1322,7 @@ export class YuruService {
   async removeBookmark(worktreeId: string, url: string) {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Selected worktree is no longer available.",
       });
@@ -1344,7 +1331,7 @@ export class YuruService {
       const removed = removeStoredBookmark(workingRoot, url);
       this.deleteRemovedBookmarkImages(removed ? [removed] : []);
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
     this.events.bookmarksChanged(worktreeId);
     return ok(undefined);
@@ -1362,13 +1349,13 @@ export class YuruService {
   async renameBookmark(worktreeId: string, url: string, title: string) {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Bookmark title can't be empty.",
       });
     }
     if (parseGitHubItemUrl(url)) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
         detail: url,
@@ -1376,7 +1363,7 @@ export class YuruService {
     }
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Selected worktree is no longer available.",
       });
@@ -1385,7 +1372,7 @@ export class YuruService {
     try {
       changed = updateBookmarkTitle(workingRoot, url, trimmedTitle);
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
     if (changed) {
       this.events.bookmarksChanged(worktreeId);
@@ -1397,7 +1384,7 @@ export class YuruService {
   async addBookmark(worktreeId: string, url: string) {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
     if (!parsedUrl || !isExternalUrlProtocol(parsedUrl.protocol)) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Only http/https/chrome URLs can be bookmarked.",
         detail: url,
@@ -1405,7 +1392,7 @@ export class YuruService {
     }
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Selected worktree is no longer available.",
       });
@@ -1414,7 +1401,7 @@ export class YuruService {
     try {
       added = addBookmarks(workingRoot, [url]);
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
     if (added.length === 0) {
       return ok(undefined);
@@ -1429,7 +1416,7 @@ export class YuruService {
   async addImageBookmark(worktreeId: string, dataUrl: string) {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: "Selected worktree is no longer available.",
       });
@@ -1438,10 +1425,10 @@ export class YuruService {
     try {
       url = saveBookmarkImage(dataUrl);
     } catch (error) {
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
     if (!url) {
-      return this.failAndReport<void>({
+      return failAndReport<void>({
         code: "invalid_path",
         message: unsupportedImageMessage,
       });
@@ -1451,7 +1438,7 @@ export class YuruService {
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
       deleteBookmarkImage(url);
-      return this.failAndReport<void>(toAppError(error));
+      return failAndReport<void>(toAppError(error));
     }
     this.events.bookmarksChanged(worktreeId);
     return ok(undefined);
@@ -1494,7 +1481,7 @@ export class YuruService {
     } catch (error) {
       // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
       // Result の失敗として返し、renderer の表示を Loading のままにしない。
-      return this.failAndReport(
+      return failAndReport(
         toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
@@ -1513,7 +1500,7 @@ export class YuruService {
     try {
       return ok(await loadGitBlame(workingRoot, filePath, scope));
     } catch (error) {
-      return this.failAndReport(toAppError(error, { command: "git" }));
+      return failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -1525,7 +1512,7 @@ export class YuruService {
     try {
       return ok(await loadGitCommitMessage(workingRoot, oid));
     } catch (error) {
-      return this.failAndReport(toAppError(error, { command: "git" }));
+      return failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -1553,7 +1540,7 @@ export class YuruService {
       }
       return ok(await loadPreviewDiffDocument(workingRoot, filePath, scope));
     } catch (error) {
-      return this.failAndReport(
+      return failAndReport(
         toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
@@ -1564,7 +1551,7 @@ export class YuruService {
       assertAbsoluteTreeRoot(rootPath);
       return ok(await listDirectory(rootPath, relativePath));
     } catch (error) {
-      return this.failAndReport(toAppError(error));
+      return failAndReport(toAppError(error));
     }
   }
 
@@ -1576,7 +1563,7 @@ export class YuruService {
     try {
       return ok(await listAllRepoFiles(workingRoot));
     } catch (error) {
-      return this.failAndReport(toAppError(error, { command: "git" }));
+      return failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -1588,7 +1575,7 @@ export class YuruService {
     try {
       return ok(loadRecentFiles(repo.repoPath));
     } catch (error) {
-      return this.failAndReport(toAppError(error));
+      return failAndReport(toAppError(error));
     }
   }
 
@@ -1616,7 +1603,7 @@ export class YuruService {
     try {
       return ok(await readRepoWorktreeFile(workingRoot, filePath));
     } catch (error) {
-      return this.failAndReport(toAppError(error));
+      return failAndReport(toAppError(error));
     }
   }
 
@@ -1636,7 +1623,7 @@ export class YuruService {
       if (isErrnoException(error) && error.code === "ENOENT") {
         return fail({ code: "filesystem_failed", message: "File no longer exists." });
       }
-      return this.failAndReport(toAppError(error));
+      return failAndReport(toAppError(error));
     }
   }
 
@@ -1924,16 +1911,6 @@ export class YuruService {
     this.githubStatusMonitor.stop();
     this.fileTreeWatcher.stop();
     await this.killAllPty();
-  }
-
-  private failAndReport<T>(error: AppError): Result<T> {
-    recordAppError(error);
-    return fail(error);
-  }
-
-  private failAndWarn<T>(error: AppError): Result<T> {
-    recordAppWarning(error);
-    return fail(error);
   }
 
   private cancelActiveCodeSearch(worktreeId: string): void {
@@ -2575,7 +2552,7 @@ export class YuruService {
           });
           this.emitWorktreeDetail(target.worktreeId);
         }
-        return this.failAndReport<string>({
+        return failAndReport<string>({
           code: "command_failed",
           message: "This session no longer exists.",
           detail: `${target.provider} session ${target.agentSessionId} was not found in saved conversations.`,
@@ -2597,7 +2574,7 @@ export class YuruService {
       const appError = isAppError(error) ? error : toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
         ? fail<string>(appError)
-        : this.failAndReport<string>(appError);
+        : failAndReport<string>(appError);
     } finally {
       this.activatingSessionKeys.delete(agentSessionKey);
     }
@@ -2609,7 +2586,7 @@ export class YuruService {
   ): Promise<Result<WorktreeSessionSelection>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return this.failAndReport<WorktreeSessionSelection>({
+      return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This primary session no longer exists.",
       });
@@ -2633,7 +2610,7 @@ export class YuruService {
   ): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.findGitWorktree(worktreeId);
     if (!worktree) {
-      return this.failAndReport<WorktreeSessionSelection>({
+      return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -2644,7 +2621,7 @@ export class YuruService {
       agentSessionKey,
     );
     if (!suggestedSession) {
-      return this.failAndReport<WorktreeSessionSelection>({
+      return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This suggested session no longer exists.",
       });
