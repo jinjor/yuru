@@ -167,6 +167,63 @@ export const rules = [
     },
   },
   {
+    id: "generic-preload",
+    rule: "preload は channel 名を持たない。ipcRenderer には、受け取った名前をそのまま渡す。",
+    reason:
+      "command を足すたびに preload を書き換えなくて済むようにする。名前と型は shared/ipc.ts の契約だけが持つ。",
+    fix: "command・message・event は shared/ipc.ts の契約に足し、preload の汎用の橋（invoke・send・on）を通す。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "preload")) {
+          continue;
+        }
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "CallExpression" &&
+            node.callee.type === "MemberExpression" &&
+            node.callee.object.type === "Identifier" &&
+            node.callee.object.name === "ipcRenderer" &&
+            node.arguments[0]?.type === "Literal"
+          ) {
+            violations.push({ file, detail: `passes "${node.arguments[0].value}" to ipcRenderer` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "renderer-ipc-entry",
+    rule: "renderer で preload の橋（window.yuru）に触れるのは renderer/utils/ipc.ts だけ。",
+    reason: "main とのやりとりの入口を 1 つにし、呼び方と結果の扱いをそろえる。",
+    fix: "renderer/utils/ipc.ts の invoke・send・subscribe を使う。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer") || file === "renderer/utils/ipc.ts") {
+          continue;
+        }
+        let found = false;
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "MemberExpression" &&
+            node.object.type === "Identifier" &&
+            node.object.name === "window" &&
+            !node.computed &&
+            node.property.name === "yuru"
+          ) {
+            found = true;
+          }
+        });
+        if (found) {
+          violations.push({ file, detail: "touches window.yuru" });
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "agent-encapsulation",
     rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
     reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",

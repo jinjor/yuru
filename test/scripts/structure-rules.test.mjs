@@ -65,6 +65,32 @@ test("shared の関数とクラスを違反にし、型と定数は許す", (t) 
   assert.deepEqual(violationsOf(root, "shared-no-functions"), ["shared/ng.ts: defines a function"]);
 });
 
+test("preload で ipcRenderer に channel 名を直接渡すと違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "preload/index.ts": [
+      'import { ipcRenderer } from "electron";',
+      "export const bridge = { invoke: (name: string) => ipcRenderer.invoke(name) };",
+      'export const getRepos = () => ipcRenderer.invoke("repos:list");',
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "generic-preload"), [
+    'preload/index.ts: passes "repos:list" to ipcRenderer',
+  ]);
+});
+
+test("renderer で window.yuru に触れるのは utils/ipc.ts だけ", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/utils/ipc.ts": "export const invoke = (name: string) => window.yuru.invoke(name);\n",
+    "renderer/App.tsx": 'export const repos = () => window.yuru.invoke("repos:list");\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "renderer-ipc-entry"), [
+    "renderer/App.tsx: touches window.yuru",
+  ]);
+});
+
 test("agents の外からは agents/index.ts だけを import でき、agent 同士は import できない", (t) => {
   const root = createSourceTree(t, {
     "main/agents/index.ts": 'export { r } from "./registry.js";\n',
