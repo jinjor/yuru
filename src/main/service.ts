@@ -19,22 +19,10 @@ import {
 } from "./repos/metadata.js";
 import { removeFileReviews } from "./review/store.js";
 import {
-  addBookmarks,
-  addImageBookmark as addStoredImageBookmark,
   loadAllBookmarks,
-  loadBookmarks,
-  removeBookmark as removeStoredBookmark,
-  removeBookmarks as removeStoredBookmarks,
-  updateBookmarkTitle,
+  removeWorktreeBookmarks,
   updateBookmarkTitles,
-} from "./bookmarks/store.js";
-import {
-  bookmarkImagePath,
-  deleteBookmarkImage,
-  saveBookmarkImage,
-  unsupportedImageMessage,
-} from "./bookmarks/image.js";
-import { resolveUrlTitle } from "./bookmarks/title.js";
+} from "./features/bookmarks/index.js";
 import {
   getReviewState as loadReviewState,
   setFileReviewed as saveFileReviewed,
@@ -52,7 +40,7 @@ import {
   getGitCommitMessage as loadGitCommitMessage,
 } from "./infra/git/blame.js";
 import { getFileDocument, getGitDiffDocument as loadGitDiffDocument } from "./infra/git/diff.js";
-import { getCurrentBranch, getHeadSha, hasDotGit, isSupportedGitRepo } from "./infra/git/repo.js";
+import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "./infra/git/repo.js";
 import { getGitPathStates as loadGitPathStates } from "./infra/git/status.js";
 import {
   branchExists,
@@ -79,6 +67,7 @@ import {
   gitHubTargetKey,
   parseGitHubItemUrl,
   toVisiblePullRequest,
+  type FetchedGitHubItem,
   type GitHubTarget,
 } from "./github/github.js";
 import { GitHubStatusMonitor } from "./github/status-monitor.js";
@@ -131,7 +120,6 @@ import type {
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
 import type { AppError, AppErrorNotice } from "../shared/errors.js";
-import type { Bookmark } from "../shared/bookmarks.js";
 import type { FileTreeNode, PathTarget } from "../shared/files.js";
 import type { GitDiffScope } from "../shared/changes.js";
 import type { GitBlame, GitDiffDocument, PreviewDiffDocument } from "../shared/preview.js";
@@ -142,6 +130,7 @@ import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { fail, failAndReport, failAndWarn, ok } from "./errors/result.js";
+import { resolveWorktreeRoot } from "./features/worktrees/index.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "./external-url.js";
@@ -285,12 +274,6 @@ interface SessionMonitorState {
   checkingPreview: boolean;
 }
 
-interface BookmarkTitleTarget {
-  worktreePath: string;
-  worktreeId: string;
-}
-
-// Files のツリーのルートは renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
 function assertAbsoluteTreeRoot(rootPath: string): void {
   if (!path.isAbsolute(rootPath)) {
     throw new Error("File tree root must be an absolute path");
@@ -445,6 +428,14 @@ export class YuruService {
 
   stopGitHubStatusPolling(): void {
     this.githubStatusMonitor.stop();
+  }
+
+  getGitHubItem(target: GitHubTarget): FetchedGitHubItem | null | undefined {
+    return this.githubStatusMonitor.get(target);
+  }
+
+  refreshGitHubItems(): void {
+    this.githubStatusMonitor.refresh();
   }
 
   // GitHub に聞くべき対象を集める。同時に、どの worktree のどの branch /
@@ -1213,7 +1204,7 @@ export class YuruService {
 
     removeTaskWorktreeByPath(worktree.worktreePath);
     removeFileReviews(worktree.worktreePath);
-    this.deleteRemovedBookmarkImages(removeStoredBookmarks(worktree.worktreePath));
+    removeWorktreeBookmarks(worktree.worktreePath);
     return ok(undefined);
   }
 
@@ -1240,7 +1231,7 @@ export class YuruService {
   }
 
   async getGitPathStates(worktreeId: string) {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok([]);
     }
@@ -1254,7 +1245,7 @@ export class YuruService {
   }
 
   async getGitHeadSha(worktreeId: string) {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok(null);
     }
@@ -1262,7 +1253,7 @@ export class YuruService {
   }
 
   async getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok(null);
     }
@@ -1279,7 +1270,7 @@ export class YuruService {
     scope: GitDiffScope | undefined,
     reviewed: boolean,
   ) {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return failAndReport<void>({
         code: "invalid_path",
@@ -1293,181 +1284,12 @@ export class YuruService {
     }
   }
 
-  async getBookmarks(worktreeId: string): Promise<Result<Bookmark[]>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
-    if (!workingRoot) {
-      return ok([]);
-    }
-    try {
-      return ok(loadBookmarks(workingRoot).map((bookmark) => this.toBookmarkView(bookmark)));
-    } catch (error) {
-      return failAndReport(toAppError(error));
-    }
-  }
-
-  // 保存されている Bookmark に、main 側だけで分かる揮発値 (GitHub の状態、リネーム可否、
-  // 画像の実体パス) を載せて renderer に渡す形にする。
-  private toBookmarkView(bookmark: Bookmark): Bookmark {
-    const target = parseGitHubItemUrl(bookmark.url);
-    const fetched = target ? this.githubStatusMonitor.get(target) : null;
-    const imagePath = bookmark.kind === "image" ? bookmarkImagePath(bookmark.url) : null;
-    return {
-      ...bookmark,
-      ...(fetched ? { status: fetched.status } : {}),
-      ...(imagePath ? { imagePath } : {}),
-      renamable: !target,
-    };
-  }
-
-  async removeBookmark(worktreeId: string, url: string) {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
-    if (!workingRoot) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    try {
-      const removed = removeStoredBookmark(workingRoot, url);
-      this.deleteRemovedBookmarkImages(removed ? [removed] : []);
-    } catch (error) {
-      return failAndReport<void>(toAppError(error));
-    }
-    this.events.bookmarksChanged(worktreeId);
-    return ok(undefined);
-  }
-
-  // ブックマークが一覧から消えたら、それが抱えていた実体ファイルも残さない。
-  private deleteRemovedBookmarkImages(removed: readonly Bookmark[]): void {
-    for (const bookmark of removed) {
-      if (bookmark.kind === "image") {
-        deleteBookmarkImage(bookmark.url);
-      }
-    }
-  }
-
-  async renameBookmark(worktreeId: string, url: string, title: string) {
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Bookmark title can't be empty.",
-      });
-    }
-    if (parseGitHubItemUrl(url)) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
-        detail: url,
-      });
-    }
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
-    if (!workingRoot) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    let changed: boolean;
-    try {
-      changed = updateBookmarkTitle(workingRoot, url, trimmedTitle);
-    } catch (error) {
-      return failAndReport<void>(toAppError(error));
-    }
-    if (changed) {
-      this.events.bookmarksChanged(worktreeId);
-    }
-    return ok(undefined);
-  }
-
-  // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。
-  async addBookmark(worktreeId: string, url: string) {
-    const parsedUrl = URL.canParse(url) ? new URL(url) : null;
-    if (!parsedUrl || !isExternalUrlProtocol(parsedUrl.protocol)) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Only http/https/chrome URLs can be bookmarked.",
-        detail: url,
-      });
-    }
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
-    if (!workingRoot) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    let added: Bookmark[];
-    try {
-      added = addBookmarks(workingRoot, [url]);
-    } catch (error) {
-      return failAndReport<void>(toAppError(error));
-    }
-    if (added.length === 0) {
-      return ok(undefined);
-    }
-    this.events.bookmarksChanged(worktreeId);
-    this.githubStatusMonitor.refresh();
-    this.resolveBookmarkTitles({ worktreePath: workingRoot, worktreeId }, added);
-    return ok(undefined);
-  }
-
-  // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
-  async addImageBookmark(worktreeId: string, dataUrl: string) {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
-    if (!workingRoot) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    let url: string | null;
-    try {
-      url = saveBookmarkImage(dataUrl);
-    } catch (error) {
-      return failAndReport<void>(toAppError(error));
-    }
-    if (!url) {
-      return failAndReport<void>({
-        code: "invalid_path",
-        message: unsupportedImageMessage,
-      });
-    }
-    try {
-      addStoredImageBookmark(workingRoot, url, "Pasted image");
-    } catch (error) {
-      // 一覧に載らなかった画像をファイルだけ残さない。
-      deleteBookmarkImage(url);
-      return failAndReport<void>(toAppError(error));
-    }
-    this.events.bookmarksChanged(worktreeId);
-    return ok(undefined);
-  }
-
-  private resolveBookmarkTitles(target: BookmarkTitleTarget, added: Bookmark[]): void {
-    void Promise.all(
-      added.map(async (bookmark) => {
-        const title = await resolveUrlTitle(bookmark.url);
-        if (!title) {
-          return;
-        }
-        try {
-          if (updateBookmarkTitle(target.worktreePath, bookmark.url, title)) {
-            this.events.bookmarksChanged(target.worktreeId);
-          }
-        } catch (error) {
-          recordAppWarning(toAppError(error));
-        }
-      }),
-    );
-  }
-
   async getGitDiffDocument(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<GitDiffDocument | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok(null);
     }
@@ -1492,7 +1314,7 @@ export class YuruService {
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<GitBlame | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
     if (!workingRoot || path.isAbsolute(filePath)) {
       return ok(null);
@@ -1505,7 +1327,7 @@ export class YuruService {
   }
 
   async getGitCommitMessage(worktreeId: string, oid: string): Promise<Result<string | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok(null);
     }
@@ -1530,7 +1352,7 @@ export class YuruService {
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<PreviewDiffDocument | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok(null);
     }
@@ -1556,7 +1378,7 @@ export class YuruService {
   }
 
   async listAllFiles(worktreeId: string): Promise<Result<string[]>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return ok([] as string[]);
     }
@@ -1593,7 +1415,7 @@ export class YuruService {
   }
 
   async readWorktreeFile(worktreeId: string, filePath: string): Promise<Result<string | null>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return fail({
         code: "invalid_path",
@@ -1608,7 +1430,7 @@ export class YuruService {
   }
 
   async writeFile(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return fail({
         code: "invalid_path",
@@ -1628,7 +1450,7 @@ export class YuruService {
   }
 
   async resolvePathTarget(worktreeId: string, targetPath: string): Promise<PathTarget | null> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return null;
     }
@@ -1644,7 +1466,7 @@ export class YuruService {
     if (path.isAbsolute(filePath)) {
       return { absolutePath: filePath, relativePath: null };
     }
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return null;
     }
@@ -1655,7 +1477,7 @@ export class YuruService {
     worktreeId: string,
     filePath: string,
   ): Promise<Result<{ root: string; path: string }>> {
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return fail({
         code: "invalid_path",
@@ -1684,7 +1506,7 @@ export class YuruService {
   async searchCode(worktreeId: string, query: string): Promise<Result<CodeSearchResult>> {
     this.cancelActiveCodeSearch(worktreeId);
 
-    const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
+    const workingRoot = await resolveWorktreeRoot(worktreeId);
     if (!workingRoot) {
       return fail({
         code: "invalid_path",
@@ -2499,14 +2321,6 @@ export class YuruService {
   // ポーリングでも呼ばれるので git は呼ばず、ID に入っているパスに .git があるかだけを確かめる。
   // 無ければ worktree が無くなったとみなして null。.git の無いディレクトリで git を走らせると、
   // 親をさかのぼって元の repo を拾ってしまう。
-  private async getWorkingRootForWorktree(worktreeId: string): Promise<string | null> {
-    const worktreePath = toWorktreePath(worktreeId);
-    if (!worktreePath || !(await hasDotGit(worktreePath))) {
-      return null;
-    }
-    return worktreePath;
-  }
-
   private promotePrimarySession(
     worktree: { repoId: string; worktreePath: string },
     session: SuggestedWorktreeSession,

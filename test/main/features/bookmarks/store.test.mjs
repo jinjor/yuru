@@ -17,8 +17,8 @@ const {
   removeBookmarks,
   updateBookmarkTitle,
   updateBookmarkTitles,
-} = await import("../../../src/main/bookmarks/store.ts");
-const { saveBookmarkImage } = await import("../../../src/main/bookmarks/image.ts");
+} = await import("../../../../src/main/features/bookmarks/store.ts");
+const { saveBookmarkImage } = await import("../../../../src/main/features/bookmarks/image.ts");
 
 const worktreePath = path.join(testRoot, "worktree-a");
 const otherWorktreePath = path.join(testRoot, "worktree-b");

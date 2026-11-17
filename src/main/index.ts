@@ -15,6 +15,8 @@ import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
+import { Bookmarks } from "./features/bookmarks/index.js";
+import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
@@ -92,6 +94,12 @@ const service = new YuruService(
     yuruCliPath,
   },
 );
+
+const bookmarks = new Bookmarks({
+  getGitHubItem: (target) => service.getGitHubItem(target),
+  refreshGitHubItems: () => service.refreshGitHubItems(),
+  notifyChanged: sendBookmarksChanged,
+});
 
 setErrorNoticesListener(sendErrorNoticesChanged);
 
@@ -465,6 +473,7 @@ async function stopApplicationServices(): Promise<void> {
 function registerIpcHandlers(): void {
   registerCommandHandlers(
     {
+      ...bookmarkHandlers(bookmarks),
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -579,26 +588,6 @@ function registerIpcHandlers(): void {
           return;
         }
         showFilePathContextMenu(paths.absolutePath, paths.relativePath);
-      },
-
-      "bookmarks:list": (worktreeId: string) => {
-        return service.getBookmarks(worktreeId);
-      },
-
-      "bookmarks:add": (worktreeId: string, url: string) => {
-        return service.addBookmark(worktreeId, url);
-      },
-
-      "bookmarks:addImage": (worktreeId: string, dataUrl: string) => {
-        return service.addImageBookmark(worktreeId, dataUrl);
-      },
-
-      "bookmarks:remove": (worktreeId: string, url: string) => {
-        return service.removeBookmark(worktreeId, url);
-      },
-
-      "bookmarks:rename": (worktreeId: string, url: string, title: string) => {
-        return service.renameBookmark(worktreeId, url, title);
       },
 
       "git:pathStates": (worktreeId: string) => {

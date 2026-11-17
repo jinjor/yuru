@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseHtmlTitle } from "../../../src/main/bookmarks/title.ts";
+import { parseHtmlTitle } from "../../../../src/main/features/bookmarks/title.ts";
 
 test("parseHtmlTitle は title タグの中身を entity 展開して返す", () => {
   assert.equal(

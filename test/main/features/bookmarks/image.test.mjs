@@ -9,7 +9,7 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-bookmark-image-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
 const { bookmarkImagePath, deleteBookmarkImage, saveBookmarkImage } =
-  await import("../../../src/main/bookmarks/image.ts");
+  await import("../../../../src/main/features/bookmarks/image.ts");
 
 // 1x1 の PNG。中身は問わないので短いバイト列を base64 にして使う。
 const pngBase64 = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64");
