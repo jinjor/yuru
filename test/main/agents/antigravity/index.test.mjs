@@ -22,7 +22,7 @@ const dbPath = path.join(appDataDir, "conversation_summaries.db");
 const { agent: antigravityAgent } =
   await import("../../../../src/main/agents/antigravity/index.ts");
 const { loadSuggestedWorktreeSessions } =
-  await import("../../../../src/main/sessions/suggested.ts");
+  await import("../../../../src/main/features/sessions/suggested.ts");
 
 test.after(() => {
   if (previousHome === undefined) {

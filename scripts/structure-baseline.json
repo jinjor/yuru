@@ -7,8 +7,8 @@
     "main/index.ts: imports electron"
   ],
   "agent-name-branching": [
-    "main/terminal/env.ts: branches on \"codex\"",
-    "main/terminal/env.ts: branches on \"devin\"",
+    "main/features/sessions/terminal/env.ts: branches on \"codex\"",
+    "main/features/sessions/terminal/env.ts: branches on \"devin\"",
     "renderer/providers/providerLabel.ts: branches on \"claude\"",
     "renderer/providers/providerLabel.ts: branches on \"codex\"",
     "renderer/providers/providerLabel.ts: branches on \"devin\"",

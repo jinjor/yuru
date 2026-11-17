@@ -38,10 +38,10 @@ fs.writeFileSync(
 );
 
 const { loadStoredSessionPreview, loadSuggestedWorktreeSessions } =
-  await import("../../../src/main/sessions/suggested.ts");
-const { agent: codexAgent } = await import("../../../src/main/agents/codex/index.ts");
-const { agent: claudeAgent } = await import("../../../src/main/agents/claude/index.ts");
-const { agent: kimiAgent } = await import("../../../src/main/agents/kimi/index.ts");
+  await import("../../../../src/main/features/sessions/suggested.ts");
+const { agent: codexAgent } = await import("../../../../src/main/agents/codex/index.ts");
+const { agent: claudeAgent } = await import("../../../../src/main/agents/claude/index.ts");
+const { agent: kimiAgent } = await import("../../../../src/main/agents/kimi/index.ts");
 
 function jsonl(...entries) {
   return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;

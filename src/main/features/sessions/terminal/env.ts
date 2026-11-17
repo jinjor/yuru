@@ -1,4 +1,4 @@
-import type { SessionProvider } from "../../shared/sessions.js";
+import type { SessionProvider } from "../../../../shared/sessions.js";
 
 export interface TerminalEnvOptions {
   apiSocketPath: string;

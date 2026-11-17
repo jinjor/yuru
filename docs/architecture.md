@@ -82,7 +82,7 @@ Issue / PR 参照は、現在の GitHub repository の `#123` と、外部 repos
 worktree の PR バッジとブックマークの Issue / PR のステータスは、同じ 1 つのポーリングで
 まとめて最新に保つ。仕組みは 2 段に分かれる。
 
-`GitHubStatusMonitor` (`src/main/github/status-monitor.ts`) は「監視対象の集合を新鮮に保つ」
+`GitHubStatusMonitor` (`src/main/features/github/status-monitor.ts`) は「監視対象の集合を新鮮に保つ」
 だけを行う。監視対象は「その branch の最新 PR」か「その番号の Issue / PR」のどちらかで、
 `owner/repository` と branch 名または番号でキーを作る。同じ対象を何か所が参照していても
 キーが同じなので 1 度しか取りに行かない。取得は全 repository を跨いで GraphQL 1 クエリで、
@@ -94,13 +94,14 @@ repository をエイリアスで並べ、その中に対象 1 件を 1 エイリ
 `gh api graphql` は GraphQL の errors が 1 件でもあると非ゼロで終了するが、解決できた
 分は stdout に返る。1 つの repository が解決不能でも他のステータスは出したいので、
 終了コードではなく stdout の中身で成否を判断し、解決できなかった repository の対象だけを
-前回値のままにする。この分岐は `src/main/github/github.ts` に閉じ込め、呼び出し側からは
+前回値のままにする。この分岐は `src/main/features/github/api.ts` に閉じ込め、呼び出し側からは
 「対象ごとに結果が返るか、返らないか」だけに見えるようにしている。
 
-monitor を持つのは `YuruService` で、Yuru 側の事情を知る半分 (repo → worktree → branch と
-ブックマークを歩いて監視対象を集める `listGitHubTargets`、変化を worktree 単位の更新へ
-翻訳する `toGitHubStatusUpdates`) も service の private メソッドとして同じ場所にある。
-フォーカス連動の起動・停止も service のメソッド越しに行う (Electron の app イベントを
+monitor を持つのは `GitHubStatus` (`src/main/features/github/github-status.ts`) で、Yuru 側の
+事情を知る半分 (repo → worktree → branch とブックマークを歩いて監視対象を集める `listTargets`、
+変化を worktree 単位の更新へ翻訳する `toUpdates`) も同じクラスの private メソッドにある。
+ブックマークの読み書きと、PR バッジ・ブックマークの変化の通知は、app から渡された関数で行う。
+フォーカス連動の起動・停止も `GitHubStatus` のメソッド越しに行う (Electron の app イベントを
 受けるのは index.ts の仕事)。tick ごとに repo → worktree → branch とブックマークを歩いて
 監視対象を作り、変化した分を worktree 単位の更新へ翻訳する。この翻訳は直前に集めた表を
 読むだけで、git にも GitHub にも行かない。PR バッジは GitHub 側が同じでもローカルで
@@ -579,6 +580,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 - `src/shared/ipc.ts`: main と renderer の間の IPC の契約。command（返事を待つ要求）・message（返事を待たない通知）・event（main からの通知）を channel 名で並べる。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/utils/ipc.ts` から呼ぶ。main は契約から型を作った表（`src/main/app/ipc.ts`）に処理を登録し、メインフレーム以外からの command は受け付けない
 - `src/main/agents`: agent CLI ごとの知識。agents の外からは `index.ts` だけを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り）
+- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・changes・review・worktree-files・code-search・preview・bookmarks・github・yuru-update・errors）。各機能は、ほかの機能に使わせるものを `index.ts` で、プロセスの外から呼ばれる処理を `handlers.ts` で export する。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 

@@ -10,7 +10,8 @@ import path from "path";
 import { loadRepos } from "./repos/metadata.js";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
 import { WorktreeWatcher } from "./repos/watcher.js";
-import { YuruService } from "./service.js";
+import { Sessions } from "./features/sessions/index.js";
+import { sessionsHandlers } from "./features/sessions/handlers.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
@@ -47,7 +48,6 @@ import type { AppErrorNotice } from "../shared/errors.js";
 import type { YuruUpdateState } from "../shared/yuru-update.js";
 import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
-import type { SessionProvider } from "../shared/sessions.js";
 import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
@@ -105,12 +105,12 @@ const codeSearch = new CodeSearch();
 const github = new GitHubStatus({
   loadBookmarks: loadAllBookmarks,
   updateBookmarkTitles,
-  pullRequestChanged: (worktreeId) => service.refreshWorktreeDetail(worktreeId),
+  pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
   bookmarksChanged: sendBookmarksChanged,
 });
 
 const worktrees = new Worktrees({
-  stopTerminalRuntimes: (worktreePath) => service.stopTerminalRuntimesForWorktree(worktreePath),
+  stopTerminalRuntimes: (worktreePath) => sessions.stopTerminalRuntimesForWorktree(worktreePath),
   worktreeRemoved: (worktreeId, worktreePath) => {
     codeSearch.cancel(worktreeId);
     files.stopWatchingRoot(worktreePath);
@@ -121,7 +121,7 @@ const worktrees = new Worktrees({
   notifyRepoListChanged: sendRepoListChanged,
 });
 
-const service = new YuruService(
+const sessions = new Sessions(
   {
     ptyData: sendPtyData,
     terminalRuntimeExited: sendTerminalRuntimeExited,
@@ -225,7 +225,7 @@ function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
 
 function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
   latestPlanUsages = usages;
-  void service.refreshRateLimitStops(usages);
+  void sessions.refreshRateLimitStops(usages);
   sendToRenderer("providerPlanUsage:changed", usages);
 }
 
@@ -515,7 +515,7 @@ async function stopApplicationServices(): Promise<void> {
     apiServer = null;
     files.stopWatching();
     github.stop();
-    await service.stop();
+    await sessions.stop();
   }
 }
 
@@ -523,6 +523,7 @@ function registerIpcHandlers(): void {
   registerCommandHandlers(
     {
       ...worktreesHandlers(worktrees),
+      ...sessionsHandlers(sessions),
       ...bookmarkHandlers(bookmarks),
       ...reviewHandlers,
       ...changesHandlers,
@@ -532,63 +533,9 @@ function registerIpcHandlers(): void {
       ...githubHandlers(github),
       ...errorsHandlers,
       ...yuruUpdateHandlers(yuruUpdater),
-      "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
-
-      "worktreeSession:listSuggested": (worktreeId: string) =>
-        service.getSuggestedSessions(worktreeId),
-
-      "worktreeSession:hasWorking": () => service.hasWorkingSession(),
-
-      "pty:attach": (terminalRuntimeId: string) => {
-        return service.attachPty(terminalRuntimeId);
-      },
-
-      "pty:ready": (terminalRuntimeId: string) => {
-        const pendingChunk = service.readyPty(terminalRuntimeId);
-        if (pendingChunk) {
-          sendPtyData(terminalRuntimeId, pendingChunk);
-        }
-      },
-
-      "pty:detach": (terminalRuntimeId: string) => {
-        service.detachPty(terminalRuntimeId);
-      },
-
       "providerPlanUsage:list": () => latestPlanUsages,
 
       "rateLimitStops:list": () => latestRateLimitStops,
-
-      "rateLimitStops:setContinue": (terminalRuntimeId: string, continueWhenReset: boolean) => {
-        service.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset);
-      },
-
-      "worktreeSession:resumePrimary": (worktreeId: string, agentSessionKey: string) => {
-        return service.resumePrimarySession(worktreeId, agentSessionKey);
-      },
-
-      "worktreeSession:resumeSuggested": (worktreeId: string, agentSessionKey: string) => {
-        return service.resumeSuggestedSession(worktreeId, agentSessionKey);
-      },
-
-      "worktreeSession:reorderPrimary": (worktreeId: string, agentSessionKeys: string[]) => {
-        return service.reorderPrimarySessions(worktreeId, agentSessionKeys);
-      },
-
-      "worktreeSession:detachPrimary": (worktreeId: string, agentSessionKey: string) => {
-        return service.detachPrimarySession(worktreeId, agentSessionKey);
-      },
-
-      "worktreeSession:create": (worktreeId: string, provider: SessionProvider) => {
-        return service.createSessionForWorktree(worktreeId, provider);
-      },
-
-      "worktreeTerminal:open": (worktreeId: string) => {
-        return service.openWorktreeTerminal(worktreeId);
-      },
-
-      "terminalRuntime:kill": (terminalRuntimeId: string) => {
-        return service.killTerminalRuntime(terminalRuntimeId);
-      },
 
       "shell:openExternal": (url: string) => {
         return openExternalUrl(url);
@@ -634,11 +581,11 @@ function registerIpcHandlers(): void {
     },
 
     "pty:write": (_event, terminalRuntimeId: string, data: Uint8Array) => {
-      service.ptyWrite(terminalRuntimeId, data);
+      sessions.ptyWrite(terminalRuntimeId, data);
     },
 
     "pty:resize": (_event, terminalRuntimeId: string, cols: number, rows: number) => {
-      service.ptyResize(terminalRuntimeId, cols, rows);
+      sessions.ptyResize(terminalRuntimeId, cols, rows);
     },
   });
 }
@@ -691,7 +638,7 @@ app.whenReady().then(async () => {
         createTaskWorktreeForRepoPath: (repoPath, branchName) =>
           worktrees.createForRepoPath(repoPath, branchName),
         createSessionForWorktreePath: (worktreePath, provider, initialPrompt, model) =>
-          service.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
+          sessions.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
       }),
       onError: recordAppError,
     });

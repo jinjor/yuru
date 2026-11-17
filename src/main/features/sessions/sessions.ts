@@ -9,16 +9,16 @@ import {
   loadMetadata,
   loadTaskWorktrees,
   upsertTaskWorktree,
-} from "./repos/metadata.js";
+} from "../../repos/metadata.js";
 import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
   type SessionDisplaySource,
-} from "./repos/worktree-sessions.js";
-import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./sessions/suggested.js";
-import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import type { GitHubStatus } from "./features/github/index.js";
-import type { Worktrees } from "./features/worktrees/index.js";
+} from "../../repos/worktree-sessions.js";
+import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./suggested.js";
+import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
+import type { GitHubStatus } from "../github/index.js";
+import type { Worktrees } from "../worktrees/index.js";
 import {
   getAgent,
   exhaustedUntil,
@@ -28,35 +28,35 @@ import {
   type PendingSession,
   type Agent,
   type WorktreeContext,
-} from "./agents/index.js";
+} from "../../agents/index.js";
 import type {
   PendingTerminal,
   TerminalLaunchRequest,
   TerminalRuntimeKind,
   TerminalRuntimeInfo,
-} from "./terminal/runtime.js";
+} from "../../terminal/runtime.js";
 import type {
   SuggestedSessionListItem,
   WorktreeSessionSelection,
   AgentActivityState,
   SessionProvider,
   SuggestedWorktreeSession,
-} from "../shared/sessions.js";
-import type { WorktreeDetail } from "../shared/worktrees.js";
-import type { YuruMetadata } from "./repos/metadata.js";
-import type { Result } from "../shared/ipc.js";
-import type { AppError } from "../shared/errors.js";
-import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
-import { toSessionKey } from "./session-identity.js";
-import { toAppError } from "./errors/app-error.js";
-import { fail, failAndReport, ok } from "./errors/result.js";
-import { recordAppError, recordAppWarning } from "./errors/center.js";
+} from "../../../shared/sessions.js";
+import type { WorktreeDetail } from "../../../shared/worktrees.js";
+import type { YuruMetadata } from "../../repos/metadata.js";
+import type { Result } from "../../../shared/ipc.js";
+import type { AppError } from "../../../shared/errors.js";
+import type { RateLimitStop, ProviderPlanUsage } from "../../../shared/usage.js";
+import { toSessionKey } from "../../session-identity.js";
+import { toAppError } from "../../errors/app-error.js";
+import { fail, failAndReport, ok } from "../../errors/result.js";
+import { recordAppError, recordAppWarning } from "../../errors/center.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
-import { deliverInitialInput } from "./terminal/initial-input.js";
+import { deliverInitialInput } from "../../terminal/initial-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
-import { TerminalScreen } from "./terminal/screen.js";
+import { TerminalScreen } from "../../terminal/screen.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
-import { findRepoByWorktreePath } from "./repos/find-repo.js";
+import { findRepoByWorktreePath } from "../../repos/find-repo.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
   indexTerminalRuntimeIdsByTaskWorktreePath,
@@ -110,7 +110,7 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
   };
 }
 
-export interface YuruServiceEvents {
+export interface SessionsEvents {
   ptyData(terminalRuntimeId: string, data: string): void;
   terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの表示状態が変わった。購読側は自分の worktreeId のものだけを見る。
@@ -124,7 +124,7 @@ export interface YuruServiceEvents {
   addWorktreeWatcherRepo(repoPath: string): void;
 }
 
-export type YuruServiceTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
+export type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
 
 // Agent session ごとに「前回 renderer へ push した値」を覚えておき、変わった時だけ push する。
 interface SessionMonitorState {
@@ -225,7 +225,8 @@ function killPtyAndWait(proc: pty.IPty): Promise<void> {
   });
 }
 
-export class YuruService {
+// worktree に結びつく agent の session と、それを動かす terminal runtime。
+export class Sessions {
   private readonly ptyProcesses = new Map<string, pty.IPty>();
   private readonly ptyScreens = new Map<string, TerminalScreen>();
   private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
@@ -244,8 +245,8 @@ export class YuruService {
   private readonly worktreeDetailSequences = new Map<string, number>();
 
   constructor(
-    private readonly events: YuruServiceEvents,
-    private readonly terminalEnv: YuruServiceTerminalEnv,
+    private readonly events: SessionsEvents,
+    private readonly terminalEnv: SessionsTerminalEnv,
     private readonly features: { github: GitHubStatus; worktrees: Worktrees },
   ) {}
 
@@ -423,16 +424,19 @@ export class YuruService {
     return screen.serialize();
   }
 
-  readyPty(terminalRuntimeId: string): string | null {
+  // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
+  readyPty(terminalRuntimeId: string): void {
     const attachment = this.ptyAttachments.get(terminalRuntimeId);
     if (!attachment) {
-      return null;
+      return;
     }
 
     attachment.ready = true;
     const pendingChunk = attachment.pendingChunks.join("");
     attachment.pendingChunks = [];
-    return pendingChunk || null;
+    if (pendingChunk) {
+      this.events.ptyData(terminalRuntimeId, pendingChunk);
+    }
   }
 
   detachPty(terminalRuntimeId: string): void {

@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   isCursorPositionQuery,
   isCursorPositionReport,
-} from "../../../src/main/terminal/cursor-position.ts";
+} from "../../../../../src/main/features/sessions/terminal/cursor-position.ts";
 
 const textEncoder = new TextEncoder();
 

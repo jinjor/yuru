@@ -17,7 +17,7 @@ process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravit
 
 const { agent: devinAgent } = await import("../../../../src/main/agents/devin/index.ts");
 const { loadSuggestedWorktreeSessions } =
-  await import("../../../../src/main/sessions/suggested.ts");
+  await import("../../../../src/main/features/sessions/suggested.ts");
 
 test.after(() => {
   if (previousHome === undefined) {

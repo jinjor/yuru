@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTerminalEnv } from "../../../src/main/terminal/env.ts";
+import { createTerminalEnv } from "../../../../../src/main/features/sessions/terminal/env.ts";
 
 const terminalEnvOptions = {
   apiSocketPath: "/tmp/yuru/run/123.sock",

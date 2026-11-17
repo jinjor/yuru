@@ -7,7 +7,7 @@ const {
   indexTerminalRuntimeIdsByTaskWorktreePath,
   isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
-} = await import("../../../src/main/terminal/runtime-routing.ts");
+} = await import("../../../../../src/main/features/sessions/terminal/runtime-routing.ts");
 
 const taskA = path.resolve("/repo/.yuru/worktrees/task-a");
 const taskB = path.resolve("/repo/.yuru/worktrees/task-b");
