@@ -10,7 +10,7 @@ import {
   resolveHtmlPreviewEntry,
   resolvePathTarget,
   writeFile,
-} from "../../../src/main/files/files.ts";
+} from "../../../../src/main/features/worktree-files/file-io.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-files-"));

@@ -66,16 +66,9 @@ import {
   type GitHubTarget,
 } from "./github/github.js";
 import { GitHubStatusMonitor } from "./github/status-monitor.js";
-import {
-  listAllFiles as listAllRepoFiles,
-  listDirectory,
-  readWorktreeFile as readRepoWorktreeFile,
-  resolveHtmlPreviewEntry as resolveHtmlPreviewEntryPath,
-  resolvePathTarget as resolvePathTargetFromRoot,
-  writeFile as writeRepoFile,
-} from "./files/files.js";
-import { addRecentFile, loadRecentFiles } from "./files/recent-files.js";
-import { resolvePathUnderRoot } from "./files/utils.js";
+import { resolveHtmlPreviewEntry as resolveHtmlPreviewEntryPath } from "./features/worktree-files/file-io.js";
+import type { WorktreeFiles } from "./features/worktree-files/index.js";
+import type { CodeSearch } from "./features/code-search/index.js";
 import {
   getAgent,
   exhaustedUntil,
@@ -86,19 +79,12 @@ import {
   type Agent,
   type WorktreeContext,
 } from "./agents/index.js";
-import {
-  CODE_SEARCH_RESULT_LIMIT,
-  createEmptyCodeSearchResult,
-  isCodeSearchCancelledError,
-  searchCode as runCodeSearch,
-} from "./files/code-search.js";
 import type {
   PendingTerminal,
   TerminalLaunchRequest,
   TerminalRuntimeKind,
   TerminalRuntimeInfo,
 } from "./terminal/runtime.js";
-import { FileTreeWatcher } from "./files/tree-watcher.js";
 import type {
   SuggestedSessionListItem,
   WorktreeSessionSelection,
@@ -115,10 +101,8 @@ import type {
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
 import type { AppError, AppErrorNotice } from "../shared/errors.js";
-import type { FileTreeNode, PathTarget } from "../shared/files.js";
 import type { GitDiffScope } from "../shared/changes.js";
 import type { GitBlame, GitDiffDocument, PreviewDiffDocument } from "../shared/preview.js";
-import type { CodeSearchResult } from "../shared/search.js";
 import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
@@ -140,7 +124,7 @@ import { deliverInitialInput } from "./terminal/initial-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
 import { TerminalScreen } from "./terminal/screen.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
-import { findRepoByWorktreeId, findRepoByWorktreePath } from "./repos/find-repo.js";
+import { findRepoByWorktreePath } from "./repos/find-repo.js";
 import { saveTaskWorktreeOrder } from "./repos/worktree-order.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
@@ -245,7 +229,6 @@ function samePullRequest(a: GitHubPullRequest | null, b: GitHubPullRequest | nul
 }
 
 export interface YuruServiceEvents {
-  fileTreeChanged(rootPath: string, relativePath: string): void;
   ptyData(terminalRuntimeId: string, data: string): void;
   terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの表示状態が変わった。購読側は自分の worktreeId のものだけを見る。
@@ -266,12 +249,6 @@ interface SessionMonitorState {
   activityState: AgentActivityState;
   preview: string | null;
   checkingPreview: boolean;
-}
-
-function assertAbsoluteTreeRoot(rootPath: string): void {
-  if (!path.isAbsolute(rootPath)) {
-    throw new Error("File tree root must be an absolute path");
-  }
 }
 
 function isAppError(error: unknown): error is AppError {
@@ -386,8 +363,6 @@ export class YuruService {
   private readonly pendingProcesses = new Set<pty.IPty>();
   private readonly terminalRuntimeMap = new Map<string, TerminalRuntimeInfo>();
   private readonly activatingSessionKeys = new Set<string>();
-  private readonly activeCodeSearches = new Map<string, AbortController>();
-  private readonly fileTreeWatcher: FileTreeWatcher;
   // worktree の PR バッジとブックマークのステータスは、同じ監視対象の集合として
   // 1 つのポーリングでまとめて最新に保つ。
   private readonly githubStatusMonitor: GitHubStatusMonitor;
@@ -404,10 +379,8 @@ export class YuruService {
   constructor(
     private readonly events: YuruServiceEvents,
     private readonly terminalEnv: YuruServiceTerminalEnv,
+    private readonly features: { files: WorktreeFiles; codeSearch: CodeSearch },
   ) {
-    this.fileTreeWatcher = new FileTreeWatcher((rootPath, relativePath) => {
-      this.events.fileTreeChanged(rootPath, relativePath);
-    });
     this.githubStatusMonitor = new GitHubStatusMonitor({
       listTargets: () => this.listGitHubTargets(),
       fetchItems: fetchGitHubItems,
@@ -1193,8 +1166,8 @@ export class YuruService {
 
     // worktree ディレクトリが消えた以上、そこに紐づく file 監視と進行中の code 検索はもう無効。
     // 消えたパスを指したまま残さないようここで止める。
-    this.cancelActiveCodeSearch(worktreeId);
-    this.fileTreeWatcher.stopRoot(worktree.worktreePath);
+    this.features.codeSearch.cancel(worktreeId);
+    this.features.files.stopWatchingRoot(worktree.worktreePath);
 
     removeTaskWorktreeByPath(worktree.worktreePath);
     removeFileReviews(worktree.worktreePath);
@@ -1308,111 +1281,6 @@ export class YuruService {
     }
   }
 
-  async listFiles(rootPath: string, relativePath: string): Promise<Result<FileTreeNode[] | null>> {
-    try {
-      assertAbsoluteTreeRoot(rootPath);
-      return ok(await listDirectory(rootPath, relativePath));
-    } catch (error) {
-      return failAndReport(toAppError(error));
-    }
-  }
-
-  async listAllFiles(worktreeId: string): Promise<Result<string[]>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok([] as string[]);
-    }
-    try {
-      return ok(await listAllRepoFiles(workingRoot));
-    } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
-    }
-  }
-
-  listRecentFiles(worktreeId: string): Result<string[]> {
-    const repo = findRepoByWorktreeId(worktreeId);
-    if (!repo) {
-      return ok([] as string[]);
-    }
-    try {
-      return ok(loadRecentFiles(repo.repoPath));
-    } catch (error) {
-      return failAndReport(toAppError(error));
-    }
-  }
-
-  recordRecentFile(worktreeId: string, filePath: string): void {
-    // 履歴は repo 単位で、worktree をまたいで同じ相対パスを指す。worktree の外を指す
-    // 絶対パス (ターミナルのリンクから開いた場合) は他の worktree で開き直せないので残さない。
-    if (path.isAbsolute(filePath)) {
-      return;
-    }
-    const repo = findRepoByWorktreeId(worktreeId);
-    if (!repo) {
-      return;
-    }
-    addRecentFile(repo.repoPath, filePath);
-  }
-
-  async readWorktreeFile(worktreeId: string, filePath: string): Promise<Result<string | null>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return fail({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    try {
-      return ok(await readRepoWorktreeFile(workingRoot, filePath));
-    } catch (error) {
-      return failAndReport(toAppError(error));
-    }
-  }
-
-  async writeFile(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return fail({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-    try {
-      await writeRepoFile(workingRoot, filePath, content);
-      return ok(undefined);
-    } catch (error) {
-      // 編集中に削除された等で対象が無いのは想定内の競合。error center に出さず静かに失敗。
-      if (isErrnoException(error) && error.code === "ENOENT") {
-        return fail({ code: "filesystem_failed", message: "File no longer exists." });
-      }
-      return failAndReport(toAppError(error));
-    }
-  }
-
-  async resolvePathTarget(worktreeId: string, targetPath: string): Promise<PathTarget | null> {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return null;
-    }
-    return await resolvePathTargetFromRoot(workingRoot, targetPath);
-  }
-
-  // 右ペインのパス (worktree 内は worktree 基準の相対パス、外は絶対パス) の、絶対パスと相対パス。
-  // worktree 外のファイルに相対パスは無い。worktree が無くなっていれば null。
-  async resolveFilePaths(
-    worktreeId: string,
-    filePath: string,
-  ): Promise<{ absolutePath: string; relativePath: string | null } | null> {
-    if (path.isAbsolute(filePath)) {
-      return { absolutePath: filePath, relativePath: null };
-    }
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return null;
-    }
-    return { absolutePath: resolvePathUnderRoot(workingRoot, filePath), relativePath: filePath };
-  }
-
   async resolveHtmlPreviewEntry(
     worktreeId: string,
     filePath: string,
@@ -1432,51 +1300,6 @@ export class YuruService {
       });
     }
     return ok(entry);
-  }
-
-  syncFileWatchTargets(rootPath: string, relativePaths: string[]): void {
-    assertAbsoluteTreeRoot(rootPath);
-    this.fileTreeWatcher.sync(rootPath, relativePaths);
-  }
-
-  stopFileWatch(): void {
-    this.fileTreeWatcher.stop();
-  }
-
-  async searchCode(worktreeId: string, query: string): Promise<Result<CodeSearchResult>> {
-    this.cancelActiveCodeSearch(worktreeId);
-
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return fail({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
-    }
-
-    const controller = new AbortController();
-    this.activeCodeSearches.set(worktreeId, controller);
-    try {
-      return ok(
-        await runCodeSearch(workingRoot, query, {
-          signal: controller.signal,
-          limit: CODE_SEARCH_RESULT_LIMIT,
-        }),
-      );
-    } catch (error) {
-      if (isCodeSearchCancelledError(error)) {
-        return ok(createEmptyCodeSearchResult(query, CODE_SEARCH_RESULT_LIMIT));
-      }
-      return fail(toAppError(error, { command: "rg" }));
-    } finally {
-      if (this.activeCodeSearches.get(worktreeId) === controller) {
-        this.activeCodeSearches.delete(worktreeId);
-      }
-    }
-  }
-
-  cancelCodeSearch(worktreeId: string): void {
-    this.cancelActiveCodeSearch(worktreeId);
   }
 
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
@@ -1671,17 +1494,7 @@ export class YuruService {
 
   async stop(): Promise<void> {
     this.githubStatusMonitor.stop();
-    this.fileTreeWatcher.stop();
     await this.killAllPty();
-  }
-
-  private cancelActiveCodeSearch(worktreeId: string): void {
-    const activeSearch = this.activeCodeSearches.get(worktreeId);
-    if (!activeSearch) {
-      return;
-    }
-    activeSearch.abort();
-    this.activeCodeSearches.delete(worktreeId);
   }
 
   private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {

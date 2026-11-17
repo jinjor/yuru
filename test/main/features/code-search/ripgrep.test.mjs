@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { searchCode } from "../../../src/main/files/code-search.ts";
+import { searchCode } from "../../../../src/main/features/code-search/ripgrep.ts";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-code-search-test-"));
 

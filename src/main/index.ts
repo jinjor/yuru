@@ -19,6 +19,10 @@ import { Bookmarks } from "./features/bookmarks/index.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
 import { reviewHandlers } from "./features/review/handlers.js";
 import { changesHandlers } from "./features/changes/handlers.js";
+import { WorktreeFiles } from "./features/worktree-files/index.js";
+import { filesHandlers } from "./features/worktree-files/handlers.js";
+import { CodeSearch } from "./features/code-search/index.js";
+import { searchHandlers } from "./features/code-search/handlers.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
@@ -76,9 +80,11 @@ protocol.registerSchemesAsPrivileged([
 const htmlPreviewGrants = new HtmlPreviewGrants();
 const pdfPreviewGrants = new PdfPreviewGrants();
 
+const files = new WorktreeFiles({ notifyChanged: sendFileTreeChanged });
+const codeSearch = new CodeSearch();
+
 const service = new YuruService(
   {
-    fileTreeChanged: sendFileTreeChanged,
     ptyData: sendPtyData,
     terminalRuntimeExited: sendTerminalRuntimeExited,
     worktreeDetailChanged: sendWorktreeDetailChanged,
@@ -95,6 +101,7 @@ const service = new YuruService(
     apiSocketPath,
     yuruCliPath,
   },
+  { files, codeSearch },
 );
 
 const bookmarks = new Bookmarks({
@@ -286,7 +293,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("did-navigate", () => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    service.stopFileWatch();
+    files.stopWatching();
   });
 
   const { webContents } = mainWindow;
@@ -304,7 +311,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    service.stopFileWatch();
+    files.stopWatching();
     recordAppError({
       code: "unknown",
       message: "The screen process crashed.",
@@ -468,6 +475,7 @@ async function stopApplicationServices(): Promise<void> {
     await apiServer?.stop();
   } finally {
     apiServer = null;
+    files.stopWatching();
     await service.stop();
   }
 }
@@ -478,6 +486,8 @@ function registerIpcHandlers(): void {
       ...bookmarkHandlers(bookmarks),
       ...reviewHandlers,
       ...changesHandlers,
+      ...filesHandlers(files),
+      ...searchHandlers(codeSearch),
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -587,7 +597,7 @@ function registerIpcHandlers(): void {
       },
 
       "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
-        const paths = await service.resolveFilePaths(worktreeId, filePath);
+        const paths = await files.resolveFilePaths(worktreeId, filePath);
         if (!paths) {
           return;
         }
@@ -645,46 +655,6 @@ function registerIpcHandlers(): void {
 
       "pdfPreview:release": (grantId: string) => {
         pdfPreviewGrants.release(grantId);
-      },
-
-      "files:list": (rootPath: string, relativePath: string) => {
-        return service.listFiles(rootPath, relativePath);
-      },
-
-      "files:listAll": (worktreeId: string) => {
-        return service.listAllFiles(worktreeId);
-      },
-
-      "files:listRecent": (worktreeId: string) => {
-        return service.listRecentFiles(worktreeId);
-      },
-
-      "files:recordRecent": (worktreeId: string, filePath: string) => {
-        return service.recordRecentFile(worktreeId, filePath);
-      },
-
-      "files:resolvePathTarget": (worktreeId: string, targetPath: string) => {
-        return service.resolvePathTarget(worktreeId, targetPath);
-      },
-
-      "files:readWorktree": (worktreeId: string, filePath: string) => {
-        return service.readWorktreeFile(worktreeId, filePath);
-      },
-
-      "files:write": (worktreeId: string, filePath: string, content: string) => {
-        return service.writeFile(worktreeId, filePath, content);
-      },
-
-      "files:syncWatchTargets": (rootPath: string, relativePaths: string[]) => {
-        service.syncFileWatchTargets(rootPath, relativePaths);
-      },
-
-      "search:code": (worktreeId: string, query: string) => {
-        return service.searchCode(worktreeId, query);
-      },
-
-      "search:cancelCode": (worktreeId: string) => {
-        service.cancelCodeSearch(worktreeId);
       },
     },
     isMainFrameSender,

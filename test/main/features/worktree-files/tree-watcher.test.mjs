@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { FileTreeWatcher } from "../../../src/main/files/tree-watcher.ts";
+import { FileTreeWatcher } from "../../../../src/main/features/worktree-files/tree-watcher.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-tree-watcher-"));

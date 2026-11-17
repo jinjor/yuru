@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { resolvePathUnderRoot } from "../../../src/main/files/utils.ts";
+import { resolvePathUnderRoot } from "../../../../src/main/features/worktree-files/utils.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-file-utils-"));

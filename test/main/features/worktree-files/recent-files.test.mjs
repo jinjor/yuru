@@ -8,7 +8,8 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-recent-files-test-")
 process.env.YURU_HOME = tempDir;
 
 const storePath = path.join(tempDir, "recent-files.json");
-const { addRecentFile, loadRecentFiles } = await import("../../../src/main/files/recent-files.ts");
+const { addRecentFile, loadRecentFiles } =
+  await import("../../../../src/main/features/worktree-files/recent-files.ts");
 
 function reset() {
   fs.rmSync(storePath, { force: true });
