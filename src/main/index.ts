@@ -15,7 +15,15 @@ import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
-import { Bookmarks, loadAllBookmarks, updateBookmarkTitles } from "./features/bookmarks/index.js";
+import {
+  Bookmarks,
+  loadAllBookmarks,
+  removeWorktreeBookmarks,
+  updateBookmarkTitles,
+} from "./features/bookmarks/index.js";
+import { removeFileReviews } from "./features/review/index.js";
+import { Worktrees } from "./features/worktrees/index.js";
+import { worktreesHandlers } from "./features/worktrees/handlers.js";
 import { GitHubStatus } from "./features/github/index.js";
 import { githubHandlers } from "./features/github/handlers.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
@@ -36,7 +44,7 @@ import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
 import { errorsHandlers } from "./features/errors/handlers.js";
 import type { AppErrorNotice } from "../shared/errors.js";
 import type { YuruUpdateState } from "../shared/yuru-update.js";
-import type { WorktreeProcessRef, WorktreeDetail } from "../shared/worktrees.js";
+import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import type { SessionProvider } from "../shared/sessions.js";
 import {
@@ -100,6 +108,18 @@ const github = new GitHubStatus({
   bookmarksChanged: sendBookmarksChanged,
 });
 
+const worktrees = new Worktrees({
+  stopTerminalRuntimes: (worktreePath) => service.stopTerminalRuntimesForWorktree(worktreePath),
+  worktreeRemoved: (worktreeId, worktreePath) => {
+    codeSearch.cancel(worktreeId);
+    files.stopWatchingRoot(worktreePath);
+    removeFileReviews(worktreePath);
+    removeWorktreeBookmarks(worktreePath);
+  },
+  watchRepo: addWorktreeWatcherRepo,
+  notifyRepoListChanged: sendRepoListChanged,
+});
+
 const service = new YuruService(
   {
     ptyData: sendPtyData,
@@ -118,7 +138,7 @@ const service = new YuruService(
     apiSocketPath,
     yuruCliPath,
   },
-  { files, codeSearch, github },
+  { github, worktrees },
 );
 
 const bookmarks = new Bookmarks({
@@ -501,6 +521,7 @@ async function stopApplicationServices(): Promise<void> {
 function registerIpcHandlers(): void {
   registerCommandHandlers(
     {
+      ...worktreesHandlers(worktrees),
       ...bookmarkHandlers(bookmarks),
       ...reviewHandlers,
       ...changesHandlers,
@@ -510,22 +531,12 @@ function registerIpcHandlers(): void {
       ...githubHandlers(github),
       ...errorsHandlers,
       ...yuruUpdateHandlers(yuruUpdater),
-      "metadata:listRepos": () => service.getRepos(),
-
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
 
       "worktreeSession:listSuggested": (worktreeId: string) =>
         service.getSuggestedSessions(worktreeId),
 
       "worktreeSession:hasWorking": () => service.hasWorkingSession(),
-
-      "repos:reorder": (repoIds: string[]) => {
-        service.reorderRepos(repoIds);
-      },
-
-      "worktrees:reorder": (repoId: string, worktreePaths: string[]) => {
-        return service.reorderTaskWorktrees(repoId, worktreePaths);
-      },
 
       "pty:attach": (terminalRuntimeId: string) => {
         return service.attachPty(terminalRuntimeId);
@@ -576,26 +587,6 @@ function registerIpcHandlers(): void {
 
       "terminalRuntime:kill": (terminalRuntimeId: string) => {
         return service.killTerminalRuntime(terminalRuntimeId);
-      },
-
-      "worktree:create": (repoPath: string, branchName: string) => {
-        return service.createTaskWorktree(repoPath, branchName);
-      },
-
-      "worktree:createFromRemoteBranch": (repoPath: string, branchName: string) => {
-        return service.createTaskWorktreeFromRemoteBranch(repoPath, branchName);
-      },
-
-      "worktree:prepareRemoval": (
-        worktreeId: string,
-        force: boolean,
-        processesToStop?: WorktreeProcessRef[],
-      ) => {
-        return service.prepareWorktreeRemoval(worktreeId, force, processesToStop);
-      },
-
-      "worktree:executeRemoval": (worktreeId: string, force: boolean) => {
-        return service.executeWorktreeRemoval(worktreeId, force);
       },
 
       "shell:openExternal": (url: string) => {
@@ -695,7 +686,12 @@ app.whenReady().then(async () => {
   try {
     apiServer = await startApiServer({
       socketPath: apiSocketPath,
-      handleRequest: createApiRequestHandler(service),
+      handleRequest: createApiRequestHandler({
+        createTaskWorktreeForRepoPath: (repoPath, branchName) =>
+          worktrees.createForRepoPath(repoPath, branchName),
+        createSessionForWorktreePath: (worktreePath, provider, initialPrompt, model) =>
+          service.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
+      }),
       onError: recordAppError,
     });
   } catch (error) {

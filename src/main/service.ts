@@ -1,6 +1,5 @@
 import { shell } from "electron";
 import { randomUUID } from "crypto";
-import fs from "fs";
 import os from "os";
 import path from "path";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
@@ -9,17 +8,10 @@ import {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
   savePrimarySessionOrder,
-  saveRepoOrder,
-  findRepoByPath,
   loadMetadata,
-  loadRepos,
   loadTaskWorktrees,
-  removeTaskWorktreeByPath,
   upsertTaskWorktree,
 } from "./repos/metadata.js";
-import { removeFileReviews } from "./features/review/index.js";
-import { removeWorktreeBookmarks } from "./features/bookmarks/index.js";
-import { loadRepoList } from "./repos/repo-list.js";
 import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
@@ -27,24 +19,8 @@ import {
 } from "./repos/worktree-sessions.js";
 import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./sessions/suggested.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "./infra/git/repo.js";
-import {
-  branchExists,
-  createWorktree,
-  createWorktreeFromOriginBranch,
-  fetchOriginBranch,
-  isWorktreeDirty,
-  hasInitializedSubmodules,
-  listWorktrees,
-  removeWorktree as removeGitWorktree,
-  removeWorktreeForce as removeGitWorktreeForce,
-  unlockWorktree as unlockGitWorktree,
-} from "./infra/git/worktree.js";
-import { hasLiveProcessInWorktree, listLiveProcessesInWorktree } from "./repos/process-check.js";
-import { getGitHubRepoSlug } from "./features/github/index.js";
 import type { GitHubStatus } from "./features/github/index.js";
-import type { WorktreeFiles } from "./features/worktree-files/index.js";
-import type { CodeSearch } from "./features/code-search/index.js";
+import type { Worktrees } from "./features/worktrees/index.js";
 import {
   getAgent,
   exhaustedUntil,
@@ -68,20 +44,14 @@ import type {
   SessionProvider,
   SuggestedWorktreeSession,
 } from "../shared/sessions.js";
-import type {
-  WorktreeDetail,
-  CreatedTaskWorktree,
-  WorktreeProcessRef,
-  WorktreeRemovalPreparationOutcome,
-} from "../shared/worktrees.js";
+import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
 import type { AppError } from "../shared/errors.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
-import { fail, failAndReport, failAndWarn, ok } from "./errors/result.js";
-import { isErrnoException } from "./infra/errno.js";
+import { fail, failAndReport, ok } from "./errors/result.js";
 import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "./external-url.js";
 import { recordAppError, recordAppWarning } from "./errors/center.js";
@@ -91,7 +61,6 @@ import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor
 import { TerminalScreen } from "./terminal/screen.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
 import { findRepoByWorktreePath } from "./repos/find-repo.js";
-import { saveTaskWorktreeOrder } from "./repos/worktree-order.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
   indexTerminalRuntimeIdsByTaskWorktreePath,
@@ -120,8 +89,6 @@ const SESSION_MONITOR_INTERVAL_MS = 1000;
 // callback fires during environment cleanup and aborts. If a child ignores
 // SIGHUP we escalate to SIGKILL after this grace period so quit can never hang.
 const PTY_SHUTDOWN_GRACE_MS = 2000;
-const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
-const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
 const ESCAPE_CHARACTER = String.fromCharCode(0x1b);
 const ANSI_ESCAPE_PATTERN = new RegExp(`${ESCAPE_CHARACTER}\\[[0-9;]*[A-Za-z]`, "g");
 
@@ -136,10 +103,6 @@ interface WorktreeSessionResumeTarget {
   project: string;
   repoPath: string;
   worktreeId: string;
-}
-
-function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
-  return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
 }
 
 function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
@@ -266,12 +229,6 @@ function killPtyAndWait(proc: pty.IPty): Promise<void> {
   });
 }
 
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-}
-
 export class YuruService {
   private readonly ptyProcesses = new Map<string, pty.IPty>();
   private readonly ptyScreens = new Map<string, TerminalScreen>();
@@ -293,20 +250,12 @@ export class YuruService {
   constructor(
     private readonly events: YuruServiceEvents,
     private readonly terminalEnv: YuruServiceTerminalEnv,
-    private readonly features: {
-      files: WorktreeFiles;
-      codeSearch: CodeSearch;
-      github: GitHubStatus;
-    },
+    private readonly features: { github: GitHubStatus; worktrees: Worktrees },
   ) {}
 
   // worktree の表示状態を組み立て直して知らせる。PR バッジが変わったときに使う。
   refreshWorktreeDetail(worktreeId: string): void {
     this.emitWorktreeDetail(worktreeId);
-  }
-
-  async getRepos() {
-    return loadRepoList(undefined, loadMetadata(), getGitHubRepoSlug);
   }
 
   // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
@@ -501,33 +450,13 @@ export class YuruService {
     return this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
   }
 
-  // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、
-  // 送られた順をそのまま書く。
-  reorderRepos(repoIds: string[]): void {
-    saveRepoOrder(repoIds);
-    this.events.repoListChanged();
-  }
-
-  // 並び替えは renderer が持っている一覧の全 task worktree を順に送る。書けなかった時は
-  // 一覧が古かった時なので、error center には残さず renderer に取り直させる。
-  async reorderTaskWorktrees(repoId: string, worktreePaths: string[]): Promise<Result<void>> {
-    if (!(await saveTaskWorktreeOrder(repoId, worktreePaths))) {
-      return fail({
-        code: "unknown",
-        message: "Worktrees changed while reordering. The new order was not saved.",
-      });
-    }
-    this.events.repoListChanged();
-    return ok(undefined);
-  }
-
   // 並び替えは renderer が持っているホームの全 primary session を順に送る。書けなかった時は
   // 一覧が古かった時なので、error center には残さず renderer に取り直させる。
   async reorderPrimarySessions(
     worktreeId: string,
     agentSessionKeys: string[],
   ): Promise<Result<void>> {
-    const worktree = await this.findGitWorktree(worktreeId);
+    const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
       return fail({
         code: "unknown",
@@ -579,7 +508,7 @@ export class YuruService {
     initialPrompt?: string,
     model?: string,
   ): Promise<Result<WorktreeSessionSelection>> {
-    const worktree = await this.findGitWorktree(worktreeId);
+    const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
       return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
@@ -658,7 +587,7 @@ export class YuruService {
   }
 
   async openWorktreeTerminal(worktreeId: string): Promise<Result<WorktreeSessionSelection>> {
-    const worktree = await this.findGitWorktree(worktreeId);
+    const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
       return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
@@ -704,228 +633,6 @@ export class YuruService {
       return;
     }
     await killPtyAndWait(proc);
-  }
-
-  async createTaskWorktree(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<CreatedTaskWorktree>> {
-    return this.createTaskWorktreeWithGit(repoPath, branchName, (worktreePath) =>
-      createWorktree(repoPath, worktreePath, branchName),
-    );
-  }
-
-  async createTaskWorktreeForRepoPath(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }>> {
-    const result = await this.createTaskWorktree(repoPath, branchName);
-    if (!result.ok) {
-      return result;
-    }
-    // API callers cannot refresh the renderer after receiving the result. This
-    // explicit push also covers a repo whose first task worktree was just
-    // created, because its .git/worktrees watcher did not exist before creation.
-    this.events.repoListChanged();
-    return ok({
-      worktreePath: resolveTaskWorktreePath(repoPath, branchName),
-      branchName,
-    });
-  }
-
-  // 第 2 の worktree 作成方法。branch を HEAD から切る代わりに origin から取り込む。
-  async createTaskWorktreeFromRemoteBranch(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<CreatedTaskWorktree>> {
-    return this.createTaskWorktreeWithGit(repoPath, branchName, async (worktreePath) => {
-      await fetchOriginBranch(repoPath, branchName);
-      await createWorktreeFromOriginBranch(repoPath, worktreePath, branchName);
-    });
-  }
-
-  // 両方の作成方法で共通の、名前解決・事前チェック・作成後の登録。branch の作り方だけが違う。
-  private async createTaskWorktreeWithGit(
-    repoPath: string,
-    branchName: string,
-    runGitCreate: (worktreePath: string) => Promise<void>,
-  ): Promise<Result<CreatedTaskWorktree>> {
-    const worktreeName = branchName.replace(/\//g, "-");
-    const worktreePath = resolveTaskWorktreePath(repoPath, branchName);
-
-    const repo = findRepoByPath(repoPath);
-    if (!repo) {
-      return failAndReport<CreatedTaskWorktree>({
-        code: "unknown",
-        message: `Repository "${repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`,
-      });
-    }
-
-    if (fs.existsSync(worktreePath)) {
-      return failAndReport<CreatedTaskWorktree>({
-        code: "filesystem_failed",
-        message: `Worktree "${worktreeName}" already exists`,
-      });
-    }
-    if (await branchExists(repoPath, branchName)) {
-      return failAndReport<CreatedTaskWorktree>({
-        code: "git_failed",
-        message: `Branch "${branchName}" already exists`,
-      });
-    }
-
-    try {
-      await runGitCreate(worktreePath);
-    } catch (error) {
-      return failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
-    }
-    upsertTaskWorktree(repo.id, worktreePath);
-    this.events.addWorktreeWatcherRepo(repoPath);
-    return ok({ worktreeId: toWorktreeId(repo.id, worktreePath) });
-  }
-
-  // 確認ダイアログを閉じる前の削除準備。通常削除の初回だけ force が必要か先に確認し、
-  // force が必要ならセッションを止める前に renderer へ返す。削除が承認された後は Yuru が
-  // 起動したセッションを止め、それでも残ったプロセスに明示確認を取る。確認済みプロセスは
-  // PID と command を照合してから SIGTERM を送り、全件の終了を確認して ready を返す。
-  async prepareWorktreeRemoval(
-    worktreeId: string,
-    force: boolean,
-    processesToStop?: WorktreeProcessRef[],
-  ): Promise<Result<WorktreeRemovalPreparationOutcome>> {
-    const worktree = await this.findGitWorktree(worktreeId);
-    if (!worktree) {
-      return failAndReport<WorktreeRemovalPreparationOutcome>({
-        code: "unknown",
-        message: "This worktree no longer exists.",
-      });
-    }
-
-    try {
-      // process_alive からの再実行では force の要否を再検査しない。準備中や実削除中に状態が
-      // 変わった場合は executeWorktreeRemoval の失敗として記録し、次の操作で再確認する。
-      if (!force && !processesToStop) {
-        if (await isWorktreeDirty(worktree.worktreePath)) {
-          return ok({ status: "dirty" });
-        }
-        if (await hasInitializedSubmodules(worktree.worktreePath)) {
-          return ok({ status: "submodule" });
-        }
-      }
-
-      await this.stopTerminalRuntimesForWorktree(worktree.worktreePath);
-
-      let liveProcesses = await listLiveProcessesInWorktree(
-        worktree.worktreePath,
-        worktree.repoPath,
-      );
-      if (liveProcesses.length > 0) {
-        if (!processesToStop) {
-          return ok({ status: "process_alive", processes: liveProcesses });
-        }
-
-        const approvedProcesses = new Map(
-          processesToStop.map((processInfo) => [processInfo.pid, processInfo.command]),
-        );
-        const hasUnapprovedProcess = liveProcesses.some(
-          (processInfo) => approvedProcesses.get(processInfo.pid) !== processInfo.command,
-        );
-        if (hasUnapprovedProcess) {
-          return ok({ status: "process_alive", processes: liveProcesses });
-        }
-
-        for (const processInfo of liveProcesses) {
-          try {
-            process.kill(processInfo.pid, "SIGTERM");
-          } catch (error) {
-            if (!(isErrnoException(error) && error.code === "ESRCH")) {
-              throw error;
-            }
-          }
-        }
-
-        const deadline = Date.now() + WORKTREE_PROCESS_TERMINATION_GRACE_MS;
-        while (
-          Date.now() < deadline &&
-          (await hasLiveProcessInWorktree(worktree.worktreePath, worktree.repoPath))
-        ) {
-          await wait(WORKTREE_PROCESS_POLL_INTERVAL_MS);
-        }
-
-        liveProcesses = await listLiveProcessesInWorktree(worktree.worktreePath, worktree.repoPath);
-        if (liveProcesses.length > 0) {
-          return ok({ status: "process_alive", processes: liveProcesses });
-        }
-      }
-
-      return ok({ status: "ready" });
-    } catch (error) {
-      return failAndReport<WorktreeRemovalPreparationOutcome>(toAppError(error));
-    }
-  }
-
-  // ready 後のバックグラウンド削除。ここから確認ダイアログへ状態を戻すことはない。
-  // 準備後に新しいプロセスや dirty が発生した場合は warning、その他の失敗は error center に
-  // 記録し、renderer は一覧を再取得して再試行可能な状態へ戻す。
-  async executeWorktreeRemoval(worktreeId: string, force: boolean): Promise<Result<void>> {
-    const worktree = await this.findGitWorktree(worktreeId);
-    if (!worktree) {
-      return failAndReport<void>({
-        code: "unknown",
-        message: "This worktree no longer exists.",
-      });
-    }
-
-    try {
-      await this.stopTerminalRuntimesForWorktree(worktree.worktreePath);
-      const liveProcesses = await listLiveProcessesInWorktree(
-        worktree.worktreePath,
-        worktree.repoPath,
-      );
-      if (liveProcesses.length > 0) {
-        return failAndWarn<void>({
-          code: "unknown",
-          message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
-          detail: `${liveProcesses.length} process${
-            liveProcesses.length === 1 ? "" : "es"
-          } started using it after confirmation. Try removing it again.`,
-        });
-      }
-    } catch (error) {
-      return failAndReport<void>(toAppError(error));
-    }
-
-    try {
-      // git worktree のロックは .git 配下に残るファイルで、かけたプロセス (Claude Code など) が
-      // 異常終了すると残留する。生きたプロセスがないことを再確認済みなので、解除してから消す。
-      if (worktree.locked) {
-        await unlockGitWorktree(worktree.repoPath, worktree.worktreePath);
-      }
-      if (force) {
-        await removeGitWorktreeForce(worktree.repoPath, worktree.worktreePath);
-      } else {
-        await removeGitWorktree(worktree.repoPath, worktree.worktreePath);
-      }
-    } catch (error) {
-      if (!force && (await isWorktreeDirty(worktree.worktreePath))) {
-        return failAndWarn<void>({
-          code: "git_failed",
-          message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
-          detail: "It has uncommitted changes. Try removing it again.",
-        });
-      }
-      return failAndReport<void>(toAppError(error, { command: "git" }));
-    }
-
-    // worktree ディレクトリが消えた以上、そこに紐づく file 監視と進行中の code 検索はもう無効。
-    // 消えたパスを指したまま残さないようここで止める。
-    this.features.codeSearch.cancel(worktreeId);
-    this.features.files.stopWatchingRoot(worktree.worktreePath);
-
-    removeTaskWorktreeByPath(worktree.worktreePath);
-    removeFileReviews(worktree.worktreePath);
-    removeWorktreeBookmarks(worktree.worktreePath);
-    return ok(undefined);
   }
 
   async openExternal(url: string): Promise<void> {
@@ -1344,7 +1051,7 @@ export class YuruService {
   // この task worktree に現在結びつく provider runtime / standalone terminal を止める。
   // kill すると pty の onExit が走り runtime の state も片付く。worktree 削除前に呼ぶことで、
   // Yuru 製プロセスを消してから生プロセスチェックにかけられる。
-  private async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
+  async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
     const worktreePathKey = path.resolve(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
@@ -1608,7 +1315,7 @@ export class YuruService {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<WorktreeSessionResumeTarget | null> {
-    const worktree = await this.findGitWorktree(worktreeId);
+    const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
       return null;
     }
@@ -1650,49 +1357,6 @@ export class YuruService {
         (session) => toSessionKey(session.provider, session.agentSessionId) === agentSessionKey,
       ) ?? null
     );
-  }
-
-  private async findGitWorktree(worktreeId: string): Promise<{
-    repoId: string;
-    repoPath: string;
-    worktreePath: string;
-    branch: string | null;
-    headSha: string | null;
-    locked: boolean;
-  } | null> {
-    for (const repo of loadRepos()) {
-      if (!(await isSupportedGitRepo(repo.repoPath))) {
-        continue;
-      }
-      if (toWorktreeId(repo.id, repo.repoPath) === worktreeId) {
-        const [branch, headSha] = await Promise.all([
-          getCurrentBranch(repo.repoPath),
-          getHeadSha(repo.repoPath),
-        ]);
-        return {
-          repoId: repo.id,
-          repoPath: repo.repoPath,
-          worktreePath: repo.repoPath,
-          branch,
-          headSha,
-          // main worktree は git の仕様上ロックできない
-          locked: false,
-        };
-      }
-      const worktrees = await listWorktrees(repo.repoPath);
-      const worktree = worktrees.find((entry) => toWorktreeId(repo.id, entry.path) === worktreeId);
-      if (worktree) {
-        return {
-          repoId: repo.id,
-          repoPath: repo.repoPath,
-          worktreePath: worktree.path,
-          branch: worktree.branch,
-          headSha: worktree.headSha,
-          locked: worktree.locked,
-        };
-      }
-    }
-    return null;
   }
 
   private createContextForExistingWorktree(
@@ -1822,7 +1486,7 @@ export class YuruService {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<Result<WorktreeSessionSelection>> {
-    const worktree = await this.findGitWorktree(worktreeId);
+    const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
       return failAndReport<WorktreeSessionSelection>({
         code: "unknown",
