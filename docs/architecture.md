@@ -1,6 +1,6 @@
 # Architecture Notes
 
-Last updated: 2026-09-22
+Last updated: 2026-11-18
 
 この文書は現在の Yuru のアーキテクチャをまとめる。
 実装の細部、型定義、処理手順の正確な姿はコードを正とする。
@@ -572,6 +572,16 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 返答後の入力待ちや許可・質問・モデル選択などの選択待ちを待機として扱う。
 過去のプロンプトやスクロールバックは判定に使わない。
 明示的な状態を判定できない場合は、従来どおり直近の PTY 出力から判定する。
+
+## 構造の検査
+
+置き場所と依存の決まりは、`npm run lint` が機械的に検査する。決まりの正は
+`scripts/structure-rules.mjs` の表で、各決まりは違反したときに理由と直し方を出す。
+すでにある違反は `scripts/structure-baseline.json` に載せて見逃し、新しい違反と、直ったのに
+載ったままの行の両方で失敗する。baseline は減る一方になる。
+
+コードの指標（`scripts/code-metrics.mjs`）は、GitHub Actions が push のたびに測り、
+`metrics` branch の `history.jsonl` に推移を積む。指標は人間が推移を見るためのもので、目標ではない。
 
 ## Appendix
 

@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {
+  checkRules,
+  compareWithBaseline,
+  loadProject,
+  toBaseline,
+} from "../../scripts/structure-rules.mjs";
+
+const checkStructureScript = path.resolve("scripts/check-structure.mjs");
+
+function createSourceTree(t, files) {
+  const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-rules-"));
+  t.after(() => {
+    fs.rmSync(rootDirectory, { recursive: true, force: true });
+  });
+  for (const [relativePath, contents] of Object.entries(files)) {
+    const filePath = path.join(rootDirectory, relativePath);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, contents);
+  }
+  return rootDirectory;
+}
+
+function violationsOf(rootDirectory, ruleId) {
+  return checkRules(loadProject(rootDirectory)).find(({ rule }) => rule.id === ruleId).violations;
+}
+
+test("main・renderer・preload の間の import を違反にし、shared への import は許す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": "export const a = 1;\n",
+    "shared/s.ts": "export const s = 1;\n",
+    "renderer/r.ts":
+      'import { a } from "../main/a.js";\nimport { s } from "../shared/s.js";\nexport const r = a + s;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "process-boundary"), ["renderer/r.ts: imports main/a.ts"]);
+});
+
+test("shared から shared の外やモジュールへの import を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": "export const a = 1;\n",
+    "shared/s.ts":
+      'import fs from "node:fs";\nimport { a } from "../main/a.js";\nimport { t } from "./t.js";\nexport const s = [fs, a, t];\n',
+    "shared/t.ts": "export const t = 1;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "shared-isolation"), [
+    "shared/s.ts: imports main/a.ts",
+    "shared/s.ts: imports node:fs",
+  ]);
+});
+
+test("個別の agent のフォルダは、agents 直下とそのフォルダの中からだけ import できる", (t) => {
+  const root = createSourceTree(t, {
+    "main/agents/claude/index.ts": "export const claude = 1;\n",
+    "main/agents/claude/paths.ts":
+      'import { claude } from "./index.js";\nexport const p = claude;\n',
+    "main/agents/registry.ts":
+      'import { claude } from "./claude/index.js";\nexport const r = claude;\n',
+    "main/agents/codex/index.ts":
+      'import { claude } from "../claude/index.js";\nexport const c = claude;\n',
+    "main/service.ts":
+      'import { claude } from "./agents/claude/index.js";\nexport const s = claude;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "agent-encapsulation"), [
+    "main/agents/codex/index.ts: imports main/agents/claude/index.ts",
+    "main/service.ts: imports main/agents/claude/index.ts",
+  ]);
+});
+
+test("electron と child_process を決まった場所の外で import すると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',
+    "main/app/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
+    "main/service.ts":
+      'import { app } from "electron";\nimport { spawn } from "child_process";\nexport const s = [app, spawn];\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "runtime-modules"), [
+    "main/service.ts: imports child_process",
+    "main/service.ts: imports electron",
+  ]);
+});
+
+test("agents の外で agent の名前を比べると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/agents/claude/index.ts": 'export const isClaude = (id: string) => id === "claude";\n',
+    "renderer/label.ts":
+      'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "kimi" ? "Kimi" : id;\n}\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "agent-name-branching"), [
+    'renderer/label.ts: branches on "codex"',
+    'renderer/label.ts: branches on "kimi"',
+  ]);
+});
+
+test("baseline に載っている違反は見逃し、新しい違反と直った行を返す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
+    "main/b.ts": 'import { app } from "electron";\nexport const b = app;\n',
+  });
+  const results = checkRules(loadProject(root));
+  const baseline = {
+    "runtime-modules": ["main/a.ts: imports electron", "main/gone.ts: imports electron"],
+  };
+
+  const comparison = compareWithBaseline(results, baseline).find(
+    ({ rule }) => rule.id === "runtime-modules",
+  );
+
+  assert.deepEqual(comparison.added, ["main/b.ts: imports electron"]);
+  assert.deepEqual(comparison.fixed, ["main/gone.ts: imports electron"]);
+  assert.deepEqual(toBaseline(results), {
+    "runtime-modules": ["main/a.ts: imports electron", "main/b.ts: imports electron"],
+  });
+});
+
+test("CLI は baseline に無い違反で失敗し、理由と直し方を出す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
+  });
+  const baselinePath = path.join(root, "baseline.json");
+
+  const failing = spawnSync(
+    process.execPath,
+    [checkStructureScript, root, "--baseline", baselinePath],
+    {
+      encoding: "utf8",
+    },
+  );
+  assert.equal(failing.status, 1);
+  assert.match(failing.stderr, /\[runtime-modules\]/);
+  assert.match(failing.stderr, /直し方:/);
+  assert.match(failing.stderr, /main\/a\.ts: imports electron/);
+
+  spawnSync(process.execPath, [
+    checkStructureScript,
+    root,
+    "--baseline",
+    baselinePath,
+    "--write-baseline",
+  ]);
+  const passing = spawnSync(
+    process.execPath,
+    [checkStructureScript, root, "--baseline", baselinePath],
+    {
+      encoding: "utf8",
+    },
+  );
+  assert.equal(passing.status, 0, passing.stderr);
+});

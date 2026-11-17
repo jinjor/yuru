@@ -1,0 +1,254 @@
+// 構造の決まりの表。ここが決まりの正で、lint はこの表を検査する。
+// 各決まりは、違反を { file, detail } の配列で返す。file は検査するディレクトリからの相対パス。
+
+import fs from "node:fs";
+import path from "node:path";
+import { listSourceFiles, parseSourceFile, resolveRelativeModule } from "./source-files.mjs";
+
+const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
+const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
+
+function isNode(value) {
+  return value !== null && typeof value === "object" && typeof value.type === "string";
+}
+
+function visitNodes(node, visitor) {
+  visitor(node);
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (isNode(item)) {
+          visitNodes(item, visitor);
+        }
+      }
+    } else if (isNode(value)) {
+      visitNodes(value, visitor);
+    }
+  }
+}
+
+function toPosix(relativePath) {
+  return relativePath.split(path.sep).join("/");
+}
+
+function isUnder(file, directory) {
+  return file.startsWith(`${directory}/`);
+}
+
+function topDirectory(file) {
+  return file.split("/")[0];
+}
+
+// import と export ... from、動的 import の指定子を、解決先とともに集める。
+function collectImports(parseResult) {
+  const specifiers = [];
+  for (const declaration of parseResult.module.staticImports) {
+    specifiers.push(declaration.moduleRequest.value);
+  }
+  for (const declaration of parseResult.module.staticExports) {
+    for (const entry of declaration.entries) {
+      if (entry.moduleRequest) {
+        specifiers.push(entry.moduleRequest.value);
+      }
+    }
+  }
+  visitNodes(parseResult.program, (node) => {
+    if (
+      node.type === "ImportExpression" &&
+      node.source.type === "Literal" &&
+      typeof node.source.value === "string"
+    ) {
+      specifiers.push(node.source.value);
+    }
+  });
+  return [...new Set(specifiers)];
+}
+
+export function loadProject(rootDirectory) {
+  const root = path.resolve(rootDirectory);
+  const absoluteFiles = listSourceFiles(root);
+  const sourceFiles = new Set(absoluteFiles);
+  const files = absoluteFiles.map((absolutePath) => {
+    const parseResult = parseSourceFile(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+    const imports = collectImports(parseResult).map((specifier) => {
+      const target = resolveRelativeModule(absolutePath, specifier, sourceFiles);
+      return {
+        specifier,
+        target: target ? toPosix(path.relative(root, target)) : null,
+      };
+    });
+    return { file: toPosix(path.relative(root, absolutePath)), parseResult, imports };
+  });
+  return { root, files };
+}
+
+function bareModuleName(specifier) {
+  if (specifier.startsWith(".")) {
+    return null;
+  }
+  return specifier.replace(/^node:/, "");
+}
+
+export const rules = [
+  {
+    id: "process-boundary",
+    rule: "main・renderer・preload は互いを import しない。共有できるのは shared だけ。",
+    reason:
+      "動くプロセスが違う。renderer に Node のコードが混ざると、bundle が壊れるか、安全のための隔離が崩れる。",
+    fix: "両方で要る型や契約は shared に置く。処理は、それを動かすプロセスの側に置く。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        const from = topDirectory(file);
+        for (const { target } of imports) {
+          if (!target) {
+            continue;
+          }
+          const to = topDirectory(target);
+          if (PROCESS_DIRECTORIES.has(from) && PROCESS_DIRECTORIES.has(to) && from !== to) {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "shared-isolation",
+    rule: "shared は shared 以外を import しない。node:*・electron・react などのモジュールも不可。",
+    reason:
+      "shared は main と renderer の両方から import される。片側にしか無いものに依存できない。",
+    fix: "片側でしか使わないものは、使う側のプロセスに置く。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        if (!isUnder(file, "shared")) {
+          continue;
+        }
+        for (const { specifier, target } of imports) {
+          if (target ? !isUnder(target, "shared") : bareModuleName(specifier) !== null) {
+            violations.push({ file, detail: `imports ${target ?? specifier}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "agent-encapsulation",
+    rule: "特定の agent のフォルダ（main/agents/claude など）は、そのフォルダの外から import しない。",
+    reason: "agent CLI ごとの知識は、そのフォルダだけに閉じ込める。直す場所を 1 つにするため。",
+    fix: "agents の外からは agents 共通のモジュール（registry や Agent の型）を通して使う。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        for (const { target } of imports) {
+          if (!target || !isUnder(target, "main/agents")) {
+            continue;
+          }
+          const targetParts = target.split("/");
+          if (targetParts.length < 4) {
+            continue;
+          }
+          const agentDirectory = targetParts.slice(0, 3).join("/");
+          // main/agents 直下のファイル（registry など）は、個別の agent をまとめる役なので import してよい。
+          const isAgentsCommon = isUnder(file, "main/agents") && file.split("/").length === 3;
+          if (!isUnder(file, agentDirectory) && !isAgentsCommon) {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "runtime-modules",
+    rule: "electron を import できるのは main/app・main/infra・preload だけ。child_process は main/infra だけ。",
+    reason:
+      "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の機能のコードから切り離す。",
+    fix: "Electron の API や外部コマンドの実行を main/infra（または main/app）の関数で包み、それを呼ぶ。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        for (const { specifier } of imports) {
+          const name = bareModuleName(specifier);
+          const electronAllowed = ["main/app", "main/infra", "preload"].some((directory) =>
+            isUnder(file, directory),
+          );
+          if (name === "electron" && !electronAllowed) {
+            violations.push({ file, detail: "imports electron" });
+          }
+          if (name === "child_process" && !isUnder(file, "main/infra")) {
+            violations.push({ file, detail: "imports child_process" });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "agent-name-branching",
+    rule: 'agent の名前（"claude" など）で分岐するのは main/agents の中だけ。',
+    reason:
+      "agent ごとの違いが agents の外に漏れると、agent を足したり直したりするときに探す場所が増える。",
+    fix: "agent ごとに違うものは Agent の定義に持たせ、agents の外ではそれを使う。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (isUnder(file, "main/agents")) {
+          continue;
+        }
+        const names = new Set();
+        visitNodes(parseResult.program, (node) => {
+          const comparedLiterals =
+            node.type === "BinaryExpression" && ["===", "!==", "==", "!="].includes(node.operator)
+              ? [node.left, node.right]
+              : node.type === "SwitchCase" && node.test
+                ? [node.test]
+                : [];
+          for (const literal of comparedLiterals) {
+            if (literal.type === "Literal" && AGENT_NAMES.has(literal.value)) {
+              names.add(literal.value);
+            }
+          }
+        });
+        for (const name of names) {
+          violations.push({ file, detail: `branches on "${name}"` });
+        }
+      }
+      return violations;
+    },
+  },
+];
+
+export function violationKey(violation) {
+  return `${violation.file}: ${violation.detail}`;
+}
+
+export function checkRules(project) {
+  return rules.map((rule) => ({
+    rule,
+    violations: [...new Set(rule.check(project).map(violationKey))].sort(),
+  }));
+}
+
+// baseline に載っている違反は見逃す。載っていない違反と、直ったのに載ったままの行を返す。
+export function compareWithBaseline(results, baseline) {
+  return results.map(({ rule, violations }) => {
+    const known = new Set(baseline[rule.id] ?? []);
+    const current = new Set(violations);
+    return {
+      rule,
+      added: violations.filter((key) => !known.has(key)),
+      fixed: [...known].filter((key) => !current.has(key)).sort(),
+    };
+  });
+}
+
+export function toBaseline(results) {
+  return Object.fromEntries(
+    results
+      .filter(({ violations }) => violations.length > 0)
+      .map(({ rule, violations }) => [rule.id, violations]),
+  );
+}

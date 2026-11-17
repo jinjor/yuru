@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -8,6 +9,7 @@ import {
   parseSourceFile,
   resolveRelativeModule,
 } from "./source-files.mjs";
+import { checkRules, compareWithBaseline, loadProject, toBaseline } from "./structure-rules.mjs";
 
 function siblingDirectoryDependency(rootDirectory, fromFile, toFile) {
   const fromRelativeDirectory = path.relative(rootDirectory, path.dirname(fromFile));
@@ -189,17 +191,73 @@ function reportCycles(cycles) {
   }
 }
 
+function reportRuleResults(comparisons, rootDirectory, baselinePath) {
+  const root = displayPath(path.resolve(rootDirectory));
+  let failed = false;
+  for (const { rule, added, fixed } of comparisons) {
+    if (added.length > 0) {
+      failed = true;
+      console.error(`[${rule.id}] ${rule.rule}`);
+      console.error(`  理由: ${rule.reason}`);
+      console.error(`  直し方: ${rule.fix}`);
+      for (const key of added) {
+        console.error(`  ${root}/${key}`);
+      }
+    }
+    if (fixed.length > 0) {
+      failed = true;
+      console.error(
+        `[${rule.id}] 直った違反が baseline（${baselinePath}）に残っている。--write-baseline で baseline から消す:`,
+      );
+      for (const key of fixed) {
+        console.error(`  ${root}/${key}`);
+      }
+    }
+  }
+  return failed;
+}
+
+function parseArguments(args) {
+  const options = { directory: null, baselinePath: null, writeBaseline: false };
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] === "--baseline") {
+      options.baselinePath = args[++index];
+    } else if (args[index] === "--write-baseline") {
+      options.writeBaseline = true;
+    } else {
+      options.directory = args[index];
+    }
+  }
+  return options;
+}
+
+function readBaseline(baselinePath) {
+  if (!baselinePath || !fs.existsSync(baselinePath)) {
+    return {};
+  }
+  return JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+}
+
 const invokedUrl = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
 if (invokedUrl === import.meta.url) {
-  const rootDirectories = process.argv.slice(2);
-  if (rootDirectories.length === 0) {
-    console.error("Usage: check-structure <directory> [...directories]");
+  const { directory, baselinePath, writeBaseline } = parseArguments(process.argv.slice(2));
+  if (!directory || (writeBaseline && !baselinePath)) {
+    console.error("Usage: check-structure <directory> [--baseline <file> [--write-baseline]]");
     process.exitCode = 1;
   } else {
-    const cycles = rootDirectories.flatMap(findSiblingDirectoryCycles);
+    const cycles = findSiblingDirectoryCycles(directory);
     if (cycles.length > 0) {
       reportCycles(cycles);
       process.exitCode = 1;
+    }
+    const results = checkRules(loadProject(directory));
+    if (writeBaseline) {
+      fs.writeFileSync(baselinePath, `${JSON.stringify(toBaseline(results), null, 2)}\n`);
+    } else {
+      const comparisons = compareWithBaseline(results, readBaseline(baselinePath));
+      if (reportRuleResults(comparisons, directory, baselinePath)) {
+        process.exitCode = 1;
+      }
     }
   }
 }
