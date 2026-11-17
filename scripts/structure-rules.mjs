@@ -224,6 +224,34 @@ export const rules = [
     },
   },
   {
+    id: "feature-entry",
+    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。handlers.ts は main/app と組み立て役の main/index.ts だけが import する。",
+    reason:
+      "ほかの機能に使わせるもの（index.ts）と、プロセスの外からの入口（handlers.ts）を分け、機能の中身は自由に変えられるようにする。機能同士を IPC の型でつながない。",
+    fix: "使いたいものを、その機能の index.ts から export して使う。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        for (const { target } of imports) {
+          if (!target || !isUnder(target, "main/features")) {
+            continue;
+          }
+          const featureDirectory = target.split("/").slice(0, 3).join("/");
+          if (isUnder(file, featureDirectory)) {
+            continue;
+          }
+          const entry = target.slice(featureDirectory.length + 1);
+          const isComposition = isUnder(file, "main/app") || file === "main/index.ts";
+          if (entry === "index.ts" || (entry === "handlers.ts" && isComposition)) {
+            continue;
+          }
+          violations.push({ file, detail: `imports ${target}` });
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "agent-encapsulation",
     rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
     reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",
