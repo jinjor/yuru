@@ -136,9 +136,9 @@ export const rules = [
   },
   {
     id: "agent-encapsulation",
-    rule: "特定の agent のフォルダ（main/agents/claude など）は、そのフォルダの外から import しない。",
-    reason: "agent CLI ごとの知識は、そのフォルダだけに閉じ込める。直す場所を 1 つにするため。",
-    fix: "agents の外からは agents 共通のモジュール（registry や Agent の型）を通して使う。",
+    rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
+    reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",
+    fix: "agents の外で要るものは main/agents/index.ts から export し、そこから import する。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
@@ -146,14 +146,41 @@ export const rules = [
           if (!target || !isUnder(target, "main/agents")) {
             continue;
           }
-          const targetParts = target.split("/");
-          if (targetParts.length < 4) {
+          if (!isUnder(file, "main/agents")) {
+            if (target !== "main/agents/index.ts") {
+              violations.push({ file, detail: `imports ${target}` });
+            }
             continue;
           }
-          const agentDirectory = targetParts.slice(0, 3).join("/");
-          // main/agents 直下のファイル（registry など）は、個別の agent をまとめる役なので import してよい。
-          const isAgentsCommon = isUnder(file, "main/agents") && file.split("/").length === 3;
-          if (!isUnder(file, agentDirectory) && !isAgentsCommon) {
+          const targetParts = target.split("/");
+          const fileParts = file.split("/");
+          const isAgentFolder = (parts) => parts.length >= 4;
+          if (
+            isAgentFolder(targetParts) &&
+            isAgentFolder(fileParts) &&
+            targetParts[2] !== fileParts[2]
+          ) {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "infra-isolation",
+    rule: "main/infra は main のほかのディレクトリを import しない。",
+    reason:
+      "main/infra は Yuru を知らない外部の包み。Yuru の判断が包みの中に紛れると、見つけられなくなる。",
+    fix: "infra で要る汎用の処理は infra に置く。Yuru の用語が出てくる処理は、infra を呼ぶ側（main/features など）に置く。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        if (!isUnder(file, "main/infra")) {
+          continue;
+        }
+        for (const { target } of imports) {
+          if (target && topDirectory(target) === "main" && !isUnder(target, "main/infra")) {
             violations.push({ file, detail: `imports ${target}` });
           }
         }

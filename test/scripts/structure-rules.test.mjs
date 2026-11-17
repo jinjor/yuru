@@ -55,8 +55,9 @@ test("shared から shared の外やモジュールへの import を違反にす
   ]);
 });
 
-test("個別の agent のフォルダは、agents 直下とそのフォルダの中からだけ import できる", (t) => {
+test("agents の外からは agents/index.ts だけを import でき、agent 同士は import できない", (t) => {
   const root = createSourceTree(t, {
+    "main/agents/index.ts": 'export { r } from "./registry.js";\n',
     "main/agents/claude/index.ts": "export const claude = 1;\n",
     "main/agents/claude/paths.ts":
       'import { claude } from "./index.js";\nexport const p = claude;\n',
@@ -65,12 +66,26 @@ test("個別の agent のフォルダは、agents 直下とそのフォルダの
     "main/agents/codex/index.ts":
       'import { claude } from "../claude/index.js";\nexport const c = claude;\n',
     "main/service.ts":
-      'import { claude } from "./agents/claude/index.js";\nexport const s = claude;\n',
+      'import { r } from "./agents/index.js";\nimport { claude } from "./agents/registry.js";\nexport const s = [r, claude];\n',
   });
 
   assert.deepEqual(violationsOf(root, "agent-encapsulation"), [
     "main/agents/codex/index.ts: imports main/agents/claude/index.ts",
-    "main/service.ts: imports main/agents/claude/index.ts",
+    "main/service.ts: imports main/agents/registry.ts",
+  ]);
+});
+
+test("main/infra から main のほかのディレクトリへの import を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/infra/fs.ts": "export const read = 1;\n",
+    "main/infra/git/diff.ts":
+      'import { read } from "../fs.js";\nimport { id } from "../../worktree-identity.js";\nimport type { X } from "../../../shared/x.js";\nexport const d = [read, id];\n',
+    "main/worktree-identity.ts": "export const id = 1;\n",
+    "shared/x.ts": "export type X = number;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "infra-isolation"), [
+    "main/infra/git/diff.ts: imports main/worktree-identity.ts",
   ]);
 });
 
