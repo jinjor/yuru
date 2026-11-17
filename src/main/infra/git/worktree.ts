@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
 import { exec } from "../exec.js";
-import { toWorktreePathKey } from "../worktree-identity.js";
 
 interface WorktreeListPorcelainEntry {
   path: string;
@@ -28,7 +27,7 @@ export async function listWorktrees(cwd: string): Promise<WorktreeInfo[]> {
   const createdAtByPath = await loadWorktreeCreatedAtByPath(commonGitDir);
   return worktrees
     .map((worktree) => {
-      const createdAt = createdAtByPath.get(toWorktreePathKey(worktree.path));
+      const createdAt = createdAtByPath.get(path.resolve(worktree.path));
       if (createdAt === undefined) {
         throw new Error(`Git worktree metadata is missing for "${worktree.path}".`);
       }
@@ -46,7 +45,7 @@ export function parseWorktreeListPorcelain(
   }
 
   const worktrees: WorktreeListPorcelainEntry[] = [];
-  const mainWorktreePathKey = mainWorktreePath ? toWorktreePathKey(mainWorktreePath) : null;
+  const mainWorktreePathKey = mainWorktreePath ? path.resolve(mainWorktreePath) : null;
   const blocks = output.trim().split("\n\n");
   for (const block of blocks) {
     const lines = block.split("\n");
@@ -70,7 +69,7 @@ export function parseWorktreeListPorcelain(
     }
     // prunable はディレクトリが消えるなどして git が「もう存在しない」と
     // 判定した worktree。git 操作の cwd に使えないため一覧から除外する
-    if (wtPath && headSha && !prunable && toWorktreePathKey(wtPath) !== mainWorktreePathKey) {
+    if (wtPath && headSha && !prunable && path.resolve(wtPath) !== mainWorktreePathKey) {
       worktrees.push({ path: wtPath, branch, headSha, locked });
     }
   }
@@ -90,7 +89,7 @@ async function loadWorktreeCreatedAtByPath(commonGitDir: string): Promise<Map<st
         fs.promises.stat(adminDir),
       ]);
       const worktreePath = path.dirname(path.resolve(adminDir, gitDir.trim()));
-      return [toWorktreePathKey(worktreePath), stats.birthtimeMs] as const;
+      return [path.resolve(worktreePath), stats.birthtimeMs] as const;
     }),
   );
   return new Map(worktreeCreatedAtEntries);

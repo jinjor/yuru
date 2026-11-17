@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { WorktreeContext } from "./agent.js";
-import { isErrnoException } from "../errors/utils.js";
+import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
 
 const DEFAULT_WORKTREE_CONTEXT_PROMPT = [

@@ -6,12 +6,12 @@ import type {
   GitReviewState,
   GitWorkingReviewCheck,
 } from "../../shared/ipc.js";
-import { exec } from "../exec.js";
-import { isErrnoException } from "../errors/utils.js";
+import { exec } from "../infra/exec.js";
+import { isErrnoException } from "../infra/errno.js";
 import { loadFileReviews, setFileReview, type FileReviewRecord } from "./store.js";
-import { loadDiffBuffers, parseNumstatZ } from "../git/diff.js";
-import { resolveGitReviewBase } from "../git/repo.js";
-import { parsePorcelainZ } from "../git/status.js";
+import { loadDiffBuffers, parseNumstatZ } from "../infra/git/diff.js";
+import { resolveGitReviewBase } from "../infra/git/repo.js";
+import { parsePorcelainZ } from "../infra/git/status.js";
 import {
   baseOidForLayer,
   blobOid,

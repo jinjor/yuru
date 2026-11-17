@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { GitBlame, GitBlameCommit, GitDiffScope } from "../../shared/ipc.js";
-import { isErrnoException } from "../errors/utils.js";
+import type { GitBlame, GitBlameCommit, GitDiffScope } from "../../../shared/ipc.js";
+import { isErrnoException } from "../errno.js";
 import { exec, isExitCode } from "../exec.js";
 import { readDiffSource, resolveCurrentDiffSource } from "./diff.js";
 import { getHeadSha } from "./repo.js";

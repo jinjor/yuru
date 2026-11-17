@@ -1,6 +1,6 @@
 import type { RepoMetadata } from "../../shared/metadata.js";
-import { isSupportedGitRepo } from "../git/repo.js";
-import { listWorktrees, type WorktreeInfo } from "../git/worktree.js";
+import { isSupportedGitRepo } from "../infra/git/repo.js";
+import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
 import { loadMetadata, saveMetadata } from "./metadata.js";
 import { toWorktreePathKey } from "../worktree-identity.js";
 

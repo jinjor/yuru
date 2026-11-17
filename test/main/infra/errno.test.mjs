@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { isErrnoException } from "../../../src/main/errors/utils.ts";
+import { isErrnoException } from "../../../src/main/infra/errno.ts";
 
 test("isErrnoException はファイル操作のエラーを認める", async () => {
   const missingPath = path.join(os.tmpdir(), "yuru-errno-missing", "file.txt");

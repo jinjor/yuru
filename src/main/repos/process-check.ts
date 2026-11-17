@@ -1,4 +1,4 @@
-import { exec, isExitCode } from "../exec.js";
+import { exec, isExitCode } from "../infra/exec.js";
 import { isPathWithin } from "../worktree-identity.js";
 import type { WorktreeProcessInfo } from "../../shared/ipc.js";
 

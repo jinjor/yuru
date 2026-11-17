@@ -9,7 +9,7 @@ import {
   getGitBlame,
   getGitCommitMessage,
   parseBlamePorcelain,
-} from "../../../src/main/git/blame.ts";
+} from "../../../../src/main/infra/git/blame.ts";
 
 function cleanGitEnv(env) {
   const next = { ...env };

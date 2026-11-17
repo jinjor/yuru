@@ -1,5 +1,5 @@
 import fs from "fs";
-import { isErrnoException } from "../errors/utils.js";
+import { isErrnoException } from "../infra/errno.js";
 import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
 type FileTreeChangeCallback = (rootPath: string, relativePath: string) => void;

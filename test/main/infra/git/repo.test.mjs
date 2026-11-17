@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { hasDotGit } from "../../../src/main/git/repo.ts";
+import { hasDotGit } from "../../../../src/main/infra/git/repo.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-git-repo-"));

@@ -2,7 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
 import readline from "readline";
-import { streamRipgrepLineMatches } from "../../ripgrep.js";
+import { streamRipgrepLineMatches } from "../../infra/ripgrep.js";
 import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { listFilesRecursive, parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";

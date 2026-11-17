@@ -15,7 +15,7 @@ import {
   parseWorktreeListPorcelain,
   removeWorktree,
   removeWorktreeForce,
-} from "../../../src/main/git/worktree.ts";
+} from "../../../../src/main/infra/git/worktree.ts";
 
 function runGit(args, cwd) {
   // git hook 経由でテストが走ると GIT_DIR / GIT_WORK_TREE が設定されており、

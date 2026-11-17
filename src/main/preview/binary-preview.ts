@@ -3,10 +3,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import type { GitDiffScope, PreviewDiffDocument, PreviewSide } from "../../shared/ipc.js";
-import { execToFile } from "../exec.js";
-import { statRegularFile } from "../files/utils.js";
-import { resolveDiffSources, statDiffSource, type DiffSource } from "../git/diff.js";
-import { resolveGitReviewBase } from "../git/repo.js";
+import { execToFile } from "../infra/exec.js";
+import { statRegularFile } from "../infra/fs.js";
+import { resolveDiffSources, statDiffSource, type DiffSource } from "../infra/git/diff.js";
+import { resolveGitReviewBase } from "../infra/git/repo.js";
 
 // git の中にしかない側 (HEAD / index の blob) を表示できるようにするため、取り出した中身を置く場所。
 // blob OID は不変なので、OID をそのままファイル名にして使い回す。古いものが残っていても

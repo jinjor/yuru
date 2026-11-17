@@ -1,5 +1,5 @@
 import fs from "fs";
-import { isErrnoException } from "../errors/utils.js";
+import { isErrnoException } from "../infra/errno.js";
 import { readLatestJsonlEntry } from "./jsonl-tail.js";
 
 interface FileCursor {

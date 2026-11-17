@@ -1,6 +1,6 @@
 import path from "path";
 import { exec, isExitCode } from "../exec.js";
-import { statExisting } from "../files/utils.js";
+import { statExisting } from "../fs.js";
 
 export interface GitReviewBase {
   branch: string;

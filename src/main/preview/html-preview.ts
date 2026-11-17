@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import type { HtmlPreviewGrant } from "../../shared/ipc.js";
-import { isErrnoException } from "../errors/utils.js";
+import { isErrnoException } from "../infra/errno.js";
 import { isPathWithin } from "../worktree-identity.js";
 
 export const HTML_PREVIEW_SCHEME = "yuru-preview";

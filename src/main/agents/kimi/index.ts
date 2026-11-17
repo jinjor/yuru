@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
-import { streamRipgrepLineMatches } from "../../ripgrep.js";
+import { streamRipgrepLineMatches } from "../../infra/ripgrep.js";
 import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyKimiSessionLogLine } from "./rate-limit-stop.js";

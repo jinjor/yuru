@@ -3,7 +3,7 @@ import type { CommitPullRequest } from "../../shared/ipc.js";
 import type { GitHubItem, GitHubPullRequest } from "../../shared/session.js";
 import { recordAppWarning } from "../errors/center.js";
 import { toAppError } from "../errors/app-error.js";
-import { exec, execAllowingFailure } from "../exec.js";
+import { exec, execAllowingFailure } from "../infra/exec.js";
 
 interface TimedValue<T> {
   expiresAt: number;

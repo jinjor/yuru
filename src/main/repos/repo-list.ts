@@ -10,8 +10,8 @@ import {
   getHeadCommittedAt,
   getHeadSha,
   isSupportedGitRepo,
-} from "../git/repo.js";
-import { listWorktrees, type WorktreeInfo } from "../git/worktree.js";
+} from "../infra/git/repo.js";
+import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
 import { loadMetadata } from "./metadata.js";
 import { toWorktreeId, toWorktreePathKey } from "../worktree-identity.js";
 

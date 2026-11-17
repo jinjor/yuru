@@ -2,10 +2,8 @@
   "runtime-modules": [
     "main/agents/command.ts: imports child_process",
     "main/agents/plan-usage-io.ts: imports child_process",
-    "main/exec.ts: imports child_process",
     "main/files/code-search.ts: imports child_process",
     "main/index.ts: imports electron",
-    "main/ripgrep.ts: imports child_process",
     "main/service.ts: imports electron",
     "main/yuru-update/runner.ts: imports child_process"
   ],

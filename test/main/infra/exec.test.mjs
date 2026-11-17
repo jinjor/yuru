@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { exec, execAllowingFailure, execBuffer } from "../../src/main/exec.ts";
+import { exec, execAllowingFailure, execBuffer } from "../../../src/main/infra/exec.ts";
 
 const cwd = process.cwd();
 

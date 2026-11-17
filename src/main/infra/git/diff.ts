@@ -1,9 +1,9 @@
 import fs from "fs";
-import { isBinaryContent } from "../../shared/preview.js";
+import { isBinaryContent } from "../../../shared/preview.js";
 import path from "path";
-import type { GitDiffDocument, GitDiffScope, GitLineStat } from "../../shared/ipc.js";
+import type { GitDiffDocument, GitDiffScope, GitLineStat } from "../../../shared/ipc.js";
 import { exec, execBuffer } from "../exec.js";
-import { readRegularFile, statRegularFile } from "../files/utils.js";
+import { readRegularFile, statRegularFile } from "../fs.js";
 import { resolveGitReviewBase, type GitReviewBase } from "./repo.js";
 
 export interface NameStatusEntry {

@@ -1,5 +1,5 @@
 import os from "os";
-import { exec } from "../exec.js";
+import { exec } from "../infra/exec.js";
 import { parseGitHubItemUrl } from "../github/github.js";
 
 export function parseHtmlTitle(html: string): string | null {

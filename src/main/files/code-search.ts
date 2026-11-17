@@ -5,7 +5,7 @@ import type {
   CodeSearchRange,
   CodeSearchResult,
 } from "../../shared/ipc.js";
-import { getRipgrepPath } from "../ripgrep.js";
+import { getRipgrepPath } from "../infra/ripgrep.js";
 
 export const CODE_SEARCH_RESULT_LIMIT = 500;
 

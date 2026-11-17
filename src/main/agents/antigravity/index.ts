@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
-import { streamRipgrepLineMatches } from "../../ripgrep.js";
+import { streamRipgrepLineMatches } from "../../infra/ripgrep.js";
 import type { Agent, PendingSession, SessionPreview, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import {

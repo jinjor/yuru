@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { streamRipgrepLineMatches } from "../../src/main/ripgrep.ts";
+import { streamRipgrepLineMatches } from "../../../src/main/infra/ripgrep.ts";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-ripgrep-test-"));
 

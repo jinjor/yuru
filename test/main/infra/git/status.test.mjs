@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
-import { getGitPathStates, parsePorcelainZ } from "../../../src/main/git/status.ts";
+import { getGitPathStates, parsePorcelainZ } from "../../../../src/main/infra/git/status.ts";
 
 test("parsePorcelainZ は staged と unstaged を分けて解釈する", () => {
   assert.deepEqual(parsePorcelainZ("M  src/app.ts")[0], {

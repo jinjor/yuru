@@ -1,5 +1,5 @@
 import fs from "fs";
-import { isErrnoException } from "../errors/utils.js";
+import { isErrnoException } from "../infra/errno.js";
 
 // セッションの記録に現れる印。provider がリクエストを rate limit で断った所を
 // "stopped"、その後に会話が先に進んだ所を "moved-on" とする。

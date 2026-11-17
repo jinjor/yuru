@@ -1,9 +1,10 @@
 import fs from "fs";
 import path from "path";
 import type { FileTreeNode, PathTarget } from "../../shared/ipc.js";
-import { execBuffer } from "../exec.js";
-import { isErrnoException } from "../errors/utils.js";
-import { normalizeRelativePath, resolvePathUnderRoot, statExisting } from "./utils.js";
+import { execBuffer } from "../infra/exec.js";
+import { isErrnoException } from "../infra/errno.js";
+import { statExisting } from "../infra/fs.js";
+import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
 async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<boolean> {
   if (dirent.isDirectory()) {

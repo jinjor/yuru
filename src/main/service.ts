@@ -50,10 +50,10 @@ import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-iden
 import {
   getGitBlame as loadGitBlame,
   getGitCommitMessage as loadGitCommitMessage,
-} from "./git/blame.js";
-import { getFileDocument, getGitDiffDocument as loadGitDiffDocument } from "./git/diff.js";
-import { getCurrentBranch, getHeadSha, hasDotGit, isSupportedGitRepo } from "./git/repo.js";
-import { getGitPathStates as loadGitPathStates } from "./git/status.js";
+} from "./infra/git/blame.js";
+import { getFileDocument, getGitDiffDocument as loadGitDiffDocument } from "./infra/git/diff.js";
+import { getCurrentBranch, getHeadSha, hasDotGit, isSupportedGitRepo } from "./infra/git/repo.js";
+import { getGitPathStates as loadGitPathStates } from "./infra/git/status.js";
 import {
   branchExists,
   createWorktree,
@@ -66,7 +66,7 @@ import {
   removeWorktreeForce as removeGitWorktreeForce,
   unlockWorktree as unlockGitWorktree,
   type WorktreeInfo,
-} from "./git/worktree.js";
+} from "./infra/git/worktree.js";
 import {
   getPreviewDiffDocument as loadPreviewDiffDocument,
   getPreviewFileDocument,
@@ -142,8 +142,8 @@ import {
   type ProviderPlanUsage,
 } from "../shared/session.js";
 import { toAppError } from "./errors/app-error.js";
-import { isErrnoException } from "./errors/utils.js";
-import { exec } from "./exec.js";
+import { isErrnoException } from "./infra/errno.js";
+import { exec } from "./infra/exec.js";
 import { isExternalUrlProtocol } from "../shared/external-url.js";
 import {
   clearErrorNotices,

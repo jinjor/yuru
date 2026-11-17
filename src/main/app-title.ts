@@ -1,5 +1,5 @@
 import path from "path";
-import { getCurrentBranch, getRepoRootForProject } from "./git/repo.js";
+import { getCurrentBranch, getRepoRootForProject } from "./infra/git/repo.js";
 
 export const APP_NAME = "Yuru";
 
