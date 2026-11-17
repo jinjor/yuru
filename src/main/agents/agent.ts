@@ -1,5 +1,5 @@
 import type { AgentActivityState, PlanUsageWindow, SessionProvider } from "../../shared/session.js";
-import type { AgentDefinition } from "../../shared/agent.js";
+import type { AgentDefinition } from "./definition.js";
 import type { PendingTerminal } from "../terminal/runtime.js";
 import type { ResolvedAgentCommand } from "./command.js";
 import type { WorktreeSessionHint } from "./session-detection.js";

@@ -3,12 +3,12 @@ import type {
   PrimarySessionMetadata,
   SuggestedSessionListItem,
 } from "../../shared/metadata.js";
-import {
-  toSessionKey,
-  type AgentActivityState,
-  type SessionProvider,
-  type SuggestedWorktreeSession,
+import type {
+  AgentActivityState,
+  SessionProvider,
+  SuggestedWorktreeSession,
 } from "../../shared/session.js";
+import { toSessionKey } from "../session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の
 // worktree にだけ現れる。

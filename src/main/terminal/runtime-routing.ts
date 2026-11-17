@@ -1,5 +1,6 @@
 import type { TaskWorktreeMetadata } from "../../shared/metadata.js";
-import { toSessionKey, type SessionProvider } from "../../shared/session.js";
+import type { SessionProvider } from "../../shared/session.js";
+import { toSessionKey } from "../session-identity.js";
 import { toWorktreePathKey } from "../worktree-identity.js";
 import type { TerminalRuntimeInfo } from "./runtime.js";
 

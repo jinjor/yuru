@@ -107,9 +107,7 @@ test("parseBlamePorcelain は行ごとに commit を割り当て、2 回目以�
 
 test("parseBlamePorcelain は想定外の header と、行の順に来ない出力を拒否する", () => {
   assert.throws(() => parseBlamePorcelain("not a header\n"), /Unexpected blame/);
-  const skipped = [`${OID_A} 2 2 1`, ...porcelainCommit(OID_A, "first"), "\tline 2", ""].join(
-    "\n",
-  );
+  const skipped = [`${OID_A} 2 2 1`, ...porcelainCommit(OID_A, "first"), "\tline 2", ""].join("\n");
   assert.throws(() => parseBlamePorcelain(skipped), /expected line 1, got 2/);
 });
 

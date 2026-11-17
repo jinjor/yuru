@@ -57,7 +57,10 @@ test("exec は存在しない cwd をコマンド不在 (ENOENT) と区別する
 test("execAllowingFailure は失敗しても stdout と理由を返す", async () => {
   const { stdout, error } = await execAllowingFailure(
     process.execPath,
-    ["-e", 'process.stdout.write("partial"); process.stderr.write("failed detail"); process.exit(1)'],
+    [
+      "-e",
+      'process.stdout.write("partial"); process.stderr.write("failed detail"); process.exit(1)',
+    ],
     cwd,
   );
 

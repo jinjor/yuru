@@ -132,15 +132,15 @@ import {
   type WorktreeRemovalPreparationOutcome,
   type WorktreeSessionSelection,
 } from "../shared/ipc.js";
-import {
-  type AgentActivityState,
-  type GitHubPullRequest,
-  type SessionProvider,
-  type SuggestedWorktreeSession,
-  toSessionKey,
-  type RateLimitStop,
-  type ProviderPlanUsage,
+import type {
+  AgentActivityState,
+  GitHubPullRequest,
+  SessionProvider,
+  SuggestedWorktreeSession,
+  RateLimitStop,
+  ProviderPlanUsage,
 } from "../shared/session.js";
+import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { isErrnoException } from "./infra/errno.js";
 import { exec } from "./infra/exec.js";

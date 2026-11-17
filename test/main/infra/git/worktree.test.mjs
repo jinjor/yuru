@@ -182,7 +182,10 @@ test("初期化済み submodule は clean でも通常削除を妨げ、force �
   try {
     createCommittedRepo(submodulePath, { "sub.txt": "submodule\n" });
     createCommittedRepo(repoPath, { "README.md": "# main\n" });
-    runGit(["-c", "protocol.file.allow=always", "submodule", "add", submodulePath, "deps/sub"], repoPath);
+    runGit(
+      ["-c", "protocol.file.allow=always", "submodule", "add", submodulePath, "deps/sub"],
+      repoPath,
+    );
     runGit(["commit", "-m", "add submodule"], repoPath);
     runGit(["worktree", "add", "-b", "feature", worktreePath], repoPath);
 
@@ -190,7 +193,10 @@ test("初期化済み submodule は clean でも通常削除を妨げ、force �
     runGit(["-c", "protocol.file.allow=always", "submodule", "update", "--init"], worktreePath);
     assert.equal(await isWorktreeDirty(worktreePath), false);
     assert.equal(await hasInitializedSubmodules(worktreePath), true);
-    await assert.rejects(removeWorktree(repoPath, worktreePath), /submodules cannot be moved or removed/);
+    await assert.rejects(
+      removeWorktree(repoPath, worktreePath),
+      /submodules cannot be moved or removed/,
+    );
     await removeWorktreeForce(repoPath, worktreePath);
     assert.equal(fs.existsSync(worktreePath), false);
   } finally {
@@ -219,7 +225,10 @@ test("fetchOriginBranch と createWorktreeFromOriginBranch で remote branch か
 
     assert.equal(fs.readFileSync(path.join(worktreePath, "pr.txt"), "utf8"), "from pr\n");
     assert.equal(
-      runGitOutput(["rev-parse", "--abbrev-ref", "feature/pr-head@{upstream}"], worktreePath).trim(),
+      runGitOutput(
+        ["rev-parse", "--abbrev-ref", "feature/pr-head@{upstream}"],
+        worktreePath,
+      ).trim(),
       "origin/feature/pr-head",
     );
   } finally {

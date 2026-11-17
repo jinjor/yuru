@@ -1,4 +1,4 @@
-import { findExternalUrls } from "../../shared/external-url.js";
+import { findExternalUrls } from "./externalUrls.js";
 
 export type TerminalLink =
   | {

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { applyPrimarySessionState } = await import(
-  "../../../src/renderer/terminal/suggestedSessionState.ts"
-);
+const { applyPrimarySessionState } =
+  await import("../../../src/renderer/terminal/suggestedSessionState.ts");
 
 function suggested(agentSessionKey, overrides = {}) {
   return {
@@ -64,7 +63,9 @@ test("session が終わった表示状態は suggested の行も inactive に戻
     }),
   ];
 
-  assert.deepEqual(applyPrimarySessionState(sessions, [primary("codex:a")]), [suggested("codex:a")]);
+  assert.deepEqual(applyPrimarySessionState(sessions, [primary("codex:a")]), [
+    suggested("codex:a"),
+  ]);
 });
 
 test("一致する session が無ければ、または状態が同じなら元の配列をそのまま返す", () => {

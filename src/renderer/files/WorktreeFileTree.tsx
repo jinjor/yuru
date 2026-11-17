@@ -1,7 +1,7 @@
 import { type Ref, useImperativeHandle } from "react";
 import { ChevronsDownUp, FolderGit2 } from "lucide-react";
 import type { GitFileStatus, GitPathState } from "../../shared/ipc";
-import { isTestFile } from "../../shared/test-file";
+import { isTestFile } from "./testFile";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import {
   buildIgnoredPathSet,

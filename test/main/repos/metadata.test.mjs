@@ -23,12 +23,11 @@ const {
   upsertTaskWorktree,
 } = await import("../../../src/main/repos/metadata.ts");
 const { loadRepoList } = await import("../../../src/main/repos/repo-list.ts");
-const { cleanupBrokenRepos, cleanupStaleTaskWorktrees } = await import(
-  "../../../src/main/repos/maintenance.ts",
-);
+const { cleanupBrokenRepos, cleanupStaleTaskWorktrees } =
+  await import("../../../src/main/repos/maintenance.ts");
 const { saveTaskWorktreeOrder } = await import("../../../src/main/repos/worktree-order.ts");
 const { toWorktreeId } = await import("../../../src/main/worktree-identity.ts");
-const { toSessionKey } = await import("../../../src/shared/session.ts");
+const { toSessionKey } = await import("../../../src/main/session-identity.ts");
 
 function reset() {
   fs.rmSync(metadataPath, { force: true });
@@ -682,7 +681,9 @@ test("parseMetadata は repo の worktreeOrder を読み取る", () => {
 
 test("parseMetadata は文字列以外を含む worktreeOrder を弾く", () => {
   assert.throws(() =>
-    parseMetadata({ repos: [{ id: "repo-1", repoPath: "/tmp/repo", worktreeOrder: ["/tmp/wt", 1] }] }),
+    parseMetadata({
+      repos: [{ id: "repo-1", repoPath: "/tmp/repo", worktreeOrder: ["/tmp/wt", 1] }],
+    }),
   );
 });
 
@@ -724,15 +725,14 @@ test("saveTaskWorktreeOrder は今ある worktree と顔ぶれが同じなら並
     "repo-1",
     ["/tmp/repo-a/wt-2", "/tmp/repo-a/wt-1"],
     listGitWorktreesFrom(
-      new Map([["/tmp/repo-a", [gitWorktree("/tmp/repo-a/wt-1"), gitWorktree("/tmp/repo-a/wt-2")]]]),
+      new Map([
+        ["/tmp/repo-a", [gitWorktree("/tmp/repo-a/wt-1"), gitWorktree("/tmp/repo-a/wt-2")]],
+      ]),
     ),
   );
 
   assert.equal(saved, true);
-  assert.deepEqual(loadMetadata().repos[0].worktreeOrder, [
-    "/tmp/repo-a/wt-2",
-    "/tmp/repo-a/wt-1",
-  ]);
+  assert.deepEqual(loadMetadata().repos[0].worktreeOrder, ["/tmp/repo-a/wt-2", "/tmp/repo-a/wt-1"]);
 });
 
 test("saveTaskWorktreeOrder は顔ぶれが違うなら何も書かない", async () => {
@@ -996,10 +996,7 @@ test("savePrimarySessionOrder は知らない worktree なら何も書かない"
   ];
   seed({ repos: [{ id: "repo-1", repoPath: "/tmp/repo" }], taskWorktrees });
 
-  assert.equal(
-    savePrimarySessionOrder("/tmp/other", [toSessionKey("claude", "abc")]),
-    false,
-  );
+  assert.equal(savePrimarySessionOrder("/tmp/other", [toSessionKey("claude", "abc")]), false);
   assert.deepEqual(loadMetadata().taskWorktrees, taskWorktrees);
 });
 

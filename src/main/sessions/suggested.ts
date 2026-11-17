@@ -1,11 +1,8 @@
 import path from "path";
 import { agents } from "../agents/registry.js";
 import type { WorktreeSessionHint } from "../agents/session-detection.js";
-import {
-  toSessionKey,
-  type SessionProvider,
-  type SuggestedWorktreeSession,
-} from "../../shared/session.js";
+import type { SessionProvider, SuggestedWorktreeSession } from "../../shared/session.js";
+import { toSessionKey } from "../session-identity.js";
 
 interface WorktreeSessionScore {
   provider: SessionProvider;

@@ -6,7 +6,8 @@ import type {
   TaskWorktreeMetadata,
   YuruMetadata,
 } from "../../shared/metadata.js";
-import { SESSION_PROVIDER_IDS, toSessionKey, type SessionProvider } from "../../shared/session.js";
+import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/session.js";
+import { toSessionKey } from "../session-identity.js";
 import { toWorktreePathKey } from "../worktree-identity.js";
 import { getYuruHome } from "../yuru-paths.js";
 

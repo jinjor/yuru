@@ -1,4 +1,4 @@
-import type { SessionProvider } from "./session.js";
+import type { SessionProvider } from "../../shared/session.js";
 
 export interface AgentDefinition {
   id: SessionProvider;

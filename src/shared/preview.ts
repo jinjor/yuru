@@ -51,8 +51,3 @@ export function getPreviewInfo(filePath: string): PreviewInfo {
     ? previewsByExtension[extension]
     : { kind: null, isBinary: false };
 }
-
-// テキストとして読み込んだデータの簡易判定。拡張子による表示方式の選択とは別に使う。
-export function isBinaryContent(content: Uint8Array): boolean {
-  return content.includes(0);
-}

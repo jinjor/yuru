@@ -75,11 +75,16 @@ test("parsePorcelainZ は unmerged な status を conflicted として解釈す�
 
 test("parsePorcelainZ は日本語のパスをクォートせずに扱う", () => {
   assert.deepEqual(parsePorcelainZ("!! メモ/日本語.md\0?? 新規.txt\0"), [
-    { path: "メモ/日本語.md", indexStatus: "", worktreeStatus: "", conflicted: false, ignored: true },
+    {
+      path: "メモ/日本語.md",
+      indexStatus: "",
+      worktreeStatus: "",
+      conflicted: false,
+      ignored: true,
+    },
     { path: "新規.txt", indexStatus: "", worktreeStatus: "??", conflicted: false, ignored: false },
   ]);
 });
-
 
 test("両方の層に変更がある場合の合算行数は、HEAD と作業ツリーを比較する", async (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-combined-stats-"));

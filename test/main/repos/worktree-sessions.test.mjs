@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { toPrimarySessionListItems, toSuggestedSessionListItems } = await import(
-  "../../../src/main/repos/worktree-sessions.ts"
-);
-const { toSessionKey } = await import("../../../src/shared/session.ts");
+const { toPrimarySessionListItems, toSuggestedSessionListItems } =
+  await import("../../../src/main/repos/worktree-sessions.ts");
+const { toSessionKey } = await import("../../../src/main/session-identity.ts");
 
 function source({ runtimeIdsBySessionKey = [], activityStates = [], previews = [] } = {}) {
   return {
@@ -77,7 +76,11 @@ test("session ID 未確定の runtime は primary が 1 件も無い時だけ行
   const unresolved = { provider: "kimi", terminalRuntimeId: "runtime-pending" };
 
   assert.deepEqual(
-    toPrimarySessionListItems([], unresolved, source({ activityStates: [["runtime-pending", "working"]] })),
+    toPrimarySessionListItems(
+      [],
+      unresolved,
+      source({ activityStates: [["runtime-pending", "working"]] }),
+    ),
     [
       {
         provider: "kimi",

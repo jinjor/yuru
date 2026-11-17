@@ -1,5 +1,5 @@
 import fs from "fs";
-import { isBinaryContent } from "../../../shared/preview.js";
+import { isBinaryContent } from "../binary-content.js";
 import path from "path";
 import type { GitDiffDocument, GitDiffScope, GitLineStat } from "../../../shared/ipc.js";
 import { exec, execBuffer } from "../exec.js";

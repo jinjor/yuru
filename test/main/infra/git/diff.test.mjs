@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseNameStatusZ, parseNumstatZ, parseRawDiffZ } from "../../../../src/main/infra/git/diff.ts";
+import {
+  parseNameStatusZ,
+  parseNumstatZ,
+  parseRawDiffZ,
+} from "../../../../src/main/infra/git/diff.ts";
 
 test("parseNumstatZ は path ごとの追加・削除行数を返す", () => {
   const output = "12\t3\tsrc/app.ts\0" + "0\t0\tsrc/mode-only.sh\0";

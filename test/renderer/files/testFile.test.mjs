@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isTestFile } from "../../src/shared/test-file.ts";
+import { isTestFile } from "../../../src/renderer/files/testFile.ts";
 
 test("JavaScript / TypeScript の test・spec を判定する", () => {
   for (const extension of ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"]) {
