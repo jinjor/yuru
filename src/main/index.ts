@@ -7,9 +7,15 @@ import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions } from "./features/sessions/index.js";
 import { sessionsHandlers } from "./features/sessions/handlers.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
+import {
+  listErrorNotices,
+  recordAppError,
+  recordAppWarning,
+  setErrorNoticesListener,
+} from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
+import { Live } from "./app/live.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
   configureBrowserPermissions,
@@ -47,7 +53,6 @@ import {
 } from "./features/yuru-update/index.js";
 import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
 import { errorsHandlers } from "./features/errors/handlers.js";
-import type { AppErrorNotice } from "../shared/errors.js";
 import type { YuruUpdateState } from "../shared/yuru-update.js";
 import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
@@ -150,6 +155,15 @@ const bookmarks = new Bookmarks({
   notifyChanged: sendBookmarksChanged,
 });
 
+const live = new Live(
+  {
+    errors: { load: () => listErrorNotices() },
+    "usage:planUsages": { load: () => latestPlanUsages },
+    "usage:rateLimitStops": { load: () => latestRateLimitStops },
+  },
+  (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
+);
+
 setErrorNoticesListener(sendErrorNoticesChanged);
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
@@ -214,29 +228,27 @@ function sendBookmarksChanged(worktreeId: string): void {
   sendToRenderer("bookmarks:changed", worktreeId);
 }
 
-// renderer は push で受け取るが、購読を始める前に最初の tick が終わることも、
-// 再読み込みで購読し直すこともある。取りこぼすと provider の一覧ごと空になり
-// セッションを開始できなくなるので、最後の結果を持っておいて初期表示に配る。
+// 最後に取れたプランの利用状況と rate limit の停止。購読が始まったときに今の値として配る。
 let latestPlanUsages: ProviderPlanUsage[] = [];
 let latestRateLimitStops: RateLimitStop[] = [];
 
 function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
   latestRateLimitStops = stops;
-  sendToRenderer("rateLimitStops:changed", stops);
+  live.invalidate("usage:rateLimitStops");
 }
 
 function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
   latestPlanUsages = usages;
   void sessions.refreshRateLimitStops(usages);
-  sendToRenderer("providerPlanUsage:changed", usages);
+  live.invalidate("usage:planUsages");
 }
 
 function sendRepoListChanged(): void {
   sendToRenderer("repos:changed");
 }
 
-function sendErrorNoticesChanged(notices: AppErrorNotice[]): void {
-  sendToRenderer("errors:changed", notices);
+function sendErrorNoticesChanged(): void {
+  live.invalidate("errors");
 }
 
 function addWorktreeWatcherRepo(repoPath: string): void {
@@ -285,6 +297,7 @@ async function createWindow(): Promise<void> {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
     files.stopWatching();
+    live.unsubscribeAll();
   });
 
   const { webContents } = mainWindow;
@@ -303,6 +316,7 @@ async function createWindow(): Promise<void> {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
     files.stopWatching();
+    live.unsubscribeAll();
     recordAppError({
       code: "unknown",
       message: "The screen process crashed.",
@@ -345,6 +359,7 @@ async function stopApplicationServices(): Promise<void> {
   } finally {
     apiServer = null;
     files.stopWatching();
+    live.unsubscribeAll();
     github.stop();
     await sessions.stop();
   }
@@ -364,9 +379,10 @@ function registerIpcHandlers(): void {
       ...githubHandlers(github),
       ...errorsHandlers,
       ...yuruUpdateHandlers(yuruUpdater),
-      "providerPlanUsage:list": () => latestPlanUsages,
+      "live:subscribe": (subscriptionId, topic, params) =>
+        live.subscribe(subscriptionId, topic, params),
 
-      "rateLimitStops:list": () => latestRateLimitStops,
+      "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
 
       "shell:openExternal": (url: string) => {
         return openExternalUrl(url);
@@ -492,10 +508,12 @@ app.whenReady().then(async () => {
   registerIpcHandlers();
 
   app.on("browser-window-focus", () => {
+    live.setFocused(true);
     github.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
+    live.setFocused(false);
     github.stop();
     planUsageMonitor.stop();
   });

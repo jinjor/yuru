@@ -29,6 +29,12 @@ import {
   sortTaskWorktreesByPaths,
 } from "./repos/repoListState";
 import { invoke, subscribe } from "./utils/ipc";
+import { useLive } from "./utils/useLive";
+
+// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
+const noPlanUsages: ProviderPlanUsage[] = [];
+const noRateLimitStops: RateLimitStop[] = [];
+const noErrorNotices: AppErrorNotice[] = [];
 
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
@@ -37,8 +43,8 @@ export function App() {
   const [repos, setRepos] = useState<RepoListItem[]>([]);
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
-  const [planUsages, setPlanUsages] = useState<ProviderPlanUsage[]>([]);
-  const [rateLimitStops, setRateLimitStops] = useState<RateLimitStop[]>([]);
+  const planUsages = useLive("usage:planUsages") ?? noPlanUsages;
+  const rateLimitStops = useLive("usage:rateLimitStops") ?? noRateLimitStops;
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | null>(null);
   // 一度選択した worktree の id。keep-alive の対象 (main ∪ 訪問済み ∪ 選択中) を決める。
   // 選択解除 (削除・作成中断など) では触らない — 一度訪れた worktree はそのまま残す。
@@ -50,7 +56,7 @@ export function App() {
   const [removalTargetId, setRemovalTargetId] = useState<string | null>(null);
   const [removingWorktreeIds, setRemovingWorktreeIds] = useState<Set<string>>(() => new Set());
   const [sidebarWidth, setSidebarWidth] = useState(390);
-  const [errorNotices, setErrorNotices] = useState<AppErrorNotice[]>([]);
+  const errorNotices = useLive("errors") ?? noErrorNotices;
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [toastError, setToastError] = useState<AppError | null>(null);
   const removalTarget = findWorktree(repos, removalTargetId);
@@ -99,35 +105,10 @@ export function App() {
     const disposeRepoListChanged = subscribe("repos:changed", () => {
       void refreshRepos();
     });
-    // push を購読する前に最初の tick が終わっている場合があるので、最新値も取りに行く。
-    invoke("providerPlanUsage:list")
-      .then(setPlanUsages)
-      .catch((error) => {
-        console.error("Failed to load provider plan usage.", error);
-      });
-    const disposePlanUsageChanged = subscribe("providerPlanUsage:changed", setPlanUsages);
-    invoke("rateLimitStops:list")
-      .then(setRateLimitStops)
-      .catch((error) => {
-        console.error("Failed to load rate limit stops.", error);
-      });
-    const disposeRateLimitStopsChanged = subscribe("rateLimitStops:changed", setRateLimitStops);
     return () => {
       disposeRepoListChanged();
-      disposePlanUsageChanged();
-      disposeRateLimitStopsChanged();
     };
   }, [refreshRepos]);
-
-  // error center (main 側) の一覧をミラーする。初期表示は取得、以降は変更の push で置き換える。
-  useEffect(() => {
-    invoke("errors:list")
-      .then(setErrorNotices)
-      .catch((error) => {
-        console.error("Failed to load error notices.", error);
-      });
-    return subscribe("errors:changed", setErrorNotices);
-  }, []);
 
   const handleSidebarResizeStart = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {

@@ -64,9 +64,6 @@ export interface Commands {
     args: [worktreeId: string, agentSessionKeys: string[]];
     result: Result<void>;
   };
-  // 購読を始める前の分を取りこぼさないための初期値。以降は push で置き換える。
-  "providerPlanUsage:list": { args: []; result: ProviderPlanUsage[] };
-  "rateLimitStops:list": { args: []; result: RateLimitStop[] };
   "rateLimitStops:setContinue": {
     args: [terminalRuntimeId: TerminalRuntimeId, continueWhenReset: boolean];
     result: void;
@@ -76,8 +73,13 @@ export interface Commands {
   "yuruUpdate:start": { args: []; result: void };
   // 後半へ進む。Yuru が終了し、差し替えの後に新しい Yuru が立ち上がる。
   "yuruUpdate:restart": { args: []; result: void };
-  "errors:list": { args: []; result: AppErrorNotice[] };
   "errors:dismiss": { args: [id: string]; result: void };
+  // 値の購読を始める・やめる。
+  "live:subscribe": {
+    args: [subscriptionId: string, topic: TopicName, params: unknown[]];
+    result: void;
+  };
+  "live:unsubscribe": { args: [subscriptionId: string]; result: void };
   "errors:clear": { args: []; result: void };
   "worktreeSession:resumePrimary": {
     args: [worktreeId: string, agentSessionKey: string];
@@ -207,18 +209,27 @@ export interface Messages {
 // main から renderer への通知。
 export interface Events {
   "yuruUpdate:changed": [state: YuruUpdateState];
-  "errors:changed": [notices: AppErrorNotice[]];
   "repos:changed": [];
   "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
   // 変わった worktree 1 件ぶんの表示状態。購読側は自分の worktreeId のものだけを見る。
   "worktree:detailChanged": [detail: WorktreeDetail];
-  // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
-  "providerPlanUsage:changed": [usages: ProviderPlanUsage[]];
-  "rateLimitStops:changed": [stops: RateLimitStop[]];
   // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
   "files:changed": [rootPath: string, relativePath: string];
   "bookmarks:changed": [worktreeId: string];
   "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
+  // 購読している値が変わった。subscriptionId は購読を始めたときに renderer が決めたもの。
+  "live:value": [subscriptionId: string, value: unknown];
+}
+
+// main が持つ値の購読。購読を始めると今の値が届き、以後は変わったときだけ届く。
+// 何をいつ取り直すかは main が決める。
+export interface Topics {
+  // エラーログ。
+  errors: { params: []; value: AppErrorNotice[] };
+  // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
+  "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
+  // rate limit で止まっている session。
+  "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
 }
 
 export type CommandName = keyof Commands;
@@ -230,6 +241,9 @@ export type CommandHandler<K extends CommandName> = (
 ) => CommandResult<K> | Promise<CommandResult<K>>;
 export type MessageName = keyof Messages;
 export type EventName = keyof Events;
+export type TopicName = keyof Topics;
+export type TopicParams<K extends TopicName> = Topics[K]["params"];
+export type TopicValue<K extends TopicName> = Topics[K]["value"];
 
 // preload が renderer に出す橋。command ごとの関数は持たない。
 export interface YuruBridge {
