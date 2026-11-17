@@ -38,7 +38,11 @@ const worktreeUnavailable = {
 
 // worktree ごとのブックマーク。
 export class Bookmarks {
-  constructor(private readonly dependencies: BookmarksDependencies) {}
+  private readonly dependencies: BookmarksDependencies;
+
+  constructor(dependencies: BookmarksDependencies) {
+    this.dependencies = dependencies;
+  }
 
   async list(worktreeId: string): Promise<Result<Bookmark[]>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);

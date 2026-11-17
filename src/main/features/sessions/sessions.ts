@@ -244,11 +244,19 @@ export class Sessions {
   // 組み立ては非同期で、追い越された古い結果は push しない。
   private readonly worktreeDetailSequences = new Map<string, number>();
 
+  private readonly events: SessionsEvents;
+  private readonly terminalEnv: SessionsTerminalEnv;
+  private readonly features: { github: GitHubStatus; worktrees: Worktrees };
+
   constructor(
-    private readonly events: SessionsEvents,
-    private readonly terminalEnv: SessionsTerminalEnv,
-    private readonly features: { github: GitHubStatus; worktrees: Worktrees },
-  ) {}
+    events: SessionsEvents,
+    terminalEnv: SessionsTerminalEnv,
+    features: { github: GitHubStatus; worktrees: Worktrees },
+  ) {
+    this.events = events;
+    this.terminalEnv = terminalEnv;
+    this.features = features;
+  }
 
   // worktree の表示状態を組み立て直して知らせる。PR バッジが変わったときに使う。
   refreshWorktreeDetail(worktreeId: string): void {

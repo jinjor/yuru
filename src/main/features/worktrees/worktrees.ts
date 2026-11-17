@@ -65,7 +65,11 @@ export interface WorktreesDependencies {
 
 // repo と worktree の一覧・作成・削除・並び替え。
 export class Worktrees {
-  constructor(private readonly dependencies: WorktreesDependencies) {}
+  private readonly dependencies: WorktreesDependencies;
+
+  constructor(dependencies: WorktreesDependencies) {
+    this.dependencies = dependencies;
+  }
 
   async listRepos() {
     return loadRepoList(undefined, loadMetadata(), getGitHubRepoSlug);

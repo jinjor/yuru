@@ -31,7 +31,11 @@ const worktreeUnavailable = {
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
-  constructor(private readonly dependencies: PreviewDependencies) {}
+  private readonly dependencies: PreviewDependencies;
+
+  constructor(dependencies: PreviewDependencies) {
+    this.dependencies = dependencies;
+  }
 
   async diffDocument(
     worktreeId: string,

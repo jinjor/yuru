@@ -84,7 +84,10 @@ export class GitHubStatus {
   // 変わった分だけを知らせるためにも使う。
   private readonly pullRequestByWorktreeId = new Map<string, GitHubPullRequest | null>();
 
-  constructor(private readonly dependencies: GitHubStatusDependencies) {
+  private readonly dependencies: GitHubStatusDependencies;
+
+  constructor(dependencies: GitHubStatusDependencies) {
+    this.dependencies = dependencies;
     this.monitor = new GitHubStatusMonitor({
       listTargets: () => this.listTargets(),
       fetchItems: fetchGitHubItems,
