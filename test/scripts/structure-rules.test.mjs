@@ -259,3 +259,36 @@ test("renderer/lib の外での setInterval を違反にする", (t) => {
     "renderer/preview/Poll.tsx: calls setInterval",
   ]);
 });
+
+test("renderer 直下のフォルダ名を、lib・main/features の機能・shared の契約の名前に限る", (t) => {
+  const root = createSourceTree(t, {
+    "main/features/worktrees/index.ts": "export const w = 1;\n",
+    "shared/usage.ts": "export type U = number;\n",
+    "shared/ipc.ts": "export type I = number;\n",
+    "renderer/App.tsx": "export const app = 1;\n",
+    "renderer/lib/format.ts": "export const f = 1;\n",
+    "renderer/worktrees/View.tsx": "export const v = 1;\n",
+    "renderer/usage/Rows.tsx": "export const r = 1;\n",
+    "renderer/components/Button.tsx": "export const b = 1;\n",
+    "renderer/components/Tab.tsx": "export const t = 1;\n",
+    "renderer/ipc/client.ts": "export const c = 1;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "renderer-feature-names"), [
+    "renderer/components: is not a feature name",
+    "renderer/ipc: is not a feature name",
+  ]);
+});
+
+test("renderer/lib の外でのフックの定義を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/lib/useNow.ts": "export function useNow() {\n  return 0;\n}\n",
+    "renderer/worktrees/useDetail.ts":
+      "export function useDetail() {\n  return 0;\n}\nconst useLocal = () => 0;\nexport const user = 1;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "hooks-in-lib"), [
+    "renderer/worktrees/useDetail.ts: defines useDetail",
+    "renderer/worktrees/useDetail.ts: defines useLocal",
+  ]);
+});

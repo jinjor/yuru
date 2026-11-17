@@ -1,4 +1,16 @@
 {
+  "hooks-in-lib": [
+    "renderer/files/useDirectoryTree.ts: defines useDirectoryTree",
+    "renderer/preview/Find.tsx: defines useFind",
+    "renderer/preview/MarkdownFind.tsx: defines useMarkdownFind",
+    "renderer/preview/MarkdownPreview.tsx: defines useHighlighter",
+    "renderer/preview/SourceFind.tsx: defines useSourceFind",
+    "renderer/preview/blame/useBlame.ts: defines useBlame",
+    "renderer/preview/blame/useCommitDetails.ts: defines useCommitDetails",
+    "renderer/sessions/TerminalPanel.tsx: defines usePastePathDrop",
+    "renderer/worktrees/usePaneLayout.ts: defines usePaneLayout",
+    "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
+  ],
   "runtime-modules": [
     "main/agents/command.ts: imports child_process",
     "main/agents/plan-usage-io.ts: imports child_process",

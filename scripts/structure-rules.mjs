@@ -309,6 +309,81 @@ export const rules = [
     },
   },
   {
+    id: "renderer-feature-names",
+    rule: "renderer 直下のフォルダは lib か、main/features の機能か shared の契約（ipc.ts を除く）と同じ名前にする。",
+    reason:
+      "同じものを main と renderer で同じ言葉で呼び、どこを見ればよいかを名前だけで決められるようにする。画面の作りや種類（components・hooks など）で分けると、置き場所が人によって変わる。",
+    fix: "そのコードが扱う機能の名前のフォルダに置く。Yuru の用語が出てこない汎用のものは renderer/lib に置く。",
+    check(project) {
+      const featureNames = new Set(["lib"]);
+      for (const { file } of project.files) {
+        const parts = file.split("/");
+        if (isUnder(file, "main/features") && parts.length > 3) {
+          featureNames.add(parts[2]);
+        }
+        if (parts[0] === "shared" && parts.length === 2 && parts[1] !== "ipc.ts") {
+          featureNames.add(parts[1].replace(/\.ts$/, ""));
+        }
+      }
+      const reported = new Set();
+      const violations = [];
+      for (const { file } of project.files) {
+        const parts = file.split("/");
+        if (parts[0] !== "renderer" || parts.length < 3) {
+          continue;
+        }
+        const directory = `renderer/${parts[1]}`;
+        if (featureNames.has(parts[1]) || reported.has(directory)) {
+          continue;
+        }
+        reported.add(directory);
+        violations.push({ file: directory, detail: "is not a feature name" });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "hooks-in-lib",
+    rule: "renderer のフック（use で始まる関数）は renderer/lib にだけ定義する。",
+    reason:
+      "機能ごとのフックは、取得・購読・状態の持ち方を機能ごとに作り直す入口になる。値の取得は useLive、状態はコンポーネントの中に置けば足りる。",
+    fix: "main の値は useLive で購読する。コンポーネントの状態はコンポーネントの中に書く。Yuru の用語が出てこない汎用のフックなら renderer/lib に置く。",
+    check(project) {
+      const violations = [];
+      const isHookName = (name) => /^use[A-Z0-9]/.test(name);
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
+          continue;
+        }
+        for (const statement of parseResult.program.body) {
+          const declaration =
+            statement.type === "ExportNamedDeclaration" ||
+            statement.type === "ExportDefaultDeclaration"
+              ? statement.declaration
+              : statement;
+          if (!declaration) {
+            continue;
+          }
+          const names = [];
+          if (declaration.type === "FunctionDeclaration" && declaration.id) {
+            names.push(declaration.id.name);
+          }
+          if (declaration.type === "VariableDeclaration") {
+            for (const declarator of declaration.declarations) {
+              if (declarator.id.type === "Identifier") {
+                names.push(declarator.id.name);
+              }
+            }
+          }
+          for (const name of names.filter(isHookName)) {
+            violations.push({ file, detail: `defines ${name}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "runtime-modules",
     rule: "electron を import できるのは main/app・main/infra・preload だけ。child_process は main/infra だけ。",
     reason:
