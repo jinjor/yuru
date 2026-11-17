@@ -1,6 +1,6 @@
-import { recordAppWarning } from "../errors/center.js";
-import { toAppError } from "../errors/app-error.js";
-import { gitHubTargetKey, type FetchedGitHubItem, type GitHubTarget } from "./github.js";
+import { recordAppWarning } from "../../errors/center.js";
+import { toAppError } from "../../errors/app-error.js";
+import { gitHubTargetKey, type FetchedGitHubItem, type GitHubTarget } from "./api.js";
 
 // tick は 10 秒ごと。対象が何件あっても 1 tick = 1 クエリなので、対象の数で
 // 間隔を変える必要はない。

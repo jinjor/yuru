@@ -15,7 +15,9 @@ import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
-import { Bookmarks } from "./features/bookmarks/index.js";
+import { Bookmarks, loadAllBookmarks, updateBookmarkTitles } from "./features/bookmarks/index.js";
+import { GitHubStatus } from "./features/github/index.js";
+import { githubHandlers } from "./features/github/handlers.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
 import { reviewHandlers } from "./features/review/handlers.js";
 import { changesHandlers } from "./features/changes/handlers.js";
@@ -87,6 +89,13 @@ const preview = new Preview({ htmlGrants: htmlPreviewGrants, pdfGrants: pdfPrevi
 const files = new WorktreeFiles({ notifyChanged: sendFileTreeChanged });
 const codeSearch = new CodeSearch();
 
+const github = new GitHubStatus({
+  loadBookmarks: loadAllBookmarks,
+  updateBookmarkTitles,
+  pullRequestChanged: (worktreeId) => service.refreshWorktreeDetail(worktreeId),
+  bookmarksChanged: sendBookmarksChanged,
+});
+
 const service = new YuruService(
   {
     ptyData: sendPtyData,
@@ -105,12 +114,12 @@ const service = new YuruService(
     apiSocketPath,
     yuruCliPath,
   },
-  { files, codeSearch },
+  { files, codeSearch, github },
 );
 
 const bookmarks = new Bookmarks({
-  getGitHubItem: (target) => service.getGitHubItem(target),
-  refreshGitHubItems: () => service.refreshGitHubItems(),
+  getGitHubItem: (target) => github.getItem(target),
+  refreshGitHubItems: () => github.refresh(),
   notifyChanged: sendBookmarksChanged,
 });
 
@@ -480,6 +489,7 @@ async function stopApplicationServices(): Promise<void> {
   } finally {
     apiServer = null;
     files.stopWatching();
+    github.stop();
     await service.stop();
   }
 }
@@ -493,6 +503,7 @@ function registerIpcHandlers(): void {
       ...filesHandlers(files),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
+      ...githubHandlers(github),
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -608,10 +619,6 @@ function registerIpcHandlers(): void {
         }
         showFilePathContextMenu(paths.absolutePath, paths.relativePath);
       },
-
-      "github:commitPullRequests": (worktreeId: string, oid: string) => {
-        return service.getCommitPullRequests(worktreeId, oid);
-      },
     },
     isMainFrameSender,
   );
@@ -721,16 +728,16 @@ app.whenReady().then(async () => {
   registerIpcHandlers();
 
   app.on("browser-window-focus", () => {
-    service.startGitHubStatusPolling();
+    github.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
-    service.stopGitHubStatusPolling();
+    github.stop();
     planUsageMonitor.stop();
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   if (mainWindow?.isFocused()) {
-    service.startGitHubStatusPolling();
+    github.start();
     planUsageMonitor.start();
   } else {
     // 非フォーカスで起動した場合、blur イベントは来ないので start() すると

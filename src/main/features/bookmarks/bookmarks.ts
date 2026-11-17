@@ -4,11 +4,7 @@ import { toAppError } from "../../errors/app-error.js";
 import { recordAppWarning } from "../../errors/center.js";
 import { failAndReport, ok } from "../../errors/result.js";
 import { isExternalUrlProtocol } from "../../external-url.js";
-import {
-  parseGitHubItemUrl,
-  type FetchedGitHubItem,
-  type GitHubTarget,
-} from "../../github/github.js";
+import { parseGitHubItemUrl, type FetchedGitHubItem, type GitHubTarget } from "../github/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
   bookmarkImagePath,

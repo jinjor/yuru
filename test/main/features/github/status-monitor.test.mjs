@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { GitHubStatusMonitor } from "../../../src/main/github/status-monitor.ts";
-import { gitHubTargetKey } from "../../../src/main/github/github.ts";
+import { GitHubStatusMonitor } from "../../../../src/main/features/github/status-monitor.ts";
+import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));

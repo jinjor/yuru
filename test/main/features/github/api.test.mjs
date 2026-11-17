@@ -9,7 +9,7 @@ import {
   parseGitHubItemsResponse,
   parseGitHubRepoSlug,
   toVisiblePullRequest,
-} from "../../../src/main/github/github.ts";
+} from "../../../../src/main/features/github/api.ts";
 
 const branchTarget = (branch) => ({ kind: "branch", repoSlug: "jinjor/yuru", branch });
 const numberTarget = (number) => ({ kind: "number", repoSlug: "jinjor/yuru", number });

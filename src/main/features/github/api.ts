@@ -1,8 +1,8 @@
 import os from "os";
-import type { CommitPullRequest, GitHubItem, GitHubPullRequest } from "../../shared/github.js";
-import { recordAppWarning } from "../errors/center.js";
-import { toAppError } from "../errors/app-error.js";
-import { exec, execAllowingFailure } from "../infra/exec.js";
+import type { CommitPullRequest, GitHubItem, GitHubPullRequest } from "../../../shared/github.js";
+import { recordAppWarning } from "../../errors/center.js";
+import { toAppError } from "../../errors/app-error.js";
+import { exec, execAllowingFailure } from "../../infra/exec.js";
 
 interface TimedValue<T> {
   expiresAt: number;

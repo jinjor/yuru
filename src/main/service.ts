@@ -18,11 +18,7 @@ import {
   upsertTaskWorktree,
 } from "./repos/metadata.js";
 import { removeFileReviews } from "./features/review/index.js";
-import {
-  loadAllBookmarks,
-  removeWorktreeBookmarks,
-  updateBookmarkTitles,
-} from "./features/bookmarks/index.js";
+import { removeWorktreeBookmarks } from "./features/bookmarks/index.js";
 import { loadRepoList } from "./repos/repo-list.js";
 import {
   toPrimarySessionListItems,
@@ -43,20 +39,10 @@ import {
   removeWorktree as removeGitWorktree,
   removeWorktreeForce as removeGitWorktreeForce,
   unlockWorktree as unlockGitWorktree,
-  type WorktreeInfo,
 } from "./infra/git/worktree.js";
 import { hasLiveProcessInWorktree, listLiveProcessesInWorktree } from "./repos/process-check.js";
-import {
-  fetchCommitPullRequests,
-  fetchGitHubItems,
-  getGitHubRepoSlug,
-  gitHubTargetKey,
-  parseGitHubItemUrl,
-  toVisiblePullRequest,
-  type FetchedGitHubItem,
-  type GitHubTarget,
-} from "./github/github.js";
-import { GitHubStatusMonitor } from "./github/status-monitor.js";
+import { getGitHubRepoSlug } from "./features/github/index.js";
+import type { GitHubStatus } from "./features/github/index.js";
 import type { WorktreeFiles } from "./features/worktree-files/index.js";
 import type { CodeSearch } from "./features/code-search/index.js";
 import {
@@ -91,7 +77,6 @@ import type {
 import type { YuruMetadata } from "./repos/metadata.js";
 import type { Result } from "../shared/ipc.js";
 import type { AppError, AppErrorNotice } from "../shared/errors.js";
-import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
@@ -163,40 +148,6 @@ function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
   return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
 }
 
-interface BookmarkTargetRef {
-  url: string;
-  title: string;
-  target: GitHubTarget;
-}
-
-interface BranchTarget {
-  target: GitHubTarget;
-  // その worktree の head。この branch の PR かどうかの判定に使う。
-  headSha: string;
-}
-
-interface WorktreeTargets {
-  worktreeId: string;
-  worktreePath: string;
-  // その worktree の branch の最新 PR。detached や GitHub リポジトリでない場合、
-  // および repo 直下 (PR バッジを出さない) は null。
-  branch: BranchTarget | null;
-  bookmarks: readonly BookmarkTargetRef[];
-}
-
-interface BookmarkTitleUpdate {
-  worktreePath: string;
-  url: string;
-  title: string;
-}
-
-interface GitHubStatusUpdates {
-  // PR バッジが変わった worktree。値そのものは pullRequestByWorktreeId が持つ。
-  pullRequestWorktreeIds: string[];
-  bookmarkTitles: BookmarkTitleUpdate[];
-  bookmarkWorktreeIds: string[];
-}
-
 function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
   return {
     worktreeId,
@@ -204,15 +155,6 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
     activeTerminalRuntimeIds: [],
     githubPullRequest: null,
   };
-}
-
-function samePullRequest(a: GitHubPullRequest | null, b: GitHubPullRequest | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return (
-    a.number === b.number && a.state === b.state && a.isApproved === b.isApproved && a.url === b.url
-  );
 }
 
 export interface YuruServiceEvents {
@@ -350,15 +292,6 @@ export class YuruService {
   private readonly pendingProcesses = new Set<pty.IPty>();
   private readonly terminalRuntimeMap = new Map<string, TerminalRuntimeInfo>();
   private readonly activatingSessionKeys = new Set<string>();
-  // worktree の PR バッジとブックマークのステータスは、同じ監視対象の集合として
-  // 1 つのポーリングでまとめて最新に保つ。
-  private readonly githubStatusMonitor: GitHubStatusMonitor;
-  // 直前の tick で集めた「worktree と監視対象の対応」。listGitHubTargets が埋め、
-  // toGitHubStatusUpdates が読む。
-  private worktrees: readonly WorktreeTargets[] = [];
-  // ポーリングが最後に確定させた worktree ごとの PR バッジ。表示状態を返す時に読み、
-  // 変わった分だけを push するためにも使う。
-  private readonly pullRequestByWorktreeId = new Map<string, GitHubPullRequest | null>();
   // worktree ごとに、最後に始めた表示状態の組み立ての番号。preview の読み取りを挟むため
   // 組み立ては非同期で、追い越された古い結果は push しない。
   private readonly worktreeDetailSequences = new Map<string, number>();
@@ -366,165 +299,16 @@ export class YuruService {
   constructor(
     private readonly events: YuruServiceEvents,
     private readonly terminalEnv: YuruServiceTerminalEnv,
-    private readonly features: { files: WorktreeFiles; codeSearch: CodeSearch },
-  ) {
-    this.githubStatusMonitor = new GitHubStatusMonitor({
-      listTargets: () => this.listGitHubTargets(),
-      fetchItems: fetchGitHubItems,
-      tickCompleted: (changedKeys) => this.applyGitHubStatusChanges(changedKeys),
-    });
-  }
+    private readonly features: {
+      files: WorktreeFiles;
+      codeSearch: CodeSearch;
+      github: GitHubStatus;
+    },
+  ) {}
 
-  // ポーリングは Yuru のウィンドウがフォーカスされている間だけ動かす。
-  startGitHubStatusPolling(): void {
-    this.githubStatusMonitor.start();
-  }
-
-  stopGitHubStatusPolling(): void {
-    this.githubStatusMonitor.stop();
-  }
-
-  getGitHubItem(target: GitHubTarget): FetchedGitHubItem | null | undefined {
-    return this.githubStatusMonitor.get(target);
-  }
-
-  refreshGitHubItems(): void {
-    this.githubStatusMonitor.refresh();
-  }
-
-  // GitHub に聞くべき対象を集める。同時に、どの worktree のどの branch /
-  // ブックマークがどの対象に対応するかの表を this.worktrees に残す。
-  private async listGitHubTargets(): Promise<GitHubTarget[]> {
-    const bookmarksByWorktreePath = loadAllBookmarks();
-    const worktrees: WorktreeTargets[] = [];
-    const targets: GitHubTarget[] = [];
-
-    const addWorktree = (repoId: string, worktreePath: string, branch: BranchTarget | null) => {
-      const bookmarks = (
-        bookmarksByWorktreePath.get(toWorktreePathKey(worktreePath)) ?? []
-      ).flatMap((bookmark): BookmarkTargetRef[] => {
-        const target = parseGitHubItemUrl(bookmark.url);
-        return target ? [{ url: bookmark.url, title: bookmark.title, target }] : [];
-      });
-      worktrees.push({
-        worktreeId: toWorktreeId(repoId, worktreePath),
-        worktreePath,
-        branch,
-        bookmarks,
-      });
-      if (branch) {
-        targets.push(branch.target);
-      }
-      for (const bookmark of bookmarks) {
-        targets.push(bookmark.target);
-      }
-    };
-
-    for (const repo of loadRepos()) {
-      // listWorktrees は repo 直下 (main worktree) を返さないので自分で足す。repo 一覧は
-      // main worktree に PR バッジを出さないため、branch は見ずブックマークだけを集める。
-      addWorktree(repo.id, repo.repoPath, null);
-
-      let repoWorktrees: readonly WorktreeInfo[];
-      try {
-        repoWorktrees = await listWorktrees(repo.repoPath);
-      } catch (error) {
-        // ある repo が読めなくても他の repo の取得は続ける。
-        recordAppWarning(toAppError(error, { command: "git" }));
-        continue;
-      }
-      const repoSlug = await getGitHubRepoSlug(repo.repoPath);
-
-      for (const worktree of repoWorktrees) {
-        const branch: BranchTarget | null =
-          repoSlug && worktree.branch
-            ? {
-                target: { kind: "branch", repoSlug, branch: worktree.branch },
-                headSha: worktree.headSha,
-              }
-            : null;
-        addWorktree(repo.id, worktree.path, branch);
-      }
-    }
-
-    this.worktrees = worktrees;
-    const worktreeIds = new Set(worktrees.map((worktree) => worktree.worktreeId));
-    for (const worktreeId of this.pullRequestByWorktreeId.keys()) {
-      if (!worktreeIds.has(worktreeId)) {
-        this.pullRequestByWorktreeId.delete(worktreeId);
-      }
-    }
-    return targets;
-  }
-
-  // 変わった Issue / PR を worktree 単位の更新に翻訳して renderer へ届ける。
-  // GitHub の title はブックマークにも書き戻す (GitHub 側のリネームに追従するため)。
-  private applyGitHubStatusChanges(changedKeys: ReadonlySet<string>): void {
-    const updates = this.toGitHubStatusUpdates(changedKeys);
-    try {
-      updateBookmarkTitles(updates.bookmarkTitles);
-    } catch (error) {
-      // bookmarks.json が読めなくても、ステータスの通知までは止めない。
-      recordAppWarning(toAppError(error));
-    }
-    for (const worktreeId of updates.pullRequestWorktreeIds) {
-      this.emitWorktreeDetail(worktreeId);
-    }
-    for (const worktreeId of updates.bookmarkWorktreeIds) {
-      this.events.bookmarksChanged(worktreeId);
-    }
-  }
-
-  // 直前に集めた対応表を読むだけ。GitHub にも git にも行かない。
-  private toGitHubStatusUpdates(changedKeys: ReadonlySet<string>): GitHubStatusUpdates {
-    const updates: GitHubStatusUpdates = {
-      pullRequestWorktreeIds: [],
-      bookmarkTitles: [],
-      bookmarkWorktreeIds: [],
-    };
-
-    for (const worktree of this.worktrees) {
-      // PR バッジは GitHub 側が同じでも、ローカルで commit して head が動くと
-      // 見え方が変わる (merged PR が「この branch の PR」でなくなるなど)。なので
-      // changedKeys ではなく、毎回可視性を計算し直して push 済みの値と比べる。
-      if (worktree.branch) {
-        const fetched = this.githubStatusMonitor.get(worktree.branch.target);
-        // undefined は「まだ取れていない」。分からないものでバッジを消さない。
-        if (fetched !== undefined) {
-          const pullRequest = toVisiblePullRequest(fetched, worktree.branch.headSha);
-          const known = this.pullRequestByWorktreeId;
-          if (
-            !known.has(worktree.worktreeId) ||
-            !samePullRequest(known.get(worktree.worktreeId) ?? null, pullRequest)
-          ) {
-            known.set(worktree.worktreeId, pullRequest);
-            updates.pullRequestWorktreeIds.push(worktree.worktreeId);
-          }
-        }
-      }
-
-      let bookmarksChanged = false;
-      for (const bookmark of worktree.bookmarks) {
-        if (!changedKeys.has(gitHubTargetKey(bookmark.target))) {
-          continue;
-        }
-        bookmarksChanged = true;
-        // GitHub の Issue / PR の title は GitHub が正。リネームにも追従する。
-        const item = this.githubStatusMonitor.get(bookmark.target);
-        if (item && item.title !== bookmark.title) {
-          updates.bookmarkTitles.push({
-            worktreePath: worktree.worktreePath,
-            url: bookmark.url,
-            title: item.title,
-          });
-        }
-      }
-      if (bookmarksChanged) {
-        updates.bookmarkWorktreeIds.push(worktree.worktreeId);
-      }
-    }
-
-    return updates;
+  // worktree の表示状態を組み立て直して知らせる。PR バッジが変わったときに使う。
+  refreshWorktreeDetail(worktreeId: string): void {
+    this.emitWorktreeDetail(worktreeId);
   }
 
   async getRepos() {
@@ -558,7 +342,7 @@ export class YuruService {
         source,
       ),
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
-      githubPullRequest: this.pullRequestByWorktreeId.get(worktreeId) ?? null,
+      githubPullRequest: this.features.github.pullRequestOf(worktreeId),
     };
   }
 
@@ -1184,15 +968,6 @@ export class YuruService {
     await shell.openExternal(parsedUrl.toString());
   }
 
-  async getCommitPullRequests(worktreeId: string, oid: string) {
-    const worktree = await this.findGitWorktree(worktreeId);
-    const repoSlug = worktree ? await getGitHubRepoSlug(worktree.repoPath) : null;
-    if (!repoSlug) {
-      return ok(null);
-    }
-    return ok(await fetchCommitPullRequests(repoSlug, oid));
-  }
-
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
     const proc = this.ptyProcesses.get(terminalRuntimeId);
     if (proc) {
@@ -1384,7 +1159,6 @@ export class YuruService {
   }
 
   async stop(): Promise<void> {
-    this.githubStatusMonitor.stop();
     await this.killAllPty();
   }
 

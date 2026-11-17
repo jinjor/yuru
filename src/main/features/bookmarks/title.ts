@@ -1,6 +1,6 @@
 import os from "os";
 import { exec } from "../../infra/exec.js";
-import { parseGitHubItemUrl } from "../../github/github.js";
+import { parseGitHubItemUrl } from "../github/api.js";
 
 export function parseHtmlTitle(html: string): string | null {
   const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
