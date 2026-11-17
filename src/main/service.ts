@@ -37,7 +37,6 @@ import {
 } from "./infra/git/blame.js";
 import { getFileDocument, getGitDiffDocument as loadGitDiffDocument } from "./infra/git/diff.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "./infra/git/repo.js";
-import { getGitPathStates as loadGitPathStates } from "./infra/git/status.js";
 import {
   branchExists,
   createWorktree,
@@ -1223,28 +1222,6 @@ export class YuruService {
       return;
     }
     await shell.openExternal(parsedUrl.toString());
-  }
-
-  async getGitPathStates(worktreeId: string) {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok([]);
-    }
-    try {
-      return ok(await loadGitPathStates(workingRoot));
-    } catch (error) {
-      // 3 秒ポーリングで呼ばれるため、失敗は警告として記録しつつ Changes は空表示にする。
-      recordAppWarning(toAppError(error, { command: "git" }));
-      return ok([]);
-    }
-  }
-
-  async getGitHeadSha(worktreeId: string) {
-    const workingRoot = await resolveWorktreeRoot(worktreeId);
-    if (!workingRoot) {
-      return ok(null);
-    }
-    return ok(await getHeadSha(workingRoot));
   }
 
   async getGitDiffDocument(

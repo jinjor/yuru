@@ -18,6 +18,7 @@ import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./a
 import { Bookmarks } from "./features/bookmarks/index.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
 import { reviewHandlers } from "./features/review/handlers.js";
+import { changesHandlers } from "./features/changes/handlers.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
@@ -476,6 +477,7 @@ function registerIpcHandlers(): void {
     {
       ...bookmarkHandlers(bookmarks),
       ...reviewHandlers,
+      ...changesHandlers,
       "metadata:listRepos": () => service.getRepos(),
 
       "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
@@ -590,14 +592,6 @@ function registerIpcHandlers(): void {
           return;
         }
         showFilePathContextMenu(paths.absolutePath, paths.relativePath);
-      },
-
-      "git:pathStates": (worktreeId: string) => {
-        return service.getGitPathStates(worktreeId);
-      },
-
-      "git:headSha": (worktreeId: string) => {
-        return service.getGitHeadSha(worktreeId);
       },
 
       "git:diffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
