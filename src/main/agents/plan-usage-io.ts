@@ -39,7 +39,9 @@ function killAndWait(child: ChildProcessWithoutNullStreams): Promise<void> {
     child.once("exit", finish);
     child.once("error", finish);
     // 取得の finally とアプリ終了が重なっても SIGTERM は一度だけ送る。
-    if (!child.killed) child.kill();
+    if (!child.killed) {
+      child.kill();
+    }
   });
 }
 
