@@ -18,12 +18,12 @@ import type {
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import type { RateLimitStop } from "../../shared/usage";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
-import { ExplorerPanel, type ExplorerPanelHandle } from "../explorer/ExplorerPanel";
+import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";
-import { TerminalBar } from "../terminal/TerminalBar";
-import { TerminalPanel } from "../terminal/TerminalPanel";
-import { RateLimitStopBar } from "../terminal/RateLimitStopBar";
-import { TerminalHome } from "../terminal/TerminalHome";
+import { TerminalBar } from "../sessions/TerminalBar";
+import { TerminalPanel } from "../sessions/TerminalPanel";
+import { RateLimitStopBar } from "../sessions/RateLimitStopBar";
+import { TerminalHome } from "../sessions/TerminalHome";
 import { usePaneLayout } from "./usePaneLayout";
 import { useWorktreeDetail } from "./useWorktreeDetail";
 import type { PreviewSelection } from "../preview/previewSelection";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { toPrimarySessionOrder } from "../../../src/renderer/terminal/primarySessionOrder.ts";
+import { toPrimarySessionOrder } from "../../../src/renderer/sessions/primarySessionOrder.ts";
 
 // 全体は A B C D E で、タブに出ているのは runtime を持つ A C E だけ。
 const primarySessionKeys = ["A", "B", "C", "D", "E"];

@@ -134,7 +134,8 @@ test("renderer/lib から renderer のほかのディレクトリへの import �
     "renderer/lib/Button.tsx":
       'import { label } from "../worktrees/label.js";\nexport const b = label;\n',
     "renderer/lib/format.ts": "export const f = 1;\n",
-    "renderer/worktrees/label.ts": 'import { f } from "../lib/format.js";\nexport const label = f;\n',
+    "renderer/worktrees/label.ts":
+      'import { f } from "../lib/format.js";\nexport const label = f;\n',
   });
 
   assert.deepEqual(violationsOf(root, "infra-isolation"), [

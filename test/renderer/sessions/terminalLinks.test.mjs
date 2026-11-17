@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findTerminalLinks } from "../../../src/renderer/terminal/terminalLinks.ts";
+import { findTerminalLinks } from "../../../src/renderer/sessions/terminalLinks.ts";
 
 test("findTerminalLinks は http/https URL を検出する", () => {
   assert.deepEqual(findTerminalLinks("Docs: https://example.com/docs?q=terminal#links"), [

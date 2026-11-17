@@ -6,8 +6,8 @@ import type {
   SessionProvider,
   TerminalRuntimeId,
 } from "../../shared/sessions";
-import { providerLabel } from "../sessions/providerLabel";
-import { SessionProviderDot } from "../sessions/SessionProviderDot";
+import { providerLabel } from "./providerLabel";
+import { SessionProviderDot } from "./SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useLive } from "../lib/useLive";
 

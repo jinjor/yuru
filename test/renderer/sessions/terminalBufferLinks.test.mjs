@@ -3,7 +3,7 @@ import test from "node:test";
 
 const { Terminal } = (await import("@xterm/headless")).default;
 const { findTerminalLinksInBufferLine } =
-  await import("../../../src/renderer/terminal/terminalBufferLinks.ts");
+  await import("../../../src/renderer/sessions/terminalBufferLinks.ts");
 
 function writeAll(terminal, data) {
   return new Promise((resolve) => {

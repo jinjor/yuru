@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { House, X } from "lucide-react";
 import type { PrimarySessionListItem, TerminalRuntimeId } from "../../shared/sessions";
-import { SessionProviderDot } from "../sessions/SessionProviderDot";
+import { SessionProviderDot } from "./SessionProviderDot";
 import { IconButton } from "../lib/IconButton";
 import { Tab } from "../lib/Tab";
 import { useReorderDrag } from "../lib/useReorderDrag";

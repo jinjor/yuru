@@ -1,5 +1,5 @@
 import type { RateLimitStop } from "../../shared/usage";
-import { providerLabel } from "../sessions/providerLabel";
+import { providerLabel } from "./providerLabel";
 
 interface RateLimitStopBarProps {
   stop: RateLimitStop;
