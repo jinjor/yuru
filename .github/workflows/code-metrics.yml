@@ -1,0 +1,86 @@
+name: Code metrics
+
+# push のたびにコードの指標を測り、推移を metrics branch の history.jsonl に積む。
+# 指標は人間が推移を見るためのもので、合否は判定しない。
+
+on:
+  push:
+    branches-ignore:
+      - metrics
+
+# rebase して force push した branch も、同時に push した複数の branch も、push ごとに記録する。
+# concurrency で順番待ちにすると待ちの実行が取り消されるので使わず、履歴への追記の衝突は再試行で解く。
+
+permissions:
+  contents: write
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # 計測に要るのは oxc-parser だけなので、Electron の本体やネイティブモジュールの build は省く。
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: |
+          npm install --global npm@^11.16.0
+          npm ci --ignore-scripts
+
+      - name: Measure
+        run: |
+          node scripts/code-metrics.mjs src --json metrics.json > report.txt
+          {
+            echo '```'
+            cat report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: code-metrics-${{ github.sha }}
+          path: metrics.json
+
+      - name: Record history
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export COMMITTED_AT=$(git log -1 --format=%cI)
+          # 別の実行が先に追記して push が拒否されたら、最新の履歴を取り直して追記し直す。
+          for attempt in 1 2 3 4 5; do
+            if git ls-remote --exit-code --heads origin metrics > /dev/null; then
+              git fetch --depth=1 origin metrics
+              git worktree add -B metrics history FETCH_HEAD
+            else
+              git worktree add --detach history
+              git -C history switch --orphan metrics
+            fi
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const { summary } = JSON.parse(fs.readFileSync("metrics.json", "utf8"));
+              const entry = {
+                commit: process.env.GITHUB_SHA,
+                branch: process.env.BRANCH,
+                committedAt: process.env.COMMITTED_AT,
+                summary,
+              };
+              fs.appendFileSync("history/history.jsonl", `${JSON.stringify(entry)}\n`);
+            '
+            git -C history add history.jsonl
+            git -C history commit -m "Record code metrics for ${GITHUB_SHA}"
+            if git -C history push origin metrics; then
+              exit 0
+            fi
+            echo "Attempt ${attempt}: the metrics branch moved; retrying."
+            git worktree remove --force history
+            git branch -D metrics
+          done
+          exit 1
