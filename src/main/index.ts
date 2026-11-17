@@ -1,11 +1,5 @@
-import { app, BrowserWindow, clipboard, Menu, protocol, session, shell } from "electron";
-import type {
-  ContextMenuParams,
-  IpcMainInvokeEvent,
-  MenuItemConstructorOptions,
-  WebContents,
-} from "electron";
-import fs from "fs";
+import { app, BrowserWindow, protocol } from "electron";
+import type { IpcMainInvokeEvent } from "electron";
 import path from "path";
 import { loadRepos } from "./repos/metadata.js";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
@@ -16,6 +10,15 @@ import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
+import { installApplicationMenu } from "./app/menu.js";
+import {
+  configureBrowserPermissions,
+  configureBrowserRequests,
+  isHtmlPreviewUrl,
+  isPdfFrame,
+  registerPreviewProtocols,
+} from "./app/preview-protocols.js";
+import { showFilePathContextMenu, showImageContextMenu } from "./app/context-menu.js";
 import {
   Bookmarks,
   loadAllBookmarks,
@@ -49,7 +52,6 @@ import type { YuruUpdateState } from "../shared/yuru-update.js";
 import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
-  HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
   HtmlPreviewGrants,
   PDF_PREVIEW_SCHEME,
@@ -241,55 +243,6 @@ function addWorktreeWatcherRepo(repoPath: string): void {
   worktreeWatcher?.addRepo(repoPath);
 }
 
-function installApplicationMenu(): void {
-  const isMac = process.platform === "darwin";
-  const isDev = !app.isPackaged;
-  const macAppExtras: MenuItemConstructorOptions[] = isMac
-    ? [{ role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }]
-    : [];
-  const template: MenuItemConstructorOptions[] = [
-    {
-      label: APP_NAME,
-      submenu: [
-        { role: "about", label: `About ${APP_NAME}` },
-        { type: "separator" },
-        { label: "Settings...", enabled: false },
-        { type: "separator" },
-        ...macAppExtras,
-        { role: "quit" },
-      ],
-    },
-    {
-      label: "Edit",
-      submenu: [
-        { role: "undo" },
-        { role: "redo" },
-        { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
-      ],
-    },
-    {
-      label: "View",
-      submenu: [
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
-        ...(isDev
-          ? ([
-              { type: "separator" },
-              { role: "toggleDevTools" },
-            ] satisfies MenuItemConstructorOptions[])
-          : []),
-      ],
-    },
-  ];
-
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
 async function createWindow(): Promise<void> {
   const windowTitle = await getWindowTitleForAppPath(app.getAppPath());
   mainWindow = new BrowserWindow({
@@ -368,55 +321,6 @@ async function createWindow(): Promise<void> {
 
 // Electron は右クリックメニューを出さないので、画像の上でだけ「画像をコピー」を出す。
 // copyImageAt はメインフレームの中で画像を探すので、preview iframe 内の画像は対象にしない。
-function showImageContextMenu(webContents: WebContents, params: ContextMenuParams): void {
-  if (params.mediaType !== "image" || params.frame !== webContents.mainFrame) {
-    return;
-  }
-  Menu.buildFromTemplate([
-    { label: "Copy Image", click: () => webContents.copyImageAt(params.x, params.y) },
-  ]).popup();
-}
-
-// 右ペインのファイル名の右クリック。相対パスと絶対パスのコピーと、OS のファイルマネージャーでの表示を出す。
-// worktree 外のファイルには相対パスが無い (relativePath が null) ので、そのコピーを出さない。
-// Changes の削除済みファイルのように実体がないパスは表示できないので、その項目を無効にする。
-function showFilePathContextMenu(absolutePath: string, relativePath: string | null): void {
-  const copyRelativePath: MenuItemConstructorOptions[] =
-    relativePath === null
-      ? []
-      : [{ label: "Copy Relative Path", click: () => clipboard.writeText(relativePath) }];
-  Menu.buildFromTemplate([
-    ...copyRelativePath,
-    { label: "Copy Absolute Path", click: () => clipboard.writeText(absolutePath) },
-    { type: "separator" },
-    {
-      label: revealInFileManagerLabel(),
-      enabled: fs.existsSync(absolutePath),
-      click: () => shell.showItemInFolder(absolutePath),
-    },
-  ]).popup();
-}
-
-// VS Code と同じく、OS ごとのファイルマネージャーの呼び名に合わせる。
-function revealInFileManagerLabel(): string {
-  switch (process.platform) {
-    case "darwin":
-      return "Reveal in Finder";
-    case "win32":
-      return "Reveal in File Explorer";
-    default:
-      return "Open Containing Folder";
-  }
-}
-
-function isHtmlPreviewUrl(url: string): boolean {
-  try {
-    return new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
-  } catch {
-    return false;
-  }
-}
-
 function isMainFrameSender(event: IpcMainInvokeEvent): boolean {
   return (
     !!mainWindow &&
@@ -424,79 +328,6 @@ function isMainFrameSender(event: IpcMainInvokeEvent): boolean {
     event.sender === mainWindow.webContents &&
     event.senderFrame === mainWindow.webContents.mainFrame
   );
-}
-
-function isPdfFrame(frame: Electron.WebFrameMain | null | undefined): boolean {
-  for (let current = frame; current; current = current.parent) {
-    if (
-      current.url.startsWith(`${PDF_PREVIEW_SCHEME}:`) ||
-      current.url.startsWith(`${PDF_VIEWER_ORIGIN}/`)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function registerPdfPreviewProtocol(): void {
-  protocol.handle(PDF_PREVIEW_SCHEME, (request) =>
-    pdfPreviewGrants.respond(request.url, request.method),
-  );
-}
-
-function registerHtmlPreviewProtocol(): void {
-  protocol.handle(HTML_PREVIEW_SCHEME, async (request) => {
-    try {
-      const response = await htmlPreviewGrants.respond(request.url, request.method);
-      return new Response(new Uint8Array(response.body), {
-        headers: response.headers,
-        status: response.status,
-      });
-    } catch (error) {
-      recordAppError(toAppError(error));
-      return new Response("HTML preview failed", {
-        headers: {
-          "Content-Security-Policy": HTML_PREVIEW_CSP,
-          "Content-Type": "text/plain; charset=utf-8",
-          "X-Content-Type-Options": "nosniff",
-        },
-        status: 500,
-      });
-    }
-  });
-}
-
-function configureBrowserRequests(): void {
-  // 同じ Session の onBeforeRequest は最後のリスナーだけが有効になる。
-  // 登録はここに集約し、通信ルールは shouldCancelRequest でまとめて判定する。
-  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
-    callback({ cancel: shouldCancelRequest(details) });
-  });
-}
-
-function shouldCancelRequest(details: Electron.OnBeforeRequestListenerDetails): boolean {
-  const fromPdf =
-    isPdfFrame(details.frame) ||
-    details.initiatorOrigin?.startsWith(`${PDF_PREVIEW_SCHEME}:`) ||
-    details.initiatorOrigin === PDF_VIEWER_ORIGIN;
-  if (fromPdf) {
-    // 内蔵ビューアのリソースと有効な PDF 以外は読ませない。HTTP / file / 別 preview も拒否する。
-    const allowed =
-      pdfPreviewGrants.isActive(details.url) ||
-      details.url.startsWith(`${PDF_VIEWER_ORIGIN}/`) ||
-      details.url.startsWith("chrome://resources/");
-    return !allowed;
-  }
-  return false;
-}
-
-function configureBrowserPermissions(): void {
-  // Yuru 本体は browser permission API を使わない。preview の HTML が権限を要求しても
-  // prompt を出したり暗黙に許可したりしない。
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
-  });
 }
 
 async function refreshWorktreeWatcher(): Promise<void> {
@@ -600,9 +431,8 @@ app.whenReady().then(async () => {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
   });
-  registerHtmlPreviewProtocol();
-  registerPdfPreviewProtocol();
-  configureBrowserRequests();
+  registerPreviewProtocols(htmlPreviewGrants, pdfPreviewGrants);
+  configureBrowserRequests(pdfPreviewGrants);
   configureBrowserPermissions();
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
