@@ -1,6 +1,6 @@
 import { type MouseEvent as ReactMouseEvent } from "react";
 import { CircleDot, GitPullRequest } from "lucide-react";
-import type { GitHubItem } from "../../shared/session";
+import type { GitHubItem } from "../../shared/github";
 import { gitHubBadgeLabel } from "./githubBadgeLabel";
 
 interface GitHubBadgeProps {

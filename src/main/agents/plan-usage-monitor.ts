@@ -1,4 +1,5 @@
-import type { ProviderPlanUsage, SessionProvider } from "../../shared/session.js";
+import type { ProviderPlanUsage } from "../../shared/usage.js";
+import type { SessionProvider } from "../../shared/sessions.js";
 import type { PlanUsage } from "./agent.js";
 import { recordAppWarning } from "../errors/center.js";
 import { toAppError } from "../errors/app-error.js";

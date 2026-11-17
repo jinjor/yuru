@@ -1,5 +1,5 @@
 import type * as pty from "node-pty";
-import type { SessionProvider } from "../../shared/session.js";
+import type { SessionProvider } from "../../shared/sessions.js";
 import type { TerminalScreen } from "./screen.js";
 
 export type TerminalRuntimeKind = SessionProvider | "standalone";

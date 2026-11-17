@@ -1,5 +1,5 @@
 import { GitBranch } from "lucide-react";
-import type { GitHubPullRequest } from "../../shared/session";
+import type { GitHubPullRequest } from "../../shared/github";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
 import { TerminalTabs, type TerminalTabsProps } from "./TerminalTabs";
 

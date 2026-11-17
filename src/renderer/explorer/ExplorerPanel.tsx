@@ -11,12 +11,10 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Bookmark, FileDiff, Folder, Search } from "lucide-react";
-import type {
-  AppError,
-  Bookmark as BookmarkItem,
-  GitPathState,
-  GitReviewState,
-} from "../../shared/ipc";
+import type { AppError } from "../../shared/errors";
+import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
+import type { GitPathState } from "../../shared/changes";
+import type { GitReviewState } from "../../shared/review";
 import { useCommandShortcut } from "../utils/useCommandShortcut";
 import { useElementSize } from "../utils/useElementSize";
 import type { PreviewSelection } from "../preview/previewSelection";

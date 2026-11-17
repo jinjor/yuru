@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
-import type { HtmlPreviewGrant } from "../../shared/ipc.js";
+import type { HtmlPreviewGrant } from "../../shared/preview.js";
 import { isErrnoException } from "../infra/errno.js";
 import { isPathWithin } from "../worktree-identity.js";
 

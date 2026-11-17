@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
-import type { PrimarySessionListItem, SuggestedSessionListItem } from "../../shared/metadata";
-import type { SessionProvider, TerminalRuntimeId } from "../../shared/session";
+import type {
+  PrimarySessionListItem,
+  SuggestedSessionListItem,
+  SessionProvider,
+  TerminalRuntimeId,
+} from "../../shared/sessions";
 import { providerLabel } from "../providers/providerLabel";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../utils/useReorderDrag";

@@ -1,4 +1,4 @@
-import type { GitLineStat, GitPathState } from "../../../shared/ipc.js";
+import type { GitLineStat, GitPathState } from "../../../shared/changes.js";
 import { exec } from "../exec.js";
 import { parseNumstatZ } from "./diff.js";
 import { getHeadSha } from "./repo.js";

@@ -1,47 +1,32 @@
-import type { RepoListItem, SuggestedSessionListItem, WorktreeDetail } from "./metadata.js";
+import type { Bookmark } from "./bookmarks.js";
+import type { GitDiffScope, GitPathState } from "./changes.js";
+import type { AppError, AppErrorNotice } from "./errors.js";
+import type { FileTreeNode, PathTarget } from "./files.js";
+import type { CommitPullRequest } from "./github.js";
 import type {
-  GitHubItem,
-  GitHubPullRequest,
-  ProviderPlanUsage,
-  TerminalRuntimeId,
+  GitBlame,
+  GitDiffDocument,
+  HtmlPreviewGrant,
+  PdfPreviewGrant,
+  PreviewDiffDocument,
+} from "./preview.js";
+import type { GitReviewState } from "./review.js";
+import type { CodeSearchResult } from "./search.js";
+import type {
   SessionProvider,
-  RateLimitStop,
-} from "./session.js";
-
-export interface AppError {
-  code:
-    | "command_not_found"
-    | "command_failed"
-    | "git_failed"
-    | "filesystem_failed"
-    | "invalid_path"
-    | "unknown";
-  message: string;
-  detail?: string;
-}
-
-// error = ユーザー操作の失敗やルール外の例外。warning = バックグラウンド処理の失敗。
-export type AppErrorSeverity = "error" | "warning";
-
-export interface AppErrorNotice {
-  id: string;
-  severity: AppErrorSeverity;
-  message: string;
-  detail?: string;
-  // 同一内容が連続した回数 (DevTools と同様に 1 行へまとめる)。timestamp は最終発生時刻。
-  count: number;
-  timestamp: number;
-}
-
-// 画面からの Yuru 自身の更新。更新は Yuru の終了を挟んで前半と後半に分かれ、前半が
-// 終わった `ready` で止まる。`unavailable` はこの app からは更新できないこと (開発版など)。
-export type YuruUpdatePhase = "unavailable" | "idle" | "updating" | "ready";
-
-export interface YuruUpdateState {
-  phase: YuruUpdatePhase;
-  // unavailable のときだけ入る、更新できない理由。
-  reason?: string;
-}
+  SuggestedSessionListItem,
+  TerminalRuntimeId,
+  WorktreeSessionSelection,
+} from "./sessions.js";
+import type { YuruUpdateState } from "./update.js";
+import type { ProviderPlanUsage, RateLimitStop } from "./usage.js";
+import type {
+  CreatedTaskWorktree,
+  RepoListItem,
+  WorktreeDetail,
+  WorktreeProcessRef,
+  WorktreeRemovalPreparationOutcome,
+} from "./worktrees.js";
 
 export type Result<T> =
   | {
@@ -52,207 +37,6 @@ export type Result<T> =
       ok: false;
       error: AppError;
     };
-
-export interface GitLineStat {
-  added: number;
-  deleted: number;
-}
-
-export type GitDiffScope = "base" | "staged" | "unstaged";
-
-export interface GitFileStatus {
-  path: string;
-  status: string;
-  lineStat?: GitLineStat;
-  reviewed?: boolean;
-}
-
-export interface GitWorkingReviewCheck {
-  path: string;
-  unstagedReviewed: boolean;
-  stagedReviewed: boolean;
-}
-
-export type GitReviewState =
-  | { kind: "no-base" }
-  | {
-      kind: "ready";
-      baseBranch: string;
-      committedFiles: GitFileStatus[];
-      workingChecks: GitWorkingReviewCheck[];
-    };
-
-export interface GitPathState {
-  path: string;
-  indexStatus: string;
-  worktreeStatus: string;
-  // merge conflict などで unmerged な path。この場合 indexStatus / worktreeStatus は空
-  // (porcelain の XY は staged/unstaged ではなく衝突の種類を表すため、そのまま入れない)
-  conflicted: boolean;
-  ignored: boolean;
-  stagedLineStat?: GitLineStat;
-  unstagedLineStat?: GitLineStat;
-  // conflicted な path のみ。HEAD ↔ 作業ツリー (scope なし diff と同じ範囲) の行数
-  conflictLineStat?: GitLineStat;
-  // staged と unstaged の両方に変更がある場合の HEAD ↔ 作業ツリーの行数。
-  combinedLineStat?: GitLineStat;
-}
-
-// path はツリーのルートからの相対パス。
-export interface FileTreeNode {
-  id: string;
-  path: string;
-  name: string;
-  kind: "file" | "directory";
-  children: FileTreeNode[] | null;
-}
-
-// Files のツリーがどのディレクトリを表示しているか。一覧と監視の要求で、どのディレクトリについての
-// 要求かを伝える。worktree はルートのパスを main が worktreeId から引く。
-// ターミナルのパスリンクの行き先。file はプレビュー、directory は Files で開く。
-// path は worktree 内なら相対パス、外なら絶対パス。
-export interface PathTarget {
-  kind: "file" | "directory";
-  path: string;
-}
-
-export interface GitDiffDocument {
-  path: string;
-  // null は元側にファイルが無いこと (例: 新規追加されたファイル)。
-  originalContent: string | null;
-  // null は作業ツリーにファイルが無いこと (例: 削除されたファイル)。"" は空ファイル。
-  currentContent: string | null;
-  isBinary: boolean;
-  size: number;
-}
-
-export interface GitBlameCommit {
-  oid: string;
-  author: string;
-  // epoch ms
-  authorTime: number;
-  summary: string;
-  // shallow clone で履歴が切れている commit。ここに割り当てられた行が本当はどこで入ったかは、
-  // この clone からは分からない (境界より古い行がすべてこの commit のものとして出る)。
-  historyTruncated: boolean;
-}
-
-// 差分の表示側 (右側) の内容に対する blame。
-export interface GitBlame {
-  // 表示側の行ごとに、その行を入れた commit (commits の添字)。null は未コミットの行。
-  // 行番号 - 1 で引く。
-  lines: (number | null)[];
-  commits: GitBlameCommit[];
-}
-
-// commit に紐づく PR 1 件。カードに出す分だけを持つ。
-export interface CommitPullRequest {
-  status: GitHubPullRequest;
-  title: string;
-  // 本文を平文にしたもの。
-  bodyText: string;
-}
-
-// 画像・音声・動画は中身を文字列にできないので、テキストの GitDiffDocument とは別に取得する。
-// 中身は含めず、読み取り元の実パス・大きさ・版の識別子だけを渡す。
-export interface PreviewSide {
-  absolutePath: string;
-  byteLength: number;
-  contentId: string;
-}
-
-export interface PreviewDiffDocument {
-  path: string;
-  // null は元側にファイルが無いこと (例: 新規追加された画像)。
-  original: PreviewSide | null;
-  // null は現在側にファイルが無いこと (例: 削除された画像)。
-  current: PreviewSide | null;
-}
-
-export interface HtmlPreviewGrant {
-  id: string;
-  url: string;
-}
-
-export interface PdfPreviewGrant {
-  id: string;
-  url: string;
-}
-
-export interface CodeSearchRange {
-  start: number;
-  end: number;
-}
-
-export interface CodeSearchMatch {
-  lineNumber: number;
-  line: string;
-  ranges: CodeSearchRange[];
-}
-
-export interface CodeSearchFileResult {
-  path: string;
-  matches: CodeSearchMatch[];
-}
-
-export interface CodeSearchResult {
-  query: string;
-  files: CodeSearchFileResult[];
-  matchCount: number;
-  limit: number;
-  truncated: boolean;
-}
-
-export interface WorktreeSessionSelection {
-  worktreeId: string;
-  terminalRuntimeId: TerminalRuntimeId;
-}
-
-export interface CreatedTaskWorktree {
-  worktreeId: string;
-}
-
-export interface WorktreeProcessInfo {
-  pid: number;
-  command: string;
-}
-
-export interface WorktreeProcessRef {
-  pid: number;
-  command: string;
-}
-
-// task worktree の削除準備結果。追加確認が不要な ready になるまで renderer は
-// 確認ダイアログを維持し、実際の Git 削除は別の IPC で開始する。
-export type WorktreeRemovalPreparationOutcome =
-  | { status: "ready" }
-  // 生きたプロセスがあり削除しなかった (先に止める必要がある)
-  | { status: "process_alive"; processes: WorktreeProcessInfo[] }
-  // dirty の事前確認で通常削除を止めた (force 確認が必要。force=false のときだけ返る)
-  | { status: "dirty" }
-  // 初期化済み submodule の事前確認で通常削除を止めた
-  | { status: "submodule" };
-
-// worktree に紐づく外部リンクのブックマーク。会話の user / assistant message に出た URL を記録する。
-// title は解決できるまで URL 文字列が仮 title として入る。
-export interface Bookmark {
-  url: string;
-  title: string;
-  // 貼り付けた画像のブックマーク。省略はリンク。画像の url は保存先の file:// URL で、
-  // リンクと同じく一覧の識別子 (重複判定・削除・リネームのキー) になる。
-  kind?: "image";
-  // 画像の実体ファイルの絶対パス。url から導出できるので永続化はせず、main で組み立てる。
-  // プレビューは worktree 外の絶対パスを開けるので、これをそのまま渡せば画像が出る。
-  imagePath?: string;
-  // GitHub の Issue / PR のときだけ載る現在の状態。GitHub から導出できる揮発値なので
-  // 永続化はせず、main のポーリングが持つキャッシュから毎回組み立てる。
-  status?: GitHubItem;
-  // GitHub の Issue / PR は title も GitHub が正で、ポーリングのたびに追従する
-  // (applyGitHubStatusChanges 参照)。手動リネームすると即座に上書きされて
-  // 意味がなくなるため、そのときだけ false。URL から機械的に決まる値なので、
-  // status と同じく永続化せず main 側で組み立てて渡す。
-  renamable?: boolean;
-}
 
 export interface ElectronAPI {
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。

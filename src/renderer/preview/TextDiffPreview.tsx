@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
-import { getPreviewInfo } from "../../shared/preview";
-import type { GitDiffDocument, GitDiffScope, GitPathState } from "../../shared/ipc";
+import { getPreviewInfo, type GitDiffDocument } from "../../shared/preview";
+import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import { BlameAnnotation } from "./blame/BlameAnnotation";
 import { useBlame } from "./blame/useBlame";
 import { useCommitDetails } from "./blame/useCommitDetails";

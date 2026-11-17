@@ -1,4 +1,4 @@
-import type { SessionProvider } from "../../shared/session.js";
+import type { SessionProvider } from "../../shared/sessions.js";
 import type { Agent } from "./agent.js";
 import { agent as antigravityAgent } from "./antigravity/index.js";
 import { agent as claudeAgent } from "./claude/index.js";

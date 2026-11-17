@@ -1,4 +1,4 @@
-import type { PlanUsageWindow } from "../../../shared/session.js";
+import type { PlanUsageWindow } from "../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
 import type { ResolvedAgentCommand } from "../command.js";
 import { runPlanUsageCommand } from "../plan-usage-io.js";

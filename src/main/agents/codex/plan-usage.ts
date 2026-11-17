@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "stream";
-import type { PlanUsageWindow } from "../../../shared/session.js";
+import type { PlanUsageWindow } from "../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
 import { readJsonLines, withPlanUsageProcess } from "../plan-usage-io.js";
 import type { ResolvedAgentCommand } from "../command.js";

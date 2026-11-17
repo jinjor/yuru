@@ -1,7 +1,8 @@
 import fs from "fs";
 import { isBinaryContent } from "../binary-content.js";
 import path from "path";
-import type { GitDiffDocument, GitDiffScope, GitLineStat } from "../../../shared/ipc.js";
+import type { GitDiffDocument } from "../../../shared/preview.js";
+import type { GitDiffScope, GitLineStat } from "../../../shared/changes.js";
 import { exec, execBuffer } from "../exec.js";
 import { readRegularFile, statRegularFile } from "../fs.js";
 import { resolveGitReviewBase, type GitReviewBase } from "./repo.js";

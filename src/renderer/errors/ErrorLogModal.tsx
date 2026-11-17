@@ -1,5 +1,5 @@
 import { AlertTriangle, CircleAlert, X } from "lucide-react";
-import type { AppErrorNotice } from "../../shared/ipc";
+import type { AppErrorNotice } from "../../shared/errors";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";

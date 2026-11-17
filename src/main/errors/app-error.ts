@@ -1,4 +1,4 @@
-import type { AppError } from "../../shared/ipc.js";
+import type { AppError } from "../../shared/errors.js";
 import { isErrnoException } from "../infra/errno.js";
 
 function errorDetail(error: unknown): string | undefined {

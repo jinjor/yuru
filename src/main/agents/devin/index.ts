@@ -1,5 +1,5 @@
 import { setTimeout } from "node:timers/promises";
-import type { AgentActivityState } from "../../../shared/session.js";
+import type { AgentActivityState } from "../../../shared/sessions.js";
 import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import {
   normalizeRealPath,

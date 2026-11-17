@@ -10,7 +10,8 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import type { PrimarySessionListItem, RepoListItem, WorktreeListItem } from "../../shared/metadata";
+import type { PrimarySessionListItem } from "../../shared/sessions";
+import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { worktreeLabelText } from "./worktreeLabel";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
 import { SessionProviderDot } from "../providers/SessionProviderDot";

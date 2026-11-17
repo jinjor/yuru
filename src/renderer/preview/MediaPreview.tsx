@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import type { GitDiffScope, PreviewDiffDocument, PreviewSide } from "../../shared/ipc";
-import { getPreviewInfo } from "../../shared/preview";
+import type { GitDiffScope } from "../../shared/changes";
+import { type PreviewDiffDocument, type PreviewSide, getPreviewInfo } from "../../shared/preview";
 import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { formatBytes, formatDuration } from "../utils/format";

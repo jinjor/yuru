@@ -1,5 +1,5 @@
 import { BookOpen, Check, Eye, Pencil, X } from "lucide-react";
-import type { GitLineStat } from "../../shared/ipc";
+import type { GitLineStat } from "../../shared/changes";
 import type { FileViewMode } from "./fileViewMode";
 import { LineStatLabel } from "../git/LineStatLabel";
 import { IconButton } from "../ui/IconButton";

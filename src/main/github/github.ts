@@ -1,6 +1,5 @@
 import os from "os";
-import type { CommitPullRequest } from "../../shared/ipc.js";
-import type { GitHubItem, GitHubPullRequest } from "../../shared/session.js";
+import type { CommitPullRequest, GitHubItem, GitHubPullRequest } from "../../shared/github.js";
 import { recordAppWarning } from "../errors/center.js";
 import { toAppError } from "../errors/app-error.js";
 import { exec, execAllowingFailure } from "../infra/exec.js";

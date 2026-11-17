@@ -1,4 +1,4 @@
-import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/session.js";
+import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/usage.js";
 
 // provider がその枠を使い切ったと見なす使用率。
 const EXHAUSTED_PERCENT = 100;

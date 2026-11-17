@@ -1,4 +1,4 @@
-import type { GitFileStatus, GitPathState } from "../../shared/ipc";
+import type { GitFileStatus, GitPathState } from "../../shared/changes";
 
 function statusPriority(status: string): number {
   switch (status) {

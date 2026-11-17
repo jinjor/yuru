@@ -1,6 +1,6 @@
 import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { GitFileStatus, GitPathState } from "../../shared/ipc";
+import type { GitFileStatus, GitPathState } from "../../shared/changes";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { toRootRelativePath } from "../utils/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";

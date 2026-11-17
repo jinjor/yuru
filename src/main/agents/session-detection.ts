@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { SessionProvider } from "../../shared/session.js";
+import type { SessionProvider } from "../../shared/sessions.js";
 import { isPathWithin } from "../worktree-identity.js";
 
 export interface WorktreeSessionHint {

@@ -1,6 +1,6 @@
 import { CircleAlert, X } from "lucide-react";
 import { useEffect } from "react";
-import type { AppError } from "../../shared/ipc";
+import type { AppError } from "../../shared/errors";
 import { IconButton } from "../ui/IconButton";
 
 const AUTO_DISMISS_MS = 5000;

@@ -1,4 +1,4 @@
-import type { SessionProvider } from "../../shared/session";
+import type { SessionProvider } from "../../shared/sessions";
 
 export function providerLabel(provider: SessionProvider): string {
   switch (provider) {

@@ -1,4 +1,4 @@
-import type { PreviewSide } from "../../shared/ipc";
+import type { PreviewSide } from "../../shared/preview";
 
 export function previewFileUrl({ absolutePath, contentId }: PreviewSide): string {
   const path = /^[a-z]:[\\/]|^\\\\/i.test(absolutePath)

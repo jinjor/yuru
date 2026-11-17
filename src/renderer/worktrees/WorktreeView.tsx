@@ -7,16 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Result } from "../../shared/ipc";
+import type { AppError } from "../../shared/errors";
+import type { GitDiffScope, GitPathState } from "../../shared/changes";
+import type { GitReviewState } from "../../shared/review";
 import type {
-  AppError,
-  GitDiffScope,
-  GitPathState,
-  GitReviewState,
-  Result,
   WorktreeSessionSelection,
-} from "../../shared/ipc";
-import type { RepoListItem, WorktreeListItem } from "../../shared/metadata";
-import type { RateLimitStop, SessionProvider, TerminalRuntimeId } from "../../shared/session";
+  SessionProvider,
+  TerminalRuntimeId,
+} from "../../shared/sessions";
+import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
+import type { RateLimitStop } from "../../shared/usage";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "../explorer/ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";

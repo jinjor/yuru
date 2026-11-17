@@ -4,7 +4,7 @@ import type {
   CodeSearchMatch,
   CodeSearchRange,
   CodeSearchResult,
-} from "../../shared/ipc.js";
+} from "../../shared/search.js";
 import { getRipgrepPath } from "../infra/ripgrep.js";
 
 export const CODE_SEARCH_RESULT_LIMIT = 500;

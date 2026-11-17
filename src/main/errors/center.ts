@@ -1,4 +1,4 @@
-import type { AppError, AppErrorNotice, AppErrorSeverity } from "../../shared/ipc.js";
+import type { AppError, AppErrorNotice, AppErrorSeverity } from "../../shared/errors.js";
 
 const MAX_ERRORS = 25;
 const notices: AppErrorNotice[] = [];

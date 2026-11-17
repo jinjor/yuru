@@ -1,36 +1,4 @@
-export const SESSION_PROVIDER_IDS = ["claude", "codex", "kimi", "devin", "antigravity"] as const;
-export type SessionProvider = (typeof SESSION_PROVIDER_IDS)[number];
-export type TerminalRuntimeId = string;
-export type AgentActivityState = "working" | "waiting";
-
-export interface SuggestedWorktreeSession {
-  provider: SessionProvider;
-  agentSessionId: string;
-  // Directory the session was created in (where the agent stores it). Carried
-  // so promoting the session can record where to resume it.
-  cwd: string;
-  timestamp: number;
-}
-
-// バッジに出す GitHub の Issue / PR。issue と PR は番号の名前空間を共有するので、
-// URL のパス (/issues/ か /pull/) ではなく GitHub の応答で種別が決まる。
-export type GitHubItem =
-  | {
-      kind: "issue";
-      number: number;
-      state: "open" | "closed";
-      url: string;
-    }
-  | {
-      kind: "pr";
-      number: number;
-      state: "open" | "draft" | "merged" | "closed";
-      isApproved: boolean;
-      url: string;
-    };
-
-// worktree のバッジに出るのは常に PR。
-export type GitHubPullRequest = Extract<GitHubItem, { kind: "pr" }>;
+import type { SessionProvider, TerminalRuntimeId } from "./sessions.js";
 
 // プランのリミット 1 枠ぶんの使用状況。セッションが消費したトークン量ではなく、
 // provider 自身が「この枠を何 % 使ったか」として返してくる値。

@@ -1,11 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type {
-  GitDiffScope,
-  GitFileStatus,
-  GitReviewState,
-  GitWorkingReviewCheck,
-} from "../../shared/ipc.js";
+import type { GitDiffScope, GitFileStatus } from "../../shared/changes.js";
+import type { GitReviewState, GitWorkingReviewCheck } from "../../shared/review.js";
 import { exec } from "../infra/exec.js";
 import { isErrnoException } from "../infra/errno.js";
 import { loadFileReviews, setFileReview, type FileReviewRecord } from "./store.js";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { HtmlPreviewGrant } from "../../shared/ipc";
+import type { HtmlPreviewGrant } from "../../shared/preview";
 import { EmptyState } from "../ui/EmptyState";
 
 interface HtmlPreviewProps {

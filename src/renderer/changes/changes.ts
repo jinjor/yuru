@@ -1,4 +1,4 @@
-import type { GitFileStatus, GitLineStat } from "../../shared/ipc";
+import type { GitFileStatus, GitLineStat } from "../../shared/changes";
 
 export interface ChangeSection {
   key: "conflicted" | "base" | "staged" | "unstaged";

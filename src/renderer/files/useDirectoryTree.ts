@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FileTreeNode } from "../../shared/ipc";
+import type { FileTreeNode } from "../../shared/files";
 import {
   applyDirectoryListing,
   buildWatchTargets,

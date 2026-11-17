@@ -1,7 +1,6 @@
 import { AlertTriangle, GitBranch, Trash2 } from "lucide-react";
 import { useState } from "react";
-import type { WorktreeProcessInfo } from "../../shared/ipc";
-import type { WorktreeListItem } from "../../shared/metadata";
+import type { WorktreeProcessInfo, WorktreeListItem } from "../../shared/worktrees";
 import { worktreeLabelText } from "./worktreeLabel";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { GitDiffScope, PreviewDiffDocument, PreviewSide } from "../../shared/ipc";
+import type { GitDiffScope } from "../../shared/changes";
+import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { formatBytes } from "../utils/format";
 import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";

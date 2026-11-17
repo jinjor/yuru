@@ -1,10 +1,11 @@
-import type { PrimarySessionListItem, SuggestedSessionListItem } from "../../shared/metadata.js";
-import type { PrimarySessionMetadata } from "./metadata.js";
 import type {
+  PrimarySessionListItem,
+  SuggestedSessionListItem,
   AgentActivityState,
   SessionProvider,
   SuggestedWorktreeSession,
-} from "../../shared/session.js";
+} from "../../shared/sessions.js";
+import type { PrimarySessionMetadata } from "./metadata.js";
 import { toSessionKey } from "../session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の

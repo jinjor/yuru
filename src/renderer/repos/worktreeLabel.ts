@@ -1,4 +1,4 @@
-import type { WorktreeListItem } from "../../shared/metadata";
+import type { WorktreeListItem } from "../../shared/worktrees";
 
 export function worktreeLabelText(worktree: Pick<WorktreeListItem, "branch" | "headSha">): string {
   if (!worktree.headSha) {

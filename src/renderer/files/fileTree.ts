@@ -1,4 +1,4 @@
-import type { FileTreeNode } from "../../shared/ipc";
+import type { FileTreeNode } from "../../shared/files";
 
 export const ROOT_DIRECTORY_PATH = "";
 

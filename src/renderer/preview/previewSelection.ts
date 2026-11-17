@@ -1,4 +1,4 @@
-import type { GitDiffScope } from "../../shared/ipc";
+import type { GitDiffScope } from "../../shared/changes";
 
 export interface PreviewSelection {
   // worktree 内のファイルは worktree 基準の相対パス、外のファイルは絶対パス。

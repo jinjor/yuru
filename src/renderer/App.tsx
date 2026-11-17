@@ -9,9 +9,9 @@ import {
 } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { AlertTriangle } from "lucide-react";
-import type { AppError, AppErrorNotice } from "../shared/ipc";
-import type { RepoListItem } from "../shared/metadata";
-import type { ProviderPlanUsage, RateLimitStop } from "../shared/session";
+import type { AppError, AppErrorNotice } from "../shared/errors";
+import type { RepoListItem } from "../shared/worktrees";
+import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage";
 import { AppErrorToast } from "./errors/AppErrorToast";
 import { CreateWorktreeModal, type CreateWorktreeMode } from "./repos/CreateWorktreeModal";
 import { ErrorLogModal } from "./errors/ErrorLogModal";

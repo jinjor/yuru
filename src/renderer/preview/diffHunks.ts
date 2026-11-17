@@ -1,5 +1,5 @@
 import { diffArrays } from "diff";
-import type { GitLineStat } from "../../shared/ipc";
+import type { GitLineStat } from "../../shared/changes";
 
 // 差分のひとかたまり。追加だけ・削除だけ・その両方 (行の書き換え) のいずれもありうる。
 export interface DiffHunk {

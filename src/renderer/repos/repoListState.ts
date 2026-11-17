@@ -1,4 +1,4 @@
-import type { RepoListItem, WorktreeListItem } from "../../shared/metadata";
+import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 
 export function findWorktree(
   repos: RepoListItem[],

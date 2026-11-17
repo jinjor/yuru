@@ -115,30 +115,28 @@ import type {
   TerminalRuntimeInfo,
 } from "./terminal/runtime.js";
 import { FileTreeWatcher } from "./files/tree-watcher.js";
-import type { SuggestedSessionListItem, WorktreeDetail } from "../shared/metadata.js";
-import type { YuruMetadata } from "./repos/metadata.js";
-import {
-  type AppError,
-  type AppErrorNotice,
-  type Bookmark,
-  type CreatedTaskWorktree,
-  type FileTreeNode,
-  type GitDiffScope,
-  type PathTarget,
-  type PreviewDiffDocument,
-  type Result,
-  type WorktreeProcessRef,
-  type WorktreeRemovalPreparationOutcome,
-  type WorktreeSessionSelection,
-} from "../shared/ipc.js";
 import type {
+  SuggestedSessionListItem,
+  WorktreeSessionSelection,
   AgentActivityState,
-  GitHubPullRequest,
   SessionProvider,
   SuggestedWorktreeSession,
-  RateLimitStop,
-  ProviderPlanUsage,
-} from "../shared/session.js";
+} from "../shared/sessions.js";
+import type {
+  WorktreeDetail,
+  CreatedTaskWorktree,
+  WorktreeProcessRef,
+  WorktreeRemovalPreparationOutcome,
+} from "../shared/worktrees.js";
+import type { YuruMetadata } from "./repos/metadata.js";
+import type { Result } from "../shared/ipc.js";
+import type { AppError, AppErrorNotice } from "../shared/errors.js";
+import type { Bookmark } from "../shared/bookmarks.js";
+import type { FileTreeNode, PathTarget } from "../shared/files.js";
+import type { GitDiffScope } from "../shared/changes.js";
+import type { PreviewDiffDocument } from "../shared/preview.js";
+import type { GitHubPullRequest } from "../shared/github.js";
+import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
 import { toAppError } from "./errors/app-error.js";
 import { isErrnoException } from "./infra/errno.js";

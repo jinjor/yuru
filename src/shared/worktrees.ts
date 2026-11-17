@@ -1,26 +1,30 @@
-import type { AgentActivityState, GitHubPullRequest, SessionProvider } from "./session.js";
+import type { GitHubPullRequest } from "./github.js";
+import type { PrimarySessionListItem } from "./sessions.js";
 
-export interface SuggestedSessionListItem {
-  provider: SessionProvider;
-  agentSessionKey: string;
-  activeTerminalRuntimeId: string | null;
-  state: WorktreeSessionState;
-  activityState: AgentActivityState;
-  preview: string;
-  timestamp: number;
+export interface CreatedTaskWorktree {
+  worktreeId: string;
 }
 
-export type WorktreeSessionState = "active" | "inactive";
-export type PrimarySessionState = WorktreeSessionState;
-
-export interface PrimarySessionListItem {
-  provider: SessionProvider;
-  agentSessionKey: string | null;
-  activeTerminalRuntimeId: string | null;
-  state: PrimarySessionState;
-  activityState: AgentActivityState;
-  preview: string;
+export interface WorktreeProcessInfo {
+  pid: number;
+  command: string;
 }
+
+export interface WorktreeProcessRef {
+  pid: number;
+  command: string;
+}
+
+// task worktree の削除準備結果。追加確認が不要な ready になるまで renderer は
+// 確認ダイアログを維持し、実際の Git 削除は別の IPC で開始する。
+export type WorktreeRemovalPreparationOutcome =
+  | { status: "ready" }
+  // 生きたプロセスがあり削除しなかった (先に止める必要がある)
+  | { status: "process_alive"; processes: WorktreeProcessInfo[] }
+  // dirty の事前確認で通常削除を止めた (force 確認が必要。force=false のときだけ返る)
+  | { status: "dirty" }
+  // 初期化済み submodule の事前確認で通常削除を止めた
+  | { status: "submodule" };
 
 // 一覧の骨組みとしての worktree。repo と worktree の顔ぶれ・並び・Git の位置だけを表し、
 // session や PR のように頻繁に変わる表示状態は持たない (それは WorktreeDetail 側)。

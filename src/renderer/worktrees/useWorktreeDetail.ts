@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PrimarySessionListItem, WorktreeDetail } from "../../shared/metadata";
+import type { PrimarySessionListItem } from "../../shared/sessions";
+import type { WorktreeDetail } from "../../shared/worktrees";
 
 export interface WorktreeDetailStore {
   detail: WorktreeDetail;

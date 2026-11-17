@@ -18,14 +18,12 @@ import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agent
 import { YuruUpdater } from "./yuru-update/updater.js";
 import { createYuruUpdateRunner } from "./yuru-update/runner.js";
 import { canUpdateYuru } from "./yuru-update/can-update.js";
-import type {
-  AppErrorNotice,
-  YuruUpdateState,
-  GitDiffScope,
-  WorktreeProcessRef,
-} from "../shared/ipc.js";
-import type { WorktreeDetail } from "../shared/metadata.js";
-import type { ProviderPlanUsage, RateLimitStop, SessionProvider } from "../shared/session.js";
+import type { AppErrorNotice } from "../shared/errors.js";
+import type { YuruUpdateState } from "../shared/update.js";
+import type { GitDiffScope } from "../shared/changes.js";
+import type { WorktreeProcessRef, WorktreeDetail } from "../shared/worktrees.js";
+import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
+import type { SessionProvider } from "../shared/sessions.js";
 import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,

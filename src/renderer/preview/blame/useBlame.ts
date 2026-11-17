@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { GitBlame, GitDiffScope, GitPathState } from "../../../shared/ipc";
+import type { GitBlame } from "../../../shared/preview";
+import type { GitDiffScope, GitPathState } from "../../../shared/changes";
 
 export type BlameLoad =
   | { status: "loading" }

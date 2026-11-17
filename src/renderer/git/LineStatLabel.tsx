@@ -1,4 +1,4 @@
-import type { GitLineStat } from "../../shared/ipc";
+import type { GitLineStat } from "../../shared/changes";
 
 export function LineStatLabel({ lineStat }: { lineStat: GitLineStat }) {
   if (lineStat.added === 0 && lineStat.deleted === 0) {

@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { Bookmark } from "../../shared/ipc.js";
+import type { Bookmark } from "../../shared/bookmarks.js";
 import { getYuruHome } from "../yuru-paths.js";
 
 interface BookmarkStore {

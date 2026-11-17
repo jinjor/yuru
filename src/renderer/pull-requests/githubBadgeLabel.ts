@@ -1,4 +1,4 @@
-import type { GitHubItem } from "../../shared/session";
+import type { GitHubItem } from "../../shared/github";
 
 export function gitHubBadgeLabel(item: GitHubItem): string {
   if (item.kind === "issue") {

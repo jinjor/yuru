@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import type { CommitPullRequest, GitDiffScope } from "../../../shared/ipc";
+import type { CommitPullRequest } from "../../../shared/github";
+import type { GitDiffScope } from "../../../shared/changes";
 import { resultDataOrNull } from "../../utils/result";
 
 // カードの中身。undefined は取得中、null は取れなかったこと。

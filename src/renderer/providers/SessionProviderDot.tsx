@@ -1,5 +1,8 @@
-import type { WorktreeSessionState } from "../../shared/metadata";
-import type { AgentActivityState, SessionProvider } from "../../shared/session";
+import type {
+  WorktreeSessionState,
+  AgentActivityState,
+  SessionProvider,
+} from "../../shared/sessions";
 import { providerLabel } from "./providerLabel";
 
 interface SessionProviderDotProps {
