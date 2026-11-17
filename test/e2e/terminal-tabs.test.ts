@@ -188,7 +188,7 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     const window = launched.window;
     await expect(worktreeCard(window, "single-session-runtime")).toBeVisible();
     const worktreeId = await window.evaluate(async () => {
-      const worktree = (await window.electronAPI.getRepos())[0]?.taskWorktrees.find(
+      const worktree = (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees.find(
         (entry) => entry.name === "single-session-runtime",
       );
       if (!worktree) {
@@ -200,8 +200,8 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     const results = await window.evaluate(
       ({ targetWorktreeId, agentSessionKey }) =>
         Promise.all([
-          window.electronAPI.resumePrimarySession(targetWorktreeId, agentSessionKey),
-          window.electronAPI.resumePrimarySession(targetWorktreeId, agentSessionKey),
+          window.yuru.invoke("worktreeSession:resumePrimary", targetWorktreeId, agentSessionKey),
+          window.yuru.invoke("worktreeSession:resumePrimary", targetWorktreeId, agentSessionKey),
         ]),
       { targetWorktreeId: worktreeId, agentSessionKey: `codex:${FIRST_SESSION_ID}` },
     );
@@ -221,7 +221,7 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     }
 
     const detail = await window.evaluate(
-      (targetWorktreeId) => window.electronAPI.getWorktreeDetail(targetWorktreeId),
+      (targetWorktreeId) => window.yuru.invoke("worktree:detail", targetWorktreeId),
       worktreeId,
     );
     expect(detail.activeTerminalRuntimeIds).toEqual([started.data.terminalRuntimeId]);
@@ -250,7 +250,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
     const window = launched.window;
     await expect(worktreeCard(window, "lazy-session-route")).toBeVisible();
     const worktreeId = await window.evaluate(async () => {
-      const worktree = (await window.electronAPI.getRepos())[0]?.taskWorktrees.find(
+      const worktree = (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees.find(
         (entry) => entry.name === "lazy-session-route",
       );
       if (!worktree) {
@@ -259,7 +259,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
       return worktree.worktreeId;
     });
     const started = await window.evaluate(
-      (targetWorktreeId) => window.electronAPI.createSessionForWorktree(targetWorktreeId, "codex"),
+      (targetWorktreeId) => window.yuru.invoke("worktreeSession:create", targetWorktreeId, "codex"),
       worktreeId,
     );
     expect(started.ok).toBe(true);
@@ -275,7 +275,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
         }> = [];
         const deadline = Date.now() + 5_000;
         while (Date.now() < deadline) {
-          const detail = await window.electronAPI.getWorktreeDetail(targetWorktreeId);
+          const detail = await window.yuru.invoke("worktree:detail", targetWorktreeId);
           snapshots.push({
             activeTerminalRuntimeIds: detail.activeTerminalRuntimeIds,
             primarySessionKeys: detail.primarySessions.map((session) => session.agentSessionKey),
@@ -362,10 +362,10 @@ test("active suggested を promote すると既存 runtime のタブが移動先
       timeout: 10_000,
     });
     const runtimeId = await window.evaluate(async () => {
-      const repo = (await window.electronAPI.getRepos())[0];
+      const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
       const worktree = repo?.taskWorktrees.find((entry) => entry.name === "session-route-a");
       const activeRuntimeId = worktree
-        ? (await window.electronAPI.getWorktreeDetail(worktree.worktreeId)).primarySessions[0]
+        ? (await window.yuru.invoke("worktree:detail", worktree.worktreeId)).primarySessions[0]
             ?.activeTerminalRuntimeId
         : null;
       if (!activeRuntimeId) {
@@ -386,12 +386,13 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     const updatedPreview = "Active session moving between worktrees · UPDATED_WHILE_SUGGESTED";
     const pushedDetail = await window.evaluate(
       async ({ name, preview }) => {
-        const taskWorktrees = (await window.electronAPI.getRepos())[0]?.taskWorktrees ?? [];
+        const taskWorktrees =
+          (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? [];
         const worktree = taskWorktrees.find((entry) => entry.name === name);
         if (!worktree) {
           throw new Error(`The task worktree ${name} was not listed`);
         }
-        const detail = await window.electronAPI.getWorktreeDetail(worktree.worktreeId);
+        const detail = await window.yuru.invoke("worktree:detail", worktree.worktreeId);
         return {
           ...detail,
           primarySessions: detail.primarySessions.map((session) => ({
@@ -418,13 +419,14 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     ).toHaveClass(/selected/);
 
     const detailsAfterPromote = await window.evaluate(async () => {
-      const taskWorktrees = (await window.electronAPI.getRepos())[0]?.taskWorktrees ?? [];
+      const taskWorktrees =
+        (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? [];
       const byName = async (name: string) => {
         const worktree = taskWorktrees.find((entry) => entry.name === name);
         if (!worktree) {
           throw new Error(`The task worktree ${name} was not listed`);
         }
-        return window.electronAPI.getWorktreeDetail(worktree.worktreeId);
+        return window.yuru.invoke("worktree:detail", worktree.worktreeId);
       };
       return { a: await byName("session-route-a"), b: await byName("session-route-b") };
     });
@@ -459,7 +461,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await window.evaluate(() => {
       const trackedWindow = window as Window & { __yuruExitedRuntimeIds?: string[] };
       trackedWindow.__yuruExitedRuntimeIds = [];
-      window.electronAPI.onTerminalRuntimeExited((terminalRuntimeId) => {
+      window.yuru.on("terminalRuntime:exited", (terminalRuntimeId) => {
         trackedWindow.__yuruExitedRuntimeIds?.push(terminalRuntimeId);
       });
     });
@@ -642,12 +644,12 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
       })}\n`,
     );
     const pushedDetail = await window.evaluate(async (preview) => {
-      const repo = (await window.electronAPI.getRepos())[0];
+      const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
       const worktree = repo?.taskWorktrees.find((entry) => entry.name === "session-tabs");
       if (!worktree) {
         throw new Error("The task worktree was not listed");
       }
-      const detail = await window.electronAPI.getWorktreeDetail(worktree.worktreeId);
+      const detail = await window.yuru.invoke("worktree:detail", worktree.worktreeId);
       const [first, ...rest] = detail.primarySessions;
       if (!first?.activeTerminalRuntimeId) {
         throw new Error("First runtime was not active");

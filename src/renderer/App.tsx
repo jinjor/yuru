@@ -28,6 +28,7 @@ import {
   sortReposByIds,
   sortTaskWorktreesByPaths,
 } from "./repos/repoListState";
+import { invoke, subscribe } from "./utils/ipc";
 
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
@@ -73,7 +74,7 @@ export function App() {
   const refreshRepos = useCallback(async (): Promise<RepoListItem[] | null> => {
     const requestId = ++repoRefreshRequestRef.current;
     try {
-      const nextRepos = await window.electronAPI.getRepos();
+      const nextRepos = await invoke("metadata:listRepos");
       if (repoRefreshRequestRef.current !== requestId) {
         return null;
       }
@@ -95,25 +96,22 @@ export function App() {
     // IPC の初期取得。state の更新は応答を await した後に行う。
     // oxlint-disable-next-line react/set-state-in-effect
     void refreshRepos();
-    const disposeRepoListChanged = window.electronAPI.onRepoListChanged(() => {
+    const disposeRepoListChanged = subscribe("repos:changed", () => {
       void refreshRepos();
     });
     // push を購読する前に最初の tick が終わっている場合があるので、最新値も取りに行く。
-    window.electronAPI
-      .getProviderPlanUsage()
+    invoke("providerPlanUsage:list")
       .then(setPlanUsages)
       .catch((error) => {
         console.error("Failed to load provider plan usage.", error);
       });
-    const disposePlanUsageChanged = window.electronAPI.onProviderPlanUsageChanged(setPlanUsages);
-    window.electronAPI
-      .getRateLimitStops()
+    const disposePlanUsageChanged = subscribe("providerPlanUsage:changed", setPlanUsages);
+    invoke("rateLimitStops:list")
       .then(setRateLimitStops)
       .catch((error) => {
         console.error("Failed to load rate limit stops.", error);
       });
-    const disposeRateLimitStopsChanged =
-      window.electronAPI.onRateLimitStopsChanged(setRateLimitStops);
+    const disposeRateLimitStopsChanged = subscribe("rateLimitStops:changed", setRateLimitStops);
     return () => {
       disposeRepoListChanged();
       disposePlanUsageChanged();
@@ -123,13 +121,12 @@ export function App() {
 
   // error center (main 側) の一覧をミラーする。初期表示は取得、以降は変更の push で置き換える。
   useEffect(() => {
-    window.electronAPI
-      .getErrors()
+    invoke("errors:list")
       .then(setErrorNotices)
       .catch((error) => {
         console.error("Failed to load error notices.", error);
       });
-    return window.electronAPI.onErrorNoticesChanged(setErrorNotices);
+    return subscribe("errors:changed", setErrorNotices);
   }, []);
 
   const handleSidebarResizeStart = useCallback(
@@ -156,8 +153,7 @@ export function App() {
       setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
       setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
 
-      void window.electronAPI
-        .executeWorktreeRemoval(worktreeId, force)
+      void invoke("worktree:executeRemoval", worktreeId, force)
         .then((result) => {
           if (result.ok) {
             setRepos((prev) =>
@@ -192,7 +188,7 @@ export function App() {
       // 走っている一覧取得はドロップ前の並びを持っているので、無効にしてから描き替える。
       repoRefreshRequestRef.current += 1;
       setRepos((prev) => sortReposByIds(prev, repoIds));
-      window.electronAPI.reorderRepos(repoIds).catch((error) => {
+      invoke("repos:reorder", repoIds).catch((error) => {
         // 書き込みは main が error center に残す。ここでは一覧を実態に戻すだけ。
         console.error("Failed to reorder repos.", error);
         void refreshRepos();
@@ -205,8 +201,7 @@ export function App() {
     (repoId: string, worktreePaths: string[]): void => {
       repoRefreshRequestRef.current += 1;
       setRepos((prev) => sortTaskWorktreesByPaths(prev, repoId, worktreePaths));
-      window.electronAPI
-        .reorderWorktrees(repoId, worktreePaths)
+      invoke("worktrees:reorder", repoId, worktreePaths)
         .then((result) => {
           if (result.ok) {
             return;
@@ -234,8 +229,8 @@ export function App() {
       setWorktreeError(null);
       const result =
         mode === "from-origin"
-          ? await window.electronAPI.createTaskWorktreeFromRemoteBranch(repoPath, branchName)
-          : await window.electronAPI.createTaskWorktree(repoPath, branchName);
+          ? await invoke("worktree:createFromRemoteBranch", repoPath, branchName)
+          : await invoke("worktree:create", repoPath, branchName);
       // fetch 中にモーダルを閉じて開き直せるため、その後に届いた古い結果は反映しない。
       // 作成が成功していれば worktree watcher の push で一覧に現れ、失敗は error center に残る。
       if (worktreeCreateRequestRef.current !== requestId) {

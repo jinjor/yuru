@@ -2,6 +2,7 @@ import { GitBranch } from "lucide-react";
 import type { GitHubPullRequest } from "../../shared/github";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
 import { TerminalTabs, type TerminalTabsProps } from "./TerminalTabs";
+import { invoke } from "../utils/ipc";
 
 interface TerminalBarProps extends TerminalTabsProps {
   currentBranch: string | null;
@@ -41,10 +42,10 @@ export function TerminalBar({
           <GitHubBadge
             item={currentGitHub}
             onClick={() => {
-              void window.electronAPI.addBookmark(worktreeId, currentGitHub.url).catch((error) => {
+              void invoke("bookmarks:add", worktreeId, currentGitHub.url).catch((error) => {
                 console.error("Failed to bookmark pull request URL.", error);
               });
-              void window.electronAPI.openExternal(currentGitHub.url).catch((error) => {
+              void invoke("shell:openExternal", currentGitHub.url).catch((error) => {
                 console.error("Failed to open pull request URL.", error);
               });
             }}

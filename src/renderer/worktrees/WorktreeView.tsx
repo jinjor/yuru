@@ -34,6 +34,7 @@ import {
   startPollingLoop,
 } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
+import { invoke, subscribe } from "../utils/ipc";
 
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
@@ -151,7 +152,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       }
       isStartingRef.current = true;
       try {
-        const result = await window.electronAPI.detachPrimarySession(worktreeId, agentSessionKey);
+        const result = await invoke("worktreeSession:detachPrimary", worktreeId, agentSessionKey);
         if (!result.ok) {
           return;
         }
@@ -173,7 +174,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     }
     killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
     try {
-      await window.electronAPI.killTerminalRuntime(terminalRuntimeId);
+      await invoke("terminalRuntime:kill", terminalRuntimeId);
     } catch (error) {
       console.error("Failed to kill terminal runtime.", error);
     } finally {
@@ -182,7 +183,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   }, []);
 
   useEffect(() => {
-    return window.electronAPI.onTerminalRuntimeExited((exitedTerminalRuntimeId) => {
+    return subscribe("terminalRuntime:exited", (exitedTerminalRuntimeId) => {
       setSelectedTerminalRuntimeId((prev) => (prev === exitedTerminalRuntimeId ? null : prev));
     });
   }, []);
@@ -195,13 +196,13 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     if (!isMainWorktree) {
       return;
     }
-    void startTerminalRuntime(() => window.electronAPI.openWorktreeTerminal(worktreeId));
+    void startTerminalRuntime(() => invoke("worktreeTerminal:open", worktreeId));
   }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   const handlePathLinkActivate = useCallback(
     async (targetPath: string, line?: number): Promise<void> => {
       // worktree 内なら相対パス、外なら絶対パスが返る。ファイルはプレビューで、ディレクトリは Files で開ける。
-      const target = await window.electronAPI.resolvePathTarget(worktreeId, targetPath);
+      const target = await invoke("files:resolvePathTarget", worktreeId, targetPath);
       if (!target) {
         return;
       }
@@ -221,9 +222,9 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     const fetchGitState = async (): Promise<void> => {
       const reviewMutationVersion = reviewMutationVersionRef.current;
       const [pathStatesResult, reviewStateResult, headShaResult] = await Promise.all([
-        window.electronAPI.getGitPathStates(worktreeId),
-        window.electronAPI.getReviewState(worktreeId),
-        window.electronAPI.getGitHeadSha(worktreeId),
+        invoke("git:pathStates", worktreeId),
+        invoke("git:reviewState", worktreeId),
+        invoke("git:headSha", worktreeId),
       ]);
       if (cancelled) {
         return;
@@ -254,11 +255,11 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       // version を進めておき、その結果で上書きされないようにする。
       const reviewMutationVersion = reviewMutationVersionRef.current + 1;
       reviewMutationVersionRef.current = reviewMutationVersion;
-      const result = await window.electronAPI.setFileReviewed(worktreeId, path, scope, reviewed);
+      const result = await invoke("git:setFileReviewed", worktreeId, path, scope, reviewed);
       if (!result.ok) {
         return;
       }
-      const nextReviewState = await window.electronAPI.getReviewState(worktreeId);
+      const nextReviewState = await invoke("git:reviewState", worktreeId);
       if (nextReviewState.ok && reviewMutationVersion === reviewMutationVersionRef.current) {
         reviewMutationVersionRef.current += 1;
         setReviewState(nextReviewState.data);
@@ -316,7 +317,8 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
             <RateLimitStopBar
               stop={displayedRateLimitStop}
               onContinueWhenResetChange={(continueWhenReset) => {
-                void window.electronAPI.setContinueWhenRateLimitResets(
+                void invoke(
+                  "rateLimitStops:setContinue",
                   displayedRateLimitStop.terminalRuntimeId,
                   continueWhenReset,
                 );
@@ -346,7 +348,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               onSelectPrimarySession={setSelectedTerminalRuntimeId}
               onResumePrimarySession={(agentSessionKey) => {
                 void startTerminalRuntime(() =>
-                  window.electronAPI.resumePrimarySession(worktreeId, agentSessionKey),
+                  invoke("worktreeSession:resumePrimary", worktreeId, agentSessionKey),
                 );
               }}
               onDetachPrimarySession={(agentSessionKey) => {
@@ -355,18 +357,16 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               onReorderPrimarySessions={reorderPrimarySessions}
               onResumeSuggestedSession={(agentSessionKey) => {
                 void startTerminalRuntime(() =>
-                  window.electronAPI.resumeSuggestedSession(worktreeId, agentSessionKey),
+                  invoke("worktreeSession:resumeSuggested", worktreeId, agentSessionKey),
                 );
               }}
               onCreateSessionForWorktree={(provider) => {
                 void startTerminalRuntime(() =>
-                  window.electronAPI.createSessionForWorktree(worktreeId, provider),
+                  invoke("worktreeSession:create", worktreeId, provider),
                 );
               }}
               onOpenWorktreeTerminal={() => {
-                void startTerminalRuntime(() =>
-                  window.electronAPI.openWorktreeTerminal(worktreeId),
-                );
+                void startTerminalRuntime(() => invoke("worktreeTerminal:open", worktreeId));
               }}
             />
           )}

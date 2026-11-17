@@ -13,6 +13,7 @@ import { Button } from "../ui/Button";
 import { toAbsolutePath } from "../utils/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { useDirectoryTree } from "./useDirectoryTree";
+import { invoke } from "../utils/ipc";
 
 interface WorktreeFileTreeProps {
   changedFiles: readonly GitFileStatus[];
@@ -91,7 +92,7 @@ export function WorktreeFileTree({
             nameClassName: `${statusClass} ${isIgnored ? "ignored" : ""} ${isTestFile(node.path) ? "test-file" : ""}`,
             onContextMenu: (event) => {
               event.preventDefault();
-              void window.electronAPI.showFilePathContextMenu(worktreeId, node.path);
+              void invoke("contextMenu:filePath", worktreeId, node.path);
             },
             onFileClick: () => onPreviewSelectionChange({ path: node.path }),
             pastePath: node.path,

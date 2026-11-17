@@ -11,6 +11,7 @@ import {
   ROOT_DIRECTORY_PATH,
   type VisibleTreeRow,
 } from "./fileTree";
+import { invoke, subscribe } from "../utils/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 export type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
@@ -143,7 +144,7 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
           ...prevLoadedTree,
           loadingDirectories: new Set(prevLoadedTree.loadingDirectories).add(relativePath),
         });
-        const result = await window.electronAPI.listFiles(rootPath, relativePath);
+        const result = await invoke("files:list", rootPath, relativePath);
         if (directoryLoadsRef.current.get(relativePath)?.token !== loadToken) {
           return;
         }
@@ -313,7 +314,7 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
   );
 
   useEffect(() => {
-    void window.electronAPI.syncFileWatchTargets(rootPath, buildWatchTargets(expandedDirectories));
+    void invoke("files:syncWatchTargets", rootPath, buildWatchTargets(expandedDirectories));
   }, [expandedDirectories, rootPath]);
 
   useEffect(() => {
@@ -345,7 +346,7 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
   }, [revealPath, selectedPath]);
 
   useEffect(() => {
-    const dispose = window.electronAPI.onFileTreeChanged((changedRootPath, relativePath) => {
+    const dispose = subscribe("files:changed", (changedRootPath, relativePath) => {
       if (changedRootPath !== rootPath) {
         return;
       }
@@ -359,7 +360,7 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
   useEffect(() => {
     return () => {
       directoryLoadsRef.current = new Map();
-      void window.electronAPI.syncFileWatchTargets(rootPath, []);
+      void invoke("files:syncWatchTargets", rootPath, []);
     };
   }, [rootPath]);
 

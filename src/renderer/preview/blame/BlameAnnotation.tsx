@@ -4,6 +4,7 @@ import { GitHubBadge } from "../../pull-requests/GitHubBadge";
 import { formatRelativeTime } from "../../utils/format";
 import type { BlameLoad } from "./useBlame";
 import type { CommitDetails } from "./useCommitDetails";
+import { invoke } from "../../utils/ipc";
 
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;
@@ -120,7 +121,7 @@ function showPopover(element: HTMLElement | null): void {
 }
 
 function openPullRequest(url: string): void {
-  void window.electronAPI.openExternal(url);
+  void invoke("shell:openExternal", url);
 }
 
 function BlameCard({

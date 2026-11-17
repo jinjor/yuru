@@ -3,6 +3,7 @@ import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
 import { type DragEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hasPastePathDrag, readPastePathDrag } from "../utils/fileDrag";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
+import { invoke, send, subscribe } from "../utils/ipc";
 
 interface TerminalPanelProps {
   changesPanelWidth: number;
@@ -58,7 +59,7 @@ export function TerminalPanel({
   // URL リンクをクリックしたら開くだけでなくブックマークにも登録する。
   // 重複は main 側で除外される。失敗は Error Center に記録されるのでここでは握らない。
   const registerUrlBookmark = useCallback((url: string): void => {
-    void window.electronAPI.addBookmark(worktreeIdRef.current, url).catch((error: unknown) => {
+    void invoke("bookmarks:add", worktreeIdRef.current, url).catch((error: unknown) => {
       console.error("Failed to bookmark terminal URL.", error);
     });
   }, []);
@@ -69,7 +70,8 @@ export function TerminalPanel({
     }
 
     terminalRef.current.fitAddon.fit();
-    window.electronAPI.ptyResize(
+    send(
+      "pty:resize",
       terminalRuntimeId,
       terminalRef.current.term.cols,
       terminalRef.current.term.rows,
@@ -95,7 +97,7 @@ export function TerminalPanel({
       linkHandler: {
         activate(_event, uri): void {
           registerUrlBookmark(uri);
-          void window.electronAPI.openExternal(uri).catch((error) => {
+          void invoke("shell:openExternal", uri).catch((error) => {
             console.error("Failed to open terminal URL.", error);
           });
         },
@@ -133,7 +135,7 @@ export function TerminalPanel({
             activate(): void {
               if (entry.kind === "url") {
                 registerUrlBookmark(entry.url);
-                void window.electronAPI.openExternal(entry.url).catch((error) => {
+                void invoke("shell:openExternal", entry.url).catch((error) => {
                   console.error("Failed to open terminal URL.", error);
                 });
                 return;
@@ -154,7 +156,7 @@ export function TerminalPanel({
         if (event.type === "keydown") {
           event.preventDefault();
           event.stopPropagation();
-          window.electronAPI.ptyWrite(terminalRuntimeId, textEncoder.encode(sequence));
+          send("pty:write", terminalRuntimeId, textEncoder.encode(sequence));
         }
         return false;
       }
@@ -162,25 +164,26 @@ export function TerminalPanel({
     });
 
     term.onData((data) => {
-      window.electronAPI.ptyWrite(terminalRuntimeId, textEncoder.encode(data));
+      send("pty:write", terminalRuntimeId, textEncoder.encode(data));
     });
 
     // 旧形式のマウス報告は UTF-8 の文字列ではなく、生のバイトとして PTY に送る。
     term.onBinary((data) => {
-      window.electronAPI.ptyWrite(
+      send(
+        "pty:write",
         terminalRuntimeId,
         Uint8Array.from(data, (char) => char.charCodeAt(0)),
       );
     });
 
     term.onResize(({ cols, rows }) => {
-      window.electronAPI.ptyResize(terminalRuntimeId, cols, rows);
+      send("pty:resize", terminalRuntimeId, cols, rows);
     });
 
     terminalRef.current = { term, fitAddon, container };
 
     let disposed = false;
-    const disposePtyListener = window.electronAPI.onPtyData((dataTerminalRuntimeId, data) => {
+    const disposePtyListener = subscribe("pty:data", (dataTerminalRuntimeId, data) => {
       if (disposed || dataTerminalRuntimeId !== terminalRuntimeId || !terminalRef.current) {
         return;
       }
@@ -195,8 +198,7 @@ export function TerminalPanel({
 
       fitTerminal();
       term.focus();
-      void window.electronAPI
-        .attachPty(terminalRuntimeId)
+      void invoke("pty:attach", terminalRuntimeId)
         .then((scrollback) => {
           if (disposed || !terminalRef.current) {
             return;
@@ -209,7 +211,7 @@ export function TerminalPanel({
             }
 
             fitTerminal();
-            void window.electronAPI.readyPty(terminalRuntimeId);
+            void invoke("pty:ready", terminalRuntimeId);
           });
         })
         .catch(() => {
@@ -224,7 +226,7 @@ export function TerminalPanel({
     return () => {
       disposed = true;
       disposePtyListener();
-      void window.electronAPI.detachPty(terminalRuntimeId);
+      void invoke("pty:detach", terminalRuntimeId);
       terminalRef.current = null;
       term.dispose();
       container.remove();

@@ -7,6 +7,7 @@ import { resultDataOrNull } from "../utils/result";
 import { formatBytes, formatDuration } from "../utils/format";
 import { EmptyState } from "../ui/EmptyState";
 import { previewFileUrl } from "./fileUrl";
+import { invoke } from "../utils/ipc";
 
 interface MediaPreviewProps {
   path: string;
@@ -38,7 +39,7 @@ export default function MediaPreview({ path, scope, worktreeId, poll }: MediaPre
     let cancelled = false;
 
     const fetchDocument = async (): Promise<void> => {
-      const result = await window.electronAPI.getPreviewDiffDocument(worktreeId, path, scope);
+      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
       if (cancelled) {
         return;
       }

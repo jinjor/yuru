@@ -231,7 +231,7 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
     const pullRequestUrl = "http://127.0.0.1:1/pull/74";
     const pushedDetail = await window.evaluate(
       async ({ worktreeId, url }) => ({
-        ...(await window.electronAPI.getWorktreeDetail(worktreeId)),
+        ...(await window.yuru.invoke("worktree:detail", worktreeId)),
         githubPullRequest: {
           kind: "pr" as const,
           number: 74,

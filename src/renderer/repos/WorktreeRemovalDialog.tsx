@@ -5,6 +5,7 @@ import { worktreeLabelText } from "./worktreeLabel";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { useWorktreeDetail } from "../worktrees/useWorktreeDetail";
+import { invoke } from "../utils/ipc";
 
 interface WorktreeRemovalDialogProps {
   worktree: WorktreeListItem;
@@ -34,7 +35,8 @@ export function WorktreeRemovalDialog({
   ): Promise<void> => {
     setBusy(true);
     try {
-      const result = await window.electronAPI.prepareWorktreeRemoval(
+      const result = await invoke(
+        "worktree:prepareRemoval",
         worktree.worktreeId,
         force,
         processesToStop?.map(({ pid, command }) => ({ pid, command })),

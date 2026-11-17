@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PrimarySessionListItem } from "../../shared/sessions";
 import type { WorktreeDetail } from "../../shared/worktrees";
+import { invoke, subscribe } from "../utils/ipc";
 
 export interface WorktreeDetailStore {
   detail: WorktreeDetail;
@@ -32,7 +33,7 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
   const refresh = useCallback(async (): Promise<void> => {
     const requestId = ++requestRef.current;
     try {
-      const nextDetail = await window.electronAPI.getWorktreeDetail(worktreeId);
+      const nextDetail = await invoke("worktree:detail", worktreeId);
       if (requestRef.current === requestId) {
         setDetail(nextDetail);
       }
@@ -45,7 +46,7 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
     // IPC の初期取得。state の更新は応答を await した後に行う。
     // oxlint-disable-next-line react/set-state-in-effect
     void refresh();
-    return window.electronAPI.onWorktreeDetailChanged((nextDetail) => {
+    return subscribe("worktree:detailChanged", (nextDetail) => {
       if (nextDetail.worktreeId !== worktreeId) {
         return;
       }
@@ -66,8 +67,7 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
             }
           : prev,
       );
-      window.electronAPI
-        .reorderPrimarySessions(worktreeId, agentSessionKeys)
+      invoke("worktreeSession:reorderPrimary", worktreeId, agentSessionKeys)
         .then((result) => {
           if (result.ok) {
             return;

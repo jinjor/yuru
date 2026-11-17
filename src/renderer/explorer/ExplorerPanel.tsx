@@ -30,6 +30,7 @@ import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
 import { SearchPane } from "../search/SearchPane";
 import { Tab } from "../ui/Tab";
 import { resultDataOrNull } from "../utils/result";
+import { invoke, subscribe } from "../utils/ipc";
 
 type ExplorerTab = "changes" | "files" | "search" | "bookmarks";
 
@@ -151,14 +152,14 @@ export function ExplorerPanel({
   useEffect(() => {
     let active = true;
     const load = (): void => {
-      void window.electronAPI.getBookmarks(worktreeId).then((result) => {
+      void invoke("bookmarks:list", worktreeId).then((result) => {
         if (active) {
           setBookmarks(resultDataOrNull(result) ?? []);
         }
       });
     };
     load();
-    const unsubscribe = window.electronAPI.onBookmarksChanged((changedWorktreeId) => {
+    const unsubscribe = subscribe("bookmarks:changed", (changedWorktreeId) => {
       if (changedWorktreeId === worktreeId) {
         load();
       }

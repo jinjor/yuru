@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../ui/Button";
+import { send } from "../utils/ipc";
 
 interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -24,7 +25,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     const detail = [error.stack ?? error.message, errorInfo.componentStack]
       .filter(Boolean)
       .join("\n");
-    window.electronAPI.reportRendererError("The screen failed to render.", detail);
+    send("errors:reportRenderer", "The screen failed to render.", detail);
   }
 
   render(): ReactNode {

@@ -134,7 +134,9 @@ import type { AppError, AppErrorNotice } from "../shared/errors.js";
 import type { Bookmark } from "../shared/bookmarks.js";
 import type { FileTreeNode, PathTarget } from "../shared/files.js";
 import type { GitDiffScope } from "../shared/changes.js";
-import type { PreviewDiffDocument } from "../shared/preview.js";
+import type { GitBlame, GitDiffDocument, PreviewDiffDocument } from "../shared/preview.js";
+import type { GitReviewState } from "../shared/review.js";
+import type { CodeSearchResult } from "../shared/search.js";
 import type { GitHubPullRequest } from "../shared/github.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../shared/usage.js";
 import { toSessionKey } from "./session-identity.js";
@@ -1272,7 +1274,7 @@ export class YuruService {
     return ok(await getHeadSha(workingRoot));
   }
 
-  async getReviewState(worktreeId: string) {
+  async getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
       return ok(null);
@@ -1304,7 +1306,7 @@ export class YuruService {
     }
   }
 
-  async getBookmarks(worktreeId: string) {
+  async getBookmarks(worktreeId: string): Promise<Result<Bookmark[]>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
       return ok([]);
@@ -1473,7 +1475,11 @@ export class YuruService {
     );
   }
 
-  async getGitDiffDocument(worktreeId: string, filePath: string, scope?: GitDiffScope) {
+  async getGitDiffDocument(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Result<GitDiffDocument | null>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
       return ok(null);
@@ -1494,7 +1500,11 @@ export class YuruService {
     }
   }
 
-  async getGitBlame(worktreeId: string, filePath: string, scope?: GitDiffScope) {
+  async getGitBlame(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Result<GitBlame | null>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
     if (!workingRoot || path.isAbsolute(filePath)) {
@@ -1507,7 +1517,7 @@ export class YuruService {
     }
   }
 
-  async getGitCommitMessage(worktreeId: string, oid: string) {
+  async getGitCommitMessage(worktreeId: string, oid: string): Promise<Result<string | null>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
       return ok(null);
@@ -1558,7 +1568,7 @@ export class YuruService {
     }
   }
 
-  async listAllFiles(worktreeId: string) {
+  async listAllFiles(worktreeId: string): Promise<Result<string[]>> {
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);
     if (!workingRoot) {
       return ok([] as string[]);
@@ -1570,7 +1580,7 @@ export class YuruService {
     }
   }
 
-  listRecentFiles(worktreeId: string) {
+  listRecentFiles(worktreeId: string): Result<string[]> {
     const repo = findRepoByWorktreeId(worktreeId);
     if (!repo) {
       return ok([] as string[]);
@@ -1684,7 +1694,7 @@ export class YuruService {
     this.fileTreeWatcher.stop();
   }
 
-  async searchCode(worktreeId: string, query: string) {
+  async searchCode(worktreeId: string, query: string): Promise<Result<CodeSearchResult>> {
     this.cancelActiveCodeSearch(worktreeId);
 
     const workingRoot = await this.getWorkingRootForWorktree(worktreeId);

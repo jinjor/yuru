@@ -14,6 +14,7 @@ import type { FileViewMode } from "./fileViewMode";
 import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { EmptyState } from "../ui/EmptyState";
+import { invoke } from "../utils/ipc";
 
 const EditModeEditor = lazy(() => import("./editor/EditModeEditor"));
 const HtmlPreview = lazy(() => import("./HtmlPreview"));
@@ -102,7 +103,7 @@ export default function TextDiffPreview({
     let showLoader = true;
 
     const fetchDiff = async (): Promise<void> => {
-      const result = await window.electronAPI.getGitDiffDocument(worktreeId, path, scope);
+      const result = await invoke("git:diffDocument", worktreeId, path, scope);
       if (cancelled) {
         return;
       }

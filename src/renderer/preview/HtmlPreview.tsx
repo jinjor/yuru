@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { HtmlPreviewGrant } from "../../shared/preview";
 import { EmptyState } from "../ui/EmptyState";
+import { invoke } from "../utils/ipc";
 
 interface HtmlPreviewProps {
   content: string;
@@ -23,7 +24,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
     // oxlint-disable-next-line react/set-state-in-effect
     setState({ status: "loading" });
 
-    void window.electronAPI.createHtmlPreview(worktreeId, path, content).then((result) => {
+    void invoke("htmlPreview:create", worktreeId, path, content).then((result) => {
       if (!result.ok) {
         if (!cancelled) {
           setState({ status: "unavailable" });
@@ -33,7 +34,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
 
       grantId = result.data.id;
       if (cancelled) {
-        void window.electronAPI.releaseHtmlPreview(grantId);
+        void invoke("htmlPreview:release", grantId);
         return;
       }
       setState({ status: "ready", grant: result.data });
@@ -42,7 +43,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
     return () => {
       cancelled = true;
       if (grantId) {
-        void window.electronAPI.releaseHtmlPreview(grantId);
+        void invoke("htmlPreview:release", grantId);
       }
     };
   }, [content, path, worktreeId]);

@@ -4,6 +4,7 @@ import { useMarkdownFind } from "./MarkdownFind";
 import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
 import { renderMarkdown } from "./markdownRender";
+import { invoke } from "../utils/ipc";
 
 interface MarkdownPreviewProps {
   content: string;
@@ -37,7 +38,7 @@ export default function MarkdownPreview({ content, hunks }: MarkdownPreviewProps
       return;
     }
     // 外部で開いてよいスキームかは main が判断する。
-    void window.electronAPI.openExternal(new URL(href).toString());
+    void invoke("shell:openExternal", new URL(href).toString());
   };
 
   return (

@@ -299,7 +299,7 @@ try {
   storageAccess = error.name;
 }
 status.textContent =
-  "script loaded; api=" + typeof window.electronAPI +
+  "script loaded; api=" + typeof window.yuru +
   "; require=" + typeof require +
   "; process=" + typeof process +
   "; parent=" + parentAccess +

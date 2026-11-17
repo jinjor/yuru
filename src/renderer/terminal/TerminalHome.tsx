@@ -10,6 +10,7 @@ import { providerLabel } from "../providers/providerLabel";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../utils/useReorderDrag";
 import { applyPrimarySessionState } from "./suggestedSessionState";
+import { invoke, subscribe } from "../utils/ipc";
 
 interface TerminalHomeProps {
   isMainWorktree: boolean;
@@ -136,8 +137,7 @@ function useSuggestedSessions(
       return;
     }
     let cancelled = false;
-    window.electronAPI
-      .getSuggestedSessions(worktreeId)
+    invoke("worktreeSession:listSuggested", worktreeId)
       .then((sessions) => {
         if (!cancelled) {
           setSuggestedSessions(sessions);
@@ -155,7 +155,7 @@ function useSuggestedSessions(
     if (!worktreeId) {
       return;
     }
-    return window.electronAPI.onWorktreeDetailChanged((detail) => {
+    return subscribe("worktree:detailChanged", (detail) => {
       setSuggestedSessions((prev) => applyPrimarySessionState(prev, detail.primarySessions));
     });
   }, [worktreeId]);

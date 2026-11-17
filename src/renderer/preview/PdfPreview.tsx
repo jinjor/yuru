@@ -4,6 +4,7 @@ import type { PdfPreviewOutcome, PreviewSide } from "../../shared/preview";
 import { EmptyState } from "../ui/EmptyState";
 import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
+import { invoke } from "../utils/ipc";
 
 interface PdfPreviewProps {
   path: string;
@@ -21,7 +22,7 @@ export default function PdfPreview({ path, scope, worktreeId, poll }: PdfPreview
     // oxlint-disable-next-line react/set-state-in-effect
     setState({ status: "loading" });
     const load = async (): Promise<void> => {
-      const result = await window.electronAPI.getPreviewDiffDocument(worktreeId, path, scope);
+      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
       if (cancelled) {
         return;
       }
@@ -64,14 +65,13 @@ function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">)
   useEffect(() => {
     let cancelled = false;
     let grantId: string | null = null;
-    void window.electronAPI
-      .createPdfPreview(worktreeId, path, scope)
+    void invoke("pdfPreview:create", worktreeId, path, scope)
       .then((result) => {
         const next = resultDataOrNull(result) ?? { kind: "unavailable" };
         grantId = next.kind === "ready" ? next.grant.id : null;
         if (cancelled) {
           if (grantId) {
-            void window.electronAPI.releasePdfPreview(grantId);
+            void invoke("pdfPreview:release", grantId);
           }
           return;
         }
@@ -85,7 +85,7 @@ function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">)
     return () => {
       cancelled = true;
       if (grantId) {
-        void window.electronAPI.releasePdfPreview(grantId);
+        void invoke("pdfPreview:release", grantId);
       }
     };
   }, [path, scope, worktreeId]);

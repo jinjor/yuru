@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { resultDataOrNull } from "../../utils/result";
 import CodeEditor from "./CodeEditor";
 import { EmptyState } from "../../ui/EmptyState";
+import { invoke } from "../../utils/ipc";
 
 interface EditModeEditorProps {
   worktreeId: string;
@@ -32,8 +33,8 @@ export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps
     setState({ status: "loading" });
 
     void Promise.all([
-      window.electronAPI.readWorktreeFile(worktreeId, path),
-      window.electronAPI.getGitDiffDocument(worktreeId, path, "unstaged"),
+      invoke("files:readWorktree", worktreeId, path),
+      invoke("git:diffDocument", worktreeId, path, "unstaged"),
     ]).then(([fileResult, diffResult]) => {
       if (cancelled) {
         return;
@@ -75,7 +76,7 @@ export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps
       originalContent={state.seed.base}
       initialContent={state.seed.content}
       onSave={(content) => {
-        void window.electronAPI.writeFile(worktreeId, path, content);
+        void invoke("files:write", worktreeId, path, content);
       }}
     />
   );

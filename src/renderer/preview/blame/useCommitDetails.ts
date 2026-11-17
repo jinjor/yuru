@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { CommitPullRequest } from "../../../shared/github";
 import type { GitDiffScope } from "../../../shared/changes";
 import { resultDataOrNull } from "../../utils/result";
+import { invoke } from "../../utils/ipc";
 
 // カードの中身。undefined は取得中、null は取れなかったこと。
 export interface CommitDetails {
@@ -57,10 +58,10 @@ export function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOp
         byOid.set(oid, { message: undefined, pullRequests: undefined });
         return { fileKey, byOid };
       });
-      void window.electronAPI.getGitCommitMessage(worktreeId, oid).then((result) => {
+      void invoke("git:commitMessage", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { message: resultDataOrNull(result) });
       });
-      void window.electronAPI.getCommitPullRequests(worktreeId, oid).then((result) => {
+      void invoke("github:commitPullRequests", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { pullRequests: resultDataOrNull(result) });
       });
     },

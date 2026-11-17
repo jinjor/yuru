@@ -3,6 +3,7 @@ import { resultDataOrNull } from "../utils/result";
 import { useCommandShortcut } from "../utils/useCommandShortcut";
 import { Modal } from "../ui/Modal";
 import { TextInput } from "../ui/TextInput";
+import { invoke } from "../utils/ipc";
 
 interface FileSearchProps {
   onSelectFile: (path: string) => void;
@@ -21,7 +22,7 @@ export function FileSearch({ onSelectFile, openedPath, worktreeId }: FileSearchP
     if (!openedPath) {
       return;
     }
-    void window.electronAPI.recordRecentFile(worktreeId, openedPath);
+    void invoke("files:recordRecent", worktreeId, openedPath);
   }, [openedPath, worktreeId]);
 
   if (!isOpen) {
@@ -70,14 +71,14 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
 
   useEffect(() => {
     let cancelled = false;
-    window.electronAPI.listAllFiles(worktreeId).then((result) => {
+    invoke("files:listAll", worktreeId).then((result) => {
       if (cancelled) {
         return;
       }
       const paths = resultDataOrNull(result) ?? [];
       setCandidates(paths.map(toCandidate));
     });
-    window.electronAPI.listRecentFiles(worktreeId).then((result) => {
+    invoke("files:listRecent", worktreeId).then((result) => {
       if (cancelled) {
         return;
       }

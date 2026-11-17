@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, Menu, ipcMain, protocol, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, Menu, protocol, session, shell } from "electron";
 import type {
   ContextMenuParams,
   IpcMainInvokeEvent,
@@ -14,6 +14,8 @@ import { YuruService } from "./service.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
+import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
+import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
 import { createYuruUpdateRunner } from "./yuru-update/runner.js";
@@ -124,11 +126,11 @@ const yuruUpdater = new YuruUpdater({
   },
 });
 
-function sendToRenderer(channel: string, ...args: unknown[]): void {
+function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     return;
   }
-  mainWindow.webContents.send(channel, ...args);
+  sendEvent(mainWindow.webContents, name, ...args);
 }
 
 function sendYuruUpdateStateChanged(state: YuruUpdateState): void {
@@ -460,352 +462,297 @@ async function stopApplicationServices(): Promise<void> {
   }
 }
 
-// service は失敗を Result で返すルールだが、ルール外の例外が投げられた場合も
-// error center に記録してから投げ直し、エラーログで気づけるようにする。
-function handleIpc<Args extends unknown[]>(
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: Args) => unknown,
-): void {
-  ipcMain.handle(channel, async (event, ...args) => {
-    try {
-      return await handler(event, ...(args as Args));
-    } catch (error) {
-      recordAppError(toAppError(error));
-      throw error;
-    }
-  });
-}
-
 function registerIpcHandlers(): void {
-  handleIpc("metadata:listRepos", () => service.getRepos());
+  registerCommandHandlers(
+    {
+      "metadata:listRepos": () => service.getRepos(),
 
-  handleIpc("worktree:detail", (_event, worktreeId: string) =>
-    service.getWorktreeDetail(worktreeId),
-  );
+      "worktree:detail": (worktreeId: string) => service.getWorktreeDetail(worktreeId),
 
-  handleIpc("worktreeSession:listSuggested", (_event, worktreeId: string) =>
-    service.getSuggestedSessions(worktreeId),
-  );
+      "worktreeSession:listSuggested": (worktreeId: string) =>
+        service.getSuggestedSessions(worktreeId),
 
-  handleIpc("worktreeSession:hasWorking", () => service.hasWorkingSession());
+      "worktreeSession:hasWorking": () => service.hasWorkingSession(),
 
-  handleIpc("repos:reorder", (_event, repoIds: string[]) => {
-    service.reorderRepos(repoIds);
-  });
+      "repos:reorder": (repoIds: string[]) => {
+        service.reorderRepos(repoIds);
+      },
 
-  handleIpc("worktrees:reorder", (_event, repoId: string, worktreePaths: string[]) => {
-    return service.reorderTaskWorktrees(repoId, worktreePaths);
-  });
+      "worktrees:reorder": (repoId: string, worktreePaths: string[]) => {
+        return service.reorderTaskWorktrees(repoId, worktreePaths);
+      },
 
-  handleIpc("pty:attach", (_event, terminalRuntimeId: string) => {
-    return service.attachPty(terminalRuntimeId);
-  });
+      "pty:attach": (terminalRuntimeId: string) => {
+        return service.attachPty(terminalRuntimeId);
+      },
 
-  handleIpc("pty:ready", (_event, terminalRuntimeId: string) => {
-    const pendingChunk = service.readyPty(terminalRuntimeId);
-    if (pendingChunk) {
-      sendPtyData(terminalRuntimeId, pendingChunk);
-    }
-  });
+      "pty:ready": (terminalRuntimeId: string) => {
+        const pendingChunk = service.readyPty(terminalRuntimeId);
+        if (pendingChunk) {
+          sendPtyData(terminalRuntimeId, pendingChunk);
+        }
+      },
 
-  handleIpc("pty:detach", (_event, terminalRuntimeId: string) => {
-    service.detachPty(terminalRuntimeId);
-  });
+      "pty:detach": (terminalRuntimeId: string) => {
+        service.detachPty(terminalRuntimeId);
+      },
 
-  handleIpc("providerPlanUsage:list", () => latestPlanUsages);
-  handleIpc("rateLimitStops:list", () => latestRateLimitStops);
-  handleIpc(
-    "rateLimitStops:setContinue",
-    (_event, terminalRuntimeId: string, continueWhenReset: boolean) => {
-      service.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset);
+      "providerPlanUsage:list": () => latestPlanUsages,
+
+      "rateLimitStops:list": () => latestRateLimitStops,
+
+      "rateLimitStops:setContinue": (terminalRuntimeId: string, continueWhenReset: boolean) => {
+        service.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset);
+      },
+
+      "yuruUpdate:getState": () => yuruUpdater.getState(),
+
+      "yuruUpdate:start": () => yuruUpdater.start(),
+
+      "yuruUpdate:restart": () => yuruUpdater.restart(),
+
+      "errors:list": () => service.getErrors(),
+
+      "errors:dismiss": (id: string) => {
+        service.dismissError(id);
+      },
+
+      "errors:clear": () => {
+        service.clearErrors();
+      },
+
+      "worktreeSession:resumePrimary": (worktreeId: string, agentSessionKey: string) => {
+        return service.resumePrimarySession(worktreeId, agentSessionKey);
+      },
+
+      "worktreeSession:resumeSuggested": (worktreeId: string, agentSessionKey: string) => {
+        return service.resumeSuggestedSession(worktreeId, agentSessionKey);
+      },
+
+      "worktreeSession:reorderPrimary": (worktreeId: string, agentSessionKeys: string[]) => {
+        return service.reorderPrimarySessions(worktreeId, agentSessionKeys);
+      },
+
+      "worktreeSession:detachPrimary": (worktreeId: string, agentSessionKey: string) => {
+        return service.detachPrimarySession(worktreeId, agentSessionKey);
+      },
+
+      "worktreeSession:create": (worktreeId: string, provider: SessionProvider) => {
+        return service.createSessionForWorktree(worktreeId, provider);
+      },
+
+      "worktreeTerminal:open": (worktreeId: string) => {
+        return service.openWorktreeTerminal(worktreeId);
+      },
+
+      "terminalRuntime:kill": (terminalRuntimeId: string) => {
+        return service.killTerminalRuntime(terminalRuntimeId);
+      },
+
+      "worktree:create": (repoPath: string, branchName: string) => {
+        return service.createTaskWorktree(repoPath, branchName);
+      },
+
+      "worktree:createFromRemoteBranch": (repoPath: string, branchName: string) => {
+        return service.createTaskWorktreeFromRemoteBranch(repoPath, branchName);
+      },
+
+      "worktree:prepareRemoval": (
+        worktreeId: string,
+        force: boolean,
+        processesToStop?: WorktreeProcessRef[],
+      ) => {
+        return service.prepareWorktreeRemoval(worktreeId, force, processesToStop);
+      },
+
+      "worktree:executeRemoval": (worktreeId: string, force: boolean) => {
+        return service.executeWorktreeRemoval(worktreeId, force);
+      },
+
+      "shell:openExternal": (url: string) => {
+        return service.openExternal(url);
+      },
+
+      "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
+        const paths = await service.resolveFilePaths(worktreeId, filePath);
+        if (!paths) {
+          return;
+        }
+        showFilePathContextMenu(paths.absolutePath, paths.relativePath);
+      },
+
+      "bookmarks:list": (worktreeId: string) => {
+        return service.getBookmarks(worktreeId);
+      },
+
+      "bookmarks:add": (worktreeId: string, url: string) => {
+        return service.addBookmark(worktreeId, url);
+      },
+
+      "bookmarks:addImage": (worktreeId: string, dataUrl: string) => {
+        return service.addImageBookmark(worktreeId, dataUrl);
+      },
+
+      "bookmarks:remove": (worktreeId: string, url: string) => {
+        return service.removeBookmark(worktreeId, url);
+      },
+
+      "bookmarks:rename": (worktreeId: string, url: string, title: string) => {
+        return service.renameBookmark(worktreeId, url, title);
+      },
+
+      "git:pathStates": (worktreeId: string) => {
+        return service.getGitPathStates(worktreeId);
+      },
+
+      "git:reviewState": (worktreeId: string) => {
+        return service.getReviewState(worktreeId);
+      },
+
+      "git:headSha": (worktreeId: string) => {
+        return service.getGitHeadSha(worktreeId);
+      },
+
+      "git:setFileReviewed": (
+        worktreeId: string,
+        filePath: string,
+        scope: GitDiffScope | undefined,
+        reviewed: boolean,
+      ) => {
+        return service.setFileReviewed(worktreeId, filePath, scope, reviewed);
+      },
+
+      "git:diffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
+        return service.getGitDiffDocument(worktreeId, filePath, scope);
+      },
+
+      "git:blame": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
+        return service.getGitBlame(worktreeId, filePath, scope);
+      },
+
+      "git:commitMessage": (worktreeId: string, oid: string) => {
+        return service.getGitCommitMessage(worktreeId, oid);
+      },
+
+      "github:commitPullRequests": (worktreeId: string, oid: string) => {
+        return service.getCommitPullRequests(worktreeId, oid);
+      },
+
+      "git:previewDiffDocument": (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
+        return service.getPreviewDiffDocument(worktreeId, filePath, scope);
+      },
+
+      "htmlPreview:create": async (worktreeId: string, filePath: string, content: string) => {
+        const target = await service.resolveHtmlPreviewEntry(worktreeId, filePath);
+        if (!target.ok) {
+          return target;
+        }
+        const grant = await htmlPreviewGrants.create(target.data.root, target.data.path, content);
+        return { ok: true, data: grant } as const;
+      },
+
+      "htmlPreview:release": (grantId: string) => {
+        htmlPreviewGrants.release(grantId);
+      },
+
+      "pdfPreview:create": async (worktreeId: string, filePath: string, scope?: GitDiffScope) => {
+        // PDF のビューアに渡すのは .pdf のファイルだけ。
+        if (path.extname(filePath).toLowerCase() !== ".pdf") {
+          return { ok: true, data: { kind: "unavailable" } } as const;
+        }
+        const result = await service.getPreviewDiffDocument(worktreeId, filePath, scope);
+        if (!result.ok) {
+          return result;
+        }
+        const source = result.data?.current ?? result.data?.original;
+        const outcome = source
+          ? await pdfPreviewGrants.create(source.absolutePath)
+          : ({ kind: "unavailable" } as const);
+        return { ok: true, data: outcome } as const;
+      },
+
+      "pdfPreview:release": (grantId: string) => {
+        pdfPreviewGrants.release(grantId);
+      },
+
+      "files:list": (rootPath: string, relativePath: string) => {
+        return service.listFiles(rootPath, relativePath);
+      },
+
+      "files:listAll": (worktreeId: string) => {
+        return service.listAllFiles(worktreeId);
+      },
+
+      "files:listRecent": (worktreeId: string) => {
+        return service.listRecentFiles(worktreeId);
+      },
+
+      "files:recordRecent": (worktreeId: string, filePath: string) => {
+        return service.recordRecentFile(worktreeId, filePath);
+      },
+
+      "files:resolvePathTarget": (worktreeId: string, targetPath: string) => {
+        return service.resolvePathTarget(worktreeId, targetPath);
+      },
+
+      "files:readWorktree": (worktreeId: string, filePath: string) => {
+        return service.readWorktreeFile(worktreeId, filePath);
+      },
+
+      "files:write": (worktreeId: string, filePath: string, content: string) => {
+        return service.writeFile(worktreeId, filePath, content);
+      },
+
+      "files:syncWatchTargets": (rootPath: string, relativePaths: string[]) => {
+        service.syncFileWatchTargets(rootPath, relativePaths);
+      },
+
+      "search:code": (worktreeId: string, query: string) => {
+        return service.searchCode(worktreeId, query);
+      },
+
+      "search:cancelCode": (worktreeId: string) => {
+        service.cancelCodeSearch(worktreeId);
+      },
     },
+    isMainFrameSender,
   );
-  handleIpc("yuruUpdate:getState", () => yuruUpdater.getState());
 
-  handleIpc("yuruUpdate:start", () => yuruUpdater.start());
-
-  handleIpc("yuruUpdate:restart", () => yuruUpdater.restart());
-
-  handleIpc("errors:list", () => service.getErrors());
-
-  handleIpc("errors:dismiss", (_event, id: string) => {
-    service.dismissError(id);
-  });
-
-  handleIpc("errors:clear", () => {
-    service.clearErrors();
-  });
-
-  ipcMain.on("errors:reportRenderer", (_event, message: string, detail?: string) => {
-    recordAppError({ code: "unknown", message, detail });
-  });
-
-  handleIpc(
-    "worktreeSession:resumePrimary",
-    (_event, worktreeId: string, agentSessionKey: string) => {
-      return service.resumePrimarySession(worktreeId, agentSessionKey);
+  registerMessageHandlers({
+    "errors:reportRenderer": (_event, message: string, detail?: string) => {
+      recordAppError({ code: "unknown", message, detail });
     },
-  );
 
-  handleIpc(
-    "worktreeSession:resumeSuggested",
-    (_event, worktreeId: string, agentSessionKey: string) => {
-      return service.resumeSuggestedSession(worktreeId, agentSessionKey);
-    },
-  );
-
-  handleIpc(
-    "worktreeSession:reorderPrimary",
-    (_event, worktreeId: string, agentSessionKeys: string[]) => {
-      return service.reorderPrimarySessions(worktreeId, agentSessionKeys);
-    },
-  );
-
-  handleIpc(
-    "worktreeSession:detachPrimary",
-    (_event, worktreeId: string, agentSessionKey: string) => {
-      return service.detachPrimarySession(worktreeId, agentSessionKey);
-    },
-  );
-
-  handleIpc("worktreeSession:create", (_event, worktreeId: string, provider: SessionProvider) => {
-    return service.createSessionForWorktree(worktreeId, provider);
-  });
-
-  handleIpc("worktreeTerminal:open", (_event, worktreeId: string) => {
-    return service.openWorktreeTerminal(worktreeId);
-  });
-
-  handleIpc("terminalRuntime:kill", (_event, terminalRuntimeId: string) => {
-    return service.killTerminalRuntime(terminalRuntimeId);
-  });
-
-  handleIpc("worktree:create", (_event, repoPath: string, branchName: string) => {
-    return service.createTaskWorktree(repoPath, branchName);
-  });
-
-  handleIpc("worktree:createFromRemoteBranch", (_event, repoPath: string, branchName: string) => {
-    return service.createTaskWorktreeFromRemoteBranch(repoPath, branchName);
-  });
-
-  handleIpc(
-    "worktree:prepareRemoval",
-    (_event, worktreeId: string, force: boolean, processesToStop?: WorktreeProcessRef[]) => {
-      return service.prepareWorktreeRemoval(worktreeId, force, processesToStop);
-    },
-  );
-  handleIpc("worktree:executeRemoval", (_event, worktreeId: string, force: boolean) => {
-    return service.executeWorktreeRemoval(worktreeId, force);
-  });
-
-  handleIpc("shell:openExternal", (event, url: string) => {
-    if (!isMainFrameSender(event)) {
-      throw new Error("External URLs can only be opened by the main frame.");
-    }
-    return service.openExternal(url);
-  });
-
-  handleIpc("contextMenu:filePath", async (event, worktreeId: string, filePath: string) => {
-    if (!isMainFrameSender(event)) {
-      return;
-    }
-    const paths = await service.resolveFilePaths(worktreeId, filePath);
-    if (!paths) {
-      return;
-    }
-    showFilePathContextMenu(paths.absolutePath, paths.relativePath);
-  });
-
-  handleIpc("bookmarks:list", (_event, worktreeId: string) => {
-    return service.getBookmarks(worktreeId);
-  });
-  handleIpc("bookmarks:add", (_event, worktreeId: string, url: string) => {
-    return service.addBookmark(worktreeId, url);
-  });
-
-  handleIpc("bookmarks:addImage", (_event, worktreeId: string, dataUrl: string) => {
-    return service.addImageBookmark(worktreeId, dataUrl);
-  });
-
-  handleIpc("bookmarks:remove", (_event, worktreeId: string, url: string) => {
-    return service.removeBookmark(worktreeId, url);
-  });
-
-  handleIpc("bookmarks:rename", (_event, worktreeId: string, url: string, title: string) => {
-    return service.renameBookmark(worktreeId, url, title);
-  });
-
-  handleIpc("git:pathStates", (_event, worktreeId: string) => {
-    return service.getGitPathStates(worktreeId);
-  });
-
-  handleIpc("git:reviewState", (_event, worktreeId: string) => {
-    return service.getReviewState(worktreeId);
-  });
-
-  handleIpc("git:headSha", (_event, worktreeId: string) => {
-    return service.getGitHeadSha(worktreeId);
-  });
-
-  handleIpc(
-    "git:setFileReviewed",
-    (
-      _event,
-      worktreeId: string,
-      filePath: string,
-      scope: GitDiffScope | undefined,
-      reviewed: boolean,
-    ) => {
-      return service.setFileReviewed(worktreeId, filePath, scope, reviewed);
-    },
-  );
-
-  handleIpc(
-    "git:diffDocument",
-    (_event, worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-      return service.getGitDiffDocument(worktreeId, filePath, scope);
-    },
-  );
-
-  handleIpc("git:blame", (_event, worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-    return service.getGitBlame(worktreeId, filePath, scope);
-  });
-
-  handleIpc("git:commitMessage", (_event, worktreeId: string, oid: string) => {
-    return service.getGitCommitMessage(worktreeId, oid);
-  });
-
-  handleIpc("github:commitPullRequests", (_event, worktreeId: string, oid: string) => {
-    return service.getCommitPullRequests(worktreeId, oid);
-  });
-
-  handleIpc(
-    "git:previewDiffDocument",
-    (_event, worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-      return service.getPreviewDiffDocument(worktreeId, filePath, scope);
-    },
-  );
-
-  handleIpc(
-    "htmlPreview:create",
-    async (event, worktreeId: string, filePath: string, content: string) => {
-      if (!isMainFrameSender(event)) {
-        throw new Error("HTML preview grants are only available to the main frame.");
+    // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
+    "htmlPreview:openExternal": (event, url: unknown) => {
+      const frame = event.senderFrame;
+      if (
+        !mainWindow ||
+        event.sender !== mainWindow.webContents ||
+        !frame ||
+        frame.parent !== mainWindow.webContents.mainFrame ||
+        !htmlPreviewGrants.isActive(frame.url) ||
+        typeof url !== "string" ||
+        !URL.canParse(url)
+      ) {
+        return;
       }
-      const target = await service.resolveHtmlPreviewEntry(worktreeId, filePath);
-      if (!target.ok) {
-        return target;
+      const parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return;
       }
-      const grant = await htmlPreviewGrants.create(target.data.root, target.data.path, content);
-      return { ok: true, data: grant } as const;
+      void service.openExternal(parsed.href).catch((error: unknown) => {
+        recordAppError(toAppError(error));
+      });
     },
-  );
 
-  handleIpc("htmlPreview:release", (event, grantId: string) => {
-    if (!isMainFrameSender(event)) {
-      throw new Error("HTML preview grants are only available to the main frame.");
-    }
-    htmlPreviewGrants.release(grantId);
-  });
-
-  handleIpc(
-    "pdfPreview:create",
-    async (event, worktreeId: string, filePath: string, scope?: GitDiffScope) => {
-      if (!isMainFrameSender(event)) {
-        throw new Error("PDF preview grants are only available to the main frame.");
-      }
-      // PDF のビューアに渡すのは .pdf のファイルだけ。
-      if (path.extname(filePath).toLowerCase() !== ".pdf") {
-        return { ok: true, data: { kind: "unavailable" } } as const;
-      }
-      const result = await service.getPreviewDiffDocument(worktreeId, filePath, scope);
-      if (!result.ok) {
-        return result;
-      }
-      const source = result.data?.current ?? result.data?.original;
-      const outcome = source
-        ? await pdfPreviewGrants.create(source.absolutePath)
-        : ({ kind: "unavailable" } as const);
-      return { ok: true, data: outcome } as const;
+    "pty:write": (_event, terminalRuntimeId: string, data: Uint8Array) => {
+      service.ptyWrite(terminalRuntimeId, data);
     },
-  );
 
-  handleIpc("pdfPreview:release", (event, grantId: string) => {
-    if (!isMainFrameSender(event)) {
-      throw new Error("PDF preview grants are only available to the main frame.");
-    }
-    pdfPreviewGrants.release(grantId);
-  });
-
-  // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
-  ipcMain.on("htmlPreview:openExternal", (event, url: unknown) => {
-    const frame = event.senderFrame;
-    if (
-      !mainWindow ||
-      event.sender !== mainWindow.webContents ||
-      !frame ||
-      frame.parent !== mainWindow.webContents.mainFrame ||
-      !htmlPreviewGrants.isActive(frame.url) ||
-      typeof url !== "string" ||
-      !URL.canParse(url)
-    ) {
-      return;
-    }
-    const parsed = new URL(url);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return;
-    }
-    void service.openExternal(parsed.href).catch((error: unknown) => {
-      recordAppError(toAppError(error));
-    });
-  });
-
-  handleIpc("files:list", (_event, rootPath: string, relativePath: string) => {
-    return service.listFiles(rootPath, relativePath);
-  });
-
-  handleIpc("files:listAll", (_event, worktreeId: string) => {
-    return service.listAllFiles(worktreeId);
-  });
-
-  handleIpc("files:listRecent", (_event, worktreeId: string) => {
-    return service.listRecentFiles(worktreeId);
-  });
-
-  handleIpc("files:recordRecent", (_event, worktreeId: string, filePath: string) => {
-    return service.recordRecentFile(worktreeId, filePath);
-  });
-
-  handleIpc("files:resolvePathTarget", (_event, worktreeId: string, targetPath: string) => {
-    return service.resolvePathTarget(worktreeId, targetPath);
-  });
-
-  handleIpc("files:readWorktree", (_event, worktreeId: string, filePath: string) => {
-    return service.readWorktreeFile(worktreeId, filePath);
-  });
-
-  handleIpc("files:write", (_event, worktreeId: string, filePath: string, content: string) => {
-    return service.writeFile(worktreeId, filePath, content);
-  });
-
-  handleIpc("files:syncWatchTargets", (_event, rootPath: string, relativePaths: string[]) => {
-    service.syncFileWatchTargets(rootPath, relativePaths);
-  });
-
-  handleIpc("search:code", (_event, worktreeId: string, query: string) => {
-    return service.searchCode(worktreeId, query);
-  });
-
-  handleIpc("search:cancelCode", (_event, worktreeId: string) => {
-    service.cancelCodeSearch(worktreeId);
-  });
-
-  ipcMain.on("pty:write", (_event, terminalRuntimeId: string, data: Uint8Array) => {
-    service.ptyWrite(terminalRuntimeId, data);
-  });
-
-  ipcMain.on("pty:resize", (_event, terminalRuntimeId: string, cols: number, rows: number) => {
-    service.ptyResize(terminalRuntimeId, cols, rows);
+    "pty:resize": (_event, terminalRuntimeId: string, cols: number, rows: number) => {
+      service.ptyResize(terminalRuntimeId, cols, rows);
+    },
   });
 }
 

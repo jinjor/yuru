@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { Modal } from "../ui/Modal";
+import { invoke } from "../utils/ipc";
 
 interface ErrorLogModalProps {
   notices: AppErrorNotice[];
@@ -31,7 +32,7 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
           {warningCount > 0 && <span className="error-count-badge warning">{warningCount}</span>}
           <div className="error-log-header-actions">
             {notices.length > 0 && (
-              <Button onClick={() => void window.electronAPI.clearErrors()}>Clear all</Button>
+              <Button onClick={() => void invoke("errors:clear")}>Clear all</Button>
             )}
             <IconButton label="Close" onClick={onClose}>
               <X size={14} strokeWidth={2} />
@@ -61,7 +62,7 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
                 <IconButton
                   className="error-log-dismiss-btn"
                   label="Dismiss"
-                  onClick={() => void window.electronAPI.dismissError(notice.id)}
+                  onClick={() => void invoke("errors:dismiss", notice.id)}
                   size="sm"
                 >
                   <X size={12} strokeWidth={2} />

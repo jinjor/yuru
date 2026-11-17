@@ -6,6 +6,7 @@ import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { EmptyState } from "../ui/EmptyState";
 import { previewFileUrl } from "./fileUrl";
+import { invoke } from "../utils/ipc";
 
 interface ImagePreviewProps {
   path: string;
@@ -42,7 +43,7 @@ export default function ImagePreview({ path, scope, worktreeId, poll }: ImagePre
     let shown: { original: string | null; current: string | null } | null = null;
 
     const fetchImage = async (): Promise<void> => {
-      const result = await window.electronAPI.getPreviewDiffDocument(worktreeId, path, scope);
+      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
       if (cancelled) {
         return;
       }

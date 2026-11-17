@@ -3,6 +3,7 @@ import type { AppError } from "../../shared/errors";
 import type { CodeSearchFileResult, CodeSearchMatch, CodeSearchRange } from "../../shared/search";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../ui/TextInput";
+import { invoke } from "../utils/ipc";
 
 interface SearchPaneProps {
   focusRequest: number;
@@ -93,8 +94,7 @@ export function SearchPane({
 
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => {
-      void window.electronAPI
-        .searchCode(worktreeId, query)
+      void invoke("search:code", worktreeId, query)
         .then((searchResult) => {
           if (requestIdRef.current !== requestId) {
             return;
@@ -133,7 +133,7 @@ export function SearchPane({
   useEffect(() => {
     return () => {
       requestIdRef.current += 1;
-      void window.electronAPI.cancelCodeSearch(worktreeId);
+      void invoke("search:cancelCode", worktreeId);
     };
   }, [worktreeId]);
 
@@ -163,7 +163,7 @@ export function SearchPane({
     // effect cleanup は描画後なので、大量の直前結果を再描画してからではキャンセルが遅い。
     // 入力イベントの時点で古い検索リクエストと結果を無効にして、rg もすぐ停止する。
     requestIdRef.current += 1;
-    void window.electronAPI.cancelCodeSearch(worktreeId);
+    void invoke("search:cancelCode", worktreeId);
     // ここで result/error を空にするので、後段の effect が「この query は完了済み」と
     // 誤判定しないよう完了記録も一緒に捨てる (打ち直して同じ文字列に戻るケースの対策)。
     lastCompletedQueryRef.current = null;
@@ -294,7 +294,7 @@ function SearchFileGroup({
         title={file.path}
         onContextMenu={(event) => {
           event.preventDefault();
-          void window.electronAPI.showFilePathContextMenu(worktreeId, file.path);
+          void invoke("contextMenu:filePath", worktreeId, file.path);
         }}
       >
         <span className="code-search-file-name">{basename(file.path)}</span>

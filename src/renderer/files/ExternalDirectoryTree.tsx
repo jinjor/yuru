@@ -6,6 +6,7 @@ import { IconButton } from "../ui/IconButton";
 import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../utils/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { useDirectoryTree } from "./useDirectoryTree";
+import { invoke } from "../utils/ipc";
 
 interface ExternalDirectoryTreeProps {
   // 表示するディレクトリの絶対パス。
@@ -81,7 +82,7 @@ export function ExternalDirectoryTree({
             isSelected: previewPath === absolutePath,
             onContextMenu: (event) => {
               event.preventDefault();
-              void window.electronAPI.showFilePathContextMenu(worktreeId, absolutePath);
+              void invoke("contextMenu:filePath", worktreeId, absolutePath);
             },
             onFileClick: () => onPreviewSelectionChange({ path: absolutePath }),
             pastePath: absolutePath,

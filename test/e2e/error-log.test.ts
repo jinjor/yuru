@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import type { ElectronAPI } from "../../src/shared/ipc";
+import type { YuruBridge } from "../../src/shared/ipc";
 import { closeYuru, createE2eContext, launchYuru } from "./helpers";
 
 declare global {
   interface Window {
-    electronAPI: ElectronAPI;
+    yuru: YuruBridge;
   }
 }
 
@@ -22,13 +22,13 @@ test("エラーログ: 導線から一覧を開け、報告されたエラーが
 
     // renderer からの報告が error center を経由してバッジに反映される
     await window.evaluate(() => {
-      window.electronAPI.reportRendererError("e2e error", "detail text");
+      window.yuru.send("errors:reportRenderer", "e2e error", "detail text");
     });
     await expect(window.locator(".sidebar-errors-row .error-count-badge")).toHaveText("1");
 
     // 連続する同一内容は 1 行にまとまり、count pill になる
     await window.evaluate(() => {
-      window.electronAPI.reportRendererError("e2e error", "detail text");
+      window.yuru.send("errors:reportRenderer", "e2e error", "detail text");
     });
     await window.locator(".sidebar-errors-row").click();
     await expect(window.locator(".error-log-row")).toHaveCount(1);

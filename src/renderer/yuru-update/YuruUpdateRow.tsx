@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { YuruUpdateState } from "../../shared/update";
 import { IconButton } from "../ui/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
+import { invoke, subscribe } from "../utils/ipc";
 
 // サイドバー下部の常設導線。Yuru 自身の更新はこの 1 行で完結する。
 // 押すと更新の前半 (checkout の更新と build) が走り、終わると `Restart to update` に
@@ -15,19 +16,18 @@ export function YuruUpdateRow() {
 
   useEffect(() => {
     // 初期表示は取得、以降は push で置き換える。
-    window.electronAPI
-      .getYuruUpdateState()
+    invoke("yuruUpdate:getState")
       .then(setState)
       .catch((error: unknown) => {
         console.error("Failed to load the update state.", error);
       });
-    return window.electronAPI.onYuruUpdateStateChanged(setState);
+    return subscribe("yuruUpdate:changed", setState);
   }, []);
 
   // 動いている session を止めてしまう時だけ確認を挟む。何が動いているかは
   // 左ペインのドットに出ているので、確認には並べない。
   const requestRestart = async (): Promise<void> => {
-    if (await window.electronAPI.hasWorkingSession()) {
+    if (await invoke("worktreeSession:hasWorking")) {
       setIsRestartConfirmOpen(true);
       return;
     }
@@ -92,13 +92,13 @@ function rowLabel(state: YuruUpdateState): string {
 }
 
 function startUpdate(): void {
-  window.electronAPI.startYuruUpdate().catch((error: unknown) => {
+  invoke("yuruUpdate:start").catch((error: unknown) => {
     console.error("Failed to start the update.", error);
   });
 }
 
 function restart(): void {
-  window.electronAPI.restartForYuruUpdate().catch((error: unknown) => {
+  invoke("yuruUpdate:restart").catch((error: unknown) => {
     console.error("Failed to restart for the update.", error);
   });
 }

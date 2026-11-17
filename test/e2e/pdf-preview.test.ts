@@ -166,7 +166,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
     for (const frame of window.frames().filter((frame) => frame !== window.mainFrame())) {
       expect(
         await frame.evaluate(() => ({
-          api: typeof (window as any).electronAPI,
+          api: typeof (window as any).yuru,
           node: typeof (window as any).require,
         })),
       ).toEqual({ api: "undefined", node: "undefined" });

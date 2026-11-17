@@ -38,157 +38,202 @@ export type Result<T> =
       error: AppError;
     };
 
-export interface ElectronAPI {
+// main と renderer の間の IPC の契約。キーが channel 名。
+// command は renderer から main への要求で、main の返事を待つ。
+export interface Commands {
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
-  getRepos: () => Promise<RepoListItem[]>;
+  "metadata:listRepos": { args: []; result: RepoListItem[] };
   // worktree 1 件ぶんの表示状態。購読を始める前の分を取りこぼさないための初期値で、
-  // 以降は onWorktreeDetailChanged の push で置き換える。
-  getWorktreeDetail: (worktreeId: string) => Promise<WorktreeDetail>;
+  // 以降は "worktree:detailChanged" の通知で置き換える。
+  "worktree:detail": { args: [worktreeId: string]; result: WorktreeDetail };
   // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
   // 走査が必要なので、一覧にも worktree の表示状態にも含めず、必要になった時だけ取りに行く。
-  getSuggestedSessions: (worktreeId: string) => Promise<SuggestedSessionListItem[]>;
+  "worktreeSession:listSuggested": {
+    args: [worktreeId: string];
+    result: SuggestedSessionListItem[];
+  };
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
-  hasWorkingSession: () => Promise<boolean>;
+  "worktreeSession:hasWorking": { args: []; result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
-  reorderRepos: (repoIds: string[]) => Promise<void>;
+  "repos:reorder": { args: [repoIds: string[]]; result: void };
   // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
-  reorderWorktrees: (repoId: string, worktreePaths: string[]) => Promise<Result<void>>;
+  "worktrees:reorder": { args: [repoId: string, worktreePaths: string[]]; result: Result<void> };
   // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
   // 保存しない。
-  reorderPrimarySessions: (worktreeId: string, agentSessionKeys: string[]) => Promise<Result<void>>;
+  "worktreeSession:reorderPrimary": {
+    args: [worktreeId: string, agentSessionKeys: string[]];
+    result: Result<void>;
+  };
   // 購読を始める前の分を取りこぼさないための初期値。以降は push で置き換える。
-  getProviderPlanUsage: () => Promise<ProviderPlanUsage[]>;
-  getRateLimitStops: () => Promise<RateLimitStop[]>;
-  setContinueWhenRateLimitResets: (
-    terminalRuntimeId: TerminalRuntimeId,
-    continueWhenReset: boolean,
-  ) => Promise<void>;
-  getYuruUpdateState: () => Promise<YuruUpdateState>;
+  "providerPlanUsage:list": { args: []; result: ProviderPlanUsage[] };
+  "rateLimitStops:list": { args: []; result: RateLimitStop[] };
+  "rateLimitStops:setContinue": {
+    args: [terminalRuntimeId: TerminalRuntimeId, continueWhenReset: boolean];
+    result: void;
+  };
+  "yuruUpdate:getState": { args: []; result: YuruUpdateState };
   // 前半を走らせる。ready から呼ぶと、もう一度最新を取り直して build し直す。
-  startYuruUpdate: () => Promise<void>;
+  "yuruUpdate:start": { args: []; result: void };
   // 後半へ進む。Yuru が終了し、差し替えの後に新しい Yuru が立ち上がる。
-  restartForYuruUpdate: () => Promise<void>;
-  getErrors: () => Promise<AppErrorNotice[]>;
-  dismissError: (id: string) => Promise<void>;
-  clearErrors: () => Promise<void>;
-  reportRendererError: (message: string, detail?: string) => void;
-  resumePrimarySession: (
-    worktreeId: string,
-    agentSessionKey: string,
-  ) => Promise<Result<WorktreeSessionSelection>>;
-  resumeSuggestedSession: (
-    worktreeId: string,
-    agentSessionKey: string,
-  ) => Promise<Result<WorktreeSessionSelection>>;
-  detachPrimarySession: (worktreeId: string, agentSessionKey: string) => Promise<Result<void>>;
-  createSessionForWorktree: (
-    worktreeId: string,
-    provider: SessionProvider,
-  ) => Promise<Result<WorktreeSessionSelection>>;
-  openWorktreeTerminal: (worktreeId: string) => Promise<Result<WorktreeSessionSelection>>;
-  killTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId) => Promise<void>;
-  createTaskWorktree: (
-    repoPath: string,
-    branchName: string,
-  ) => Promise<Result<CreatedTaskWorktree>>;
-  createTaskWorktreeFromRemoteBranch: (
-    repoPath: string,
-    branchName: string,
-  ) => Promise<Result<CreatedTaskWorktree>>;
-  prepareWorktreeRemoval: (
-    worktreeId: string,
-    force: boolean,
-    processesToStop?: WorktreeProcessRef[],
-  ) => Promise<Result<WorktreeRemovalPreparationOutcome>>;
-  executeWorktreeRemoval: (worktreeId: string, force: boolean) => Promise<Result<void>>;
-  openExternal: (url: string) => Promise<void>;
+  "yuruUpdate:restart": { args: []; result: void };
+  "errors:list": { args: []; result: AppErrorNotice[] };
+  "errors:dismiss": { args: [id: string]; result: void };
+  "errors:clear": { args: []; result: void };
+  "worktreeSession:resumePrimary": {
+    args: [worktreeId: string, agentSessionKey: string];
+    result: Result<WorktreeSessionSelection>;
+  };
+  "worktreeSession:resumeSuggested": {
+    args: [worktreeId: string, agentSessionKey: string];
+    result: Result<WorktreeSessionSelection>;
+  };
+  "worktreeSession:detachPrimary": {
+    args: [worktreeId: string, agentSessionKey: string];
+    result: Result<void>;
+  };
+  "worktreeSession:create": {
+    args: [worktreeId: string, provider: SessionProvider];
+    result: Result<WorktreeSessionSelection>;
+  };
+  "worktreeTerminal:open": { args: [worktreeId: string]; result: Result<WorktreeSessionSelection> };
+  "terminalRuntime:kill": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
+  "worktree:create": {
+    args: [repoPath: string, branchName: string];
+    result: Result<CreatedTaskWorktree>;
+  };
+  "worktree:createFromRemoteBranch": {
+    args: [repoPath: string, branchName: string];
+    result: Result<CreatedTaskWorktree>;
+  };
+  "worktree:prepareRemoval": {
+    args: [worktreeId: string, force: boolean, processesToStop?: WorktreeProcessRef[]];
+    result: Result<WorktreeRemovalPreparationOutcome>;
+  };
+  "worktree:executeRemoval": { args: [worktreeId: string, force: boolean]; result: Result<void> };
+  "shell:openExternal": { args: [url: string]; result: void };
   // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
   // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
-  showFilePathContextMenu: (worktreeId: string, filePath: string) => Promise<void>;
-  getGitPathStates: (worktreeId: string) => Promise<Result<GitPathState[]>>;
-  getReviewState: (worktreeId: string) => Promise<Result<GitReviewState | null>>;
+  "contextMenu:filePath": { args: [worktreeId: string, filePath: string]; result: void };
+  "git:pathStates": { args: [worktreeId: string]; result: Result<GitPathState[]> };
+  "git:reviewState": { args: [worktreeId: string]; result: Result<GitReviewState | null> };
   // HEAD の commit の OID。commit がまだ無い repo では null。
-  getGitHeadSha: (worktreeId: string) => Promise<Result<string | null>>;
-  setFileReviewed: (
-    worktreeId: string,
-    path: string,
-    scope: GitDiffScope | undefined,
-    reviewed: boolean,
-  ) => Promise<Result<void>>;
-  getGitDiffDocument: (
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ) => Promise<Result<GitDiffDocument | null>>;
+  "git:headSha": { args: [worktreeId: string]; result: Result<string | null> };
+  "git:setFileReviewed": {
+    args: [worktreeId: string, path: string, scope: GitDiffScope | undefined, reviewed: boolean];
+    result: Result<void>;
+  };
+  "git:diffDocument": {
+    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
+    result: Result<GitDiffDocument | null>;
+  };
   // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
-  getGitBlame: (
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ) => Promise<Result<GitBlame | null>>;
-  getGitCommitMessage: (worktreeId: string, oid: string) => Promise<Result<string | null>>;
+  "git:blame": {
+    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
+    result: Result<GitBlame | null>;
+  };
+  "git:commitMessage": { args: [worktreeId: string, oid: string]; result: Result<string | null> };
   // その commit に紐づく PR。GitHub に問い合わせられないとき (gh が無い・未認証・GitHub の
   // repository でない・通信失敗) は null。
-  getCommitPullRequests: (
-    worktreeId: string,
-    oid: string,
-  ) => Promise<Result<CommitPullRequest[] | null>>;
+  "github:commitPullRequests": {
+    args: [worktreeId: string, oid: string];
+    result: Result<CommitPullRequest[] | null>;
+  };
   // 画像・音声・動画のプレビュー用。開けない path は null。中身は含まない。
-  getPreviewDiffDocument: (
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ) => Promise<Result<PreviewDiffDocument | null>>;
-  createHtmlPreview: (
-    worktreeId: string,
-    filePath: string,
-    content: string,
-  ) => Promise<Result<HtmlPreviewGrant>>;
-  releaseHtmlPreview: (grantId: string) => Promise<void>;
-  createPdfPreview: (
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ) => Promise<Result<PdfPreviewOutcome>>;
-  releasePdfPreview: (grantId: string) => Promise<void>;
+  "git:previewDiffDocument": {
+    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
+    result: Result<PreviewDiffDocument | null>;
+  };
+  "htmlPreview:create": {
+    args: [worktreeId: string, filePath: string, content: string];
+    result: Result<HtmlPreviewGrant>;
+  };
+  "htmlPreview:release": { args: [grantId: string]; result: void };
+  "pdfPreview:create": {
+    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
+    result: Result<PdfPreviewOutcome>;
+  };
+  "pdfPreview:release": { args: [grantId: string]; result: void };
   // 絶対パス rootPath の下の、relativePath のディレクトリ 1 段ぶん。ディレクトリが無ければ null
   // (表示中に消えるのは普通に起こる)。
-  listFiles: (rootPath: string, relativePath: string) => Promise<Result<FileTreeNode[] | null>>;
-  listAllFiles: (worktreeId: string) => Promise<Result<string[]>>;
+  "files:list": {
+    args: [rootPath: string, relativePath: string];
+    result: Result<FileTreeNode[] | null>;
+  };
+  "files:listAll": { args: [worktreeId: string]; result: Result<string[]> };
   // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
-  listRecentFiles: (worktreeId: string) => Promise<Result<string[]>>;
-  recordRecentFile: (worktreeId: string, filePath: string) => Promise<void>;
+  "files:listRecent": { args: [worktreeId: string]; result: Result<string[]> };
+  "files:recordRecent": { args: [worktreeId: string, filePath: string]; result: void };
   // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
-  resolvePathTarget: (worktreeId: string, targetPath: string) => Promise<PathTarget | null>;
-  readWorktreeFile: (worktreeId: string, filePath: string) => Promise<Result<string | null>>;
-  writeFile: (worktreeId: string, filePath: string, content: string) => Promise<Result<void>>;
+  "files:resolvePathTarget": {
+    args: [worktreeId: string, targetPath: string];
+    result: PathTarget | null;
+  };
+  "files:readWorktree": {
+    args: [worktreeId: string, filePath: string];
+    result: Result<string | null>;
+  };
+  "files:write": {
+    args: [worktreeId: string, filePath: string, content: string];
+    result: Result<void>;
+  };
   // Files のツリーの監視。rootPath の監視を、その下の relativePaths のディレクトリに置き換える。
   // 空ならそのルートの監視をやめる。
-  syncFileWatchTargets: (rootPath: string, relativePaths: string[]) => Promise<void>;
-  searchCode: (worktreeId: string, query: string) => Promise<Result<CodeSearchResult>>;
-  cancelCodeSearch: (worktreeId: string) => Promise<void>;
-  getBookmarks: (worktreeId: string) => Promise<Result<Bookmark[]>>;
-  addBookmark: (worktreeId: string, url: string) => Promise<Result<void>>;
+  "files:syncWatchTargets": { args: [rootPath: string, relativePaths: string[]]; result: void };
+  "search:code": { args: [worktreeId: string, query: string]; result: Result<CodeSearchResult> };
+  "search:cancelCode": { args: [worktreeId: string]; result: void };
+  "bookmarks:list": { args: [worktreeId: string]; result: Result<Bookmark[]> };
+  "bookmarks:add": { args: [worktreeId: string, url: string]; result: Result<void> };
   // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
-  addImageBookmark: (worktreeId: string, dataUrl: string) => Promise<Result<void>>;
-  removeBookmark: (worktreeId: string, url: string) => Promise<Result<void>>;
-  renameBookmark: (worktreeId: string, url: string, title: string) => Promise<Result<void>>;
-  onYuruUpdateStateChanged: (callback: (state: YuruUpdateState) => void) => () => void;
-  onErrorNoticesChanged: (callback: (notices: AppErrorNotice[]) => void) => () => void;
-  onRepoListChanged: (callback: () => void) => () => void;
-  onTerminalRuntimeExited: (callback: (terminalRuntimeId: TerminalRuntimeId) => void) => () => void;
+  "bookmarks:addImage": { args: [worktreeId: string, dataUrl: string]; result: Result<void> };
+  "bookmarks:remove": { args: [worktreeId: string, url: string]; result: Result<void> };
+  "bookmarks:rename": {
+    args: [worktreeId: string, url: string, title: string];
+    result: Result<void>;
+  };
+  "pty:attach": { args: [terminalRuntimeId: TerminalRuntimeId]; result: string };
+  "pty:ready": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
+  "pty:detach": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
+}
+
+// renderer から main への、返事を待たない通知。
+export interface Messages {
+  "errors:reportRenderer": [message: string, detail?: string];
+  "pty:write": [terminalRuntimeId: TerminalRuntimeId, data: Uint8Array];
+  "pty:resize": [terminalRuntimeId: TerminalRuntimeId, cols: number, rows: number];
+  // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
+  "htmlPreview:openExternal": [url: string];
+}
+
+// main から renderer への通知。
+export interface Events {
+  "yuruUpdate:changed": [state: YuruUpdateState];
+  "errors:changed": [notices: AppErrorNotice[]];
+  "repos:changed": [];
+  "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
   // 変わった worktree 1 件ぶんの表示状態。購読側は自分の worktreeId のものだけを見る。
-  onWorktreeDetailChanged: (callback: (detail: WorktreeDetail) => void) => () => void;
+  "worktree:detailChanged": [detail: WorktreeDetail];
   // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
-  onProviderPlanUsageChanged: (callback: (usages: ProviderPlanUsage[]) => void) => () => void;
-  onRateLimitStopsChanged: (callback: (stops: RateLimitStop[]) => void) => () => void;
+  "providerPlanUsage:changed": [usages: ProviderPlanUsage[]];
+  "rateLimitStops:changed": [stops: RateLimitStop[]];
   // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
-  onFileTreeChanged: (callback: (rootPath: string, relativePath: string) => void) => () => void;
-  onBookmarksChanged: (callback: (worktreeId: string) => void) => () => void;
-  attachPty: (terminalRuntimeId: TerminalRuntimeId) => Promise<string>;
-  readyPty: (terminalRuntimeId: TerminalRuntimeId) => Promise<void>;
-  detachPty: (terminalRuntimeId: TerminalRuntimeId) => Promise<void>;
-  ptyWrite: (terminalRuntimeId: TerminalRuntimeId, data: Uint8Array) => void;
-  ptyResize: (terminalRuntimeId: TerminalRuntimeId, cols: number, rows: number) => void;
-  onPtyData: (callback: (terminalRuntimeId: TerminalRuntimeId, data: string) => void) => () => void;
+  "files:changed": [rootPath: string, relativePath: string];
+  "bookmarks:changed": [worktreeId: string];
+  "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
+}
+
+export type CommandName = keyof Commands;
+export type CommandArgs<K extends CommandName> = Commands[K]["args"];
+export type CommandResult<K extends CommandName> = Commands[K]["result"];
+// command 1 つを処理する関数の形。誰から届いたかは受け取らない。
+export type CommandHandler<K extends CommandName> = (
+  ...args: CommandArgs<K>
+) => CommandResult<K> | Promise<CommandResult<K>>;
+export type MessageName = keyof Messages;
+export type EventName = keyof Events;
+
+// preload が renderer に出す橋。command ごとの関数は持たない。
+export interface YuruBridge {
+  invoke<K extends CommandName>(name: K, ...args: CommandArgs<K>): Promise<CommandResult<K>>;
+  send<K extends MessageName>(name: K, ...args: Messages[K]): void;
+  on<K extends EventName>(name: K, listener: (...args: Events[K]) => void): () => void;
 }

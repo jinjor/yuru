@@ -9,6 +9,7 @@ import { LineStatLabel } from "../git/LineStatLabel";
 import { buildChangeSections, type ChangeSection } from "./changes";
 import { EmptyState } from "../ui/EmptyState";
 import { beginPastePathDrag, endPastePathDrag } from "../utils/fileDrag";
+import { invoke } from "../utils/ipc";
 
 interface ChangesPaneProps {
   conflictedFiles: readonly GitFileStatus[];
@@ -158,7 +159,7 @@ function ChangeSectionView({
               draggable
               onContextMenu={(event) => {
                 event.preventDefault();
-                void window.electronAPI.showFilePathContextMenu(worktreeId, file.path);
+                void invoke("contextMenu:filePath", worktreeId, file.path);
               }}
               onDragEnd={(event) => endPastePathDrag(event.currentTarget)}
               onDragStart={(event) =>

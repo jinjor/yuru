@@ -7,6 +7,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { GitHubBadge } from "../pull-requests/GitHubBadge";
 import { IconButton } from "../ui/IconButton";
 import { TextInput } from "../ui/TextInput";
+import { invoke } from "../utils/ipc";
 
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
@@ -106,7 +107,7 @@ export function BookmarksPane({
       }
       return;
     }
-    void window.electronAPI.openExternal(bookmark.url).catch((error: unknown) => {
+    void invoke("shell:openExternal", bookmark.url).catch((error: unknown) => {
       onError({
         code: "unknown",
         message: "Failed to open bookmark.",
@@ -121,7 +122,7 @@ export function BookmarksPane({
     if (!title || title === bookmark.title) {
       return;
     }
-    void window.electronAPI.renameBookmark(worktreeId, bookmark.url, title).then((result) => {
+    void invoke("bookmarks:rename", worktreeId, bookmark.url, title).then((result) => {
       if (!result.ok) {
         onError(result.error);
       }
@@ -131,7 +132,7 @@ export function BookmarksPane({
   // 入力は成功したときだけ空にする。失敗しても入れ直さずに直せるようにしておく。
   const submitCompose = (): void => {
     if (attachedImage) {
-      void window.electronAPI.addImageBookmark(worktreeId, attachedImage).then((result) => {
+      void invoke("bookmarks:addImage", worktreeId, attachedImage).then((result) => {
         if (!result.ok) {
           onError(result.error);
           return;
@@ -145,7 +146,7 @@ export function BookmarksPane({
     if (!url) {
       return;
     }
-    void window.electronAPI.addBookmark(worktreeId, url).then((result) => {
+    void invoke("bookmarks:add", worktreeId, url).then((result) => {
       if (!result.ok) {
         onError(result.error);
         return;
@@ -209,7 +210,7 @@ export function BookmarksPane({
                 bookmark={bookmark}
                 onOpen={() => openBookmark(bookmark)}
                 onRemove={() => {
-                  void window.electronAPI.removeBookmark(worktreeId, bookmark.url);
+                  void invoke("bookmarks:remove", worktreeId, bookmark.url);
                 }}
                 onStartRename={() => {
                   cancellingRef.current = false;

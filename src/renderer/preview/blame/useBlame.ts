@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { GitBlame } from "../../../shared/preview";
 import type { GitDiffScope, GitPathState } from "../../../shared/changes";
+import { invoke } from "../../utils/ipc";
 
 export type BlameLoad =
   | { status: "loading" }
@@ -43,7 +44,7 @@ export function useBlame({
       return;
     }
     let cancelled = false;
-    void window.electronAPI.getGitBlame(worktreeId, path, scope).then((result) => {
+    void invoke("git:blame", worktreeId, path, scope).then((result) => {
       // 取得中に内容やファイルが変わったら、その応答は古いので使わない。
       if (cancelled) {
         return;

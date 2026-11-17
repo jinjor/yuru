@@ -29,7 +29,7 @@ test("App の無関係な state 更新では WorktreeView を再描画しない"
     // mount 直後の git state 取得が render count に混ざらないよう、初回取得の完了を待つ。
     await window.waitForTimeout(500);
     const worktreeId = await window.evaluate(async () => {
-      const repos = await window.electronAPI.getRepos();
+      const repos = await window.yuru.invoke("metadata:listRepos");
       const worktree = repos[0]?.taskWorktrees.find((entry) => entry.name === "memo-task");
       if (!worktree) {
         throw new Error("memo-task was not found");
