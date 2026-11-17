@@ -14,12 +14,10 @@ import { YuruService } from "./service.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { recordAppError, recordAppWarning, setErrorNoticesListener } from "./errors/center.js";
 import { toAppError } from "./errors/app-error.js";
-import { PlanUsageMonitor } from "./agents/plan-usage-monitor.js";
+import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { YuruUpdater } from "./yuru-update/updater.js";
 import { createYuruUpdateRunner } from "./yuru-update/runner.js";
 import { canUpdateYuru } from "./yuru-update/can-update.js";
-import { resolveCommandPaths } from "./agents/command.js";
-import { getAgent, agents } from "./agents/registry.js";
 import type {
   AppErrorNotice,
   YuruUpdateState,

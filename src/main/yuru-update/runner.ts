@@ -2,7 +2,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import type { AppError, Result } from "../../shared/ipc.js";
-import { resolveCommandPaths } from "../agents/command.js";
+import { resolveCommandPaths } from "../agents/index.js";
 import { getManagedRepoDir, getYuruHome } from "../yuru-paths.js";
 import type { YuruUpdateRunner } from "./updater.js";
 

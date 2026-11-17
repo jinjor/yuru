@@ -92,24 +92,22 @@ import {
 } from "./files/files.js";
 import { addRecentFile, loadRecentFiles } from "./files/recent-files.js";
 import { resolvePathUnderRoot } from "./files/utils.js";
-import { getAgent } from "./agents/registry.js";
 import {
+  getAgent,
   exhaustedUntil,
   isRateLimitResetDue,
   nextResetDelayMs,
-} from "./agents/rate-limit-window.js";
+  type LaunchRequest,
+  type PendingSession,
+  type Agent,
+  type WorktreeContext,
+} from "./agents/index.js";
 import {
   CODE_SEARCH_RESULT_LIMIT,
   createEmptyCodeSearchResult,
   isCodeSearchCancelledError,
   searchCode as runCodeSearch,
 } from "./files/code-search.js";
-import {
-  type LaunchRequest,
-  type PendingSession,
-  type Agent,
-  type WorktreeContext,
-} from "./agents/agent.js";
 import type {
   PendingTerminal,
   TerminalLaunchRequest,
