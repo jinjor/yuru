@@ -4,8 +4,8 @@ import type {
   CommandResult,
   EventName,
   Events,
+  MessageArgs,
   MessageName,
-  Messages,
   TopicName,
   TopicParams,
   TopicValue,
@@ -22,7 +22,7 @@ export function invoke<K extends CommandName>(
 }
 
 // main に通知する。返事は待たない。
-export function send<K extends MessageName>(name: K, ...args: Messages[K]): void {
+export function send<K extends MessageName>(name: K, ...args: MessageArgs<K>): void {
   window.yuru.send(name, ...args);
 }
 

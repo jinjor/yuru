@@ -115,7 +115,7 @@ export const rules = [
   },
   {
     id: "shared-isolation",
-    rule: "shared は shared 以外を import しない。node:*・electron・react などのモジュールも不可。",
+    rule: "shared は shared とスキーマのライブラリ（typebox）以外を import しない。node:*・electron・react などのモジュールも不可。",
     reason:
       "shared は main と renderer の両方から import される。片側にしか無いものに依存できない。",
     fix: "片側でしか使わないものは、使う側のプロセスに置く。",
@@ -126,7 +126,10 @@ export const rules = [
           continue;
         }
         for (const { specifier, target } of imports) {
-          if (target ? !isUnder(target, "shared") : bareModuleName(specifier) !== null) {
+          const moduleName = target ? null : bareModuleName(specifier);
+          if (
+            target ? !isUnder(target, "shared") : moduleName !== null && moduleName !== "typebox"
+          ) {
             violations.push({ file, detail: `imports ${target ?? specifier}` });
           }
         }

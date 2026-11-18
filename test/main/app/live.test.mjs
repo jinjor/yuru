@@ -207,3 +207,10 @@ test("refresh は読み直した値を送ってから返る", async () => {
 
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
 });
+
+test("契約に合わない params での購読は受け付けない", () => {
+  const { live, sent } = createLive({ "review:gitState": { load: () => ({}) } });
+
+  assert.throws(() => live.subscribe("s1", "review:gitState", [1]), /Invalid arguments/);
+  assert.deepEqual(sent, []);
+});

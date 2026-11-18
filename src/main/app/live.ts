@@ -1,6 +1,13 @@
-import type { TopicName, TopicParams, TopicValue } from "../../shared/ipc.js";
+import { Compile, type Validator } from "typebox/compile";
+import {
+  topicParams,
+  type TopicName,
+  type TopicParams,
+  type TopicValue,
+} from "../../shared/ipc.js";
 import { toAppError } from "../errors/app-error.js";
 import { recordAppError, recordAppWarning } from "../errors/center.js";
+import { invalidArguments } from "./arguments.js";
 
 // 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
 // ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
@@ -56,6 +63,7 @@ export class Live {
   private readonly refreshOnReturn: boolean;
   private readonly channels = new Map<string, Channel>();
   private readonly channelBySubscription = new Map<string, Channel>();
+  private readonly validators = new Map<TopicName, Validator>();
   private window: WindowState = { focused: true, visible: true };
 
   constructor(
@@ -66,10 +74,19 @@ export class Live {
     this.sources = sources;
     this.send = send;
     this.refreshOnReturn = options.refreshOnReturn;
+    for (const topic of Object.keys(topicParams) as TopicName[]) {
+      this.validators.set(topic, Compile(topicParams[topic]));
+    }
   }
 
   // 購読を始めると、今の値を読んで送る。
   subscribe(subscriptionId: string, topic: TopicName, params: unknown[]): void {
+    const validator = this.validators.get(topic);
+    if (!validator?.Check(params)) {
+      throw validator
+        ? invalidArguments(topic, validator, params)
+        : new Error(`Unknown topic ${topic}.`);
+    }
     this.unsubscribe(subscriptionId);
     const key = JSON.stringify([topic, params]);
     const existing = this.channels.get(key);

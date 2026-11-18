@@ -1,9 +1,16 @@
+import Type, { type Static } from "typebox";
+
 export interface GitLineStat {
   added: number;
   deleted: number;
 }
 
-export type GitDiffScope = "base" | "staged" | "unstaged";
+export const GitDiffScope = Type.Union([
+  Type.Literal("base"),
+  Type.Literal("staged"),
+  Type.Literal("unstaged"),
+]);
+export type GitDiffScope = Static<typeof GitDiffScope>;
 
 export interface GitFileStatus {
   path: string;

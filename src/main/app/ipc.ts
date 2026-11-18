@@ -1,14 +1,18 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
-import type {
-  CommandHandler,
-  CommandName,
-  EventName,
-  Events,
-  MessageName,
-  Messages,
+import { Compile } from "typebox/compile";
+import {
+  commandArgs,
+  messageArgs,
+  type CommandHandler,
+  type CommandName,
+  type EventName,
+  type Events,
+  type MessageArgs,
+  type MessageName,
 } from "../../shared/ipc.js";
 import { toAppError } from "../errors/app-error.js";
 import { recordAppError } from "../errors/center.js";
+import { invalidArguments } from "./arguments.js";
 
 // 契約にあるすべての command に、処理を 1 つずつ割り当てる表。漏れは型の検査で見つかる。
 // 処理は引数だけを受け取り、誰から届いたかは登録する側が確かめる。
@@ -17,7 +21,7 @@ export type CommandHandlers = {
 };
 
 export type MessageHandlers = {
-  [K in MessageName]: (event: IpcMainEvent, ...args: Messages[K]) => void;
+  [K in MessageName]: (event: IpcMainEvent, ...args: MessageArgs<K>) => void;
 };
 
 // acceptsSender が認めた送り元（renderer のメインフレーム）からの command だけを処理する。
@@ -29,11 +33,15 @@ export function registerCommandHandlers(
 ): void {
   for (const name of Object.keys(handlers) as CommandName[]) {
     const handler = handlers[name] as (...args: unknown[]) => unknown;
+    const validator = Compile(commandArgs[name]);
     ipcMain.handle(name, async (event, ...args) => {
       if (!acceptsSender(event)) {
         throw new Error(`The ${name} command is only accepted from the main frame.`);
       }
       try {
+        if (!validator.Check(args)) {
+          throw invalidArguments(name, validator, args);
+        }
         return await handler(...args);
       } catch (error) {
         recordAppError(toAppError(error));
@@ -46,7 +54,14 @@ export function registerCommandHandlers(
 export function registerMessageHandlers(handlers: MessageHandlers): void {
   for (const name of Object.keys(handlers) as MessageName[]) {
     const handler = handlers[name] as (event: IpcMainEvent, ...args: unknown[]) => void;
-    ipcMain.on(name, handler);
+    const validator = Compile(messageArgs[name]);
+    ipcMain.on(name, (event, ...args) => {
+      if (!validator.Check(args)) {
+        recordAppError(toAppError(invalidArguments(name, validator, args)));
+        return;
+      }
+      handler(event, ...args);
+    });
   }
 }
 

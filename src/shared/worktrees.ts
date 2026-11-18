@@ -1,3 +1,4 @@
+import Type, { type Static } from "typebox";
 import type { GitHubPullRequest } from "./github.js";
 import type { PrimarySessionListItem } from "./sessions.js";
 
@@ -10,10 +11,14 @@ export interface WorktreeProcessInfo {
   command: string;
 }
 
-export interface WorktreeProcessRef {
-  pid: number;
-  command: string;
-}
+export const WorktreeProcessRef = Type.Object({
+  pid: Type.Number(),
+  command: Type.String(),
+});
+export type WorktreeProcessRef = Static<typeof WorktreeProcessRef>;
+
+// task worktree の branch 名に使える文字。末尾の / は不可。
+export const BranchName = Type.String({ pattern: "^[a-zA-Z0-9._/-]*[a-zA-Z0-9._-]$" });
 
 // task worktree の削除準備結果。追加確認が不要な ready になるまで renderer は
 // 確認ダイアログを維持し、実際の Git 削除は別の IPC で開始する。

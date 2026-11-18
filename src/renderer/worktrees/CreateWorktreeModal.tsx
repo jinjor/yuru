@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Value } from "typebox/value";
+import { BranchName } from "../../shared/worktrees";
 import { generateDefaultBranch } from "./defaultBranch";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
@@ -34,7 +36,7 @@ export function CreateWorktreeModal({
     inputRef.current?.select();
   }, [mode]);
 
-  const isValid = /^[a-zA-Z0-9._/-]+$/.test(name.trim()) && !name.trim().endsWith("/");
+  const isValid = Value.Check(BranchName, name.trim());
 
   const handleSubmit = async (): Promise<void> => {
     const trimmed = name.trim();

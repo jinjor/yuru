@@ -41,11 +41,11 @@ test("main・renderer・preload の間の import を違反にし、shared への
   assert.deepEqual(violationsOf(root, "process-boundary"), ["renderer/r.ts: imports main/a.ts"]);
 });
 
-test("shared から shared の外やモジュールへの import を違反にする", (t) => {
+test("shared から shared の外やモジュールへの import を違反にし、スキーマのライブラリは許す", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": "export const a = 1;\n",
     "shared/s.ts":
-      'import fs from "node:fs";\nimport { a } from "../main/a.js";\nimport { t } from "./t.js";\nexport const s = [fs, a, t];\n',
+      'import fs from "node:fs";\nimport Type from "typebox";\nimport { a } from "../main/a.js";\nimport { t } from "./t.js";\nexport const s = [fs, a, t, Type.String()];\n',
     "shared/t.ts": "export const t = 1;\n",
   });
 

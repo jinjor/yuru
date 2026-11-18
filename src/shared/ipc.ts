@@ -1,5 +1,6 @@
 import type { Bookmark } from "./bookmarks.js";
-import type { GitDiffScope } from "./changes.js";
+import Type, { type Static, type TSchema } from "typebox";
+import { GitDiffScope } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
 import type { FileTreeNode, PathTarget } from "./files.js";
 import type { CommitPullRequest } from "./github.js";
@@ -12,21 +13,39 @@ import type {
 } from "./preview.js";
 import type { WorktreeGitState } from "./review.js";
 import type { CodeSearchResult } from "./search.js";
-import type {
+import {
   SessionProvider,
-  SuggestedSessionListItem,
   TerminalRuntimeId,
-  WorktreeSessionSelection,
+  type SuggestedSessionListItem,
+  type WorktreeSessionSelection,
 } from "./sessions.js";
 import type { YuruUpdateState } from "./yuru-update.js";
 import type { ProviderPlanUsage, RateLimitStop } from "./usage.js";
-import type {
-  CreatedTaskWorktree,
-  RepoListItem,
-  WorktreeDetail,
+import {
+  BranchName,
   WorktreeProcessRef,
-  WorktreeRemovalPreparationOutcome,
+  type CreatedTaskWorktree,
+  type RepoListItem,
+  type WorktreeDetail,
+  type WorktreeRemovalPreparationOutcome,
 } from "./worktrees.js";
+
+// 引数のスキーマに付ける名前。何を渡すかを読み取れるようにする。
+const WorktreeId = Type.String();
+const RepoId = Type.String();
+const AgentSessionKey = Type.String();
+const SubscriptionId = Type.String();
+const GrantId = Type.String();
+const Oid = Type.String();
+const Url = Type.String();
+const RepoPath = Type.String();
+const WorktreePath = Type.String();
+const AbsolutePath = Type.String();
+const RelativePath = Type.String();
+// worktree 内なら worktree 基準の相対パス、外なら絶対パス。
+const FilePath = Type.String();
+// pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
+const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 
 export type Result<T> =
   | {
@@ -39,145 +58,225 @@ export type Result<T> =
     };
 
 // main と renderer の間の IPC の契約。キーが channel 名。
-// command は renderer から main への要求で、main の返事を待つ。
+// command は renderer から main への要求で、main の返事を待つ。ここには返事の型を書き、
+// 引数は commandArgs にスキーマとして書く。
 export interface Commands {
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
-  "worktreeSession:hasWorking": { args: []; result: boolean };
+  "worktreeSession:hasWorking": { result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
-  "repos:reorder": { args: [repoIds: string[]]; result: void };
+  "repos:reorder": { result: void };
   // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
-  "worktrees:reorder": { args: [repoId: string, worktreePaths: string[]]; result: Result<void> };
+  "worktrees:reorder": { result: Result<void> };
   // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
   // 保存しない。
   "worktreeSession:reorderPrimary": {
-    args: [worktreeId: string, agentSessionKeys: string[]];
     result: Result<void>;
   };
   "rateLimitStops:setContinue": {
-    args: [terminalRuntimeId: TerminalRuntimeId, continueWhenReset: boolean];
     result: void;
   };
   // 前半を走らせる。ready から呼ぶと、もう一度最新を取り直して build し直す。
-  "yuruUpdate:start": { args: []; result: void };
+  "yuruUpdate:start": { result: void };
   // 後半へ進む。Yuru が終了し、差し替えの後に新しい Yuru が立ち上がる。
-  "yuruUpdate:restart": { args: []; result: void };
-  "errors:dismiss": { args: [id: string]; result: void };
+  "yuruUpdate:restart": { result: void };
+  "errors:dismiss": { result: void };
   // 値の購読を始める・やめる。
   "live:subscribe": {
-    args: [subscriptionId: string, topic: TopicName, params: unknown[]];
     result: void;
   };
-  "live:unsubscribe": { args: [subscriptionId: string]; result: void };
+  "live:unsubscribe": { result: void };
   // 購読している値を今すぐ読み直す。読み直した値が届いてから返る。
-  "live:refresh": { args: [subscriptionId: string]; result: void };
-  "errors:clear": { args: []; result: void };
+  "live:refresh": { result: void };
+  "errors:clear": { result: void };
   "worktreeSession:resumePrimary": {
-    args: [worktreeId: string, agentSessionKey: string];
     result: Result<WorktreeSessionSelection>;
   };
   "worktreeSession:resumeSuggested": {
-    args: [worktreeId: string, agentSessionKey: string];
     result: Result<WorktreeSessionSelection>;
   };
   "worktreeSession:detachPrimary": {
-    args: [worktreeId: string, agentSessionKey: string];
     result: Result<void>;
   };
   "worktreeSession:create": {
-    args: [worktreeId: string, provider: SessionProvider];
     result: Result<WorktreeSessionSelection>;
   };
-  "worktreeTerminal:open": { args: [worktreeId: string]; result: Result<WorktreeSessionSelection> };
-  "terminalRuntime:kill": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
+  "worktreeTerminal:open": { result: Result<WorktreeSessionSelection> };
+  "terminalRuntime:kill": { result: void };
   "worktree:create": {
-    args: [repoPath: string, branchName: string];
     result: Result<CreatedTaskWorktree>;
   };
   "worktree:createFromRemoteBranch": {
-    args: [repoPath: string, branchName: string];
     result: Result<CreatedTaskWorktree>;
   };
   "worktree:prepareRemoval": {
-    args: [worktreeId: string, force: boolean, processesToStop?: WorktreeProcessRef[]];
     result: Result<WorktreeRemovalPreparationOutcome>;
   };
-  "worktree:executeRemoval": { args: [worktreeId: string, force: boolean]; result: Result<void> };
-  "shell:openExternal": { args: [url: string]; result: void };
+  "worktree:executeRemoval": { result: Result<void> };
+  "shell:openExternal": { result: void };
   // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
   // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
-  "contextMenu:filePath": { args: [worktreeId: string, filePath: string]; result: void };
+  "contextMenu:filePath": { result: void };
   "git:setFileReviewed": {
-    args: [worktreeId: string, path: string, scope: GitDiffScope | undefined, reviewed: boolean];
     result: Result<void>;
   };
   "git:diffDocument": {
-    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
     result: Result<GitDiffDocument | null>;
   };
   // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
   "git:blame": {
-    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
     result: Result<GitBlame | null>;
   };
-  "git:commitMessage": { args: [worktreeId: string, oid: string]; result: Result<string | null> };
+  "git:commitMessage": { result: Result<string | null> };
   // その commit に紐づく PR。GitHub に問い合わせられないとき (gh が無い・未認証・GitHub の
   // repository でない・通信失敗) は null。
   "github:commitPullRequests": {
-    args: [worktreeId: string, oid: string];
     result: Result<CommitPullRequest[] | null>;
   };
   "htmlPreview:create": {
-    args: [worktreeId: string, filePath: string, content: string];
     result: Result<HtmlPreviewGrant>;
   };
-  "htmlPreview:release": { args: [grantId: string]; result: void };
+  "htmlPreview:release": { result: void };
   "pdfPreview:create": {
-    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
     result: Result<PdfPreviewOutcome>;
   };
-  "pdfPreview:release": { args: [grantId: string]; result: void };
-  "files:listAll": { args: [worktreeId: string]; result: Result<string[]> };
+  "pdfPreview:release": { result: void };
+  "files:listAll": { result: Result<string[]> };
   // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
-  "files:listRecent": { args: [worktreeId: string]; result: Result<string[]> };
-  "files:recordRecent": { args: [worktreeId: string, filePath: string]; result: void };
+  "files:listRecent": { result: Result<string[]> };
+  "files:recordRecent": { result: void };
   // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
   "files:resolvePathTarget": {
-    args: [worktreeId: string, targetPath: string];
     result: PathTarget | null;
   };
   "files:readWorktree": {
-    args: [worktreeId: string, filePath: string];
     result: Result<string | null>;
   };
   "files:write": {
-    args: [worktreeId: string, filePath: string, content: string];
     result: Result<void>;
   };
-  "search:code": { args: [worktreeId: string, query: string]; result: Result<CodeSearchResult> };
-  "search:cancelCode": { args: [worktreeId: string]; result: void };
-  "bookmarks:add": { args: [worktreeId: string, url: string]; result: Result<void> };
+  "search:code": { result: Result<CodeSearchResult> };
+  "search:cancelCode": { result: void };
+  "bookmarks:add": { result: Result<void> };
   // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
-  "bookmarks:addImage": { args: [worktreeId: string, dataUrl: string]; result: Result<void> };
-  "bookmarks:remove": { args: [worktreeId: string, url: string]; result: Result<void> };
+  "bookmarks:addImage": { result: Result<void> };
+  "bookmarks:remove": { result: Result<void> };
   "bookmarks:rename": {
-    args: [worktreeId: string, url: string, title: string];
     result: Result<void>;
   };
-  "pty:attach": { args: [terminalRuntimeId: TerminalRuntimeId]; result: string };
-  "pty:ready": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
-  "pty:detach": { args: [terminalRuntimeId: TerminalRuntimeId]; result: void };
+  "pty:attach": { result: string };
+  "pty:ready": { result: void };
+  "pty:detach": { result: void };
 }
 
-// renderer から main への、返事を待たない通知。
-export interface Messages {
-  "errors:reportRenderer": [message: string, detail?: string];
-  "pty:write": [terminalRuntimeId: TerminalRuntimeId, data: Uint8Array];
-  "pty:resize": [terminalRuntimeId: TerminalRuntimeId, cols: number, rows: number];
+// プレビューの購読の scope。null は HEAD ↔ 作業ツリーの合算。
+const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
+
+// 購読するときに渡す値のスキーマ。
+export const topicParams = {
+  errors: Type.Tuple([]),
+  "usage:planUsages": Type.Tuple([]),
+  "usage:rateLimitStops": Type.Tuple([]),
+  "review:gitState": Type.Tuple([WorktreeId]),
+  "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+  "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+  repos: Type.Tuple([]),
+  "files:directory": Type.Tuple([AbsolutePath, RelativePath]),
+  "yuruUpdate:state": Type.Tuple([]),
+  bookmarks: Type.Tuple([WorktreeId]),
+  "worktree:detail": Type.Tuple([WorktreeId]),
+  "worktreeSession:suggested": Type.Tuple([
+    Type.Union([WorktreeId, Type.Null()]),
+    Type.String() /* primarySessionKeys */,
+  ]),
+} satisfies { [K in keyof Topics]: TSchema };
+
+const TopicName = Type.KeyOf(Type.Object(topicParams));
+const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
+
+// command の引数のスキーマ。main は受け取った引数をこれで検証してから処理に渡す。
+export const commandArgs = {
+  "worktreeSession:hasWorking": Type.Tuple([]),
+  "repos:reorder": Type.Tuple([Type.Array(RepoId)]),
+  "worktrees:reorder": Type.Tuple([RepoId, Type.Array(WorktreePath)]),
+  "worktreeSession:reorderPrimary": Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
+  "rateLimitStops:setContinue": Type.Tuple([
+    TerminalRuntimeId,
+    Type.Boolean() /* continueWhenReset */,
+  ]),
+  "yuruUpdate:start": Type.Tuple([]),
+  "yuruUpdate:restart": Type.Tuple([]),
+  "errors:dismiss": Type.Tuple([Type.String() /* id */]),
+  "live:subscribe": Type.Tuple([SubscriptionId, TopicName, Type.Array(Type.Unknown())]),
+  "live:unsubscribe": Type.Tuple([SubscriptionId]),
+  "live:refresh": Type.Tuple([SubscriptionId]),
+  "errors:clear": Type.Tuple([]),
+  "worktreeSession:resumePrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "worktreeSession:resumeSuggested": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "worktreeSession:detachPrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "worktreeSession:create": Type.Tuple([WorktreeId, SessionProvider]),
+  "worktreeTerminal:open": Type.Tuple([WorktreeId]),
+  "terminalRuntime:kill": Type.Tuple([TerminalRuntimeId]),
+  "worktree:create": Type.Tuple([RepoPath, BranchName]),
+  "worktree:createFromRemoteBranch": Type.Tuple([RepoPath, BranchName]),
+  "worktree:prepareRemoval": Type.Tuple(
+    [
+      WorktreeId,
+      Type.Boolean() /* force */,
+      Type.Optional(Type.Union([Type.Array(WorktreeProcessRef), Type.Undefined()])),
+    ],
+    { minItems: 2 },
+  ),
+  "worktree:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
+  "shell:openExternal": Type.Tuple([Url]),
+  "contextMenu:filePath": Type.Tuple([WorktreeId, FilePath]),
+  "git:setFileReviewed": Type.Tuple([
+    WorktreeId,
+    FilePath,
+    Type.Union([GitDiffScope, Type.Undefined()]),
+    Type.Boolean() /* reviewed */,
+  ]),
+  "git:diffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "git:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "git:commitMessage": Type.Tuple([WorktreeId, Oid]),
+  "github:commitPullRequests": Type.Tuple([WorktreeId, Oid]),
+  "htmlPreview:create": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+  "htmlPreview:release": Type.Tuple([GrantId]),
+  "pdfPreview:create": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "pdfPreview:release": Type.Tuple([GrantId]),
+  "files:listAll": Type.Tuple([WorktreeId]),
+  "files:listRecent": Type.Tuple([WorktreeId]),
+  "files:recordRecent": Type.Tuple([WorktreeId, FilePath]),
+  "files:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
+  "files:readWorktree": Type.Tuple([WorktreeId, FilePath]),
+  "files:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+  "search:code": Type.Tuple([WorktreeId, Type.String() /* query */]),
+  "search:cancelCode": Type.Tuple([WorktreeId]),
+  "bookmarks:add": Type.Tuple([WorktreeId, Url]),
+  "bookmarks:addImage": Type.Tuple([WorktreeId, Type.String() /* dataUrl */]),
+  "bookmarks:remove": Type.Tuple([WorktreeId, Url]),
+  "bookmarks:rename": Type.Tuple([WorktreeId, Url, Type.String() /* title */]),
+  "pty:attach": Type.Tuple([TerminalRuntimeId]),
+  "pty:ready": Type.Tuple([TerminalRuntimeId]),
+  "pty:detach": Type.Tuple([TerminalRuntimeId]),
+} satisfies { [K in keyof Commands]: TSchema };
+
+// renderer から main への、返事を待たない通知。キーが channel 名、値が引数のスキーマ。
+export const messageArgs = {
+  "errors:reportRenderer": Type.Tuple(
+    [Type.String() /* message */, Type.Optional(Type.Union([Type.String(), Type.Undefined()]))],
+    { minItems: 1 },
+  ),
+  "pty:write": Type.Tuple([TerminalRuntimeId, Bytes]),
+  "pty:resize": Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
   // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
-  "htmlPreview:openExternal": [url: string];
+  "htmlPreview:openExternal": Type.Tuple([Url]),
   // 画面にフォーカスがあるか、見えているか。returned は、フォーカスが戻ったか見え方が変わったとき。
-  "live:windowState": [focused: boolean, visible: boolean, returned: boolean];
-}
+  "live:windowState": Type.Tuple([
+    Type.Boolean() /* focused */,
+    Type.Boolean() /* visible */,
+    Type.Boolean() /* returned */,
+  ]),
+};
 
 // main から renderer への通知。
 export interface Events {
@@ -191,65 +290,56 @@ export interface Events {
 // 何をいつ取り直すかは main が決める。
 export interface Topics {
   // エラーログ。
-  errors: { params: []; value: AppErrorNotice[] };
+  errors: { value: AppErrorNotice[] };
   // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
-  "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
+  "usage:planUsages": { value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
-  "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
+  "usage:rateLimitStops": { value: RateLimitStop[] };
+  // worktree の Changes とレビューの表示に要る git の状態。
+  "review:gitState": { value: WorktreeGitState };
+  // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
+  // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
+  // 中身の変化を追いかける。
+  "preview:diffDocument": { value: Result<GitDiffDocument | null> };
+  // 画像・音声・動画・PDF のプレビュー。params はテキストの差分と同じ。開けない path は null。
+  // 中身は含まない。
+  "preview:mediaDocument": { value: Result<PreviewDiffDocument | null> };
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
-  repos: { params: []; value: RepoListItem[] };
+  repos: { value: RepoListItem[] };
   // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
   // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
   // 起こる)。
-  "files:directory": {
-    params: [rootPath: string, relativePath: string];
-    value: Result<FileTreeNode[] | null>;
-  };
+  "files:directory": { value: Result<FileTreeNode[] | null> };
   // Yuru 自身の更新の進み具合。
-  "yuruUpdate:state": { params: []; value: YuruUpdateState };
+  "yuruUpdate:state": { value: YuruUpdateState };
   // worktree のブックマーク。
-  bookmarks: { params: [worktreeId: string]; value: Result<Bookmark[]> };
+  bookmarks: { value: Result<Bookmark[]> };
   // worktree 1 件ぶんの表示状態 (primary session、生きている runtime、PR バッジ)。
-  "worktree:detail": { params: [worktreeId: string]; value: WorktreeDetail };
+  "worktree:detail": { value: WorktreeDetail };
   // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
-  // 走査が必要なので、一覧にも worktree の表示状態にも含めない。走査は primarySessionKeys
-  // (今の primary session の key を改行でつないだもの) が変わったときだけ行う。worktreeId が
-  // null なら何も提案しない。
-  "worktreeSession:suggested": {
-    params: [worktreeId: string | null, primarySessionKeys: string];
-    value: SuggestedSessionListItem[];
-  };
-  // テキストの差分のプレビュー。scope は Changes pane から選んだときだけ入り、null は
-  // HEAD ↔ 作業ツリーの合算。follow なら、表示している間は中身の変化を追いかける。
-  "preview:diffDocument": {
-    params: [worktreeId: string, filePath: string, scope: GitDiffScope | null, follow: boolean];
-    value: Result<GitDiffDocument | null>;
-  };
-  // 画像・音声・動画・PDF のプレビュー。開けない path は null。中身は含まない。
-  "preview:mediaDocument": {
-    params: [worktreeId: string, filePath: string, scope: GitDiffScope | null, follow: boolean];
-    value: Result<PreviewDiffDocument | null>;
-  };
-  // worktree の Changes とレビューの表示に要る git の状態。
-  "review:gitState": { params: [worktreeId: string]; value: WorktreeGitState };
+  // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の
+  // primary session の key を改行でつないだもの。走査はその顔ぶれが変わったときだけ行う。
+  // worktree が null なら何も提案しない。
+  "worktreeSession:suggested": { value: SuggestedSessionListItem[] };
 }
 
 export type CommandName = keyof Commands;
-export type CommandArgs<K extends CommandName> = Commands[K]["args"];
+export type CommandArgs<K extends CommandName> = Static<(typeof commandArgs)[K]>;
 export type CommandResult<K extends CommandName> = Commands[K]["result"];
 // command 1 つを処理する関数の形。誰から届いたかは受け取らない。
 export type CommandHandler<K extends CommandName> = (
   ...args: CommandArgs<K>
 ) => CommandResult<K> | Promise<CommandResult<K>>;
-export type MessageName = keyof Messages;
+export type MessageName = keyof typeof messageArgs;
+export type MessageArgs<K extends MessageName> = Static<(typeof messageArgs)[K]>;
 export type EventName = keyof Events;
 export type TopicName = keyof Topics;
-export type TopicParams<K extends TopicName> = Topics[K]["params"];
+export type TopicParams<K extends TopicName> = Static<(typeof topicParams)[K]>;
 export type TopicValue<K extends TopicName> = Topics[K]["value"];
 
 // preload が renderer に出す橋。command ごとの関数は持たない。
 export interface YuruBridge {
   invoke<K extends CommandName>(name: K, ...args: CommandArgs<K>): Promise<CommandResult<K>>;
-  send<K extends MessageName>(name: K, ...args: Messages[K]): void;
+  send<K extends MessageName>(name: K, ...args: MessageArgs<K>): void;
   on<K extends EventName>(name: K, listener: (...args: Events[K]) => void): () => void;
 }

@@ -1,8 +1,12 @@
+import Type, { type Static } from "typebox";
+
 export const SESSION_PROVIDER_IDS = ["claude", "codex", "kimi", "devin", "antigravity"] as const;
 
-export type SessionProvider = (typeof SESSION_PROVIDER_IDS)[number];
+export const SessionProvider = Type.Enum(SESSION_PROVIDER_IDS);
+export type SessionProvider = Static<typeof SessionProvider>;
 
-export type TerminalRuntimeId = string;
+export const TerminalRuntimeId = Type.String();
+export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
 
 export type AgentActivityState = "working" | "waiting";
 
