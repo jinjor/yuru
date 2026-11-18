@@ -1,8 +1,9 @@
 import type { GitDiffScope } from "../../../shared/changes.js";
 import type { Result } from "../../../shared/ipc.js";
-import type { GitReviewState } from "../../../shared/review.js";
+import type { GitReviewState, WorktreeGitState } from "../../../shared/review.js";
 import { toAppError } from "../../errors/app-error.js";
 import { failAndReport, ok } from "../../errors/result.js";
+import { getHeadSha, getPathStates } from "../changes/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
   getReviewState as loadReviewState,
@@ -39,4 +40,18 @@ export async function setFileReviewed(
   } catch (error) {
     return failAndReport(toAppError(error, { command: "git" }));
   }
+}
+
+// Changes とレビューの表示に要る状態をまとめて読む。読めなかった部分は空として返す。
+export async function loadGitState(worktreeId: string): Promise<WorktreeGitState> {
+  const [pathStates, reviewState, headSha] = await Promise.all([
+    getPathStates(worktreeId),
+    getReviewState(worktreeId),
+    getHeadSha(worktreeId),
+  ]);
+  return {
+    pathStates: pathStates.ok ? pathStates.data : [],
+    reviewState: reviewState.ok ? reviewState.data : null,
+    headSha: headSha.ok ? headSha.data : null,
+  };
 }

@@ -31,7 +31,7 @@ import {
   removeWorktreeBookmarks,
   updateBookmarkTitles,
 } from "./features/bookmarks/index.js";
-import { removeFileReviews } from "./features/review/index.js";
+import { loadGitState, removeFileReviews } from "./features/review/index.js";
 import { openExternalUrl } from "./open-external.js";
 import { Worktrees } from "./features/worktrees/index.js";
 import { worktreesHandlers } from "./features/worktrees/handlers.js";
@@ -39,7 +39,6 @@ import { GitHubStatus } from "./features/github/index.js";
 import { githubHandlers } from "./features/github/handlers.js";
 import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
 import { reviewHandlers } from "./features/review/handlers.js";
-import { loadGitState } from "./features/changes/index.js";
 import { WorktreeFiles } from "./features/worktree-files/index.js";
 import { filesHandlers } from "./features/worktree-files/handlers.js";
 import { CodeSearch } from "./features/code-search/index.js";
@@ -164,7 +163,7 @@ const live = new Live(
     "usage:planUsages": { load: () => latestPlanUsages },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
-    "worktree:gitState": {
+    "review:gitState": {
       load: loadGitState,
       poll: { intervalMs: 3000, whileFocused: saveEnergy },
     },
@@ -380,7 +379,7 @@ function registerIpcHandlers(): void {
       ...worktreesHandlers(worktrees),
       ...sessionsHandlers(sessions),
       ...bookmarkHandlers(bookmarks),
-      ...reviewHandlers({ reviewChanged: () => live.invalidate("worktree:gitState") }),
+      ...reviewHandlers({ reviewChanged: () => live.invalidate("review:gitState") }),
       ...filesHandlers(files),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),

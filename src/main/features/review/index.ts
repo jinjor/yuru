@@ -1,2 +1,2 @@
-export { getReviewState } from "./review.js";
+export { loadGitState } from "./review.js";
 export { removeFileReviews } from "./store.js";

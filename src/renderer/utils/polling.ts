@@ -77,8 +77,3 @@ export function startPollingLoop(
     }
   };
 }
-
-// フォーカス中のウィンドウが画面に見えている間だけ true。git 系の重いポーリング用。
-export function isWindowFocusedAndVisible(): boolean {
-  return document.visibilityState === "visible" && document.hasFocus();
-}

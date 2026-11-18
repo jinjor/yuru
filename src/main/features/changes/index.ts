@@ -1,1 +1,1 @@
-export { loadGitState } from "./changes.js";
+export { getHeadSha, getPathStates } from "./changes.js";

@@ -229,7 +229,7 @@ export interface Topics {
   // rate limit で止まっている session。
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
   // worktree の Changes とレビューの表示に要る git の状態。
-  "worktree:gitState": { params: [worktreeId: string]; value: WorktreeGitState };
+  "review:gitState": { params: [worktreeId: string]; value: WorktreeGitState };
 }
 
 export type CommandName = keyof Commands;
