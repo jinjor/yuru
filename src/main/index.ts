@@ -160,6 +160,7 @@ const live = new Live(
     errors: { load: () => listErrorNotices() },
     "usage:planUsages": { load: () => latestPlanUsages },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
+    repos: { load: () => worktrees.listRepos() },
     "yuruUpdate:state": { load: () => yuruUpdater.getState() },
     bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
     "worktree:detail": {
@@ -277,7 +278,7 @@ function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
 }
 
 function sendRepoListChanged(): void {
-  sendToRenderer("repos:changed");
+  live.invalidate("repos");
 }
 
 function sendErrorNoticesChanged(): void {

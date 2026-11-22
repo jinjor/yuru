@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import path from "node:path";
-import type { WorktreeDetail } from "../../src/shared/worktrees";
+import type { RepoListItem, WorktreeDetail } from "../../src/shared/worktrees";
 import {
   closeYuru,
   createCommittedRepo,
@@ -303,19 +303,17 @@ async function readKeepAliveIds(window: Page): Promise<{
   idle: string;
   active: string;
 }> {
-  return window.evaluate(async () => {
-    const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
-    const idle = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-idle");
-    const active = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-active");
-    if (!repo || !idle || !active) {
-      throw new Error("keep-alive E2E worktrees are not listed");
-    }
-    return {
-      main: repo.mainWorktree.worktreeId,
-      idle: idle.worktreeId,
-      active: active.worktreeId,
-    };
-  });
+  const repo = (await readLiveValue<RepoListItem[]>(window, "repos", []))[0];
+  const idle = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-idle");
+  const active = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-active");
+  if (!repo || !idle || !active) {
+    throw new Error("keep-alive E2E worktrees are not listed");
+  }
+  return {
+    main: repo.mainWorktree.worktreeId,
+    idle: idle.worktreeId,
+    active: active.worktreeId,
+  };
 }
 
 function resetRenderCounts(window: Page, worktreeIds: string[]): Promise<void> {

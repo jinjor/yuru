@@ -41,8 +41,6 @@ export type Result<T> =
 // main と renderer の間の IPC の契約。キーが channel 名。
 // command は renderer から main への要求で、main の返事を待つ。
 export interface Commands {
-  // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
-  "metadata:listRepos": { args: []; result: RepoListItem[] };
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
   "worktreeSession:hasWorking": { args: []; result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
@@ -192,7 +190,6 @@ export interface Messages {
 
 // main から renderer への通知。
 export interface Events {
-  "repos:changed": [];
   "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
   // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
   "files:changed": [rootPath: string, relativePath: string];
@@ -210,6 +207,8 @@ export interface Topics {
   "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
+  // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
+  repos: { params: []; value: RepoListItem[] };
   // Yuru 自身の更新の進み具合。
   "yuruUpdate:state": { params: []; value: YuruUpdateState };
   // worktree のブックマーク。

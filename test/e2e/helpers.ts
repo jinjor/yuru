@@ -6,6 +6,7 @@ import {
   type Page,
 } from "@playwright/test";
 import type { SessionProvider } from "../../src/shared/sessions";
+import type { RepoListItem } from "../../src/shared/worktrees";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, realpathSync, readdirSync } from "node:fs";
@@ -207,6 +208,16 @@ export async function readLiveValue<T>(window: Page, topic: string, params: unkn
       }),
     { topic, params },
   )) as T;
+}
+
+// 最初の repo の task worktree を名前で探し、その ID を返す。
+export async function findTaskWorktreeId(window: Page, name: string): Promise<string> {
+  const repos = await readLiveValue<RepoListItem[]>(window, "repos", []);
+  const worktree = repos[0]?.taskWorktrees.find((entry) => entry.name === name);
+  if (!worktree) {
+    throw new Error(`The task worktree ${name} was not listed`);
+  }
+  return worktree.worktreeId;
 }
 
 export async function closeYuru(app: ElectronApplication | null): Promise<void> {

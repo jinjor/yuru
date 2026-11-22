@@ -14,6 +14,7 @@ import {
   registerRepo,
   visibleWorktreeView,
   worktreeCard,
+  findTaskWorktreeId,
   readLiveValue,
 } from "./helpers";
 import type { WorktreeDetail } from "../../src/shared/worktrees";
@@ -189,15 +190,7 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     app = launched.app;
     const window = launched.window;
     await expect(worktreeCard(window, "single-session-runtime")).toBeVisible();
-    const worktreeId = await window.evaluate(async () => {
-      const worktree = (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees.find(
-        (entry) => entry.name === "single-session-runtime",
-      );
-      if (!worktree) {
-        throw new Error("The task worktree was not listed");
-      }
-      return worktree.worktreeId;
-    });
+    const worktreeId = await findTaskWorktreeId(window, "single-session-runtime");
 
     const results = await window.evaluate(
       ({ targetWorktreeId, agentSessionKey }) =>
@@ -248,15 +241,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
     app = launched.app;
     const window = launched.window;
     await expect(worktreeCard(window, "lazy-session-route")).toBeVisible();
-    const worktreeId = await window.evaluate(async () => {
-      const worktree = (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees.find(
-        (entry) => entry.name === "lazy-session-route",
-      );
-      if (!worktree) {
-        throw new Error("The task worktree was not listed");
-      }
-      return worktree.worktreeId;
-    });
+    const worktreeId = await findTaskWorktreeId(window, "lazy-session-route");
     const started = await window.evaluate(
       (targetWorktreeId) => window.yuru.invoke("worktreeSession:create", targetWorktreeId, "codex"),
       worktreeId,
@@ -381,21 +366,10 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
-    const worktreeIdsByName = await window.evaluate(async () =>
-      Object.fromEntries(
-        ((await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? []).map((entry) => [
-          entry.name,
-          entry.worktreeId,
-        ]),
-      ),
-    );
-    const readDetail = (name: string): Promise<WorktreeDetail> => {
-      const worktreeId = worktreeIdsByName[name];
-      if (!worktreeId) {
-        throw new Error(`The task worktree ${name} was not listed`);
-      }
-      return readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
-    };
+    const readDetail = async (name: string): Promise<WorktreeDetail> =>
+      readLiveValue<WorktreeDetail>(window, "worktree:detail", [
+        await findTaskWorktreeId(window, name),
+      ]);
     const runtimeId = (await readDetail("session-route-a")).primarySessions[0]
       ?.activeTerminalRuntimeId;
     if (!runtimeId) {
@@ -656,14 +630,7 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
         },
       })}\n`,
     );
-    const worktreeId = await window.evaluate(async () => {
-      const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
-      const worktree = repo?.taskWorktrees.find((entry) => entry.name === "session-tabs");
-      if (!worktree) {
-        throw new Error("The task worktree was not listed");
-      }
-      return worktree.worktreeId;
-    });
+    const worktreeId = await findTaskWorktreeId(window, "session-tabs");
     const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
     const firstRuntimeId = detail.primarySessions[0]?.activeTerminalRuntimeId;
     if (!firstRuntimeId) {

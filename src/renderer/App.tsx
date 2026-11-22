@@ -2,7 +2,6 @@ import {
   Activity,
   type MouseEvent as ReactMouseEvent,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -28,24 +27,37 @@ import {
   sortReposByIds,
   sortTaskWorktreesByPaths,
 } from "./repos/repoListState";
-import { invoke, subscribe } from "./utils/ipc";
+import { invoke } from "./utils/ipc";
 import { useLive } from "./utils/useLive";
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noPlanUsages: ProviderPlanUsage[] = [];
 const noRateLimitStops: RateLimitStop[] = [];
 const noErrorNotices: AppErrorNotice[] = [];
+const noRepos: RepoListItem[] = [];
 
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
-  const repoRefreshRequestRef = useRef(0);
   const worktreeCreateRequestRef = useRef(0);
-  const [repos, setRepos] = useState<RepoListItem[]>([]);
+  const { value: liveRepos, refresh: refreshRepos } = useLive("repos");
+  // 並び替えと削除の結果。書き込んで読み直した一覧が届くまで、その一覧の代わりに描く。
+  const [pendingRepos, setPendingRepos] = useState<{
+    token: object;
+    repos: RepoListItem[];
+  } | null>(null);
+  const repos = pendingRepos?.repos ?? liveRepos ?? noRepos;
+  // 作成した直後に選んだ worktree。読み直した一覧が届くまでは、一覧に無くても選んだままにする。
+  const [justCreatedWorktreeId, setJustCreatedWorktreeId] = useState<string | null>(null);
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
   const planUsages = useLive("usage:planUsages").value ?? noPlanUsages;
   const rateLimitStops = useLive("usage:rateLimitStops").value ?? noRateLimitStops;
-  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string | null>(null);
+  // 選んだ worktree が一覧から消えていれば、選んでいないものとして扱う。
+  const selectedWorktreeId =
+    selection !== null && (selection === justCreatedWorktreeId || findWorktree(repos, selection))
+      ? selection
+      : null;
   // 一度選択した worktree の id。keep-alive の対象 (main ∪ 訪問済み ∪ 選択中) を決める。
   // 選択解除 (削除・作成中断など) では触らない — 一度訪れた worktree はそのまま残す。
   const [visitedWorktreeIds, setVisitedWorktreeIds] = useState<ReadonlySet<string>>(
@@ -69,7 +81,7 @@ export function App() {
   );
 
   const selectWorktree = useCallback((worktreeId: string): void => {
-    setSelectedWorktreeId(worktreeId);
+    setSelection(worktreeId);
     setVisitedWorktreeIds((prev) => (prev.has(worktreeId) ? prev : new Set(prev).add(worktreeId)));
   }, []);
 
@@ -77,38 +89,19 @@ export function App() {
     setToastError(null);
   }, []);
 
-  const refreshRepos = useCallback(async (): Promise<RepoListItem[] | null> => {
-    const requestId = ++repoRefreshRequestRef.current;
-    try {
-      const nextRepos = await invoke("metadata:listRepos");
-      if (repoRefreshRequestRef.current !== requestId) {
-        return null;
-      }
-      setRepos(nextRepos);
-      // requestId ガードの内側で行うことで、古い一覧が遅れて届いた時に
-      // 作成直後の worktree の選択を誤って解除しない。
-      setSelectedWorktreeId((prev) => (prev && !findWorktree(nextRepos, prev) ? null : prev));
-      return nextRepos;
-    } catch (error) {
-      if (repoRefreshRequestRef.current !== requestId) {
-        return null;
-      }
-      console.error("Failed to load repos.", error);
-      return null;
-    }
-  }, []);
-
-  useEffect(() => {
-    // IPC の初期取得。state の更新は応答を await した後に行う。
-    // oxlint-disable-next-line react/set-state-in-effect
-    void refreshRepos();
-    const disposeRepoListChanged = subscribe("repos:changed", () => {
-      void refreshRepos();
-    });
-    return () => {
-      disposeRepoListChanged();
-    };
-  }, [refreshRepos]);
+  // 一覧を update で描き替え、返す関数が呼ばれたら読み直して、その値に戻す。
+  const showReposUntilRefreshed = useCallback(
+    (update: (current: RepoListItem[]) => RepoListItem[]): (() => void) => {
+      const token = {};
+      setPendingRepos((prev) => ({ token, repos: update(prev?.repos ?? liveRepos ?? noRepos) }));
+      return () => {
+        void refreshRepos().finally(() => {
+          setPendingRepos((prev) => (prev?.token === token ? null : prev));
+        });
+      };
+    },
+    [liveRepos, refreshRepos],
+  );
 
   const handleSidebarResizeStart = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {
@@ -136,18 +129,19 @@ export function App() {
 
       void invoke("worktree:executeRemoval", worktreeId, force)
         .then((result) => {
-          if (result.ok) {
-            setRepos((prev) =>
-              prev.map((repo) => ({
-                ...repo,
-                taskWorktrees: repo.taskWorktrees.filter(
-                  (worktree) => worktree.worktreeId !== worktreeId,
-                ),
-              })),
-            );
-            setSelectedWorktreeId((prev) => (prev === worktreeId ? null : prev));
+          if (!result.ok) {
+            void refreshRepos();
+            return;
           }
-          void refreshRepos();
+          showReposUntilRefreshed((current) =>
+            current.map((repo) => ({
+              ...repo,
+              taskWorktrees: repo.taskWorktrees.filter(
+                (worktree) => worktree.worktreeId !== worktreeId,
+              ),
+            })),
+          )();
+          setSelection((prev) => (prev === worktreeId ? null : prev));
         })
         .catch((error) => {
           console.error("Failed to remove worktree.", error);
@@ -161,42 +155,38 @@ export function App() {
           });
         });
     },
-    [refreshRepos],
+    [refreshRepos, showReposUntilRefreshed],
   );
 
   const handleReorderRepos = useCallback(
     (repoIds: string[]): void => {
-      // 走っている一覧取得はドロップ前の並びを持っているので、無効にしてから描き替える。
-      repoRefreshRequestRef.current += 1;
-      setRepos((prev) => sortReposByIds(prev, repoIds));
-      invoke("repos:reorder", repoIds).catch((error) => {
-        // 書き込みは main が error center に残す。ここでは一覧を実態に戻すだけ。
-        console.error("Failed to reorder repos.", error);
-        void refreshRepos();
-      });
+      const settle = showReposUntilRefreshed((current) => sortReposByIds(current, repoIds));
+      invoke("repos:reorder", repoIds)
+        .then(settle)
+        .catch((error) => {
+          // 書き込みは main が error center に残す。ここでは一覧を実態に戻すだけ。
+          console.error("Failed to reorder repos.", error);
+          settle();
+        });
     },
-    [refreshRepos],
+    [showReposUntilRefreshed],
   );
 
   const handleReorderWorktrees = useCallback(
     (repoId: string, worktreePaths: string[]): void => {
-      repoRefreshRequestRef.current += 1;
-      setRepos((prev) => sortTaskWorktreesByPaths(prev, repoId, worktreePaths));
+      const settle = showReposUntilRefreshed((current) =>
+        sortTaskWorktreesByPaths(current, repoId, worktreePaths),
+      );
+      // ドラッグ中に worktree が増減していた場合、並びは書かれない。どちらでも読み直した一覧に戻す。
       invoke("worktrees:reorder", repoId, worktreePaths)
-        .then((result) => {
-          if (result.ok) {
-            return;
-          }
-          // ドラッグ中に worktree が増減していた場合。並びは書かれないので一覧を取り直す。
-          void refreshRepos();
-        })
+        .then(settle)
         .catch((error) => {
           // 書き込みの失敗は main が error center に残す。ここでは一覧を実態に戻すだけ。
           console.error("Failed to reorder worktrees.", error);
-          void refreshRepos();
+          settle();
         });
     },
-    [refreshRepos],
+    [showReposUntilRefreshed],
   );
 
   const handleCreateWorktree = useCallback(
@@ -222,9 +212,13 @@ export function App() {
         return;
       }
 
-      selectWorktree(result.data.worktreeId);
+      const createdWorktreeId = result.data.worktreeId;
+      setJustCreatedWorktreeId(createdWorktreeId);
+      selectWorktree(createdWorktreeId);
       setWorktreeTarget(null);
-      void refreshRepos();
+      void refreshRepos().finally(() => {
+        setJustCreatedWorktreeId((prev) => (prev === createdWorktreeId ? null : prev));
+      });
     },
     [refreshRepos, selectWorktree, worktreeTarget],
   );

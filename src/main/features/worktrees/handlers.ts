@@ -2,7 +2,6 @@ import type { CommandHandler } from "../../../shared/ipc.js";
 import type { Worktrees } from "./worktrees.js";
 
 type WorktreesCommand =
-  | "metadata:listRepos"
   | "repos:reorder"
   | "worktrees:reorder"
   | "worktree:create"
@@ -14,7 +13,6 @@ export function worktreesHandlers(worktrees: Worktrees): {
   [K in WorktreesCommand]: CommandHandler<K>;
 } {
   return {
-    "metadata:listRepos": () => worktrees.listRepos(),
     "repos:reorder": (repoIds) => worktrees.reorderRepos(repoIds),
     "worktrees:reorder": (repoId, worktreePaths) =>
       worktrees.reorderTaskWorktrees(repoId, worktreePaths),
