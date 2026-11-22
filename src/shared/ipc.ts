@@ -204,6 +204,8 @@ export interface Messages {
   "pty:resize": [terminalRuntimeId: TerminalRuntimeId, cols: number, rows: number];
   // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
   "htmlPreview:openExternal": [url: string];
+  // 画面にフォーカスがあるか、見えているか。returned は、フォーカスが戻ったか見え方が変わったとき。
+  "live:windowState": [focused: boolean, visible: boolean, returned: boolean];
 }
 
 // main から renderer への通知。

@@ -80,6 +80,9 @@ let servicesStopped = false;
 let servicesStopping: Promise<void> | null = null;
 
 const HIDE_WINDOW_FOR_E2E = process.env.YURU_E2E_HIDE_WINDOW === "1";
+// YURU_SAVE_ENERGY=0 で起動すると、フォーカスが戻ったときにすぐ読み直すのをやめ、重い読み直しも
+// フォーカスにかかわらず続ける。画面の鮮度への影響を比べるためのもの。
+const saveEnergy = process.env.YURU_SAVE_ENERGY !== "0";
 const apiSocketPath = getApiSocketPath();
 const yuruCliPath = path.join(app.getAppPath(), "scripts", "yuru-cli", "index.mjs");
 const yuruSkillSourcePath = path.join(app.getAppPath(), "skills", "yuru", "SKILL.md");
@@ -162,6 +165,7 @@ const live = new Live(
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
+  { refreshOnReturn: saveEnergy },
 );
 
 setErrorNoticesListener(sendErrorNoticesChanged);
@@ -400,6 +404,10 @@ function registerIpcHandlers(): void {
   );
 
   registerMessageHandlers({
+    "live:windowState": (_event, focused: boolean, visible: boolean, returned: boolean) => {
+      live.updateWindow({ focused, visible }, returned);
+    },
+
     "errors:reportRenderer": (_event, message: string, detail?: string) => {
       recordAppError({ code: "unknown", message, detail });
     },
@@ -507,13 +515,14 @@ app.whenReady().then(async () => {
   void refreshWorktreeWatcher();
   registerIpcHandlers();
 
+  // iframe にフォーカスがある間に Yuru から離れたり戻ったりしても、renderer には知らせが来ない。
   app.on("browser-window-focus", () => {
-    live.setFocused(true);
+    live.updateWindow({ focused: true }, false);
     github.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
-    live.setFocused(false);
+    live.updateWindow({ focused: false }, false);
     github.stop();
     planUsageMonitor.stop();
   });
