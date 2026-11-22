@@ -17,11 +17,6 @@ import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { FileTreeWatcher } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
 
-export interface WorktreeFilesDependencies {
-  // 監視中のディレクトリの中身が変わったことを画面に知らせる。
-  notifyChanged(rootPath: string, relativePath: string): void;
-}
-
 const worktreeUnavailable = {
   code: "invalid_path",
   message: "Selected worktree is no longer available.",
@@ -36,13 +31,7 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
-  private readonly watcher: FileTreeWatcher;
-
-  constructor(dependencies: WorktreeFilesDependencies) {
-    this.watcher = new FileTreeWatcher((rootPath, relativePath) => {
-      dependencies.notifyChanged(rootPath, relativePath);
-    });
-  }
+  private readonly watcher = new FileTreeWatcher();
 
   async listDirectory(
     rootPath: string,
@@ -146,9 +135,10 @@ export class WorktreeFiles {
     return { absolutePath: resolvePathUnderRoot(worktreePath, filePath), relativePath: filePath };
   }
 
-  syncWatchTargets(rootPath: string, relativePaths: string[]): void {
+  // Files のツリーに出ているディレクトリの監視。変わったら onChange を呼ぶ。返す関数でやめる。
+  watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
-    this.watcher.sync(rootPath, relativePaths);
+    return this.watcher.watch(rootPath, relativePath, onChange);
   }
 
   stopWatchingRoot(rootPath: string): void {

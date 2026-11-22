@@ -12,11 +12,14 @@ function makeTempDir() {
 
 function createRecordingWatcher(t) {
   const changes = [];
-  const watcher = new FileTreeWatcher((rootPath, relativePath) => {
-    changes.push({ rootPath, relativePath });
-  });
+  const watcher = new FileTreeWatcher();
   t.after(() => watcher.stop());
-  return { changes, watcher };
+  // 変更を、ルートとそこからの相対パスで記録する監視を始める。返す関数でやめる。
+  const watch = (rootPath, relativePath) =>
+    watcher.watch(rootPath, relativePath, () => {
+      changes.push({ rootPath, relativePath });
+    });
+  return { changes, watcher, watch };
 }
 
 function hasChange(changes, rootPath, relativePath) {
@@ -45,66 +48,39 @@ function waitPastDebounce() {
   return new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-test("FileTreeWatcher は変更を、ルートとそこからの相対パスで知らせる", async (t) => {
+test("FileTreeWatcher は監視しているディレクトリの変更を、そのディレクトリに知らせる", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
-  const { changes, watcher } = createRecordingWatcher(t);
+  const { changes, watch } = createRecordingWatcher(t);
 
-  watcher.sync(root, ["", "sub"]);
+  watch(root, "");
+  watch(root, "sub");
 
   await writeUntilNotified(changes, root, "sub", path.join(root, "sub"));
   await writeUntilNotified(changes, root, "", root);
 });
 
-test("FileTreeWatcher は同期で外したディレクトリの変更を知らせない", async (t) => {
+test("FileTreeWatcher はやめた監視の変更を知らせない", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
-  const { changes, watcher } = createRecordingWatcher(t);
+  const { changes, watch } = createRecordingWatcher(t);
 
-  watcher.sync(root, ["", "sub"]);
-  watcher.sync(root, [""]);
+  watch(root, "");
+  const stop = watch(root, "sub");
+  stop();
   fs.writeFileSync(path.join(root, "sub", "x.txt"), "x");
 
   await waitPastDebounce();
   assert.ok(!hasChange(changes, root, "sub"), JSON.stringify(changes));
 });
 
-test("FileTreeWatcher はルートごとに監視し、別のルートの同期ではやめない", async (t) => {
-  const firstRoot = makeTempDir();
-  const secondRoot = makeTempDir();
-  const { changes, watcher } = createRecordingWatcher(t);
-
-  watcher.sync(firstRoot, [""]);
-  watcher.sync(secondRoot, [""]);
-
-  await writeUntilNotified(changes, firstRoot, "", firstRoot);
-  await writeUntilNotified(changes, secondRoot, "", secondRoot);
-});
-
-test("FileTreeWatcher は空で同期すると、そのルートの監視だけをやめる", async (t) => {
-  const stoppedRoot = makeTempDir();
-  const watchedRoot = makeTempDir();
-  const { changes, watcher } = createRecordingWatcher(t);
-
-  watcher.sync(stoppedRoot, [""]);
-  watcher.sync(watchedRoot, [""]);
-  await writeUntilNotified(changes, stoppedRoot, "", stoppedRoot);
-
-  watcher.sync(stoppedRoot, []);
-  await waitPastDebounce();
-  changes.length = 0;
-  fs.writeFileSync(path.join(stoppedRoot, "after-stop.txt"), "x");
-
-  await writeUntilNotified(changes, watchedRoot, "", watchedRoot);
-  await waitPastDebounce();
-  assert.ok(!changes.some((change) => change.rootPath === stoppedRoot), JSON.stringify(changes));
-});
-
 test("FileTreeWatcher はルートを消すとき、そのルートを監視していれば止める", async (t) => {
   const root = makeTempDir();
-  const { changes, watcher } = createRecordingWatcher(t);
+  const otherRoot = makeTempDir();
+  const { changes, watcher, watch } = createRecordingWatcher(t);
 
-  watcher.sync(root, [""]);
+  watch(root, "");
+  watch(otherRoot, "");
   watcher.stopRoot(makeTempDir());
   await writeUntilNotified(changes, root, "", root);
 
@@ -112,13 +88,14 @@ test("FileTreeWatcher はルートを消すとき、そのルートを監視し�
   await waitPastDebounce();
   changes.length = 0;
   fs.writeFileSync(path.join(root, "after-stop.txt"), "x");
+  await writeUntilNotified(changes, otherRoot, "", otherRoot);
   await waitPastDebounce();
-  assert.deepEqual(changes, []);
+  assert.ok(!changes.some((change) => change.rootPath === root), JSON.stringify(changes));
 });
 
-test("FileTreeWatcher は無いディレクトリを監視対象から飛ばす", (t) => {
+test("FileTreeWatcher は無いディレクトリを監視しない", (t) => {
   const root = makeTempDir();
-  const { watcher } = createRecordingWatcher(t);
+  const { watch } = createRecordingWatcher(t);
 
-  assert.doesNotThrow(() => watcher.sync(root, ["", "missing"]));
+  assert.doesNotThrow(() => watch(root, "missing")());
 });

@@ -11,7 +11,8 @@ import {
   ROOT_DIRECTORY_PATH,
   type VisibleTreeRow,
 } from "./fileTree";
-import { invoke, subscribe } from "../utils/ipc";
+import type { Result } from "../../shared/ipc";
+import { watch, type LiveWatch } from "../utils/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 export type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
@@ -23,7 +24,8 @@ export interface DirectoryTreeRevealRequest {
 }
 
 // ディスク上のディレクトリ 1 つを、ツリーとして表示し続けるための状態。
-// 中身はディレクトリを開いたときに 1 段ずつ読み、開いているディレクトリを監視して読み直す。
+// 中身はディレクトリを開いたときに 1 段ずつ読む。ルートと開いているディレクトリは購読し、
+// 中身が変わると main が送り直す。
 // パスはすべてルートからの相対パス (ルート自身は "")。
 export interface DirectoryTree {
   rows: VisibleTreeRow[];
@@ -46,10 +48,12 @@ interface LoadedTree {
   isRootMissing: boolean;
 }
 
-interface DirectoryLoad {
-  token: object;
-  promise: Promise<void>;
-  reloadRequested: boolean;
+// ディレクトリ 1 つの購読。中身が変わると main が送り直す。
+interface DirectoryWatch {
+  liveWatch: LiveWatch;
+  // 最初の中身が届いたら解決する。
+  loaded: Promise<void>;
+  received: boolean;
 }
 
 function createEmptyLoadedTree(): LoadedTree {
@@ -82,7 +86,9 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
   const expandedDirectoriesRef = useRef(expandedDirectories);
   const [loadedTree, setLoadedTree] = useState<LoadedTree>(() => createEmptyLoadedTree());
   const loadedTreeRef = useRef<LoadedTree>(loadedTree);
-  const directoryLoadsRef = useRef<Map<string, DirectoryLoad>>(new Map());
+  const watchesRef = useRef<Map<string, DirectoryWatch>>(new Map());
+  // reveal などが読んでいる途中のディレクトリ。開いていなくても、読み終えるまで購読を続ける。
+  const pinnedDirectoriesRef = useRef<Map<string, number>>(new Map());
   const lastRevealedPathRef = useRef<string | null>(null);
   const revealControllerRef = useRef<AbortController | null>(null);
   const [revealRequest, setRevealRequest] = useState<DirectoryTreeRevealRequest | null>(null);
@@ -96,6 +102,23 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
     expandedDirectoriesRef.current = nextExpandedDirectories;
     setExpandedDirectories(nextExpandedDirectories);
   }, []);
+
+  const setDirectoryLoading = useCallback(
+    (relativePath: string, isLoading: boolean): void => {
+      const prevLoadedTree = loadedTreeRef.current;
+      if (prevLoadedTree.loadingDirectories.has(relativePath) === isLoading) {
+        return;
+      }
+      const loadingDirectories = new Set(prevLoadedTree.loadingDirectories);
+      if (isLoading) {
+        loadingDirectories.add(relativePath);
+      } else {
+        loadingDirectories.delete(relativePath);
+      }
+      commitLoadedTree({ ...prevLoadedTree, loadingDirectories });
+    },
+    [commitLoadedTree],
+  );
 
   const applyTreeUpdate = useCallback(
     (relativePath: string, nextNodes: FileTreeNode[]): void => {
@@ -123,184 +146,190 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
     [commitExpandedDirectories, commitLoadedTree],
   );
 
-  const loadDirectory = useCallback(
-    async function loadDirectory(relativePath = ROOT_DIRECTORY_PATH, force = false): Promise<void> {
-      if (!force && loadedTreeRef.current.loadedDirectories.has(relativePath)) {
+  const applyListing = useCallback(
+    (relativePath: string, result: Result<FileTreeNode[] | null>): void => {
+      // 失敗は main が Error ログに記録済みなので、表示は前のままにする。
+      if (!result.ok) {
         return;
       }
-
-      const activeLoad = directoryLoadsRef.current.get(relativePath);
-      if (activeLoad) {
-        if (force) {
-          activeLoad.reloadRequested = true;
-        }
-        return activeLoad.promise;
+      if (result.data) {
+        applyTreeUpdate(relativePath, result.data);
+        return;
       }
-
-      const loadToken = {};
-      const request = (async () => {
-        const prevLoadedTree = loadedTreeRef.current;
-        commitLoadedTree({
-          ...prevLoadedTree,
-          loadingDirectories: new Set(prevLoadedTree.loadingDirectories).add(relativePath),
-        });
-        const result = await invoke("files:list", rootPath, relativePath);
-        if (directoryLoadsRef.current.get(relativePath)?.token !== loadToken) {
-          return;
-        }
-
-        // 失敗は main が Error ログに記録済みなので、表示は前のままにする。
-        if (!result.ok) {
-          return;
-        }
-        if (result.data) {
-          applyTreeUpdate(relativePath, result.data);
-          return;
-        }
-        // 開いていたサブディレクトリが消えた場合は、親を読み直したときにツリーから外れる。
-        if (relativePath === ROOT_DIRECTORY_PATH) {
-          commitLoadedTree({ ...loadedTreeRef.current, isRootMissing: true });
-        }
-      })().finally(async () => {
-        const directoryLoad = directoryLoadsRef.current.get(relativePath);
-        if (directoryLoad?.token !== loadToken) {
-          return;
-        }
-        directoryLoadsRef.current.delete(relativePath);
-        const prevLoadedTree = loadedTreeRef.current;
-        const nextLoadingDirectories = new Set(prevLoadedTree.loadingDirectories);
-        nextLoadingDirectories.delete(relativePath);
-        commitLoadedTree({
-          ...prevLoadedTree,
-          loadingDirectories: nextLoadingDirectories,
-        });
-        if (directoryLoad.reloadRequested) {
-          await loadDirectory(relativePath, true);
-        }
-      });
-
-      const directoryLoad = { token: loadToken, promise: request, reloadRequested: false };
-      directoryLoadsRef.current.set(relativePath, directoryLoad);
-      return request;
+      // 開いていたサブディレクトリが消えた場合は、親を読み直したときにツリーから外れる。
+      if (relativePath === ROOT_DIRECTORY_PATH) {
+        commitLoadedTree({ ...loadedTreeRef.current, isRootMissing: true });
+      }
     },
-    [applyTreeUpdate, commitLoadedTree, rootPath],
+    [applyTreeUpdate, commitLoadedTree],
+  );
+
+  const openWatch = useCallback(
+    (relativePath: string): DirectoryWatch => {
+      const existing = watchesRef.current.get(relativePath);
+      if (existing) {
+        return existing;
+      }
+      // まだ読んだことのないディレクトリだけ、読み込み中として見せる。
+      if (!loadedTreeRef.current.loadedDirectories.has(relativePath)) {
+        setDirectoryLoading(relativePath, true);
+      }
+      let resolveLoaded = (): void => {};
+      const loaded = new Promise<void>((resolve) => {
+        resolveLoaded = resolve;
+      });
+      const directoryWatch: DirectoryWatch = {
+        liveWatch: watch("files:directory", [rootPath, relativePath], (result) => {
+          directoryWatch.received = true;
+          setDirectoryLoading(relativePath, false);
+          applyListing(relativePath, result);
+          resolveLoaded();
+        }),
+        loaded,
+        received: false,
+      };
+      watchesRef.current.set(relativePath, directoryWatch);
+      return directoryWatch;
+    },
+    [applyListing, rootPath, setDirectoryLoading],
+  );
+
+  const closeWatch = useCallback(
+    (relativePath: string): void => {
+      watchesRef.current.get(relativePath)?.liveWatch.stop();
+      watchesRef.current.delete(relativePath);
+      setDirectoryLoading(relativePath, false);
+    },
+    [setDirectoryLoading],
+  );
+
+  // 購読するのは、ルートと開いているディレクトリと、読んでいる途中のディレクトリ。
+  const closeUnwatchedDirectories = useCallback((): void => {
+    const targets = new Set(buildWatchTargets(expandedDirectoriesRef.current));
+    for (const relativePath of Array.from(watchesRef.current.keys())) {
+      if (!targets.has(relativePath) && !pinnedDirectoriesRef.current.has(relativePath)) {
+        closeWatch(relativePath);
+      }
+    }
+  }, [closeWatch]);
+
+  // relativePath を読み終えるまで待つ。fresh なら、読んだことがあっても今の中身を読み直す。
+  // 読んでいる間は開いていなくても購読を続け、unpin で放す。
+  const readDirectory = useCallback(
+    async (relativePath: string, fresh: boolean): Promise<void> => {
+      const pinned = pinnedDirectoriesRef.current;
+      pinned.set(relativePath, (pinned.get(relativePath) ?? 0) + 1);
+      const directoryWatch = openWatch(relativePath);
+      // まだ最初の中身が届いていなければ、それが今の中身。
+      if (fresh && directoryWatch.received) {
+        await directoryWatch.liveWatch.refresh();
+        return;
+      }
+      await directoryWatch.loaded;
+    },
+    [openWatch],
+  );
+
+  const unpinDirectories = useCallback(
+    (relativePaths: readonly string[]): void => {
+      const pinned = pinnedDirectoriesRef.current;
+      for (const relativePath of relativePaths) {
+        const count = (pinned.get(relativePath) ?? 0) - 1;
+        if (count > 0) {
+          pinned.set(relativePath, count);
+        } else {
+          pinned.delete(relativePath);
+        }
+      }
+      closeUnwatchedDirectories();
+    },
+    [closeUnwatchedDirectories],
   );
 
   const toggleDirectory = (relativePath: string): void => {
-    const isOpen = expandedDirectories.has(relativePath);
     const nextExpandedDirectories = new Set(expandedDirectories);
-    if (isOpen) {
+    if (expandedDirectories.has(relativePath)) {
       nextExpandedDirectories.delete(relativePath);
     } else {
       nextExpandedDirectories.add(relativePath);
     }
     commitExpandedDirectories(nextExpandedDirectories);
-    if (!isOpen) {
-      void loadDirectory(relativePath);
-    }
   };
 
   const expandOnlyToShow = async (paths: string[]): Promise<void> => {
     const directoryPaths = collectAncestorDirectories(paths);
-
-    await loadDirectory(ROOT_DIRECTORY_PATH);
-    for (const directoryPath of directoryPaths) {
-      await loadDirectory(directoryPath);
+    const readPaths: string[] = [];
+    try {
+      for (const directoryPath of [ROOT_DIRECTORY_PATH, ...directoryPaths]) {
+        readPaths.push(directoryPath);
+        await readDirectory(directoryPath, false);
+      }
+      commitExpandedDirectories(
+        normalizeExpandedDirectories(directoryPaths, loadedTreeRef.current.treeData),
+      );
+    } finally {
+      unpinDirectories(readPaths);
     }
-
-    commitExpandedDirectories(
-      normalizeExpandedDirectories(directoryPaths, loadedTreeRef.current.treeData),
-    );
   };
 
   const collapseAll = (): void => {
     commitExpandedDirectories(new Set());
   };
 
-  const reloadConnectedDirectories = useCallback(
-    async (signal: AbortSignal): Promise<void> => {
-      const prevLoadedTree = loadedTreeRef.current;
-      if (prevLoadedTree.loadingDirectories.size > 0) {
-        commitLoadedTree({
-          ...prevLoadedTree,
-          loadingDirectories: new Set(),
-        });
-      }
-
-      for (const relativePath of buildWatchTargets(expandedDirectoriesRef.current)) {
-        if (signal.aborted) {
-          return;
-        }
-        if (
-          relativePath !== ROOT_DIRECTORY_PATH &&
-          !expandedDirectoriesRef.current.has(relativePath)
-        ) {
-          continue;
-        }
-        await loadDirectory(relativePath, true);
-      }
-    },
-    [commitLoadedTree, loadDirectory],
-  );
-
-  const refreshDirectoryForReveal = useCallback(
-    async (relativePath: string): Promise<void> => {
-      const activeLoad = directoryLoadsRef.current.get(relativePath);
-      if (activeLoad) {
-        await activeLoad.promise;
-        return;
-      }
-      await loadDirectory(relativePath, true);
-    },
-    [loadDirectory],
-  );
-
   // 親から順に読み直して展開し、スクロールを頼む。中断されたら false。
   const revealPath = useCallback(
     async (relativePath: string, signal: AbortSignal): Promise<boolean> => {
       const directoryPaths = collectAncestorDirectories([relativePath]);
+      const readPaths: string[] = [];
+      const read = async (directoryPath: string): Promise<void> => {
+        readPaths.push(directoryPath);
+        await readDirectory(directoryPath, true);
+      };
+      try {
+        await read(ROOT_DIRECTORY_PATH);
+        for (const directoryPath of directoryPaths) {
+          if (signal.aborted) {
+            return false;
+          }
+          if (!collectDirectoryPaths(loadedTreeRef.current.treeData).has(directoryPath)) {
+            return true;
+          }
+          await read(directoryPath);
+        }
 
-      await refreshDirectoryForReveal(ROOT_DIRECTORY_PATH);
-      for (const directoryPath of directoryPaths) {
         if (signal.aborted) {
           return false;
         }
-        if (!collectDirectoryPaths(loadedTreeRef.current.treeData).has(directoryPath)) {
-          return true;
+        // ツリー上でディレクトリなら、自身も読み込んで展開し、中身を見せる。
+        const isDirectory = collectDirectoryPaths(loadedTreeRef.current.treeData).has(relativePath);
+        if (isDirectory) {
+          await read(relativePath);
+          if (signal.aborted) {
+            return false;
+          }
+          directoryPaths.push(relativePath);
         }
-        await refreshDirectoryForReveal(directoryPath);
-      }
-
-      if (signal.aborted) {
-        return false;
-      }
-      // ツリー上でディレクトリなら、自身も読み込んで展開し、中身を見せる。
-      const isDirectory = collectDirectoryPaths(loadedTreeRef.current.treeData).has(relativePath);
-      if (isDirectory) {
-        await refreshDirectoryForReveal(relativePath);
-        if (signal.aborted) {
-          return false;
+        const nextExpandedDirectories = new Set(expandedDirectoriesRef.current);
+        let didExpandDirectory = false;
+        for (const directoryPath of normalizeExpandedDirectories(
+          directoryPaths,
+          loadedTreeRef.current.treeData,
+        )) {
+          if (!nextExpandedDirectories.has(directoryPath)) {
+            nextExpandedDirectories.add(directoryPath);
+            didExpandDirectory = true;
+          }
         }
-        directoryPaths.push(relativePath);
-      }
-      const nextExpandedDirectories = new Set(expandedDirectoriesRef.current);
-      let didExpandDirectory = false;
-      for (const directoryPath of normalizeExpandedDirectories(
-        directoryPaths,
-        loadedTreeRef.current.treeData,
-      )) {
-        if (!nextExpandedDirectories.has(directoryPath)) {
-          nextExpandedDirectories.add(directoryPath);
-          didExpandDirectory = true;
+        if (didExpandDirectory) {
+          commitExpandedDirectories(nextExpandedDirectories);
         }
+        setRevealRequest({ kind: isDirectory ? "directory" : "file", path: relativePath });
+        return true;
+      } finally {
+        unpinDirectories(readPaths);
       }
-      if (didExpandDirectory) {
-        commitExpandedDirectories(nextExpandedDirectories);
-      }
-      setRevealRequest({ kind: isDirectory ? "directory" : "file", path: relativePath });
-      return true;
     },
-    [commitExpandedDirectories, refreshDirectoryForReveal],
+    [commitExpandedDirectories, readDirectory, unpinDirectories],
   );
 
   const reveal = useCallback(
@@ -313,17 +342,25 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
     [revealPath],
   );
 
+  // ルートと開いているディレクトリを購読する。隠れていた画面に戻ったときは購読し直すので、
+  // 今の中身が届く。
+  const watchTargetsKey = JSON.stringify(buildWatchTargets(expandedDirectories));
   useEffect(() => {
-    void invoke("files:syncWatchTargets", rootPath, buildWatchTargets(expandedDirectories));
-  }, [expandedDirectories, rootPath]);
+    closeUnwatchedDirectories();
+    for (const relativePath of JSON.parse(watchTargetsKey) as string[]) {
+      openWatch(relativePath);
+    }
+  }, [closeUnwatchedDirectories, openWatch, watchTargetsKey]);
 
+  // 隠れる・消えるときは、このルートの購読をすべてやめる。
   useEffect(() => {
-    const controller = new AbortController();
-    void reloadConnectedDirectories(controller.signal);
+    const watches = watchesRef.current;
     return () => {
-      controller.abort();
+      for (const relativePath of Array.from(watches.keys())) {
+        closeWatch(relativePath);
+      }
     };
-  }, [reloadConnectedDirectories]);
+  }, [closeWatch]);
 
   useEffect(() => {
     if (!selectedPath) {
@@ -344,25 +381,6 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
       controller.abort();
     };
   }, [revealPath, selectedPath]);
-
-  useEffect(() => {
-    const dispose = subscribe("files:changed", (changedRootPath, relativePath) => {
-      if (changedRootPath !== rootPath) {
-        return;
-      }
-      void loadDirectory(relativePath, true);
-    });
-
-    return dispose;
-  }, [loadDirectory, rootPath]);
-
-  // 隠れる・消えるときは、このルートの監視をやめる。
-  useEffect(() => {
-    return () => {
-      directoryLoadsRef.current = new Map();
-      void invoke("files:syncWatchTargets", rootPath, []);
-    };
-  }, [rootPath]);
 
   return {
     rows: buildVisibleTreeRows(loadedTree.treeData, expandedDirectories),

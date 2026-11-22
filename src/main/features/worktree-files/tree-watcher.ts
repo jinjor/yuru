@@ -2,8 +2,6 @@ import fs from "fs";
 import { isErrnoException } from "../../infra/errno.js";
 import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
-type FileTreeChangeCallback = (rootPath: string, relativePath: string) => void;
-
 // 監視を頼まれるまでの間に消えたディレクトリ (ディレクトリでなくなったものを含む) は null。
 function watchDirectory(absolutePath: string, listener: () => void): fs.FSWatcher | null {
   try {
@@ -16,54 +14,51 @@ function watchDirectory(absolutePath: string, listener: () => void): fs.FSWatche
   }
 }
 
-// Files のツリーの監視。ツリーのルートごとに、その下の展開中のディレクトリを 1 つずつ監視する。
+interface DirectoryWatcher {
+  watcher: fs.FSWatcher;
+  onChange: () => void;
+}
+
+// Files のツリーの監視。表示しているディレクトリを 1 つずつ監視し、変わったら知らせる。
+// 続けて起きた変更は、少し待ってからまとめて知らせる。
 export class FileTreeWatcher {
   // ルートの絶対パス → ルートからの相対パス → 監視。
-  private readonly roots = new Map<string, Map<string, fs.FSWatcher>>();
+  private readonly roots = new Map<string, Map<string, DirectoryWatcher>>();
   // まだ通知していない変更のあったディレクトリ。ルートの絶対パス → ルートからの相対パス。
   private readonly pendingChanges = new Map<string, Set<string>>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly onChange: FileTreeChangeCallback;
 
-  constructor(onChange: FileTreeChangeCallback) {
-    this.onChange = onChange;
-  }
-
-  // rootPath の監視を、その下の relativePaths のディレクトリに置き換える。空ならやめる。
-  // 他のルートの監視には触れない。
-  sync(rootPath: string, relativePaths: readonly string[]): void {
-    const nextTargets = new Set(relativePaths.map(normalizeRelativePath));
-    const watchers = this.roots.get(rootPath) ?? new Map<string, fs.FSWatcher>();
-    for (const watchedPath of Array.from(watchers.keys())) {
-      if (!nextTargets.has(watchedPath)) {
-        this.closeWatcher(rootPath, watchedPath);
-      }
+  // rootPath の下の relativePath のディレクトリを監視し、変わったら onChange を呼ぶ。
+  // 返す関数で監視をやめる。無いディレクトリは監視しない。
+  watch(rootPath: string, relativePath: string, onChange: () => void): () => void {
+    const watchedPath = normalizeRelativePath(relativePath);
+    const watcher = watchDirectory(resolvePathUnderRoot(rootPath, watchedPath), () => {
+      this.scheduleEmit(rootPath, watchedPath);
+    });
+    if (!watcher) {
+      return () => {};
     }
-    for (const relativePath of nextTargets) {
-      if (watchers.has(relativePath)) {
-        continue;
-      }
-      const watcher = watchDirectory(resolvePathUnderRoot(rootPath, relativePath), () => {
-        this.scheduleEmit(rootPath, relativePath);
-      });
-      if (!watcher) {
-        continue;
-      }
-      // 監視できなくなったディレクトリ (消えた場合など) は監視をやめる。消えたことは、
-      // 変更の通知を受けた renderer が読み直して知る。
-      watcher.on("error", () => {
-        if (this.roots.get(rootPath)?.get(relativePath) === watcher) {
-          this.closeWatcher(rootPath, relativePath);
-        }
-      });
-      watchers.set(relativePath, watcher);
-      this.roots.set(rootPath, watchers);
+    const entry = { watcher, onChange };
+    // 監視できなくなったディレクトリ (消えた場合など) は監視をやめる。消えたことは、
+    // 親の変更を受けて読み直したときに分かる。
+    watcher.on("error", () => {
+      this.closeWatcher(rootPath, watchedPath, entry);
+    });
+    const watchers = this.roots.get(rootPath) ?? new Map<string, DirectoryWatcher>();
+    const previous = watchers.get(watchedPath);
+    if (previous) {
+      this.closeWatcher(rootPath, watchedPath, previous);
     }
+    watchers.set(watchedPath, entry);
+    this.roots.set(rootPath, watchers);
+    return () => {
+      this.closeWatcher(rootPath, watchedPath, entry);
+    };
   }
 
   stopRoot(rootPath: string): void {
-    for (const relativePath of Array.from(this.roots.get(rootPath)?.keys() ?? [])) {
-      this.closeWatcher(rootPath, relativePath);
+    for (const [relativePath, entry] of Array.from(this.roots.get(rootPath) ?? [])) {
+      this.closeWatcher(rootPath, relativePath, entry);
     }
   }
 
@@ -91,22 +86,23 @@ export class FileTreeWatcher {
       this.pendingChanges.clear();
       for (const [changedRoot, changedPaths] of changes) {
         for (const changedPath of changedPaths) {
-          this.onChange(changedRoot, changedPath);
+          this.roots.get(changedRoot)?.get(changedPath)?.onChange();
         }
       }
     }, 120);
   }
 
   // 監視をやめたディレクトリの未通知の変更も捨てる。空になったルートは消す。
-  private closeWatcher(rootPath: string, relativePath: string): void {
+  // entry がもう別の監視に置き換わっていれば何もしない。
+  private closeWatcher(rootPath: string, relativePath: string, entry: DirectoryWatcher): void {
     const watchers = this.roots.get(rootPath);
-    const watcher = watchers?.get(relativePath);
-    if (watchers && watcher) {
-      watcher.close();
-      watchers.delete(relativePath);
-      if (watchers.size === 0) {
-        this.roots.delete(rootPath);
-      }
+    if (watchers?.get(relativePath) !== entry) {
+      return;
+    }
+    entry.watcher.close();
+    watchers.delete(relativePath);
+    if (watchers.size === 0) {
+      this.roots.delete(rootPath);
     }
     const pendingPaths = this.pendingChanges.get(rootPath);
     pendingPaths?.delete(relativePath);

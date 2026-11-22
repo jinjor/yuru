@@ -136,12 +136,6 @@ export interface Commands {
     result: Result<PdfPreviewOutcome>;
   };
   "pdfPreview:release": { args: [grantId: string]; result: void };
-  // 絶対パス rootPath の下の、relativePath のディレクトリ 1 段ぶん。ディレクトリが無ければ null
-  // (表示中に消えるのは普通に起こる)。
-  "files:list": {
-    args: [rootPath: string, relativePath: string];
-    result: Result<FileTreeNode[] | null>;
-  };
   "files:listAll": { args: [worktreeId: string]; result: Result<string[]> };
   // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
   "files:listRecent": { args: [worktreeId: string]; result: Result<string[]> };
@@ -159,9 +153,6 @@ export interface Commands {
     args: [worktreeId: string, filePath: string, content: string];
     result: Result<void>;
   };
-  // Files のツリーの監視。rootPath の監視を、その下の relativePaths のディレクトリに置き換える。
-  // 空ならそのルートの監視をやめる。
-  "files:syncWatchTargets": { args: [rootPath: string, relativePaths: string[]]; result: void };
   "search:code": { args: [worktreeId: string, query: string]; result: Result<CodeSearchResult> };
   "search:cancelCode": { args: [worktreeId: string]; result: void };
   "bookmarks:add": { args: [worktreeId: string, url: string]; result: Result<void> };
@@ -191,8 +182,6 @@ export interface Messages {
 // main から renderer への通知。
 export interface Events {
   "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
-  // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
-  "files:changed": [rootPath: string, relativePath: string];
   "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
   // 購読している値が変わった。subscriptionId は購読を始めたときに renderer が決めたもの。
   "live:value": [subscriptionId: string, value: unknown];
@@ -209,6 +198,13 @@ export interface Topics {
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
   repos: { params: []; value: RepoListItem[] };
+  // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
+  // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
+  // 起こる)。
+  "files:directory": {
+    params: [rootPath: string, relativePath: string];
+    value: Result<FileTreeNode[] | null>;
+  };
   // Yuru 自身の更新の進み具合。
   "yuruUpdate:state": { params: []; value: YuruUpdateState };
   // worktree のブックマーク。

@@ -1,2 +1,2 @@
 export { resolveHtmlPreviewEntry } from "./file-io.js";
-export { WorktreeFiles, type WorktreeFilesDependencies } from "./worktree-files.js";
+export { WorktreeFiles } from "./worktree-files.js";

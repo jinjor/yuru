@@ -106,7 +106,7 @@ const htmlPreviewGrants = new HtmlPreviewGrants();
 const pdfPreviewGrants = new PdfPreviewGrants();
 const preview = new Preview({ htmlGrants: htmlPreviewGrants, pdfGrants: pdfPreviewGrants });
 
-const files = new WorktreeFiles({ notifyChanged: sendFileTreeChanged });
+const files = new WorktreeFiles();
 const codeSearch = new CodeSearch();
 
 const github = new GitHubStatus({
@@ -161,6 +161,11 @@ const live = new Live(
     "usage:planUsages": { load: () => latestPlanUsages },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     repos: { load: () => worktrees.listRepos() },
+    "files:directory": {
+      load: (rootPath, relativePath) => files.listDirectory(rootPath, relativePath),
+      attach: ([rootPath, relativePath], invalidate) =>
+        files.watchDirectory(rootPath, relativePath, invalidate),
+    },
     "yuruUpdate:state": { load: () => yuruUpdater.getState() },
     bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
     "worktree:detail": {
@@ -237,10 +242,6 @@ function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void 
     return;
   }
   sendEvent(mainWindow.webContents, name, ...args);
-}
-
-function sendFileTreeChanged(rootPath: string, relativePath: string): void {
-  sendToRenderer("files:changed", rootPath, relativePath);
 }
 
 function sendPtyData(terminalRuntimeId: string, data: string): void {
