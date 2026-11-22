@@ -94,10 +94,17 @@ export class Live {
     }
   }
 
-  // 情報源の値が変わった。その topic の購読を読み直す。
-  invalidate(topic: TopicName): void {
+  // 情報源の値が変わった。その topic の購読を読み直す。matches を渡すと、params が当てはまる
+  // 購読だけを読み直す。
+  invalidate<K extends TopicName>(
+    topic: K,
+    matches?: (...params: TopicParams<K>) => boolean,
+  ): void {
     for (const [subscriptionId, subscription] of this.subscriptions) {
-      if (subscription.topic === topic) {
+      if (
+        subscription.topic === topic &&
+        (!matches || matches(...(subscription.params as TopicParams<K>)))
+      ) {
         this.refresh(subscriptionId);
       }
     }

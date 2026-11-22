@@ -1,28 +1,21 @@
 import { ArrowDownToLine, LoaderCircle, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { YuruUpdateState } from "../../shared/yuru-update";
 import { IconButton } from "../ui/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
-import { invoke, subscribe } from "../utils/ipc";
+import { invoke } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
+
+const idleState: YuruUpdateState = { phase: "idle" };
 
 // サイドバー下部の常設導線。Yuru 自身の更新はこの 1 行で完結する。
 // 押すと更新の前半 (checkout の更新と build) が走り、終わると `Restart to update` に
 // 変わって待つ。いつ再起動するかはユーザーが決める。
 export function YuruUpdateRow() {
-  const [state, setState] = useState<YuruUpdateState>({ phase: "idle" });
+  const state = useLive("yuruUpdate:state").value ?? idleState;
   const [isRestartConfirmOpen, setIsRestartConfirmOpen] = useState(false);
   const isReady = state.phase === "ready";
   const isDisabled = state.phase === "unavailable" || state.phase === "updating";
-
-  useEffect(() => {
-    // 初期表示は取得、以降は push で置き換える。
-    invoke("yuruUpdate:getState")
-      .then(setState)
-      .catch((error: unknown) => {
-        console.error("Failed to load the update state.", error);
-      });
-    return subscribe("yuruUpdate:changed", setState);
-  }, []);
 
   // 動いている session を止めてしまう時だけ確認を挟む。何が動いているかは
   // 左ペインのドットに出ているので、確認には並べない。

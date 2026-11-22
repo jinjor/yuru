@@ -4,7 +4,6 @@ import {
   type Ref,
   type RefObject,
   useCallback,
-  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -30,7 +29,9 @@ import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
 import { SearchPane } from "../search/SearchPane";
 import { Tab } from "../ui/Tab";
 import { resultDataOrNull } from "../utils/result";
-import { invoke, subscribe } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
+
+const noBookmarks: BookmarkItem[] = [];
 
 type ExplorerTab = "changes" | "files" | "search" | "bookmarks";
 
@@ -148,27 +149,8 @@ export function ExplorerPanel({
   );
   useCommandShortcut({ key: "f", shift: true }, showSearch);
   // タブのカウントにも使うので、一覧の取得と購読はここが持つ。
-  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
-  useEffect(() => {
-    let active = true;
-    const load = (): void => {
-      void invoke("bookmarks:list", worktreeId).then((result) => {
-        if (active) {
-          setBookmarks(resultDataOrNull(result) ?? []);
-        }
-      });
-    };
-    load();
-    const unsubscribe = subscribe("bookmarks:changed", (changedWorktreeId) => {
-      if (changedWorktreeId === worktreeId) {
-        load();
-      }
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [worktreeId]);
+  const bookmarksResult = useLive("bookmarks", worktreeId).value;
+  const bookmarks = (bookmarksResult && resultDataOrNull(bookmarksResult)) ?? noBookmarks;
 
   const [panelRef, panelSize] = useElementSize<HTMLDivElement>();
   const [headerRef, headerSize] = useElementSize<HTMLDivElement>();

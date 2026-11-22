@@ -52,7 +52,6 @@ import {
 } from "./features/yuru-update/index.js";
 import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
 import { errorsHandlers } from "./features/errors/handlers.js";
-import type { YuruUpdateState } from "../shared/yuru-update.js";
 import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
@@ -162,6 +161,8 @@ const live = new Live(
     errors: { load: () => listErrorNotices() },
     "usage:planUsages": { load: () => latestPlanUsages },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
+    "yuruUpdate:state": { load: () => yuruUpdater.getState() },
+    bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
     // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
     "review:gitState": {
       load: loadGitState,
@@ -207,7 +208,7 @@ const yuruUpdater = new YuruUpdater({
     appPath: app.getAppPath(),
   }),
   runner: createYuruUpdateRunner(),
-  stateChanged: sendYuruUpdateStateChanged,
+  stateChanged: () => live.invalidate("yuruUpdate:state"),
   recordError: (error) => {
     recordAppError(error);
   },
@@ -221,10 +222,6 @@ function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void 
     return;
   }
   sendEvent(mainWindow.webContents, name, ...args);
-}
-
-function sendYuruUpdateStateChanged(state: YuruUpdateState): void {
-  sendToRenderer("yuruUpdate:changed", state);
 }
 
 function sendFileTreeChanged(rootPath: string, relativePath: string): void {
@@ -244,7 +241,7 @@ function sendWorktreeDetailChanged(detail: WorktreeDetail): void {
 }
 
 function sendBookmarksChanged(worktreeId: string): void {
-  sendToRenderer("bookmarks:changed", worktreeId);
+  live.invalidate("bookmarks", (bookmarksWorktreeId) => bookmarksWorktreeId === worktreeId);
 }
 
 // 最後に取れたプランの利用状況と rate limit の停止。購読が始まったときに今の値として配る。

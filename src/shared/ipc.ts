@@ -68,7 +68,6 @@ export interface Commands {
     args: [terminalRuntimeId: TerminalRuntimeId, continueWhenReset: boolean];
     result: void;
   };
-  "yuruUpdate:getState": { args: []; result: YuruUpdateState };
   // 前半を走らせる。ready から呼ぶと、もう一度最新を取り直して build し直す。
   "yuruUpdate:start": { args: []; result: void };
   // 後半へ進む。Yuru が終了し、差し替えの後に新しい Yuru が立ち上がる。
@@ -174,7 +173,6 @@ export interface Commands {
   "files:syncWatchTargets": { args: [rootPath: string, relativePaths: string[]]; result: void };
   "search:code": { args: [worktreeId: string, query: string]; result: Result<CodeSearchResult> };
   "search:cancelCode": { args: [worktreeId: string]; result: void };
-  "bookmarks:list": { args: [worktreeId: string]; result: Result<Bookmark[]> };
   "bookmarks:add": { args: [worktreeId: string, url: string]; result: Result<void> };
   // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
   "bookmarks:addImage": { args: [worktreeId: string, dataUrl: string]; result: Result<void> };
@@ -201,14 +199,12 @@ export interface Messages {
 
 // main から renderer への通知。
 export interface Events {
-  "yuruUpdate:changed": [state: YuruUpdateState];
   "repos:changed": [];
   "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
   // 変わった worktree 1 件ぶんの表示状態。購読側は自分の worktreeId のものだけを見る。
   "worktree:detailChanged": [detail: WorktreeDetail];
   // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
   "files:changed": [rootPath: string, relativePath: string];
-  "bookmarks:changed": [worktreeId: string];
   "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
   // 購読している値が変わった。subscriptionId は購読を始めたときに renderer が決めたもの。
   "live:value": [subscriptionId: string, value: unknown];
@@ -223,6 +219,10 @@ export interface Topics {
   "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
+  // Yuru 自身の更新の進み具合。
+  "yuruUpdate:state": { params: []; value: YuruUpdateState };
+  // worktree のブックマーク。
+  bookmarks: { params: [worktreeId: string]; value: Result<Bookmark[]> };
   // テキストの差分のプレビュー。scope は Changes pane から選んだときだけ入り、null は
   // HEAD ↔ 作業ツリーの合算。follow なら、表示している間は中身の変化を追いかける。
   "preview:diffDocument": {
