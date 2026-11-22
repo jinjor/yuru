@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { applyPrimarySessionState } =
-  await import("../../../src/renderer/terminal/suggestedSessionState.ts");
+  await import("../../../../src/main/features/sessions/suggested-state.ts");
 
 function suggested(agentSessionKey, overrides = {}) {
   return {

@@ -1,4 +1,4 @@
-import type { PrimarySessionListItem, SuggestedSessionListItem } from "../../shared/sessions";
+import type { PrimarySessionListItem, SuggestedSessionListItem } from "../../../shared/sessions.js";
 
 // 動いている session は必ずどこかの worktree の primary でもある (runtime は primary link を
 // 持つ)。そのため、suggested として出している行の active / 活動状態 / preview は、その

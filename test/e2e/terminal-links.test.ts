@@ -11,10 +11,14 @@ import {
   git,
   launchWindow,
   openMainTerminal,
+  pushLiveValue,
+  readLiveValue,
+  recordLiveSubscriptions,
   registerRepo,
   visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
+import type { WorktreeDetail } from "../../src/shared/worktrees";
 import { toWorktreeId } from "../../src/main/worktree-identity";
 
 // 実ブラウザを開かないよう shell.openExternal を記録用スタブに差し替える。
@@ -225,26 +229,23 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
+    await recordLiveSubscriptions(app, window);
     await stubOpenExternal(app);
     await worktreeCard(window, "bookmark-pr").click();
 
     const pullRequestUrl = "http://127.0.0.1:1/pull/74";
-    const pushedDetail = await window.evaluate(
-      async ({ worktreeId, url }) => ({
-        ...(await window.yuru.invoke("worktree:detail", worktreeId)),
-        githubPullRequest: {
-          kind: "pr" as const,
-          number: 74,
-          state: "open" as const,
-          isApproved: false,
-          url,
-        },
-      }),
-      { worktreeId: toWorktreeId(repoId, worktreePath), url: pullRequestUrl },
-    );
-    await app.evaluate(({ BrowserWindow }, detail) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.send("worktree:detailChanged", detail);
-    }, pushedDetail);
+    const worktreeId = toWorktreeId(repoId, worktreePath);
+    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
+    await pushLiveValue(app, "worktree:detail", [worktreeId], {
+      ...detail,
+      githubPullRequest: {
+        kind: "pr",
+        number: 74,
+        state: "open",
+        isApproved: false,
+        url: pullRequestUrl,
+      },
+    });
 
     const sessionView = visibleWorktreeView(window);
     const pullRequestBadge = sessionView.locator(".github-badge", { hasText: "Open #74" });

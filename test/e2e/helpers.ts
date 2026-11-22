@@ -121,6 +121,94 @@ export async function launchWindow(
   };
 }
 
+// main が受けた live の購読を記録し、pushLiveValue で main から値が届いたことにできるようにする。
+// 記録できるのは呼んだ後の購読だけなので、画面を読み込み直して購読をやり直させる。
+// ipcMain は登録済みの処理を返さないので、内部の表から取る。
+export async function recordLiveSubscriptions(
+  app: ElectronApplication,
+  window: Page,
+): Promise<void> {
+  // 起動直後は、まだ main が IPC の受け口を登録していないことがある。
+  await expect
+    .poll(() =>
+      app.evaluate(({ ipcMain }) =>
+        (ipcMain as unknown as { _invokeHandlers: Map<string, unknown> })._invokeHandlers.has(
+          "live:subscribe",
+        ),
+      ),
+    )
+    .toBe(true);
+  await app.evaluate(({ ipcMain }) => {
+    type Handler = (...args: unknown[]) => unknown;
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })
+      ._invokeHandlers;
+    const subscribe = handlers.get("live:subscribe");
+    const unsubscribe = handlers.get("live:unsubscribe");
+    if (!subscribe || !unsubscribe) {
+      throw new Error("live:subscribe and live:unsubscribe are not registered");
+    }
+    // 購読の ID → [topic, params] の JSON。
+    const subscriptions = new Map<string, string>();
+    (globalThis as { __liveSubscriptions?: Map<string, string> }).__liveSubscriptions =
+      subscriptions;
+    ipcMain.removeHandler("live:subscribe");
+    ipcMain.handle("live:subscribe", (event, subscriptionId, topic, params) => {
+      subscriptions.set(subscriptionId as string, JSON.stringify([topic, params]));
+      return subscribe(event, subscriptionId, topic, params);
+    });
+    ipcMain.removeHandler("live:unsubscribe");
+    ipcMain.handle("live:unsubscribe", (event, subscriptionId) => {
+      subscriptions.delete(subscriptionId as string);
+      return unsubscribe(event, subscriptionId);
+    });
+  });
+  await window.reload();
+}
+
+// topic と params を購読しているコンポーネントに、main からその値が届いたことにする。
+export async function pushLiveValue(
+  app: ElectronApplication,
+  topic: string,
+  params: unknown[],
+  value: unknown,
+): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, { key, value }) => {
+      const subscriptions = (globalThis as { __liveSubscriptions?: Map<string, string> })
+        .__liveSubscriptions;
+      if (!subscriptions) {
+        throw new Error("Call recordLiveSubscriptions first");
+      }
+      for (const [subscriptionId, subscriptionKey] of subscriptions) {
+        if (subscriptionKey === key) {
+          BrowserWindow.getAllWindows()[0]?.webContents.send("live:value", subscriptionId, value);
+        }
+      }
+    },
+    { key: JSON.stringify([topic, params]), value },
+  );
+}
+
+// main が持つ今の値を読む。
+export async function readLiveValue<T>(window: Page, topic: string, params: unknown[]): Promise<T> {
+  return (await window.evaluate(
+    ({ topic, params }) =>
+      new Promise((resolve) => {
+        const subscriptionId = crypto.randomUUID();
+        const stop = window.yuru.on("live:value", (id, value) => {
+          if (id !== subscriptionId) {
+            return;
+          }
+          stop();
+          void window.yuru.invoke("live:unsubscribe", subscriptionId);
+          resolve(value);
+        });
+        void window.yuru.invoke("live:subscribe", subscriptionId, topic as never, params);
+      }),
+    { topic, params },
+  )) as T;
+}
+
 export async function closeYuru(app: ElectronApplication | null): Promise<void> {
   if (!app) {
     return;

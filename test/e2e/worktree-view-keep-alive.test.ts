@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import path from "node:path";
+import type { WorktreeDetail } from "../../src/shared/worktrees";
 import {
   closeYuru,
   createCommittedRepo,
@@ -12,6 +13,9 @@ import {
   git,
   launchWindow,
   openMainTerminal,
+  pushLiveValue,
+  readLiveValue,
+  recordLiveSubscriptions,
   registerRepo,
   seedCodexHome,
   visibleWorktreeView,
@@ -40,6 +44,7 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
+    await recordLiveSubscriptions(app, window);
     const sessionView = visibleWorktreeView(window);
 
     await worktreeCard(window, "keep-alive-active").click();
@@ -70,21 +75,13 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     const ids = await readKeepAliveIds(window);
     await resetRenderCounts(window, [ids.main, ids.idle, ids.active]);
     const marker = "HIDDEN_PUSH_REACHED_SIDEBAR";
-    const pushedDetail = await window.evaluate(
-      async ({ worktreeId, preview }) => {
-        const detail = await window.yuru.invoke("worktree:detail", worktreeId);
-        return {
-          ...detail,
-          primarySessions: detail.primarySessions.map((session) => ({ ...session, preview })),
-        };
-      },
-      { worktreeId: ids.active, preview: marker },
-    );
-    await app.evaluate(({ BrowserWindow }, detail) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.send("worktree:detailChanged", detail);
-    }, pushedDetail);
+    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [ids.active]);
+    await pushLiveValue(app, "worktree:detail", [ids.active], {
+      ...detail,
+      primarySessions: detail.primarySessions.map((session) => ({ ...session, preview: marker })),
+    });
 
-    // push は購読している active worktree のカードにだけ届く。WorktreeView は表示中の
+    // 値は購読している active worktree のカードにだけ届く。WorktreeView は表示中の
     // idle も、購読が止まっている hidden の active / main も再描画されない。
     await expect(
       worktreeCard(window, "keep-alive-active").locator(".task-worktree-session-preview"),

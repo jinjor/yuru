@@ -141,3 +141,69 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
 
   assert.equal(calls, 1);
 });
+
+test("同じ topic・params の購読は、変わったときの読み直しを 1 回にまとめる", async () => {
+  let calls = 0;
+  const { live, sent } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        return [String(calls)];
+      },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  live.subscribe("s2", "errors", []);
+  await flush();
+  calls = 10;
+  live.invalidate("errors");
+  await flush();
+  live.unsubscribeAll();
+
+  assert.equal(calls, 11);
+  assert.deepEqual(sent.slice(-2), [
+    ["s1", ["11"]],
+    ["s2", ["11"]],
+  ]);
+});
+
+test("attach は購読する人がいる間だけ準備し、変わったと知らせると読み直す", async () => {
+  let value = "a";
+  const events = [];
+  let notify = () => {};
+  const { live, sent } = createLive({
+    bookmarks: {
+      load: (worktreeId) => ({ ok: true, data: [{ worktreeId, value }] }),
+      attach: ([worktreeId], invalidate) => {
+        events.push(`attach ${worktreeId}`);
+        notify = invalidate;
+        return () => events.push(`detach ${worktreeId}`);
+      },
+    },
+  });
+
+  live.subscribe("s1", "bookmarks", ["w1"]);
+  live.subscribe("s2", "bookmarks", ["w1"]);
+  await flush();
+  value = "b";
+  notify();
+  await flush();
+  live.unsubscribe("s1");
+  live.unsubscribe("s2");
+
+  assert.deepEqual(events, ["attach w1", "detach w1"]);
+  assert.deepEqual(sentValues(sent).at(-1), { ok: true, data: [{ worktreeId: "w1", value: "b" }] });
+});
+
+test("refresh は読み直した値を送ってから返る", async () => {
+  let value = 1;
+  const { live, sent } = createLive({ errors: { load: async () => [String(value)] } });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  value = 2;
+  await live.refresh("s1");
+
+  assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
+});

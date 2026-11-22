@@ -34,12 +34,19 @@ export function subscribe<K extends EventName>(
   return window.yuru.on(name, listener);
 }
 
-// main が持つ値を購読する。今の値と、以後は変わったときの値が届く。返す関数で購読をやめる。
+// main が持つ値を購読する。今の値と、以後は変わったときの値が届く。
+export interface LiveWatch {
+  // 購読をやめる。
+  stop(): void;
+  // 今すぐ読み直させる。読み直した値が届いてから解決する。
+  refresh(): Promise<void>;
+}
+
 export function watch<K extends TopicName>(
   topic: K,
   params: TopicParams<K>,
   listener: (value: TopicValue<K>) => void,
-): () => void {
+): LiveWatch {
   reportWindowState();
   const subscriptionId = crypto.randomUUID();
   const stop = subscribe("live:value", (id, value) => {
@@ -48,9 +55,12 @@ export function watch<K extends TopicName>(
     }
   });
   void invoke("live:subscribe", subscriptionId, topic, params);
-  return () => {
-    stop();
-    void invoke("live:unsubscribe", subscriptionId);
+  return {
+    stop: () => {
+      stop();
+      void invoke("live:unsubscribe", subscriptionId);
+    },
+    refresh: () => invoke("live:refresh", subscriptionId),
   };
 }
 

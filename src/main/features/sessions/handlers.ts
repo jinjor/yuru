@@ -2,8 +2,6 @@ import type { CommandHandler } from "../../../shared/ipc.js";
 import type { Sessions } from "./sessions.js";
 
 type SessionsCommand =
-  | "worktree:detail"
-  | "worktreeSession:listSuggested"
   | "worktreeSession:hasWorking"
   | "pty:attach"
   | "pty:ready"
@@ -21,8 +19,6 @@ export function sessionsHandlers(sessions: Sessions): {
   [K in SessionsCommand]: CommandHandler<K>;
 } {
   return {
-    "worktree:detail": (worktreeId) => sessions.getWorktreeDetail(worktreeId),
-    "worktreeSession:listSuggested": (worktreeId) => sessions.getSuggestedSessions(worktreeId),
     "worktreeSession:hasWorking": () => sessions.hasWorkingSession(),
     "pty:attach": (terminalRuntimeId) => sessions.attachPty(terminalRuntimeId),
     "pty:ready": (terminalRuntimeId) => sessions.readyPty(terminalRuntimeId),

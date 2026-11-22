@@ -14,7 +14,9 @@ import {
   registerRepo,
   visibleWorktreeView,
   worktreeCard,
+  readLiveValue,
 } from "./helpers";
+import type { WorktreeDetail } from "../../src/shared/worktrees";
 
 const execFileAsync = promisify(execFile);
 const FIRST_SESSION_ID = "019e5862-8776-7723-8de9-3460e9600119";
@@ -220,10 +222,7 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
       throw new Error("No concurrent resume request succeeded");
     }
 
-    const detail = await window.evaluate(
-      (targetWorktreeId) => window.yuru.invoke("worktree:detail", targetWorktreeId),
-      worktreeId,
-    );
+    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
     expect(detail.activeTerminalRuntimeIds).toEqual([started.data.terminalRuntimeId]);
   } finally {
     await closeYuru(app);
@@ -267,28 +266,49 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
       throw new Error("Codex session failed to start");
     }
 
+    // 画面と同じく表示状態を購読し、届いた値を順に記録する。
     const transition = await window.evaluate(
-      async ({ targetWorktreeId, resolvedSessionKey }) => {
-        const snapshots: Array<{
-          activeTerminalRuntimeIds: string[];
-          primarySessionKeys: Array<string | null>;
-        }> = [];
-        const deadline = Date.now() + 5_000;
-        while (Date.now() < deadline) {
-          const detail = await window.yuru.invoke("worktree:detail", targetWorktreeId);
-          snapshots.push({
-            activeTerminalRuntimeIds: detail.activeTerminalRuntimeIds,
-            primarySessionKeys: detail.primarySessions.map((session) => session.agentSessionKey),
+      ({ targetWorktreeId, resolvedSessionKey }) =>
+        new Promise<{
+          resolved: boolean;
+          snapshots: Array<{
+            activeTerminalRuntimeIds: string[];
+            primarySessionKeys: Array<string | null>;
+          }>;
+        }>((resolve) => {
+          const snapshots: Array<{
+            activeTerminalRuntimeIds: string[];
+            primarySessionKeys: Array<string | null>;
+          }> = [];
+          const subscriptionId = crypto.randomUUID();
+          const finish = (resolved: boolean): void => {
+            clearTimeout(timer);
+            stop();
+            void window.yuru.invoke("live:unsubscribe", subscriptionId);
+            resolve({ resolved, snapshots });
+          };
+          const timer = setTimeout(() => finish(false), 5_000);
+          const stop = window.yuru.on("live:value", (id, value) => {
+            if (id !== subscriptionId) {
+              return;
+            }
+            const detail = value as WorktreeDetail;
+            snapshots.push({
+              activeTerminalRuntimeIds: detail.activeTerminalRuntimeIds,
+              primarySessionKeys: detail.primarySessions.map((session) => session.agentSessionKey),
+            });
+            if (
+              detail.primarySessions.some(
+                (session) => session.agentSessionKey === resolvedSessionKey,
+              )
+            ) {
+              finish(true);
+            }
           });
-          if (
-            detail.primarySessions.some((session) => session.agentSessionKey === resolvedSessionKey)
-          ) {
-            return { resolved: true, snapshots };
-          }
-          await new Promise((resolve) => setTimeout(resolve, 10));
-        }
-        return { resolved: false, snapshots };
-      },
+          void window.yuru.invoke("live:subscribe", subscriptionId, "worktree:detail", [
+            targetWorktreeId,
+          ]);
+        }),
       {
         targetWorktreeId: worktreeId,
         resolvedSessionKey: `codex:${LAZY_SESSION_ID}`,
@@ -361,18 +381,26 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
-    const runtimeId = await window.evaluate(async () => {
-      const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
-      const worktree = repo?.taskWorktrees.find((entry) => entry.name === "session-route-a");
-      const activeRuntimeId = worktree
-        ? (await window.yuru.invoke("worktree:detail", worktree.worktreeId)).primarySessions[0]
-            ?.activeTerminalRuntimeId
-        : null;
-      if (!activeRuntimeId) {
-        throw new Error("The primary session runtime was not active");
+    const worktreeIdsByName = await window.evaluate(async () =>
+      Object.fromEntries(
+        ((await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? []).map((entry) => [
+          entry.name,
+          entry.worktreeId,
+        ]),
+      ),
+    );
+    const readDetail = (name: string): Promise<WorktreeDetail> => {
+      const worktreeId = worktreeIdsByName[name];
+      if (!worktreeId) {
+        throw new Error(`The task worktree ${name} was not listed`);
       }
-      return activeRuntimeId;
-    });
+      return readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
+    };
+    const runtimeId = (await readDetail("session-route-a")).primarySessions[0]
+      ?.activeTerminalRuntimeId;
+    if (!runtimeId) {
+      throw new Error("The primary session runtime was not active");
+    }
 
     await worktreeCard(window, "session-route-b").click();
     await expect(sessionView.locator(".session-tab:not(.session-tab-home)")).toHaveCount(0);
@@ -381,32 +409,25 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     });
     await expect(suggestedRow).toContainText("active");
 
-    // 動いている session は A の primary なので、その更新は A の表示状態として push される。
-    // B のホームに出ている同じ session の行も、それを見て追従する。
+    // 動いている session は A の primary なので、その更新は A の表示状態に出る。
+    // B のホームに出ている同じ session の行も、それを写して追従する。
     const updatedPreview = "Active session moving between worktrees · UPDATED_WHILE_SUGGESTED";
-    const pushedDetail = await window.evaluate(
-      async ({ name, preview }) => {
-        const taskWorktrees =
-          (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? [];
-        const worktree = taskWorktrees.find((entry) => entry.name === name);
-        if (!worktree) {
-          throw new Error(`The task worktree ${name} was not listed`);
-        }
-        const detail = await window.yuru.invoke("worktree:detail", worktree.worktreeId);
-        return {
-          ...detail,
-          primarySessions: detail.primarySessions.map((session) => ({
-            ...session,
-            preview,
-            activityState: "working" as const,
-          })),
-        };
-      },
-      { name: "session-route-a", preview: updatedPreview },
+    await appendFile(
+      sessionFile,
+      `${JSON.stringify({
+        type: "response_item",
+        timestamp: new Date().toISOString(),
+        payload: {
+          type: "message",
+          role: "assistant",
+          content: [{ type: "output_text", text: updatedPreview }],
+        },
+      })}\n`,
     );
-    await app.evaluate(({ BrowserWindow }, detail) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.send("worktree:detailChanged", detail);
-    }, pushedDetail);
+    // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
+    await window.evaluate((terminalRuntimeId) => {
+      window.yuru.send("pty:write", terminalRuntimeId, new TextEncoder().encode("go\r"));
+    }, runtimeId);
     await expect(suggestedRow).toContainText("UPDATED_WHILE_SUGGESTED");
     await expect(suggestedRow.locator(".session-provider-dot.activity-working")).toBeVisible();
 
@@ -418,18 +439,10 @@ test("active suggested を promote すると既存 runtime のタブが移動先
       }),
     ).toHaveClass(/selected/);
 
-    const detailsAfterPromote = await window.evaluate(async () => {
-      const taskWorktrees =
-        (await window.yuru.invoke("metadata:listRepos"))[0]?.taskWorktrees ?? [];
-      const byName = async (name: string) => {
-        const worktree = taskWorktrees.find((entry) => entry.name === name);
-        if (!worktree) {
-          throw new Error(`The task worktree ${name} was not listed`);
-        }
-        return window.yuru.invoke("worktree:detail", worktree.worktreeId);
-      };
-      return { a: await byName("session-route-a"), b: await byName("session-route-b") };
-    });
+    const detailsAfterPromote = {
+      a: await readDetail("session-route-a"),
+      b: await readDetail("session-route-b"),
+    };
     expect(detailsAfterPromote.a.activeTerminalRuntimeIds).not.toContain(runtimeId);
     expect(detailsAfterPromote.a.primarySessions).toHaveLength(0);
     expect(detailsAfterPromote.b.activeTerminalRuntimeIds).toEqual([runtimeId]);
@@ -629,7 +642,7 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
       timeout: 10_000,
     });
 
-    // worktree の表示状態の push はタブの preview / activity に反映される。
+    // worktree の表示状態の変化はタブの preview / activity に反映される。
     const updatedPreview = "Updated parent preview from session push";
     await appendFile(
       firstSessionFile,
@@ -643,25 +656,23 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
         },
       })}\n`,
     );
-    const pushedDetail = await window.evaluate(async (preview) => {
+    const worktreeId = await window.evaluate(async () => {
       const repo = (await window.yuru.invoke("metadata:listRepos"))[0];
       const worktree = repo?.taskWorktrees.find((entry) => entry.name === "session-tabs");
       if (!worktree) {
         throw new Error("The task worktree was not listed");
       }
-      const detail = await window.yuru.invoke("worktree:detail", worktree.worktreeId);
-      const [first, ...rest] = detail.primarySessions;
-      if (!first?.activeTerminalRuntimeId) {
-        throw new Error("First runtime was not active");
-      }
-      return {
-        ...detail,
-        primarySessions: [{ ...first, preview, activityState: "working" as const }, ...rest],
-      };
-    }, updatedPreview);
-    await app.evaluate(({ BrowserWindow }, detail) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.send("worktree:detailChanged", detail);
-    }, pushedDetail);
+      return worktree.worktreeId;
+    });
+    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
+    const firstRuntimeId = detail.primarySessions[0]?.activeTerminalRuntimeId;
+    if (!firstRuntimeId) {
+      throw new Error("First runtime was not active");
+    }
+    // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
+    await window.evaluate((terminalRuntimeId) => {
+      window.yuru.send("pty:write", terminalRuntimeId, new TextEncoder().encode("go\r"));
+    }, firstRuntimeId);
     const updatedFirstTab = sessionView.locator(".session-tab", { hasText: updatedPreview });
     await expect(updatedFirstTab).toBeVisible();
     await expect(updatedFirstTab.locator(".session-provider-dot.activity-working")).toBeVisible();
@@ -850,6 +861,8 @@ async function createFakeCodexBin(
       "#!/usr/bin/env node",
       ...resolvedSessionLines,
       'process.stdout.write(`FAKE_CODEX ${process.argv.slice(2).join(" ")}\\n`);',
+      // 入力を受けたら、Codex が作業を始めたときと同じく端末のタイトルを Working にする。
+      'process.stdin.on("data", () => process.stdout.write("\\x1b]0;Working\\x07"));',
       "setInterval(() => {}, 1000);",
       "",
     ].join("\n"),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import type {
   PrimarySessionListItem,
@@ -9,8 +9,9 @@ import type {
 import { providerLabel } from "../providers/providerLabel";
 import { SessionProviderDot } from "../providers/SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../utils/useReorderDrag";
-import { applyPrimarySessionState } from "./suggestedSessionState";
-import { invoke, subscribe } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
+
+const noSuggestedSessions: SuggestedSessionListItem[] = [];
 
 interface TerminalHomeProps {
   isMainWorktree: boolean;
@@ -48,10 +49,13 @@ export function TerminalHome({
   const primarySessionKeys = primarySessions.flatMap((primarySession) =>
     primarySession.agentSessionKey === null ? [] : [primarySession.agentSessionKey],
   );
-  const suggestedSessions = useSuggestedSessions(
-    isMainWorktree || !primarySessionsLoaded ? null : worktreeId,
-    primarySessionKeys,
-  );
+  // 走査し直すのは primary session の顔ぶれが変わった時 (detach で 1 件増え、昇格で 1 件減る) だけ。
+  const suggestedSessions =
+    useLive(
+      "worktreeSession:suggested",
+      isMainWorktree || !primarySessionsLoaded ? null : worktreeId,
+      primarySessionKeys.join("\n"),
+    ).value ?? noSuggestedSessions;
   // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
   // 落とす先にもならない。
   const sessionReorder = useReorderDrag({
@@ -118,49 +122,6 @@ export function TerminalHome({
       </div>
     </div>
   );
-}
-
-// Yuru の外で作られた session の推測は agent store 全体の走査になるので、一覧にも
-// worktree の表示状態にも載せず、この画面が出ている間だけ取りに行く。取り直すのは
-// primary session の顔ぶれが変わった時 (detach で 1 件増え、昇格で 1 件減る) だけ。
-// 行の active / 活動状態 / preview は、その session が primary になっている worktree の
-// 表示状態が push で届くので、走査し直さずそこから写す。
-function useSuggestedSessions(
-  worktreeId: string | null,
-  primarySessionKeys: readonly string[],
-): SuggestedSessionListItem[] {
-  const [suggestedSessions, setSuggestedSessions] = useState<SuggestedSessionListItem[]>([]);
-  const primarySessionKey = primarySessionKeys.join("\n");
-
-  useEffect(() => {
-    if (!worktreeId) {
-      return;
-    }
-    let cancelled = false;
-    invoke("worktreeSession:listSuggested", worktreeId)
-      .then((sessions) => {
-        if (!cancelled) {
-          setSuggestedSessions(sessions);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to load suggested sessions.", error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [primarySessionKey, worktreeId]);
-
-  useEffect(() => {
-    if (!worktreeId) {
-      return;
-    }
-    return subscribe("worktree:detailChanged", (detail) => {
-      setSuggestedSessions((prev) => applyPrimarySessionState(prev, detail.primarySessions));
-    });
-  }, [worktreeId]);
-
-  return suggestedSessions;
 }
 
 interface OpenTerminalSectionProps {

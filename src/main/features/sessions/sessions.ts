@@ -16,6 +16,7 @@ import {
   type SessionDisplaySource,
 } from "../../repos/worktree-sessions.js";
 import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./suggested.js";
+import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { GitHubStatus } from "../github/index.js";
 import type { Worktrees } from "../worktrees/index.js";
@@ -113,8 +114,8 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
 export interface SessionsEvents {
   ptyData(terminalRuntimeId: string, data: string): void;
   terminalRuntimeExited(terminalRuntimeId: string): void;
-  // worktree 1 件ぶんの表示状態が変わった。購読側は自分の worktreeId のものだけを見る。
-  worktreeDetailChanged(detail: WorktreeDetail): void;
+  // worktree 1 件ぶんの表示状態が変わった。
+  worktreeDetailChanged(worktreeId: string): void;
   rateLimitStopsChanged(stops: RateLimitStop[]): void;
   bookmarksChanged(worktreeId: string): void;
   // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
@@ -240,9 +241,9 @@ export class Sessions {
   private readonly pendingProcesses = new Set<pty.IPty>();
   private readonly terminalRuntimeMap = new Map<string, TerminalRuntimeInfo>();
   private readonly activatingSessionKeys = new Set<string>();
-  // worktree ごとに、最後に始めた表示状態の組み立ての番号。preview の読み取りを挟むため
-  // 組み立ては非同期で、追い越された古い結果は push しない。
-  private readonly worktreeDetailSequences = new Map<string, number>();
+  // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
+  // primary session の顔ぶれの組ごとに 1 回だけ走査する。
+  private readonly suggestedSessionScans = new Map<string, Promise<SuggestedSessionListItem[]>>();
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
@@ -318,6 +319,48 @@ export class Sessions {
     );
   }
 
+  // 提案する session の一覧。走査は primarySessionKeys (その時点の primary session の key を
+  // 改行でつないだもの) ごとに 1 回だけで、行の active・活動状態・preview は、その session が
+  // primary になっている worktree の表示状態から写し直す。
+  async suggestedSessions(
+    worktreeId: string,
+    primarySessionKeys: string,
+  ): Promise<SuggestedSessionListItem[]> {
+    const key = JSON.stringify([worktreeId, primarySessionKeys]);
+    let scan = this.suggestedSessionScans.get(key);
+    if (!scan) {
+      // 走査の失敗は Errors に入れ、提案は無いものとして扱う。走査し直すのは顔ぶれが変わったときだけ。
+      scan = this.getSuggestedSessions(worktreeId).catch((error: unknown) => {
+        recordAppError(toAppError(error));
+        return [];
+      });
+      this.suggestedSessionScans.set(key, scan);
+    }
+    const suggestedSessions = await scan;
+    const suggestedSessionKeys = new Set(
+      suggestedSessions.map((session) => session.agentSessionKey),
+    );
+    const primaryWorktreeIds = loadMetadata().taskWorktrees.flatMap((taskWorktree) =>
+      taskWorktree.primarySessions.some((session) =>
+        suggestedSessionKeys.has(toSessionKey(session.provider, session.agentSessionId)),
+      )
+        ? [toWorktreeId(taskWorktree.repoId, taskWorktree.worktreePath)]
+        : [],
+    );
+    let patched = suggestedSessions;
+    for (const primaryWorktreeId of primaryWorktreeIds) {
+      patched = applyPrimarySessionState(
+        patched,
+        (await this.getWorktreeDetail(primaryWorktreeId)).primarySessions,
+      );
+    }
+    return patched;
+  }
+
+  forgetSuggestedSessions(worktreeId: string, primarySessionKeys: string): void {
+    this.suggestedSessionScans.delete(JSON.stringify([worktreeId, primarySessionKeys]));
+  }
+
   // 更新のための再起動が止めてしまう作業があるか。動いている runtime の活動状態で決まる。
   hasWorkingSession(): boolean {
     for (const [terminalRuntimeId, runtime] of this.terminalRuntimeMap) {
@@ -347,22 +390,8 @@ export class Sessions {
     };
   }
 
-  // 表示状態の組み立ては preview の読み取りを挟むので、同じ worktree への連続した呼び出しが
-  // 追い越し合いうる。最後に始めた組み立ての結果だけを push する。番号は worktree ごとに
-  // 増え続ける (消して振り直すと、走り続けている古い組み立てと番号が一致して古い状態を
-  // 最新として push してしまう)。
   private emitWorktreeDetail(worktreeId: string): void {
-    const sequence = (this.worktreeDetailSequences.get(worktreeId) ?? 0) + 1;
-    this.worktreeDetailSequences.set(worktreeId, sequence);
-    void this.getWorktreeDetail(worktreeId)
-      .then((detail) => {
-        if (this.worktreeDetailSequences.get(worktreeId) === sequence) {
-          this.events.worktreeDetailChanged(detail);
-        }
-      })
-      .catch((error: unknown) => {
-        recordAppWarning(toAppError(error));
-      });
+    this.events.worktreeDetailChanged(worktreeId);
   }
 
   // runtime の状態が変わった時の push 先。primary link を持つ runtime はその primary の

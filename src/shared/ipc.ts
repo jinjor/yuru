@@ -43,15 +43,6 @@ export type Result<T> =
 export interface Commands {
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
   "metadata:listRepos": { args: []; result: RepoListItem[] };
-  // worktree 1 件ぶんの表示状態。購読を始める前の分を取りこぼさないための初期値で、
-  // 以降は "worktree:detailChanged" の通知で置き換える。
-  "worktree:detail": { args: [worktreeId: string]; result: WorktreeDetail };
-  // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
-  // 走査が必要なので、一覧にも worktree の表示状態にも含めず、必要になった時だけ取りに行く。
-  "worktreeSession:listSuggested": {
-    args: [worktreeId: string];
-    result: SuggestedSessionListItem[];
-  };
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
   "worktreeSession:hasWorking": { args: []; result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
@@ -79,6 +70,8 @@ export interface Commands {
     result: void;
   };
   "live:unsubscribe": { args: [subscriptionId: string]; result: void };
+  // 購読している値を今すぐ読み直す。読み直した値が届いてから返る。
+  "live:refresh": { args: [subscriptionId: string]; result: void };
   "errors:clear": { args: []; result: void };
   "worktreeSession:resumePrimary": {
     args: [worktreeId: string, agentSessionKey: string];
@@ -201,8 +194,6 @@ export interface Messages {
 export interface Events {
   "repos:changed": [];
   "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
-  // 変わった worktree 1 件ぶんの表示状態。購読側は自分の worktreeId のものだけを見る。
-  "worktree:detailChanged": [detail: WorktreeDetail];
   // 監視中のディレクトリの中身が変わった。rootPath は監視のルート、relativePath はそこからの相対パス。
   "files:changed": [rootPath: string, relativePath: string];
   "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
@@ -223,6 +214,16 @@ export interface Topics {
   "yuruUpdate:state": { params: []; value: YuruUpdateState };
   // worktree のブックマーク。
   bookmarks: { params: [worktreeId: string]; value: Result<Bookmark[]> };
+  // worktree 1 件ぶんの表示状態 (primary session、生きている runtime、PR バッジ)。
+  "worktree:detail": { params: [worktreeId: string]; value: WorktreeDetail };
+  // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
+  // 走査が必要なので、一覧にも worktree の表示状態にも含めない。走査は primarySessionKeys
+  // (今の primary session の key を改行でつないだもの) が変わったときだけ行う。worktreeId が
+  // null なら何も提案しない。
+  "worktreeSession:suggested": {
+    params: [worktreeId: string | null, primarySessionKeys: string];
+    value: SuggestedSessionListItem[];
+  };
   // テキストの差分のプレビュー。scope は Changes pane から選んだときだけ入り、null は
   // HEAD ↔ 作業ツリーの合算。follow なら、表示している間は中身の変化を追いかける。
   "preview:diffDocument": {

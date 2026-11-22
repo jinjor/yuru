@@ -52,7 +52,6 @@ import {
 } from "./features/yuru-update/index.js";
 import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
 import { errorsHandlers } from "./features/errors/handlers.js";
-import type { WorktreeDetail } from "../shared/worktrees.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
   HTML_PREVIEW_SCHEME,
@@ -163,6 +162,21 @@ const live = new Live(
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     "yuruUpdate:state": { load: () => yuruUpdater.getState() },
     bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
+    "worktree:detail": {
+      load: (worktreeId) => sessions.getWorktreeDetail(worktreeId),
+      warnOnChangeFailure: true,
+    },
+    "worktreeSession:suggested": {
+      load: (worktreeId, primarySessionKeys) =>
+        worktreeId === null ? [] : sessions.suggestedSessions(worktreeId, primarySessionKeys),
+      attach:
+        ([worktreeId, primarySessionKeys]) =>
+        () => {
+          if (worktreeId !== null) {
+            sessions.forgetSuggestedSessions(worktreeId, primarySessionKeys);
+          }
+        },
+    },
     // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
     "review:gitState": {
       load: loadGitState,
@@ -236,8 +250,11 @@ function sendTerminalRuntimeExited(terminalRuntimeId: string): void {
   sendToRenderer("terminalRuntime:exited", terminalRuntimeId);
 }
 
-function sendWorktreeDetailChanged(detail: WorktreeDetail): void {
-  sendToRenderer("worktree:detailChanged", detail);
+// 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
+// どの worktree が変わっても読み直す。
+function sendWorktreeDetailChanged(worktreeId: string): void {
+  live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId);
+  live.invalidate("worktreeSession:suggested");
 }
 
 function sendBookmarksChanged(worktreeId: string): void {
@@ -398,6 +415,7 @@ function registerIpcHandlers(): void {
         live.subscribe(subscriptionId, topic, params),
 
       "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
+      "live:refresh": (subscriptionId) => live.refresh(subscriptionId),
 
       "shell:openExternal": (url: string) => {
         return openExternalUrl(url);

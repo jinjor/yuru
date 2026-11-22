@@ -1,9 +1,9 @@
 import type { TopicName, TopicParams, TopicValue } from "../../shared/ipc.js";
 import { toAppError } from "../errors/app-error.js";
-import { recordAppError } from "../errors/center.js";
+import { recordAppError, recordAppWarning } from "../errors/center.js";
 
 // 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
-// ある間だけにする。enabled が false を返す購読は、最初の 1 回だけ読む。
+// ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
 export interface TopicPolling<K extends TopicName> {
   intervalMs: number;
   whileFocused?: boolean;
@@ -11,31 +11,40 @@ export interface TopicPolling<K extends TopicName> {
 }
 
 // topic ごとの値の出どころ。load で今の値を読む。値が変わりうるときは、情報源が
-// invalidate を呼ぶか、poll の間隔ごとに読み直す。
+// invalidate を呼ぶか、poll の間隔ごとに読み直す。attach は、その params を誰かが購読して
+// いる間だけ要る準備 (ファイルの監視など) をし、変わったら invalidate を呼ぶ。返す関数は、
+// 購読する人がいなくなったときに呼ぶ。
 export interface TopicSource<K extends TopicName> {
   load(...params: TopicParams<K>): TopicValue<K> | Promise<TopicValue<K>>;
   poll?: TopicPolling<K>;
+  attach?(params: TopicParams<K>, invalidate: () => void): () => void;
+  // 変わったと知らされて読み直したときの失敗を、Errors にエラーではなく警告として入れる。
+  warnOnChangeFailure?: boolean;
 }
 
 export type TopicSources = { [K in TopicName]: TopicSource<K> };
 
-// renderer の画面の状態。focused は document がフォーカスを持つか（iframe の中を含む）。
+// renderer の画面の状態。focused は document がフォーカスを持つか (iframe の中を含む)。
 export interface WindowState {
   focused: boolean;
   visible: boolean;
 }
 
-interface Subscription {
+// 同じ topic・params の購読をまとめたもの。読み直しは 1 回で、全員に送る。
+interface Channel {
+  key: string;
   topic: TopicName;
   params: unknown[];
-  // 最後に送った値。同じ値は送り直さない。
-  lastSent: string | undefined;
+  // 購読の ID と、それぞれに最後に送った値。同じ値は送り直さない。
+  subscribers: Map<string, string | undefined>;
   // 最後に始めた読み直しの番号。追い越された古い読み直しの結果は送らない。
   loadSequence: number;
+  latestLoad: Promise<void> | null;
   // 決まった間隔で読み直すときの間隔。
   intervalMs: number | null;
   // 次の読み直しの予約。間隔ごとの読み直しをしている間は null。
   timer: ReturnType<typeof setTimeout> | null;
+  detach: (() => void) | null;
 }
 
 // renderer の購読を受け、値が変わったときだけ送る。何をいつ取り直すかは、ここと TopicSources
@@ -45,7 +54,8 @@ export class Live {
   private readonly send: (subscriptionId: string, value: unknown) => void;
   // フォーカスが戻ったときと見え方が変わったときに、次の予約を待たずに読み直すか。
   private readonly refreshOnReturn: boolean;
-  private readonly subscriptions = new Map<string, Subscription>();
+  private readonly channels = new Map<string, Channel>();
+  private readonly channelBySubscription = new Map<string, Channel>();
   private window: WindowState = { focused: true, visible: true };
 
   constructor(
@@ -58,38 +68,41 @@ export class Live {
     this.refreshOnReturn = options.refreshOnReturn;
   }
 
+  // 購読を始めると、今の値を読んで送る。
   subscribe(subscriptionId: string, topic: TopicName, params: unknown[]): void {
     this.unsubscribe(subscriptionId);
-    const poll = this.sources[topic].poll as TopicPolling<TopicName> | undefined;
-    const polls =
-      poll !== undefined && (poll.enabled?.(...(params as TopicParams<TopicName>)) ?? true);
-    const subscription: Subscription = {
-      topic,
-      params,
-      lastSent: undefined,
-      loadSequence: 0,
-      intervalMs: polls ? poll.intervalMs : null,
-      timer: null,
-    };
-    this.subscriptions.set(subscriptionId, subscription);
-    if (subscription.intervalMs === null) {
-      this.refresh(subscriptionId);
+    const key = JSON.stringify([topic, params]);
+    const existing = this.channels.get(key);
+    const channel = existing ?? this.openChannel(key, topic, params);
+    channel.subscribers.set(subscriptionId, undefined);
+    this.channelBySubscription.set(subscriptionId, channel);
+    if (!existing && channel.intervalMs !== null) {
+      void this.poll(channel, true);
       return;
     }
-    void this.poll(subscriptionId, subscription, true);
+    void this.reload(channel);
   }
 
   unsubscribe(subscriptionId: string): void {
-    const subscription = this.subscriptions.get(subscriptionId);
-    if (subscription?.timer) {
-      clearTimeout(subscription.timer);
+    const channel = this.channelBySubscription.get(subscriptionId);
+    if (!channel) {
+      return;
     }
-    this.subscriptions.delete(subscriptionId);
+    this.channelBySubscription.delete(subscriptionId);
+    channel.subscribers.delete(subscriptionId);
+    if (channel.subscribers.size > 0) {
+      return;
+    }
+    this.channels.delete(channel.key);
+    if (channel.timer) {
+      clearTimeout(channel.timer);
+    }
+    channel.detach?.();
   }
 
   // 画面を読み込み直したときなど、購読していた側がいなくなった。
   unsubscribeAll(): void {
-    for (const subscriptionId of this.subscriptions.keys()) {
+    for (const subscriptionId of Array.from(this.channelBySubscription.keys())) {
       this.unsubscribe(subscriptionId);
     }
   }
@@ -100,13 +113,26 @@ export class Live {
     topic: K,
     matches?: (...params: TopicParams<K>) => boolean,
   ): void {
-    for (const [subscriptionId, subscription] of this.subscriptions) {
-      if (
-        subscription.topic === topic &&
-        (!matches || matches(...(subscription.params as TopicParams<K>)))
-      ) {
-        this.refresh(subscriptionId);
+    for (const channel of this.channels.values()) {
+      if (channel.topic === topic && (!matches || matches(...(channel.params as TopicParams<K>)))) {
+        void this.reload(channel, "change");
       }
+    }
+  }
+
+  // 購読した側が、自分の操作の結果を待ってから表示を切り替えたいときに読み直させる。
+  // 読み直した値を送ってから返る。
+  async refresh(subscriptionId: string): Promise<void> {
+    const channel = this.channelBySubscription.get(subscriptionId);
+    if (!channel) {
+      return;
+    }
+    let load = this.reload(channel);
+    await load;
+    // 待っている間に始まった読み直しがあれば、こちらの結果は送られていない。その結果を待つ。
+    while (channel.latestLoad && channel.latestLoad !== load) {
+      load = channel.latestLoad;
+      await load;
     }
   }
 
@@ -117,81 +143,96 @@ export class Live {
     if (!returned || !this.refreshOnReturn) {
       return;
     }
-    for (const [subscriptionId, subscription] of this.subscriptions) {
-      if (subscription.intervalMs === null || !this.shouldPoll(subscription)) {
+    for (const channel of this.channels.values()) {
+      if (channel.intervalMs === null || !this.shouldPoll(channel)) {
         continue;
       }
-      if (subscription.timer === null) {
+      if (channel.timer === null) {
         // 読み直している最中。その結果を待たずに読み直し、次の予約はそのまま任せる。
-        this.refresh(subscriptionId);
+        void this.reload(channel);
         continue;
       }
-      clearTimeout(subscription.timer);
-      subscription.timer = null;
-      void this.poll(subscriptionId, subscription, false);
+      clearTimeout(channel.timer);
+      channel.timer = null;
+      void this.poll(channel, false);
     }
   }
 
-  private shouldPoll(subscription: Subscription): boolean {
-    const poll = this.sources[subscription.topic].poll;
+  private openChannel(key: string, topic: TopicName, params: unknown[]): Channel {
+    const source = this.sources[topic] as TopicSource<TopicName>;
+    const typedParams = params as TopicParams<TopicName>;
+    const polls = source.poll !== undefined && (source.poll.enabled?.(...typedParams) ?? true);
+    const channel: Channel = {
+      key,
+      topic,
+      params,
+      subscribers: new Map(),
+      loadSequence: 0,
+      latestLoad: null,
+      intervalMs: polls && source.poll ? source.poll.intervalMs : null,
+      timer: null,
+      detach: null,
+    };
+    this.channels.set(key, channel);
+    channel.detach =
+      source.attach?.(typedParams, () => {
+        if (this.channels.get(key) === channel) {
+          void this.reload(channel, "change");
+        }
+      }) ?? null;
+    return channel;
+  }
+
+  private shouldPoll(channel: Channel): boolean {
+    const poll = this.sources[channel.topic].poll;
     return this.window.visible && (!poll?.whileFocused || this.window.focused);
   }
 
   // 最初の 1 回は必ず読み、以降は shouldPoll のときだけ読む。次の予約までは、間隔と今回
   // かかった時間の長い方だけ待つ。読み直しが重いときも、それだけで手一杯にならない。
-  private async poll(
-    subscriptionId: string,
-    subscription: Subscription,
-    first: boolean,
-  ): Promise<void> {
+  private async poll(channel: Channel, first: boolean): Promise<void> {
     const startedAt = Date.now();
-    if (first || this.shouldPoll(subscription)) {
-      await this.load(subscriptionId).catch((error: unknown) => {
-        recordAppError(toAppError(error));
-      });
+    if (first || this.shouldPoll(channel)) {
+      await this.reload(channel);
     }
-    if (
-      this.subscriptions.get(subscriptionId) !== subscription ||
-      subscription.intervalMs === null
-    ) {
+    if (this.channels.get(channel.key) !== channel || channel.intervalMs === null) {
       return;
     }
-    subscription.timer = setTimeout(
+    channel.timer = setTimeout(
       () => {
-        subscription.timer = null;
-        void this.poll(subscriptionId, subscription, false);
+        channel.timer = null;
+        void this.poll(channel, false);
       },
-      Math.max(subscription.intervalMs, Date.now() - startedAt),
+      Math.max(channel.intervalMs, Date.now() - startedAt),
     );
   }
 
-  private refresh(subscriptionId: string): void {
-    void this.load(subscriptionId).catch((error: unknown) => {
-      recordAppError(toAppError(error));
+  // 読み直して、前に送った値と違う購読にだけ送る。失敗は Errors に入れる。cause は、変わったと
+  // 知らされての読み直し ("change") か、それ以外か。
+  private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
+    const warns = cause === "change" && this.sources[channel.topic].warnOnChangeFailure;
+    const load = this.load(channel).catch((error: unknown) => {
+      (warns ? recordAppWarning : recordAppError)(toAppError(error));
     });
+    channel.latestLoad = load;
+    return load;
   }
 
-  private async load(subscriptionId: string): Promise<void> {
-    const subscription = this.subscriptions.get(subscriptionId);
-    if (!subscription) {
-      return;
-    }
-    const source = this.sources[subscription.topic] as TopicSource<TopicName>;
-    subscription.loadSequence += 1;
-    const sequence = subscription.loadSequence;
-    const value = await source.load(...(subscription.params as TopicParams<TopicName>));
-    // 読んでいる間に購読がやめられたか、後から始めた読み直しがあれば送らない。
-    if (
-      this.subscriptions.get(subscriptionId) !== subscription ||
-      subscription.loadSequence !== sequence
-    ) {
+  private async load(channel: Channel): Promise<void> {
+    const source = this.sources[channel.topic] as TopicSource<TopicName>;
+    channel.loadSequence += 1;
+    const sequence = channel.loadSequence;
+    const value = await source.load(...(channel.params as TopicParams<TopicName>));
+    // 読んでいる間に購読がなくなったか、後から始めた読み直しがあれば送らない。
+    if (this.channels.get(channel.key) !== channel || channel.loadSequence !== sequence) {
       return;
     }
     const serialized = JSON.stringify(value);
-    if (serialized === subscription.lastSent) {
-      return;
+    for (const [subscriptionId, lastSent] of channel.subscribers) {
+      if (lastSent !== serialized) {
+        channel.subscribers.set(subscriptionId, serialized);
+        this.send(subscriptionId, value);
+      }
     }
-    subscription.lastSent = serialized;
-    this.send(subscriptionId, value);
   }
 }
