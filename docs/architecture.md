@@ -60,7 +60,7 @@ Yuru の中では、Claude Code / Codex CLI / Kimi CLI / Devin CLI / Antigravity
 - process memory
   - active terminal runtime
   - PTY process と scrollback
-  - file watcher の購読状態
+  - live の購読と、それに伴うファイルの監視
 
 Yuru metadata は source of truth の複製ではない。
 Git や agent store が持っている状態を丸ごとコピーせず、Yuru 自身が主導線を組み立てるために必要な最小限の情報だけを持つ。
@@ -181,7 +181,7 @@ metadata にない Git worktree も task worktree として表示する。
 HEAD までである (P22)。session や PR のように頻繁に変わる表示状態は一覧に載せない。
 
 worktree 1 件ぶんの表示状態は、左ペインのカードと右ペイン (WorktreeView) が `worktreeId`
-だけを受け取り、それぞれ自分で取得して自分の worktree の変更を購読する。中身は次の 3 つで、
+だけを受け取り、それぞれその worktree の表示状態 (`worktree:detail`) を購読する。中身は次の 3 つで、
 どれも Git には行かず main のメモリと agent store から組み立てる。
 
 - metadata の `primarySessions` を、対応する terminal runtime の有無で active / inactive に、
@@ -191,13 +191,15 @@ worktree 1 件ぶんの表示状態は、左ペインのカードと右ペイン
 
 main は、動作中セッションの活動状態や最新メッセージが変わった時、runtime が増減した時、
 primary link が変わった時、PR バッジが変わった時に、その worktree 1 件ぶんの表示状態を
-push する。購読側は自分の `worktreeId` のものだけを見るので、1 つの session の更新が
-無関係な worktree の再描画に波及しない。
+読み直して送る。届くのはその worktree を購読しているところだけなので、1 つの session の
+更新が無関係な worktree の再描画に波及しない。
 
 suggested session (Yuru の外で作られ、その worktree に紐づいていると推測される session) は
 この表示状態に含めない。推測には agent store 全体を走査する必要があり、worktree 1 件に
-絞っても安くならないためである。取りに行くのは、選択中 worktree の Terminal ホームが
-表示されている間だけで、primary session の顔ぶれが変わった時に取り直す。
+絞っても安くならないためである。購読するのは、選択中 worktree の Terminal ホームが
+表示されている間だけで、走査するのは primary session の顔ぶれが変わった時だけ。行の
+active・活動状態・preview は、その session が primary になっている worktree の表示状態から
+main が写し、どれかの worktree の表示状態が変わるたびに送り直す。
 そのため左ペインのカードは suggested session の件数を出さず、primary session がない
 worktree は `no session` と表示する。
 
@@ -387,9 +389,7 @@ hidden な instance は effect が止まる (live の購読・watcher・イベ�
 visible に戻ると effect は再実行され、大半の state (git status、diff、Files の
 ディレクトリ一覧など) はこれで最新化される。新しい state を足す時はこの前提を踏まえる:
 
-- イベント購読でしか同期しない state は、hidden 中の聞き逃しに個別の対応が要る。
-  worktree の表示状態 (primary session、生きている runtime、PR バッジ) は push で更新するが、
-  hidden の間は購読が止まるので、visible に戻った effect の再実行で必ず取り直す。
+- イベントでしか同期しない state は、hidden 中の聞き逃しに個別の対応が要る。
   「その worktree でいま選んでいる terminal runtime」は WorktreeView の local state で
   保持するが、exit イベントを hidden 中に聞き逃し得るため、表示直前に
   `activeTerminalRuntimeIds` (その worktree で今生きている runtime の一覧) と突き合わせる。
@@ -410,6 +410,11 @@ review state のようにリポジトリの大きさに比例して重くなる 
 購読をやめるので、その間は読み直さない。表示に戻ると購読し直し、今の値が届く。
 この省エネ方針は `YURU_SAVE_ENERGY=0` を付けて起動すると無効になり、すぐの読み直しをやめ、
 フォーカスも考慮しなくなる。画面の鮮度への影響を比較するためのスイッチである。
+同じ topic・params の購読は 1 つにまとめ、読み直しは 1 回で全員に送る。自分の操作の結果を
+待ってから表示を切り替えたいとき (session の開始、並び替え) だけ、renderer は読み直しを頼み、
+その値が届くまで待つ。並び替えや削除の結果は、読み直した値が届くまで先に描いておく。
+main から renderer へのイベントとして残るのは、端末の出力と runtime の終了のような、値ではなく
+起きたことの知らせだけである。
 
 ホームは複数 primary をすべて表示し、active 行は既存 runtime タブの選択、inactive 行は
 resume を行う。fresh mount はホームを表示し、session 操作 (resume / promote / 新規 session /
@@ -448,14 +453,14 @@ worktree 外のファイルには相対パスが無いので、そのコピー�
 (`PreviewSelection` の `path` と、その区別をする `isExternalPath`)。ターミナルのパスリンクの解決
 (`resolvePathTarget`) もこの形で返し、ファイルはプレビューで、ディレクトリは `Files` で開く。
 
-一覧の読み込み (`listFiles`) と監視 (`syncFileWatchTargets`) の要求は、ツリーのルートを絶対パスで
-伝える。worktree のツリーでも worktree の ID ではなく、renderer が持っている worktree のパスを渡す。
+ツリーは、ルートと開いているディレクトリを 1 つずつ購読する (`files:directory`)。購読は
+ツリーのルートを絶対パスで伝える。worktree のツリーでも worktree の ID ではなく、renderer が持っている worktree のパスを渡す。
 main はそのパスの外に出る相対パスを拒否する。表示中に開いていたディレクトリが消えるのは普通に
-起こることなので、`listFiles` はそのとき null を返し、Error ログには記録しない。監視
-(`FileTreeWatcher`) はツリーのルートごとに持ち、各ツリーの要求はそのルートの監視だけを置き換える。
-変更の通知にはルートのパスを付け、各ツリーは自分のルートの通知だけを読み直す。hidden になる・消える
-ツリーは、自分のルートの監視をやめる。画面を読み込み直したときは、renderer が監視を止められないので、
-main がすべて止める。
+起こることなので、そのときは null が届き、Error ログには記録しない。main は購読されている
+ディレクトリだけを監視し (`FileTreeWatcher`)、変わったら読み直して送る。hidden になる・消える
+ツリーは購読をやめ、それで監視も止まる。画面を読み込み直したときは、main がすべての購読をやめる。
+パスを見せる (reveal) ときは、親から順に今の中身を読み直してから開く。読んでいる途中の
+ディレクトリは、開いていなくても読み終えるまで購読する。
 
 `Changes` は Git の層を `merge-base → HEAD → index → worktree` の重複しない区間に分け、
 `Committed → Staged → Unstaged` の順で表示する。merge conflict は例外として `Conflicted` を先頭に置く。
@@ -501,9 +506,9 @@ HTML 側には起動用 API を公開せず、main でも送信元が有効な H
 `https:` かを確認する。iframe は sandbox を維持し、JavaScript の `window.open()` や自動転送から
 ブラウザを起動させない。ページ内リンクや相対パスへの移動はプレビュー内で行う。
 画像・音声・動画は中身を文字列にできないので、テキストの diff document (path と両側の文字列) には
-載せず、別の IPC で両側の**実パス・大きさ・版の識別子**を取得する。3 種類とも同じ IPC・同じ枠 (ラベル・中身・
+載せず、別の topic で両側の**実パス・大きさ・版の識別子**を購読する。3 種類とも同じ IPC・同じ枠 (ラベル・中身・
 メタ情報の 3 段、両側あれば 2 カラム) を使い、違うのは中身をどの要素で描くかだけである。
-取得の契機は差分テキストと同じで、変更ありのファイルと worktree 外のファイルは同じ間隔で取り直す。
+読み直しの契機は差分テキストと同じで、変更ありのファイルと worktree 外のファイルは同じ間隔で読み直す。
 `Reviewed` は押した時点の内容を記録するので、画面が古いまま取り残されると見ていない内容を承認できて
 しまうためである。同じ理由で、ファイルや scope を切り替えた時は前の内容を残さない。
 scope の解釈はテキストと同じ差分ローダを使うので、`Committed / Staged / Unstaged` と合算 diff の
