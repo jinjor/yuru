@@ -112,7 +112,7 @@ export class GitHubStatus {
     this.gitHubStatusMonitor.refresh();
   }
 
-  pullRequestOf(worktreeId: string): GitHubPullRequest | null {
+  getPullRequest(worktreeId: string): GitHubPullRequest | null {
     return this.pullRequestByWorktreeId.get(worktreeId) ?? null;
   }
 

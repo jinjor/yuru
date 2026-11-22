@@ -68,7 +68,7 @@ const contentTypes = new Map<string, string>([
   [".woff2", "font/woff2"],
 ]);
 
-function contentTypeFor(filePath: string): string {
+function getContentType(filePath: string): string {
   return contentTypes.get(path.extname(filePath).toLowerCase()) ?? "application/octet-stream";
 }
 
@@ -215,7 +215,7 @@ export class HtmlPreviewGrants {
       headers: {
         "Access-Control-Allow-Origin": "*",
         "Content-Security-Policy": HTML_PREVIEW_CSP,
-        "Content-Type": contentTypeFor(resolved.relativePath),
+        "Content-Type": getContentType(resolved.relativePath),
         "Cross-Origin-Resource-Policy": "cross-origin",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",

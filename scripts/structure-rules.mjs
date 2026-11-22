@@ -544,6 +544,39 @@ export const rules = [
     },
   },
   {
+    id: "function-names",
+    rule: "関数・メソッドの名前を Of・For で終えない (pullRequestOf、contentTypeFor など)。",
+    reason:
+      "「〜の X」だけの名前は、何をする関数かを言っていない。呼び出しを読むたびに、引数まで読んで意味を補うことになる。",
+    fix: "何をするかを動詞で始める (getPullRequest、getContentType など)。",
+    check(project) {
+      const violations = [];
+      const isFunction = (node) =>
+        node?.type === "FunctionExpression" || node?.type === "ArrowFunctionExpression";
+      for (const { file, parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          const key =
+            node.type === "FunctionDeclaration"
+              ? node.id
+              : node.type === "MethodDefinition" || node.type === "TSMethodSignature"
+                ? node.key
+                : node.type === "VariableDeclarator" && isFunction(node.init)
+                  ? node.id
+                  : (node.type === "Property" && (node.method || isFunction(node.value))) ||
+                      (node.type === "PropertyDefinition" && isFunction(node.value)) ||
+                      (node.type === "TSPropertySignature" &&
+                        node.typeAnnotation?.typeAnnotation.type === "TSFunctionType")
+                    ? node.key
+                    : null;
+          if (key?.type === "Identifier" && /[a-z0-9](Of|For)$/.test(key.name)) {
+            violations.push({ file, detail: `names ${key.name}` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "instance-names",
     rule: "Yuru のクラスのインスタンスを入れる変数・引数・プロパティの名前は、クラス名で終わる。",
     reason:

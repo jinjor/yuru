@@ -291,7 +291,7 @@ export class Sessions {
         source,
       ),
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
-      githubPullRequest: this.features.gitHubStatus.pullRequestOf(worktreeId),
+      githubPullRequest: this.features.gitHubStatus.getPullRequest(worktreeId),
     };
   }
 

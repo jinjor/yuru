@@ -25,12 +25,12 @@ function parseFrontmatter(
   endLine: number,
   silent: boolean,
 ): boolean {
-  if (startLine !== 0 || state.tShift[startLine] !== 0 || lineAt(state, startLine) !== marker) {
+  if (startLine !== 0 || state.tShift[startLine] !== 0 || getLine(state, startLine) !== marker) {
     return false;
   }
 
   let closingLine = startLine + 1;
-  while (closingLine < endLine && lineAt(state, closingLine) !== marker) {
+  while (closingLine < endLine && getLine(state, closingLine) !== marker) {
     closingLine += 1;
   }
   if (closingLine === endLine) {
@@ -54,7 +54,7 @@ function parseFrontmatter(
   return true;
 }
 
-function lineAt(state: StateBlock, line: number): string {
+function getLine(state: StateBlock, line: number): string {
   return state.src.slice(state.bMarks[line], state.eMarks[line]).trimEnd();
 }
 

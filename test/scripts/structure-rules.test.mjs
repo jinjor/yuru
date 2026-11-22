@@ -339,3 +339,26 @@ test("禁じた機能の import と語を違反にし、禁じていない機能
     "main/features/github/status.ts: knows sessions: mentions sessions",
   ]);
 });
+
+test("関数・メソッドの名前が Of・For で終わると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/names.ts": [
+      "export function pullRequestOf(id: string): string { return id; }",
+      "export const contentTypeFor = (path: string): string => path;",
+      "export class Window { previewFrameUrlOf(): null { return null; } waitFor(): void {} }",
+      "export interface Source { sourceOf(topic: string): string; load: () => void }",
+      "export function getPullRequest(id: string): string { return id; }",
+      "export function getHeadCommittedAt(): number { return 0; }",
+      "export const lastOf = 1;",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "function-names"), [
+    "main/names.ts: names contentTypeFor",
+    "main/names.ts: names previewFrameUrlOf",
+    "main/names.ts: names pullRequestOf",
+    "main/names.ts: names sourceOf",
+    "main/names.ts: names waitFor",
+  ]);
+});
