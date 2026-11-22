@@ -229,7 +229,7 @@ function killPtyAndWait(proc: pty.IPty): Promise<void> {
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
 export class Sessions {
   private readonly ptyProcesses = new Map<string, pty.IPty>();
-  private readonly ptyScreens = new Map<string, TerminalScreen>();
+  private readonly terminalScreens = new Map<string, TerminalScreen>();
   private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
   private readonly terminalRuntimeLastOutputAt = new Map<string, number>();
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
@@ -247,12 +247,12 @@ export class Sessions {
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
-  private readonly features: { github: GitHubStatus; worktrees: Worktrees };
+  private readonly features: { gitHubStatus: GitHubStatus; worktrees: Worktrees };
 
   constructor(
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
-    features: { github: GitHubStatus; worktrees: Worktrees },
+    features: { gitHubStatus: GitHubStatus; worktrees: Worktrees },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
@@ -291,7 +291,7 @@ export class Sessions {
         source,
       ),
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
-      githubPullRequest: this.features.github.pullRequestOf(worktreeId),
+      githubPullRequest: this.features.gitHubStatus.pullRequestOf(worktreeId),
     };
   }
 
@@ -454,11 +454,11 @@ export class Sessions {
       ready: false,
       pendingChunks: [],
     });
-    const screen = this.ptyScreens.get(terminalRuntimeId);
-    if (!screen) {
+    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
+    if (!terminalScreen) {
       return "";
     }
-    return screen.serialize();
+    return terminalScreen.serialize();
   }
 
   // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
@@ -854,10 +854,10 @@ export class Sessions {
 
   ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
     const proc = this.ptyProcesses.get(terminalRuntimeId);
-    const screen = this.ptyScreens.get(terminalRuntimeId);
-    if (proc && screen) {
+    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
+    if (proc && terminalScreen) {
       proc.resize(cols, rows);
-      screen.resize(cols, rows);
+      terminalScreen.resize(cols, rows);
       this.markTerminalRuntimeInput(terminalRuntimeId);
     }
   }
@@ -955,7 +955,7 @@ export class Sessions {
       command: request.startupCommand?.command ?? launchCommand.command,
       launchCwd: request.cwd,
       launchLabel: request.launchLabel,
-      screen: new TerminalScreen(initialCols, initialRows),
+      terminalScreen: new TerminalScreen(initialCols, initialRows),
       startupOutput: "",
       worktreePath: request.worktreePath,
       terminalRuntimeId,
@@ -970,7 +970,7 @@ export class Sessions {
     }, 1500);
 
     proc.onData((data: string) => {
-      pending.screen.write(data);
+      pending.terminalScreen.write(data);
       if (!pending.startupSettled) {
         pending.startupOutput = appendStartupOutput(pending.startupOutput, data);
       }
@@ -1008,7 +1008,7 @@ export class Sessions {
         startupSettled: pending.startupSettled,
       });
       this.pendingProcesses.delete(proc);
-      pending.screen.dispose();
+      pending.terminalScreen.dispose();
       if (!pending.startupSettled && !pending.startupFailureReported) {
         pending.startupFailureReported = true;
         recordAppError(startupFailureMessage(pending, exitCode, signal));
@@ -1018,7 +1018,7 @@ export class Sessions {
       }
       this.clearTerminalRuntimeState(pending.terminalRuntimeId);
       this.ptyProcesses.delete(pending.terminalRuntimeId);
-      this.ptyScreens.delete(pending.terminalRuntimeId);
+      this.terminalScreens.delete(pending.terminalRuntimeId);
       this.ptyAttachments.delete(pending.terminalRuntimeId);
       const runtime = this.terminalRuntimeMap.get(pending.terminalRuntimeId);
       this.terminalRuntimeMap.delete(pending.terminalRuntimeId);
@@ -1037,7 +1037,7 @@ export class Sessions {
     pending.agentSessionId = agentSessionId;
     this.pendingProcesses.delete(pending.proc);
     this.ptyProcesses.set(pending.terminalRuntimeId, pending.proc);
-    this.ptyScreens.set(pending.terminalRuntimeId, pending.screen);
+    this.terminalScreens.set(pending.terminalRuntimeId, pending.terminalScreen);
     const runtime: TerminalRuntimeInfo = {
       provider: pending.provider,
       agentSessionId,
@@ -1052,7 +1052,7 @@ export class Sessions {
   private registerStandaloneTerminalRuntime(pending: PendingTerminal): void {
     this.pendingProcesses.delete(pending.proc);
     this.ptyProcesses.set(pending.terminalRuntimeId, pending.proc);
-    this.ptyScreens.set(pending.terminalRuntimeId, pending.screen);
+    this.terminalScreens.set(pending.terminalRuntimeId, pending.terminalScreen);
     const runtime: TerminalRuntimeInfo = {
       provider: null,
       agentSessionId: null,
@@ -1188,7 +1188,7 @@ export class Sessions {
     this.ptyAttachments.clear();
     this.pendingProcesses.clear();
     // screen の dispose は各 PTY の onExit で行われる。
-    this.ptyScreens.clear();
+    this.terminalScreens.clear();
     this.clearTerminalRuntimeStates();
     await Promise.all(procs.map((proc) => killPtyAndWait(proc)));
   }
@@ -1211,11 +1211,11 @@ export class Sessions {
     if (!runtime?.provider) {
       return "waiting";
     }
-    const screen = this.ptyScreens.get(terminalRuntimeId);
+    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
     const detectedActivityState =
       getAgent(runtime.provider).detectActivityState?.(
-        screen?.getTitle() ?? "",
-        () => screen?.getVisibleText() ?? "",
+        terminalScreen?.getTitle() ?? "",
+        () => terminalScreen?.getVisibleText() ?? "",
       ) ?? null;
     if (detectedActivityState !== null) {
       return detectedActivityState;

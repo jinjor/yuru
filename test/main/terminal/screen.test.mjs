@@ -24,21 +24,21 @@ function writeAll(terminal, data) {
 
 // serialize の結果を同じサイズの端末に書き込み、画面が一致することを確認する。
 async function assertRoundTrip(chunks) {
-  const screen = new TerminalScreen(COLS, ROWS);
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
   const source = new Terminal({ cols: COLS, rows: ROWS });
   for (const chunk of chunks) {
-    screen.write(chunk);
+    terminalScreen.write(chunk);
   }
   await writeAll(source, chunks.join(""));
 
   const restored = new Terminal({ cols: COLS, rows: ROWS });
-  await writeAll(restored, await screen.serialize());
+  await writeAll(restored, await terminalScreen.serialize());
 
   assert.deepEqual(bufferLines(restored), bufferLines(source));
   assert.equal(restored.buffer.active.cursorX, source.buffer.active.cursorX);
   assert.equal(restored.buffer.active.cursorY, source.buffer.active.cursorY);
 
-  screen.dispose();
+  terminalScreen.dispose();
   source.dispose();
   restored.dispose();
 }
@@ -65,19 +65,19 @@ test("serialize restores output that scrolled into scrollback", async () => {
 });
 
 test("serialize includes writes issued immediately before it", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
   for (let i = 0; i < 1000; i++) {
-    screen.write(`chunk ${i} `);
+    terminalScreen.write(`chunk ${i} `);
   }
-  screen.write("END");
-  const serialized = await screen.serialize();
+  terminalScreen.write("END");
+  const serialized = await terminalScreen.serialize();
 
   const restored = new Terminal({ cols: COLS, rows: ROWS });
   await writeAll(restored, serialized);
   const lines = bufferLines(restored).join("\n");
   assert.ok(lines.includes("chunk 999 END"), lines.slice(-200));
 
-  screen.dispose();
+  terminalScreen.dispose();
   restored.dispose();
 });
 
@@ -90,7 +90,7 @@ async function mouseModeReports(terminal) {
 }
 
 test("serialize preserves mouse tracking and encoding after mode changes and reset", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
   const source = new Terminal({ cols: COLS, rows: ROWS });
   try {
     for (const modes of [
@@ -101,70 +101,70 @@ test("serialize preserves mouse tracking and encoding after mode changes and res
       "\x1bc",
     ]) {
       // Split escape sequences across writes, as real PTY chunks can be split.
-      for (const char of modes) screen.write(char);
+      for (const char of modes) terminalScreen.write(char);
       await writeAll(source, modes);
       const restored = new Terminal({ cols: COLS, rows: ROWS });
       try {
-        await writeAll(restored, await screen.serialize());
+        await writeAll(restored, await terminalScreen.serialize());
         assert.deepEqual(await mouseModeReports(restored), await mouseModeReports(source));
       } finally {
         restored.dispose();
       }
     }
   } finally {
-    screen.dispose();
+    terminalScreen.dispose();
     source.dispose();
   }
 });
 
 test("simultaneous snapshots query the mouse encoding without changing the screen", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
   try {
-    screen.write("mouse screen\x1b[?1003h\x1b[?1006h");
-    const snapshots = await Promise.all([screen.serialize(), screen.serialize()]);
+    terminalScreen.write("mouse screen\x1b[?1003h\x1b[?1006h");
+    const snapshots = await Promise.all([terminalScreen.serialize(), terminalScreen.serialize()]);
     assert.equal(snapshots[0], snapshots[1]);
-    assert.equal(screen.getVisibleText().trimEnd(), "mouse screen");
+    assert.equal(terminalScreen.getVisibleText().trimEnd(), "mouse screen");
     assert.ok(snapshots[0].includes("\x1b[?1006h"));
   } finally {
-    screen.dispose();
+    terminalScreen.dispose();
   }
 });
 
 test("tracks the latest OSC terminal title", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
-  screen.write("\x1b]0;codex-permission-dot\x07");
-  screen.write("\x1b]0;[ ! ] Action Required | codex-permission-dot\x07");
-  await screen.serialize();
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
+  terminalScreen.write("\x1b]0;codex-permission-dot\x07");
+  terminalScreen.write("\x1b]0;[ ! ] Action Required | codex-permission-dot\x07");
+  await terminalScreen.serialize();
 
-  assert.equal(screen.getTitle(), "[ ! ] Action Required | codex-permission-dot");
+  assert.equal(terminalScreen.getTitle(), "[ ! ] Action Required | codex-permission-dot");
 
-  screen.dispose();
+  terminalScreen.dispose();
 });
 
 test("visible text reflects repaints and excludes scrollback", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
-  screen.write("old picker footer\r\n");
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
+  terminalScreen.write("old picker footer\r\n");
   for (let row = 0; row < ROWS; row += 1) {
-    screen.write(`working ${row}\r\n`);
+    terminalScreen.write(`working ${row}\r\n`);
   }
-  await screen.serialize();
-  assert.ok(!screen.getVisibleText().includes("old picker footer"));
-  assert.ok(screen.getVisibleText().includes("working 9"));
+  await terminalScreen.serialize();
+  assert.ok(!terminalScreen.getVisibleText().includes("old picker footer"));
+  assert.ok(terminalScreen.getVisibleText().includes("working 9"));
 
-  screen.write("\x1b[H\x1b[2J❭ 1 Yes\r\n  2 No\r\n↑↓ select · ↵ confirm · esc cancel");
-  await screen.serialize();
+  terminalScreen.write("\x1b[H\x1b[2J❭ 1 Yes\r\n  2 No\r\n↑↓ select · ↵ confirm · esc cancel");
+  await terminalScreen.serialize();
   assert.equal(
-    screen.getVisibleText().trimEnd(),
+    terminalScreen.getVisibleText().trimEnd(),
     "❭ 1 Yes\n  2 No\n↑↓ select · ↵ confirm · esc cancel",
   );
-  screen.dispose();
+  terminalScreen.dispose();
 });
 
 test("visible text joins picker footers wrapped in a narrow terminal", async () => {
-  const screen = new TerminalScreen(COLS, ROWS);
+  const terminalScreen = new TerminalScreen(COLS, ROWS);
   const footer = "↑↓ select · ←→ reasoning effort · ↵ confirm · esc cancel";
-  screen.write(`❭ SWE-2 High\r\n${footer}`);
-  await screen.serialize();
-  assert.equal(screen.getVisibleText().trimEnd(), `❭ SWE-2 High\n${footer}`);
-  screen.dispose();
+  terminalScreen.write(`❭ SWE-2 High\r\n${footer}`);
+  await terminalScreen.serialize();
+  assert.equal(terminalScreen.getVisibleText().trimEnd(), `❭ SWE-2 High\n${footer}`);
+  terminalScreen.dispose();
 });

@@ -13,13 +13,13 @@ const WEEKLY_WINDOW_MINS = 10080;
 // app-server は Codex 側で experimental 扱い。
 export async function loadCodexPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
   return withPlanUsageProcess(command, ["app-server"], TIMEOUT_MS, async (child) => {
-    const connection = new AppServerConnection(child.stdin, child.stdout);
-    await connection.request("initialize", {
+    const appServerConnection = new AppServerConnection(child.stdin, child.stdout);
+    await appServerConnection.request("initialize", {
       clientInfo: { name: "yuru", version: "0" },
     });
     // 未ログインだと account/rateLimits/read はエラーを返す。エラー文言に頼らず、
     // 先にアカウントの有無を聞いて「ログインしていないだけ」を切り分ける。
-    const account = await connection.request("account/read", {});
+    const account = await appServerConnection.request("account/read", {});
     if (!isRecord(account) || !("account" in account)) {
       throw new Error("codex account/read did not report an account field");
     }
@@ -31,7 +31,7 @@ export async function loadCodexPlanUsage(command: ResolvedAgentCommand): Promise
     if (!isRecord(account.account)) {
       throw new Error("codex account/read returned an unreadable account");
     }
-    const rateLimits = await connection.request("account/rateLimits/read", null);
+    const rateLimits = await appServerConnection.request("account/rateLimits/read", null);
     if (!isRecord(rateLimits) || !isRecord(rateLimits.rateLimits)) {
       throw new Error("codex account/rateLimits/read returned no rateLimits");
     }

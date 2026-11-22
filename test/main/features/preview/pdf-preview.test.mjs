@@ -7,8 +7,8 @@ import { PdfPreviewGrants } from "../../../../src/main/features/preview/pdf-prev
 
 const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 
-async function createGrant(grants, file) {
-  const outcome = await grants.create(file);
+async function createGrant(pdfPreviewGrants, file) {
+  const outcome = await pdfPreviewGrants.create(file);
   assert.equal(outcome.kind, "ready");
   return outcome.grant;
 }
@@ -23,11 +23,11 @@ async function fixture(t) {
 
 test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル・パス逸脱・別 method を拒否する", async (t) => {
   const { file } = await fixture(t);
-  const grants = new PdfPreviewGrants();
-  const grant = await createGrant(grants, file);
+  const pdfPreviewGrants = new PdfPreviewGrants();
+  const grant = await createGrant(pdfPreviewGrants, file);
   assert.equal(grant.url.includes(file), false);
   await fs.writeFile(file, "new content");
-  const response = grants.respond(grant.url, "GET");
+  const response = pdfPreviewGrants.respond(grant.url, "GET");
   assert.equal(await response.text(), "%PDF-1.4\nselected");
   assert.equal(response.headers.get("Content-Type"), "application/pdf");
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
@@ -38,35 +38,38 @@ test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル
     "./%2e%2e%2fsecret.txt",
     "./%2fetc%2fpasswd",
   ]) {
-    assert.equal(grants.respond(new URL(relative, grant.url).href, "GET").status, 404);
+    assert.equal(pdfPreviewGrants.respond(new URL(relative, grant.url).href, "GET").status, 404);
   }
-  assert.equal(grants.respond(grant.url, "POST").status, 404);
-  assert.equal(grants.respond(grant.url.replace("yuru-pdf:", "https:"), "GET").status, 404);
+  assert.equal(pdfPreviewGrants.respond(grant.url, "POST").status, 404);
+  assert.equal(
+    pdfPreviewGrants.respond(grant.url.replace("yuru-pdf:", "https:"), "GET").status,
+    404,
+  );
 });
 
 test("表示終了・再読み込みで許可を解放すると、同じ URL からは読めない", async (t) => {
   const { file } = await fixture(t);
-  const grants = new PdfPreviewGrants();
-  const first = await createGrant(grants, file);
-  const second = await createGrant(grants, file);
-  assert.equal(grants.isActive(first.url), true);
-  grants.release(first.id);
-  assert.equal(grants.respond(first.url, "GET").status, 404);
-  assert.equal(grants.respond(second.url, "GET").status, 200);
-  grants.clear();
-  assert.equal(grants.respond(second.url, "GET").status, 404);
-  const pending = grants.create(file);
-  grants.clear();
+  const pdfPreviewGrants = new PdfPreviewGrants();
+  const first = await createGrant(pdfPreviewGrants, file);
+  const second = await createGrant(pdfPreviewGrants, file);
+  assert.equal(pdfPreviewGrants.isActive(first.url), true);
+  pdfPreviewGrants.release(first.id);
+  assert.equal(pdfPreviewGrants.respond(first.url, "GET").status, 404);
+  assert.equal(pdfPreviewGrants.respond(second.url, "GET").status, 200);
+  pdfPreviewGrants.clear();
+  assert.equal(pdfPreviewGrants.respond(second.url, "GET").status, 404);
+  const pending = pdfPreviewGrants.create(file);
+  pdfPreviewGrants.clear();
   assert.deepEqual(await pending, { kind: "unavailable" });
 });
 
 test("サイズ上限は開いた実ファイルに適用する", async (t) => {
   const { file } = await fixture(t);
-  const grants = new PdfPreviewGrants();
+  const pdfPreviewGrants = new PdfPreviewGrants();
   const handle = await fs.open(file, "r+");
   await handle.truncate(MAX_PDF_PREVIEW_BYTES + 1);
   await handle.close();
-  assert.deepEqual(await grants.create(file), {
+  assert.deepEqual(await pdfPreviewGrants.create(file), {
     kind: "too-large",
     maxBytes: MAX_PDF_PREVIEW_BYTES,
   });

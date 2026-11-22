@@ -33,7 +33,7 @@ export interface PendingTerminal {
   command: string;
   launchCwd: string;
   launchLabel: string;
-  screen: TerminalScreen;
+  terminalScreen: TerminalScreen;
   startupOutput: string;
   worktreePath: string;
   terminalRuntimeId: string;

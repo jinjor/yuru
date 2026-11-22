@@ -312,7 +312,7 @@ async function waitForInitialInputReady(pending: PendingSession): Promise<void> 
     if (pending.exited) {
       throw new Error("Kimi exited before accepting initial input");
     }
-    const screen = await pending.screen.serialize();
+    const screen = await pending.terminalScreen.serialize();
     if (screen.includes(KIMI_TUI_READY_MARKER)) {
       return;
     }

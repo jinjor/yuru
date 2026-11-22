@@ -489,6 +489,83 @@ export const rules = [
     },
   },
   {
+    id: "instance-names",
+    rule: "Yuru のクラスのインスタンスを入れる変数・引数・プロパティの名前は、クラス名で終わる。",
+    reason:
+      "名前がクラスと違うと、読む人は名前からクラスを探し直すことになる。略した名前で得をする人はいない。",
+    fix: "名前をクラス名 (先頭は小文字) にする。同じクラスのものが並ぶなら、previousGitHubStatus のように前に文脈を足す。",
+    check(project) {
+      const classNames = new Set();
+      for (const { parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          if ((node.type === "ClassDeclaration" || node.type === "ClassExpression") && node.id) {
+            classNames.add(node.id.name);
+          }
+        });
+      }
+      const newedClass = (expression) =>
+        expression?.type === "NewExpression" &&
+        expression.callee.type === "Identifier" &&
+        classNames.has(expression.callee.name)
+          ? expression.callee.name
+          : null;
+      const annotatedClass = (annotation) => {
+        let type = annotation?.typeAnnotation;
+        if (type?.type === "TSUnionType") {
+          const present = type.types.filter(
+            (member) => member.type !== "TSNullKeyword" && member.type !== "TSUndefinedKeyword",
+          );
+          type = present.length === 1 ? present[0] : null;
+        }
+        return type?.type === "TSTypeReference" &&
+          type.typeName.type === "Identifier" &&
+          classNames.has(type.typeName.name)
+          ? type.typeName.name
+          : null;
+      };
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        const check = (key, className) => {
+          if (key?.type !== "Identifier" || !className) {
+            return;
+          }
+          const name = key.name;
+          const expected = `${className[0].toLowerCase()}${className.slice(1)}`;
+          if (name !== expected && !name.endsWith(className)) {
+            violations.push({ file, detail: `names ${className} ${name}` });
+          }
+        };
+        visitNodes(parseResult.program, (node) => {
+          if (node.type === "VariableDeclarator") {
+            check(node.id, newedClass(node.init) ?? annotatedClass(node.id.typeAnnotation));
+          }
+          if (node.type === "PropertyDefinition" && !node.computed) {
+            check(node.key, newedClass(node.value) ?? annotatedClass(node.typeAnnotation));
+          }
+          if (node.type === "TSPropertySignature" && !node.computed) {
+            check(node.key, annotatedClass(node.typeAnnotation));
+          }
+          if (
+            node.type === "AssignmentExpression" &&
+            node.left.type === "MemberExpression" &&
+            node.left.object.type === "ThisExpression" &&
+            !node.left.computed
+          ) {
+            check(node.left.property, newedClass(node.right));
+          }
+          if (Array.isArray(node.params)) {
+            for (const param of node.params) {
+              const target = param.type === "TSParameterProperty" ? param.parameter : param;
+              const binding = target.type === "AssignmentPattern" ? target.left : target;
+              check(binding, annotatedClass(binding.typeAnnotation));
+            }
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "no-backlog-id-in-comment",
     rule: "コードのコメントに backlog の ID（F43 など）を書かない。",
     reason:

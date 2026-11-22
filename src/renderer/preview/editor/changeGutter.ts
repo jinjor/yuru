@@ -115,8 +115,8 @@ class ChangeMarker extends GutterMarker {
     super();
   }
 
-  override eq(other: ChangeMarker): boolean {
-    return other.kind === this.kind;
+  override eq(otherChangeMarker: ChangeMarker): boolean {
+    return otherChangeMarker.kind === this.kind;
   }
 
   override toDOM(): HTMLElement {

@@ -293,3 +293,33 @@ test("renderer/lib の外でのフックの定義を違反にする", (t) => {
     "renderer/worktrees/useDetail.ts: defines useLocal",
   ]);
 });
+
+test("Yuru のクラスを入れる名前がクラス名で終わらないと違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/status.ts": "export class GitHubStatus {}\n",
+    "main/use.ts": [
+      'import { GitHubStatus } from "./status.js";',
+      "const gitHubStatus = new GitHubStatus();",
+      "const previousGitHubStatus = new GitHubStatus();",
+      "const github = new GitHubStatus();",
+      "const grants = new Map();",
+      "export function use(status: GitHubStatus | null, gitHubStatus: GitHubStatus): void {}",
+      "export interface Uses { github: GitHubStatus }",
+      "export class User {",
+      "  private readonly monitor = new GitHubStatus();",
+      "  constructor(private readonly other: GitHubStatus) {",
+      "    this.watcher = new GitHubStatus();",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "instance-names"), [
+    "main/use.ts: names GitHubStatus github",
+    "main/use.ts: names GitHubStatus monitor",
+    "main/use.ts: names GitHubStatus other",
+    "main/use.ts: names GitHubStatus status",
+    "main/use.ts: names GitHubStatus watcher",
+  ]);
+});

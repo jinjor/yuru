@@ -121,7 +121,7 @@ test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち
         writes.push(data);
       },
     },
-    screen: {
+    terminalScreen: {
       async serialize() {
         return "Trust this folder?";
       },
@@ -168,7 +168,7 @@ test("Kimi 初期化は入力準備後に context を一度送り、その記録
         }
       },
     },
-    screen: {
+    terminalScreen: {
       async serialize() {
         return screens[Math.min(reads++, screens.length - 1)];
       },
@@ -217,7 +217,7 @@ test("Kimi 初期化は同じ workDir に他の新規 session があっても自
         }
       },
     },
-    screen: {
+    terminalScreen: {
       async serialize() {
         return "No session yet";
       },
@@ -240,7 +240,7 @@ test("context が記録されなければ Kimi 初期化は失敗する", { time
       initialInput: "startup context that never gets recorded",
       initialPrompt: null,
       exited: false,
-      screen: {
+      terminalScreen: {
         async serialize() {
           return "No session yet";
         },

@@ -12,14 +12,14 @@ function makeTempDir() {
 
 function createRecordingWatcher(t) {
   const changes = [];
-  const watcher = new FileTreeWatcher();
-  t.after(() => watcher.stop());
+  const fileTreeWatcher = new FileTreeWatcher();
+  t.after(() => fileTreeWatcher.stop());
   // 変更を、ルートとそこからの相対パスで記録する監視を始める。返す関数でやめる。
   const watch = (rootPath, relativePath) =>
-    watcher.watch(rootPath, relativePath, () => {
+    fileTreeWatcher.watch(rootPath, relativePath, () => {
       changes.push({ rootPath, relativePath });
     });
-  return { changes, watcher, watch };
+  return { changes, fileTreeWatcher, watch };
 }
 
 function hasChange(changes, rootPath, relativePath) {
@@ -77,14 +77,14 @@ test("FileTreeWatcher はやめた監視の変更を知らせない", async (t) 
 test("FileTreeWatcher はルートを消すとき、そのルートを監視していれば止める", async (t) => {
   const root = makeTempDir();
   const otherRoot = makeTempDir();
-  const { changes, watcher, watch } = createRecordingWatcher(t);
+  const { changes, fileTreeWatcher, watch } = createRecordingWatcher(t);
 
   watch(root, "");
   watch(otherRoot, "");
-  watcher.stopRoot(makeTempDir());
+  fileTreeWatcher.stopRoot(makeTempDir());
   await writeUntilNotified(changes, root, "", root);
 
-  watcher.stopRoot(root);
+  fileTreeWatcher.stopRoot(root);
   await waitPastDebounce();
   changes.length = 0;
   fs.writeFileSync(path.join(root, "after-stop.txt"), "x");

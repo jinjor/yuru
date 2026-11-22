@@ -8,7 +8,7 @@ export interface PreviewMessage {
 }
 
 interface SessionLog {
-  reader: IncrementalJsonlReader;
+  incrementalJsonlReader: IncrementalJsonlReader;
   preview: SessionPreview | null;
 }
 
@@ -26,7 +26,7 @@ export class SessionLogWatcher {
     const log = this.getLog(filePath);
     // 初回とファイル置換/truncate 後は末尾スキャンで最新の assistant message だけを拾い、
     // 全件走査を避ける。
-    const result = await log.reader.read((entry) => {
+    const result = await log.incrementalJsonlReader.read((entry) => {
       const message = this.parseEntry(entry);
       return message && normalizePreviewText(message.text) ? message : null;
     });
@@ -64,7 +64,7 @@ export class SessionLogWatcher {
     let log = this.logs.get(filePath);
     if (!log) {
       log = {
-        reader: new IncrementalJsonlReader(filePath),
+        incrementalJsonlReader: new IncrementalJsonlReader(filePath),
         preview: null,
       };
       this.logs.set(filePath, log);

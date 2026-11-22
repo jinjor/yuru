@@ -22,23 +22,23 @@ test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許
   fs.writeFileSync(path.join(dir, "mock", "style.css"), "body { color: red; }");
   fs.writeFileSync(path.join(dir, "mock", "app.js"), "document.body.dataset.loaded = 'yes';");
 
-  const grants = new HtmlPreviewGrants();
-  const grant = await grants.create(dir, "mock/index.html", "selected diff content");
+  const htmlPreviewGrants = new HtmlPreviewGrants();
+  const grant = await htmlPreviewGrants.create(dir, "mock/index.html", "selected diff content");
 
   assert.match(grant.url, new RegExp(`^${HTML_PREVIEW_SCHEME}://`));
 
-  const html = await grants.respond(grant.url);
+  const html = await htmlPreviewGrants.respond(grant.url);
   assert.equal(html.status, 200);
   assert.equal(html.body.toString(), "selected diff content");
   assert.equal(html.headers["Content-Type"], "text/html; charset=utf-8");
   assert.equal(html.headers["Content-Security-Policy"], HTML_PREVIEW_CSP);
 
-  const css = await grants.respond(new URL("./style.css", grant.url).toString());
+  const css = await htmlPreviewGrants.respond(new URL("./style.css", grant.url).toString());
   assert.equal(css.status, 200);
   assert.equal(css.body.toString(), "body { color: red; }");
   assert.equal(css.headers["Content-Type"], "text/css; charset=utf-8");
 
-  const script = await grants.respond(new URL("./app.js", grant.url).toString());
+  const script = await htmlPreviewGrants.respond(new URL("./app.js", grant.url).toString());
   assert.equal(script.status, 200);
   assert.equal(script.body.toString(), "document.body.dataset.loaded = 'yes';");
   assert.equal(script.headers["Content-Type"], "text/javascript; charset=utf-8");
@@ -55,16 +55,16 @@ test("許可ルートの外へ出る path と symlink は拒否する", async (t
   fs.writeFileSync(path.join(outside, "secret.js"), "secret");
   fs.symlinkSync(path.join(outside, "secret.js"), path.join(dir, "linked.js"));
 
-  const grants = new HtmlPreviewGrants();
-  const grant = await grants.create(dir, "index.html", "<h1>preview</h1>");
+  const htmlPreviewGrants = new HtmlPreviewGrants();
+  const grant = await htmlPreviewGrants.create(dir, "index.html", "<h1>preview</h1>");
   const token = new URL(grant.url).hostname;
 
-  const traversal = await grants.respond(
+  const traversal = await htmlPreviewGrants.respond(
     `${HTML_PREVIEW_SCHEME}://${token}/..%2F${path.basename(outside)}%2Fsecret.js`,
   );
   assert.equal(traversal.status, 403);
 
-  const symlink = await grants.respond(new URL("./linked.js", grant.url).toString());
+  const symlink = await htmlPreviewGrants.respond(new URL("./linked.js", grant.url).toString());
   assert.equal(symlink.status, 403);
 });
 
@@ -73,15 +73,15 @@ test("grant を release すると同じ URL は読めない", async (t) => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, "index.html"), "<h1>preview</h1>");
 
-  const grants = new HtmlPreviewGrants();
-  const grant = await grants.create(dir, "index.html", "<h1>preview</h1>");
-  assert.equal(grants.isActive(grant.url), true);
-  assert.equal(grants.isActive(new URL("./other.html#heading", grant.url).href), true);
-  assert.equal(grants.isActive(grant.url.replace("yuru-preview:", "https:")), false);
-  assert.equal(grants.isActive("not a URL"), false);
-  grants.release(grant.id);
-  assert.equal(grants.isActive(grant.url), false);
+  const htmlPreviewGrants = new HtmlPreviewGrants();
+  const grant = await htmlPreviewGrants.create(dir, "index.html", "<h1>preview</h1>");
+  assert.equal(htmlPreviewGrants.isActive(grant.url), true);
+  assert.equal(htmlPreviewGrants.isActive(new URL("./other.html#heading", grant.url).href), true);
+  assert.equal(htmlPreviewGrants.isActive(grant.url.replace("yuru-preview:", "https:")), false);
+  assert.equal(htmlPreviewGrants.isActive("not a URL"), false);
+  htmlPreviewGrants.release(grant.id);
+  assert.equal(htmlPreviewGrants.isActive(grant.url), false);
 
-  const response = await grants.respond(grant.url);
+  const response = await htmlPreviewGrants.respond(grant.url);
   assert.equal(response.status, 404);
 });

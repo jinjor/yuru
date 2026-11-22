@@ -98,12 +98,12 @@ protocol.registerSchemesAsPrivileged([
 
 const htmlPreviewGrants = new HtmlPreviewGrants();
 const pdfPreviewGrants = new PdfPreviewGrants();
-const preview = new Preview({ htmlGrants: htmlPreviewGrants, pdfGrants: pdfPreviewGrants });
+const preview = new Preview({ htmlPreviewGrants, pdfPreviewGrants });
 
-const files = new WorktreeFiles();
+const worktreeFiles = new WorktreeFiles();
 const codeSearch = new CodeSearch();
 
-const github = new GitHubStatus({
+const gitHubStatus = new GitHubStatus({
   loadBookmarks: loadAllBookmarks,
   updateBookmarkTitles,
   pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
@@ -114,7 +114,7 @@ const worktrees = new Worktrees({
   stopTerminalRuntimes: (worktreePath) => sessions.stopTerminalRuntimesForWorktree(worktreePath),
   worktreeRemoved: (worktreeId, worktreePath) => {
     codeSearch.cancel(worktreeId);
-    files.stopWatchingRoot(worktreePath);
+    worktreeFiles.stopWatchingRoot(worktreePath);
     removeFileReviews(worktreePath);
     removeWorktreeBookmarks(worktreePath);
   },
@@ -140,12 +140,12 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { github, worktrees },
+  { gitHubStatus, worktrees },
 );
 
 const bookmarks = new Bookmarks({
-  getGitHubItem: (target) => github.getItem(target),
-  refreshGitHubItems: () => github.refresh(),
+  getGitHubItem: (target) => gitHubStatus.getItem(target),
+  refreshGitHubItems: () => gitHubStatus.refresh(),
   notifyChanged: sendBookmarksChanged,
 });
 
@@ -156,9 +156,9 @@ const live = new Live(
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     repos: { load: () => worktrees.listRepos() },
     "files:directory": {
-      load: (rootPath, relativePath) => files.listDirectory(rootPath, relativePath),
+      load: (rootPath, relativePath) => worktreeFiles.listDirectory(rootPath, relativePath),
       attach: ([rootPath, relativePath], invalidate) =>
-        files.watchDirectory(rootPath, relativePath, invalidate),
+        worktreeFiles.watchDirectory(rootPath, relativePath, invalidate),
     },
     "yuruUpdate:state": { load: () => yuruUpdater.getState() },
     bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
@@ -325,7 +325,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("did-navigate", () => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    files.stopWatching();
+    worktreeFiles.stopWatching();
     live.unsubscribeAll();
   });
 
@@ -344,7 +344,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    files.stopWatching();
+    worktreeFiles.stopWatching();
     live.unsubscribeAll();
     recordAppError({
       code: "unknown",
@@ -387,9 +387,9 @@ async function stopApplicationServices(): Promise<void> {
     await apiServer?.stop();
   } finally {
     apiServer = null;
-    files.stopWatching();
+    worktreeFiles.stopWatching();
     live.unsubscribeAll();
-    github.stop();
+    gitHubStatus.stop();
     await sessions.stop();
   }
 }
@@ -401,10 +401,10 @@ function registerIpcHandlers(): void {
       ...sessionsHandlers(sessions),
       ...bookmarkHandlers(bookmarks),
       ...reviewHandlers({ reviewChanged: () => live.invalidate("review:gitState") }),
-      ...filesHandlers(files),
+      ...filesHandlers(worktreeFiles),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
-      ...githubHandlers(github),
+      ...githubHandlers(gitHubStatus),
       ...errorsHandlers,
       ...yuruUpdateHandlers(yuruUpdater),
       "live:subscribe": (subscriptionId, topic, params) =>
@@ -418,7 +418,7 @@ function registerIpcHandlers(): void {
       },
 
       "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
-        const paths = await files.resolveFilePaths(worktreeId, filePath);
+        const paths = await worktreeFiles.resolveFilePaths(worktreeId, filePath);
         if (!paths) {
           return;
         }
@@ -543,17 +543,17 @@ app.whenReady().then(async () => {
   // iframe にフォーカスがある間に Yuru から離れたり戻ったりしても、renderer には知らせが来ない。
   app.on("browser-window-focus", () => {
     live.updateWindow({ focused: true }, false);
-    github.start();
+    gitHubStatus.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
     live.updateWindow({ focused: false }, false);
-    github.stop();
+    gitHubStatus.stop();
     planUsageMonitor.stop();
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   if (mainWindow?.isFocused()) {
-    github.start();
+    gitHubStatus.start();
     planUsageMonitor.start();
   } else {
     // 非フォーカスで起動した場合、blur イベントは来ないので start() すると

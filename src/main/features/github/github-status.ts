@@ -77,7 +77,7 @@ function samePullRequest(a: GitHubPullRequest | null, b: GitHubPullRequest | nul
 // worktree の PR バッジとブックマークした Issue / PR の状態。同じ監視対象の集合として、
 // 1 つのポーリングでまとめて最新に保つ。
 export class GitHubStatus {
-  private readonly monitor: GitHubStatusMonitor;
+  private readonly gitHubStatusMonitor: GitHubStatusMonitor;
   // 直前の tick で集めた「worktree と監視対象の対応」。listTargets が埋め、toUpdates が読む。
   private worktrees: readonly WorktreeTargets[] = [];
   // ポーリングが最後に確定させた worktree ごとの PR バッジ。表示状態を返す時に読み、
@@ -88,7 +88,7 @@ export class GitHubStatus {
 
   constructor(dependencies: GitHubStatusDependencies) {
     this.dependencies = dependencies;
-    this.monitor = new GitHubStatusMonitor({
+    this.gitHubStatusMonitor = new GitHubStatusMonitor({
       listTargets: () => this.listTargets(),
       fetchItems: fetchGitHubItems,
       tickCompleted: (changedKeys) => this.applyChanges(changedKeys),
@@ -97,19 +97,19 @@ export class GitHubStatus {
 
   // ポーリングは Yuru のウィンドウがフォーカスされている間だけ動かす。
   start(): void {
-    this.monitor.start();
+    this.gitHubStatusMonitor.start();
   }
 
   stop(): void {
-    this.monitor.stop();
+    this.gitHubStatusMonitor.stop();
   }
 
   getItem(target: GitHubTarget): FetchedGitHubItem | null | undefined {
-    return this.monitor.get(target);
+    return this.gitHubStatusMonitor.get(target);
   }
 
   refresh(): void {
-    this.monitor.refresh();
+    this.gitHubStatusMonitor.refresh();
   }
 
   pullRequestOf(worktreeId: string): GitHubPullRequest | null {
@@ -225,7 +225,7 @@ export class GitHubStatus {
       // 見え方が変わる (merged PR が「この branch の PR」でなくなるなど)。なので
       // changedKeys ではなく、毎回可視性を計算し直して知らせ済みの値と比べる。
       if (worktree.branch) {
-        const fetched = this.monitor.get(worktree.branch.target);
+        const fetched = this.gitHubStatusMonitor.get(worktree.branch.target);
         // undefined は「まだ取れていない」。分からないものでバッジを消さない。
         if (fetched !== undefined) {
           const pullRequest = toVisiblePullRequest(fetched, worktree.branch.headSha);
@@ -247,7 +247,7 @@ export class GitHubStatus {
         }
         bookmarksChanged = true;
         // GitHub の Issue / PR の title は GitHub が正。リネームにも追従する。
-        const item = this.monitor.get(bookmark.target);
+        const item = this.gitHubStatusMonitor.get(bookmark.target);
         if (item && item.title !== bookmark.title) {
           updates.bookmarkTitles.push({
             worktreePath: worktree.worktreePath,

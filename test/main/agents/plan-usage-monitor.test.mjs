@@ -16,7 +16,7 @@ const allProviders = [
 
 function createMonitor(overrides = {}) {
   const pushed = [];
-  const monitor = new PlanUsageMonitor({
+  const planUsageMonitor = new PlanUsageMonitor({
     listProviders: () => allProviders,
     resolveCommandPaths: async (commands) =>
       new Map(
@@ -26,17 +26,17 @@ function createMonitor(overrides = {}) {
     planUsageChanged: (usages) => pushed.push(usages),
     ...overrides,
   });
-  return { monitor, pushed };
+  return { planUsageMonitor, pushed };
 }
 
 test("解決できなかった provider は結果に現れない", async () => {
   clearErrorNotices();
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     resolveCommandPaths: async () =>
       new Map([["claude", { path: "/bin/claude", pathEnv: "/bin:/usr/bin" }]]),
   });
-  monitor.start();
-  monitor.stop();
+  planUsageMonitor.start();
+  planUsageMonitor.stop();
   await flush();
 
   assert.equal(pushed.length, 1);
@@ -49,14 +49,14 @@ test("解決できなかった provider は結果に現れない", async () => {
 test("未ログインとプラン外はエラーにせずそのまま状態として返す", async () => {
   clearErrorNotices();
   const states = { claude: "logged-out", codex: "no-plan-limits", kimi: "ok" };
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     loadPlanUsage: async (provider) =>
       states[provider] === "ok"
         ? { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null }
         : { state: states[provider] },
   });
-  monitor.start();
-  monitor.stop();
+  planUsageMonitor.start();
+  planUsageMonitor.stop();
   await flush();
 
   assert.deepEqual(
@@ -72,7 +72,7 @@ test("未ログインとプラン外はエラーにせずそのまま状態と�
 
 test("想定外の失敗は failed として返し error center に記録する", async () => {
   clearErrorNotices();
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     loadPlanUsage: async (provider) => {
       if (provider === "codex") {
         throw new Error("app-server exploded");
@@ -80,8 +80,8 @@ test("想定外の失敗は failed として返し error center に記録する"
       return { state: "ok", fiveHour: null, weekly: null };
     },
   });
-  monitor.start();
-  monitor.stop();
+  planUsageMonitor.start();
+  planUsageMonitor.stop();
   await flush();
 
   const codex = pushed[0].find((usage) => usage.provider === "codex");
@@ -93,13 +93,13 @@ test("想定外の失敗は failed として返し error center に記録する"
 
 test("コマンド解決に失敗した tick は push せず、前回の一覧を消さない", async () => {
   clearErrorNotices();
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     resolveCommandPaths: async () => {
       throw new Error("login shell is broken");
     },
   });
-  monitor.start();
-  monitor.stop();
+  planUsageMonitor.start();
+  planUsageMonitor.stop();
   await flush();
 
   assert.equal(pushed.length, 0);
@@ -109,7 +109,7 @@ test("コマンド解決に失敗した tick は push せず、前回の一覧�
 test("取得できた枠は取得時刻つきで返る", async () => {
   clearErrorNotices();
   const before = Date.now();
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     listProviders: () => [{ provider: "claude", command: "claude" }],
     loadPlanUsage: async () => ({
       state: "ok",
@@ -117,8 +117,8 @@ test("取得できた枠は取得時刻つきで返る", async () => {
       weekly: { usedPercent: 13, resetsAt: null },
     }),
   });
-  monitor.start();
-  monitor.stop();
+  planUsageMonitor.start();
+  planUsageMonitor.stop();
   await flush();
 
   const usage = pushed[0][0];
@@ -131,26 +131,26 @@ test("取得できた枠は取得時刻つきで返る", async () => {
 test("refreshOnce は 1 回取得するだけで定期取得を始めない", async () => {
   clearErrorNotices();
   let ticks = 0;
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     listProviders: () => [{ provider: "claude", command: "claude" }],
     loadPlanUsage: async () => {
       ticks += 1;
       return { state: "ok", fiveHour: null, weekly: null };
     },
   });
-  await monitor.refreshOnce();
+  await planUsageMonitor.refreshOnce();
 
   assert.equal(ticks, 1);
   assert.equal(pushed.length, 1);
   // 定期取得が始まっていないので stop() は不要。始まっていれば以降も動き続ける。
-  monitor.stop();
+  planUsageMonitor.stop();
 });
 
 test("終了処理に入った後の tick は CLI を起動しない", async () => {
   clearErrorNotices();
   let resolvePaths;
   let loaded = 0;
-  const { monitor, pushed } = createMonitor({
+  const { planUsageMonitor, pushed } = createMonitor({
     // パスの解決中に終了が始まる状況を作る。
     resolveCommandPaths: (commands) =>
       new Promise((resolve) => {
@@ -167,9 +167,9 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
     },
   });
 
-  monitor.start();
+  planUsageMonitor.start();
   await flush();
-  await monitor.stopForShutdown();
+  await planUsageMonitor.stopForShutdown();
   resolvePaths();
   await flush();
 

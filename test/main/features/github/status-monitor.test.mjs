@@ -40,22 +40,22 @@ function fetchFrom(itemsByKey, log) {
 test("同じ対象を複数の worktree が見ていても 1 度しか取りに行かない", async () => {
   const target = number("jinjor/yuru", 71);
   const fetches = [];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [target, { ...target }, branch("jinjor/yuru", "task-a")],
     fetchItems: fetchFrom(new Map(), fetches),
     tickCompleted: () => {},
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
   assert.deepEqual(fetches, [[["jinjor/yuru", ["jinjor/yuru#71", "jinjor/yuru@task-a"]]]]);
 });
 
 test("repository を跨いだ対象を 1 回の取得に束ねる", async () => {
   const fetches = [];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [
       number("jinjor/yuru", 71),
       number("cli/cli", 900),
@@ -66,9 +66,9 @@ test("repository を跨いだ対象を 1 回の取得に束ねる", async () => 
     tickCompleted: () => {},
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
   assert.deepEqual(fetches, [
     [
@@ -86,7 +86,7 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
     ["jinjor/yuru#2", pullRequest(2)],
   ]);
   const changes = [];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => targets,
     fetchItems: fetchFrom(items),
     tickCompleted: (changedKeys) => {
@@ -94,7 +94,7 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
     },
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
   // 初回は全件が「変わった」。
   assert.deepEqual(changes, [["jinjor/yuru#1", "jinjor/yuru#2"]]);
@@ -107,7 +107,7 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
   items.set("jinjor/yuru#2", pullRequest(2, "merged"));
   t.mock.timers.tick(10_000);
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
   assert.deepEqual(changes[2], ["jinjor/yuru#2"]);
 });
 
@@ -117,18 +117,18 @@ test("title だけが変わった場合も知らせる", async (t) => {
   const status = { kind: "issue", number: 1, state: "open", url: "https://x/1" };
   const items = new Map([["jinjor/yuru#1", item(status, "Before")]]);
   const changes = [];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [target],
     fetchItems: fetchFrom(items),
     tickCompleted: (changedKeys) => changes.push([...changedKeys]),
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
   items.set("jinjor/yuru#1", item(status, "After"));
   t.mock.timers.tick(10_000);
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
   assert.deepEqual(
     changes,
@@ -141,22 +141,22 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
   t.mock.timers.enable({ apis: ["setInterval"] });
   const target = number("jinjor/yuru", 1);
   let watched = [target];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => watched,
     fetchItems: fetchFrom(new Map([["jinjor/yuru#1", pullRequest(1)]])),
     tickCompleted: () => {},
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
-  assert.equal(monitor.get(target).status.number, 1);
+  assert.equal(gitHubStatusMonitor.get(target).status.number, 1);
 
   watched = [];
   t.mock.timers.tick(10_000);
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
-  assert.equal(monitor.get(target), undefined);
+  assert.equal(gitHubStatusMonitor.get(target), undefined);
 });
 
 test("取得に失敗した対象は前回値のまま残す", async (t) => {
@@ -164,35 +164,35 @@ test("取得に失敗した対象は前回値のまま残す", async (t) => {
   const target = number("jinjor/yuru", 1);
   let fetchResult = new Map([["jinjor/yuru#1", pullRequest(1)]]);
   const changes = [];
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [target],
     fetchItems: async () => fetchResult,
     tickCompleted: (changedKeys) => changes.push([...changedKeys]),
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
 
   // クエリ全体の失敗。
   fetchResult = null;
   t.mock.timers.tick(10_000);
   await flush();
-  assert.equal(monitor.get(target).status.number, 1);
+  assert.equal(gitHubStatusMonitor.get(target).status.number, 1);
 
   // 一部の repository だけ解決できず、その対象が結果に入らない場合。
   fetchResult = new Map();
   t.mock.timers.tick(10_000);
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
-  assert.equal(monitor.get(target).status.number, 1);
+  assert.equal(gitHubStatusMonitor.get(target).status.number, 1);
   assert.deepEqual(changes, [["jinjor/yuru#1"], [], []]);
 });
 
 test("tick 中に来た refresh() は捨てずに、その tick のあとで取り直す", async () => {
   const fetches = [];
   let resolveFirstFetch;
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [number("jinjor/yuru", 1)],
     fetchItems: (targetsByRepoSlug) => {
       fetches.push(targetsByRepoSlug);
@@ -206,25 +206,25 @@ test("tick 中に来た refresh() は捨てずに、その tick のあとで取�
     tickCompleted: () => {},
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
   assert.equal(fetches.length, 1);
 
-  monitor.refresh();
+  gitHubStatusMonitor.refresh();
   await flush();
   assert.equal(fetches.length, 1, "実行中の tick は中断しない");
 
   resolveFirstFetch(new Map());
   await flush();
   await flush();
-  monitor.stop();
+  gitHubStatusMonitor.stop();
 
   assert.equal(fetches.length, 2, "終わってから取り直す");
 });
 
 test("stop() されたら実行中の tick の残りを通知しない", async () => {
   let resolveFetch;
-  const monitor = new GitHubStatusMonitor({
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [number("jinjor/yuru", 1)],
     fetchItems: () =>
       new Promise((resolve) => {
@@ -233,10 +233,10 @@ test("stop() されたら実行中の tick の残りを通知しない", async (
     tickCompleted: () => assert.fail("stop() 後に通知してはいけない"),
   });
 
-  monitor.start();
+  gitHubStatusMonitor.start();
   await flush();
 
-  monitor.stop();
+  gitHubStatusMonitor.stop();
   resolveFetch(new Map([["jinjor/yuru#1", pullRequest(1)]]));
   await flush();
 });

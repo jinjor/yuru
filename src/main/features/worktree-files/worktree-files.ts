@@ -31,7 +31,7 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
-  private readonly watcher = new FileTreeWatcher();
+  private readonly fileTreeWatcher = new FileTreeWatcher();
 
   async listDirectory(
     rootPath: string,
@@ -138,14 +138,14 @@ export class WorktreeFiles {
   // Files のツリーに出ているディレクトリの監視。変わったら onChange を呼ぶ。返す関数でやめる。
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
-    return this.watcher.watch(rootPath, relativePath, onChange);
+    return this.fileTreeWatcher.watch(rootPath, relativePath, onChange);
   }
 
   stopWatchingRoot(rootPath: string): void {
-    this.watcher.stopRoot(rootPath);
+    this.fileTreeWatcher.stopRoot(rootPath);
   }
 
   stopWatching(): void {
-    this.watcher.stop();
+    this.fileTreeWatcher.stop();
   }
 }

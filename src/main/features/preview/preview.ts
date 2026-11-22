@@ -20,8 +20,8 @@ import type { PdfPreviewGrants } from "./pdf-preview.js";
 
 export interface PreviewDependencies {
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
-  htmlGrants: HtmlPreviewGrants;
-  pdfGrants: PdfPreviewGrants;
+  htmlPreviewGrants: HtmlPreviewGrants;
+  pdfPreviewGrants: PdfPreviewGrants;
 }
 
 const worktreeUnavailable = {
@@ -129,11 +129,11 @@ export class Preview {
         message: "HTML preview file is no longer available.",
       });
     }
-    return ok(await this.dependencies.htmlGrants.create(entry.root, entry.path, content));
+    return ok(await this.dependencies.htmlPreviewGrants.create(entry.root, entry.path, content));
   }
 
   releaseHtmlPreview(grantId: string): void {
-    this.dependencies.htmlGrants.release(grantId);
+    this.dependencies.htmlPreviewGrants.release(grantId);
   }
 
   async createPdfPreview(
@@ -152,12 +152,12 @@ export class Preview {
     const source = result.data?.current ?? result.data?.original;
     return ok(
       source
-        ? await this.dependencies.pdfGrants.create(source.absolutePath)
+        ? await this.dependencies.pdfPreviewGrants.create(source.absolutePath)
         : { kind: "unavailable" },
     );
   }
 
   releasePdfPreview(grantId: string): void {
-    this.dependencies.pdfGrants.release(grantId);
+    this.dependencies.pdfPreviewGrants.release(grantId);
   }
 }
