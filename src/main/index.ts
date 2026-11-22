@@ -4,8 +4,7 @@ import path from "path";
 import { loadRepos } from "./repos/metadata.js";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
 import { WorktreeWatcher } from "./repos/watcher.js";
-import { Sessions } from "./features/sessions/index.js";
-import { sessionsHandlers } from "./features/sessions/handlers.js";
+import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import {
   listErrorNotices,
@@ -30,28 +29,23 @@ import {
   loadAllBookmarks,
   removeWorktreeBookmarks,
   updateBookmarkTitles,
+  bookmarkHandlers,
 } from "./features/bookmarks/index.js";
-import { loadGitState, removeFileReviews } from "./features/review/index.js";
+import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
 import { openExternalUrl } from "./open-external.js";
-import { Worktrees } from "./features/worktrees/index.js";
-import { worktreesHandlers } from "./features/worktrees/handlers.js";
-import { GitHubStatus } from "./features/github/index.js";
-import { githubHandlers } from "./features/github/handlers.js";
-import { bookmarkHandlers } from "./features/bookmarks/handlers.js";
-import { reviewHandlers } from "./features/review/handlers.js";
-import { WorktreeFiles } from "./features/worktree-files/index.js";
-import { filesHandlers } from "./features/worktree-files/handlers.js";
-import { CodeSearch } from "./features/code-search/index.js";
-import { searchHandlers } from "./features/code-search/handlers.js";
+import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
+import { GitHubStatus, githubHandlers } from "./features/github/index.js";
+import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
+import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import {
   canUpdateYuru,
   createYuruUpdateRunner,
   YuruUpdater,
+  yuruUpdateHandlers,
 } from "./features/yuru-update/index.js";
-import { yuruUpdateHandlers } from "./features/yuru-update/handlers.js";
-import { errorsHandlers } from "./features/errors/handlers.js";
+import { errorsHandlers } from "./features/errors/index.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
   HTML_PREVIEW_SCHEME,
@@ -60,8 +54,8 @@ import {
   PDF_VIEWER_ORIGIN,
   PdfPreviewGrants,
   Preview,
+  previewHandlers,
 } from "./features/preview/index.js";
-import { previewHandlers } from "./features/preview/handlers.js";
 import {
   createApiRequestHandler,
   getApiSocketPath,

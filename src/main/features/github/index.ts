@@ -5,3 +5,4 @@ export {
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "./api.js";
+export { githubHandlers } from "./handlers.js";

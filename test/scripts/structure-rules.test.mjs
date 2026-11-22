@@ -91,21 +91,22 @@ test("renderer で window.yuru に触れるのは utils/ipc.ts だけ", (t) => {
   ]);
 });
 
-test("機能の外からは index.ts を、handlers.ts は app と main/index.ts からだけ import できる", (t) => {
+test("機能の外からは index.ts だけを、その入口 (Handlers) は main/app と main/index.ts からだけ import できる", (t) => {
   const root = createSourceTree(t, {
-    "main/features/bookmarks/index.ts": 'export { list } from "./bookmarks.js";\n',
+    "main/features/bookmarks/index.ts":
+      'export { list } from "./bookmarks.js";\nexport { bookmarkHandlers } from "./handlers.js";\n',
     "main/features/bookmarks/bookmarks.ts": "export const list = 1;\n",
     "main/features/bookmarks/handlers.ts":
-      'import { list } from "./bookmarks.js";\nexport const handlers = list;\n',
+      'import { list } from "./bookmarks.js";\nexport const bookmarkHandlers = list;\n',
     "main/features/github/github.ts":
-      'import { list } from "../bookmarks/index.js";\nimport { handlers } from "../bookmarks/handlers.js";\nimport { list as raw } from "../bookmarks/bookmarks.js";\nexport const g = [list, handlers, raw];\n',
-    "main/app/ipc.ts":
-      'import { handlers } from "../features/bookmarks/handlers.js";\nexport const table = handlers;\n',
+      'import { list, bookmarkHandlers } from "../bookmarks/index.js";\nimport { list as raw } from "../bookmarks/bookmarks.js";\nexport const g = [list, bookmarkHandlers, raw];\n',
+    "main/app/entries.ts":
+      'import { bookmarkHandlers } from "../features/bookmarks/index.js";\nexport const table = bookmarkHandlers;\n',
   });
 
   assert.deepEqual(violationsOf(root, "feature-entry"), [
+    "main/features/github/github.ts: imports bookmarkHandlers from main/features/bookmarks/index.ts",
     "main/features/github/github.ts: imports main/features/bookmarks/bookmarks.ts",
-    "main/features/github/github.ts: imports main/features/bookmarks/handlers.ts",
   ]);
 });
 

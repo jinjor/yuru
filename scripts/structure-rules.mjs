@@ -39,16 +39,27 @@ function topDirectory(file) {
   return file.split("/")[0];
 }
 
-// import と export ... from、動的 import の指定子を、解決先とともに集める。
+// import と export ... from、動的 import の指定子を、取り込む名前とともに集める。名前を指定
+// しない取り込み (名前空間・default・export *・動的 import) は "*" と数える。
 function collectImports(parseResult) {
-  const specifiers = [];
+  const namesBySpecifier = new Map();
+  const add = (specifier, importName) => {
+    const names = namesBySpecifier.get(specifier) ?? new Set();
+    names.add(importName?.kind === "Name" ? importName.name : "*");
+    namesBySpecifier.set(specifier, names);
+  };
   for (const declaration of parseResult.module.staticImports) {
-    specifiers.push(declaration.moduleRequest.value);
+    if (declaration.entries.length === 0) {
+      add(declaration.moduleRequest.value, null);
+    }
+    for (const entry of declaration.entries) {
+      add(declaration.moduleRequest.value, entry.importName);
+    }
   }
   for (const declaration of parseResult.module.staticExports) {
     for (const entry of declaration.entries) {
       if (entry.moduleRequest) {
-        specifiers.push(entry.moduleRequest.value);
+        add(entry.moduleRequest.value, entry.importName);
       }
     }
   }
@@ -58,10 +69,10 @@ function collectImports(parseResult) {
       node.source.type === "Literal" &&
       typeof node.source.value === "string"
     ) {
-      specifiers.push(node.source.value);
+      add(node.source.value, null);
     }
   });
-  return [...new Set(specifiers)];
+  return [...namesBySpecifier].map(([specifier, names]) => ({ specifier, names: [...names] }));
 }
 
 export function loadProject(rootDirectory) {
@@ -70,10 +81,11 @@ export function loadProject(rootDirectory) {
   const sourceFiles = new Set(absoluteFiles);
   const files = absoluteFiles.map((absolutePath) => {
     const parseResult = parseSourceFile(absolutePath, fs.readFileSync(absolutePath, "utf8"));
-    const imports = collectImports(parseResult).map((specifier) => {
+    const imports = collectImports(parseResult).map(({ specifier, names }) => {
       const target = resolveRelativeModule(absolutePath, specifier, sourceFiles);
       return {
         specifier,
+        names,
         target: target ? toPosix(path.relative(root, target)) : null,
       };
     });
@@ -228,14 +240,14 @@ export const rules = [
   },
   {
     id: "feature-entry",
-    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。handlers.ts は main/app と組み立て役の main/index.ts だけが import する。",
+    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
     reason:
-      "ほかの機能に使わせるもの（index.ts）と、プロセスの外からの入口（handlers.ts）を分け、機能の中身は自由に変えられるようにする。機能同士を IPC の型でつながない。",
-    fix: "使いたいものを、その機能の index.ts から export して使う。",
+      "機能の中身は自由に変えられるようにする。ほかの機能に使わせる関数と、プロセスの外からの入口を分け、機能同士を IPC の型でつながない。",
+    fix: "使いたいものを、その機能の index.ts から export して使う。ほかの機能の入口ではなく、入口が呼んでいる関数を使う。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
-        for (const { target } of imports) {
+        for (const { target, names } of imports) {
           if (!target || !isUnder(target, "main/features")) {
             continue;
           }
@@ -243,12 +255,16 @@ export const rules = [
           if (isUnder(file, featureDirectory)) {
             continue;
           }
-          const entry = target.slice(featureDirectory.length + 1);
-          const isComposition = isUnder(file, "main/app") || file === "main/index.ts";
-          if (entry === "index.ts" || (entry === "handlers.ts" && isComposition)) {
+          if (target.slice(featureDirectory.length + 1) !== "index.ts") {
+            violations.push({ file, detail: `imports ${target}` });
             continue;
           }
-          violations.push({ file, detail: `imports ${target}` });
+          if (isUnder(file, "main/app") || file === "main/index.ts") {
+            continue;
+          }
+          for (const name of names.filter((importName) => /Handlers$/.test(importName))) {
+            violations.push({ file, detail: `imports ${name} from ${target}` });
+          }
         }
       }
       return violations;
