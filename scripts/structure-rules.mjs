@@ -8,6 +8,32 @@ import { listSourceFiles, parseSourceFile, resolveRelativeModule } from "./sourc
 const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
 
+// 機能が知ってはいけない機能。依存してよい向きの逆を禁じる。
+const FORBIDDEN_FEATURE_DEPENDENCIES = {
+  worktrees: [
+    "bookmarks",
+    "changes",
+    "worktree-files",
+    "preview",
+    "review",
+    "code-search",
+    "sessions",
+  ],
+  github: ["sessions"],
+  changes: ["preview", "review"],
+  "worktree-files": ["preview"],
+  errors: ["sessions", "yuru-update"],
+};
+
+// 書いてあれば、その機能を知っているとみなす語。preview・review・code-search・changes・worktree-files・
+// errors・yuru-update は一般の語としても使うので、import だけで調べる。
+const FEATURE_WORDS = {
+  bookmarks: "bookmark",
+  github: "github",
+  sessions: "session",
+  worktrees: "worktree",
+};
+
 function isNode(value) {
   return value !== null && typeof value === "object" && typeof value.type === "string";
 }
@@ -80,7 +106,8 @@ export function loadProject(rootDirectory) {
   const absoluteFiles = listSourceFiles(root);
   const sourceFiles = new Set(absoluteFiles);
   const files = absoluteFiles.map((absolutePath) => {
-    const parseResult = parseSourceFile(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+    const text = fs.readFileSync(absolutePath, "utf8");
+    const parseResult = parseSourceFile(absolutePath, text);
     const imports = collectImports(parseResult).map(({ specifier, names }) => {
       const target = resolveRelativeModule(absolutePath, specifier, sourceFiles);
       return {
@@ -89,7 +116,7 @@ export function loadProject(rootDirectory) {
         target: target ? toPosix(path.relative(root, target)) : null,
       };
     });
-    return { file: toPosix(path.relative(root, absolutePath)), parseResult, imports };
+    return { file: toPosix(path.relative(root, absolutePath)), text, parseResult, imports };
   });
   return { root, files };
 }
@@ -484,6 +511,34 @@ export const rules = [
             violations.push({ file, detail: "calls setInterval" });
           }
         });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "forbidden-feature-dependencies",
+    rule: "機能 (main/features/<機能>) は、FORBIDDEN_FEATURE_DEPENDENCIES で禁じた機能を知らない。知るとは、相手のファイル (main/features/<相手>/・shared/<相手>.ts) を import するか、FEATURE_WORDS にある相手の語を書くこと。",
+    reason:
+      "機能どうしが互いを知ると、片方を読むのにもう片方も読むことになる。依存は一方向にそろえる。",
+    fix: "相手を知る処理を、相手に依存してよい側の機能に移す。",
+    check(project) {
+      const violations = [];
+      for (const { file, text, imports } of project.files) {
+        const feature = file.match(/^main\/features\/([^/]+)\//)?.[1];
+        for (const forbidden of FORBIDDEN_FEATURE_DEPENDENCIES[feature] ?? []) {
+          for (const { target } of imports) {
+            if (
+              target?.startsWith(`main/features/${forbidden}/`) ||
+              target === `shared/${forbidden}.ts`
+            ) {
+              violations.push({ file, detail: `knows ${forbidden}: imports ${target}` });
+            }
+          }
+          const word = FEATURE_WORDS[forbidden];
+          for (const match of word ? text.matchAll(new RegExp(`\\w*${word}\\w*`, "gi")) : []) {
+            violations.push({ file, detail: `knows ${forbidden}: mentions ${match[0]}` });
+          }
+        }
       }
       return violations;
     },

@@ -323,3 +323,19 @@ test("Yuru のクラスを入れる名前がクラス名で終わらないと違
     "main/use.ts: names GitHubStatus watcher",
   ]);
 });
+
+test("禁じた機能の import と語を違反にし、禁じていない機能は許す", (t) => {
+  const root = createSourceTree(t, {
+    "shared/sessions.ts": "export type Session = { id: string };\n",
+    "main/features/worktrees/index.ts": "export const worktree = 1;\n",
+    "main/features/github/status.ts":
+      'import type { Session } from "../../../shared/sessions.js";\nimport { worktree } from "../worktrees/index.js";\n// Sessions\nexport type S = Session;\nexport const w = worktree;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "forbidden-feature-dependencies"), [
+    "main/features/github/status.ts: knows sessions: imports shared/sessions.ts",
+    "main/features/github/status.ts: knows sessions: mentions Session",
+    "main/features/github/status.ts: knows sessions: mentions Sessions",
+    "main/features/github/status.ts: knows sessions: mentions sessions",
+  ]);
+});
