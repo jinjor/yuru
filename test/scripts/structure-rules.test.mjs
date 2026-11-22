@@ -233,3 +233,15 @@ test("コメントの中の backlog の ID を違反にする", (t) => {
 
   assert.deepEqual(violationsOf(root, "no-backlog-id-in-comment"), ["main/a.ts: mentions F42"]);
 });
+
+test("renderer/utils の外での setInterval を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/utils/useNow.ts": "export const start = () => setInterval(() => {}, 1000);\n",
+    "renderer/preview/Poll.tsx":
+      "export const poll = () => window.setInterval(() => {}, 3000);\nexport const once = () => setTimeout(() => {}, 0);\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "renderer-polling"), [
+    "renderer/preview/Poll.tsx: calls setInterval",
+  ]);
+});

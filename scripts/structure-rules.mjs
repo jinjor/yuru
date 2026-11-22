@@ -364,6 +364,34 @@ export const rules = [
     },
   },
   {
+    id: "renderer-polling",
+    rule: "renderer で setInterval を使うのは renderer/utils だけ。",
+    reason:
+      "画面に出す main の値をいつ読み直すかは、main の live が決める。renderer が自分で定期的に取り直すと、読み直しの決まりが 2 か所に分かれる。",
+    fix: "main の値なら topic にして useLive で購読する。今の時刻のように main の値でないものは、renderer/utils のフックにする。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer") || isUnder(file, "renderer/utils")) {
+          continue;
+        }
+        visitNodes(parseResult.program, (node) => {
+          const callee = node.type === "CallExpression" ? node.callee : null;
+          const name =
+            callee?.type === "Identifier"
+              ? callee.name
+              : callee?.type === "MemberExpression" && callee.property.type === "Identifier"
+                ? callee.property.name
+                : null;
+          if (name === "setInterval") {
+            violations.push({ file, detail: "calls setInterval" });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "no-backlog-id-in-comment",
     rule: "コードのコメントに backlog の ID（F43 など）を書かない。",
     reason:
