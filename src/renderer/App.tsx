@@ -43,8 +43,8 @@ export function App() {
   const [repos, setRepos] = useState<RepoListItem[]>([]);
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
-  const planUsages = useLive("usage:planUsages") ?? noPlanUsages;
-  const rateLimitStops = useLive("usage:rateLimitStops") ?? noRateLimitStops;
+  const planUsages = useLive("usage:planUsages").value ?? noPlanUsages;
+  const rateLimitStops = useLive("usage:rateLimitStops").value ?? noRateLimitStops;
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | null>(null);
   // 一度選択した worktree の id。keep-alive の対象 (main ∪ 訪問済み ∪ 選択中) を決める。
   // 選択解除 (削除・作成中断など) では触らない — 一度訪れた worktree はそのまま残す。
@@ -56,7 +56,7 @@ export function App() {
   const [removalTargetId, setRemovalTargetId] = useState<string | null>(null);
   const [removingWorktreeIds, setRemovingWorktreeIds] = useState<Set<string>>(() => new Set());
   const [sidebarWidth, setSidebarWidth] = useState(390);
-  const errorNotices = useLive("errors") ?? noErrorNotices;
+  const errorNotices = useLive("errors").value ?? noErrorNotices;
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [toastError, setToastError] = useState<AppError | null>(null);
   const removalTarget = findWorktree(repos, removalTargetId);

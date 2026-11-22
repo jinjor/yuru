@@ -167,6 +167,17 @@ const live = new Live(
       load: loadGitState,
       poll: { intervalMs: 3000, whileFocused: saveEnergy },
     },
+    // 中身が動きうるファイルだけ、表示している間は追いかける。
+    "preview:diffDocument": {
+      load: (worktreeId, filePath, scope) =>
+        preview.diffDocument(worktreeId, filePath, scope ?? undefined),
+      poll: { intervalMs: 3000, enabled: (_worktreeId, _filePath, _scope, follow) => follow },
+    },
+    "preview:mediaDocument": {
+      load: (worktreeId, filePath, scope) =>
+        preview.mediaDocument(worktreeId, filePath, scope ?? undefined),
+      poll: { intervalMs: 3000, enabled: (_worktreeId, _filePath, _scope, follow) => follow },
+    },
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
   { refreshOnReturn: saveEnergy },

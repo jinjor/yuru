@@ -106,7 +106,7 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     ).toBeVisible();
     await expect(sessionView.locator(".file-tree-name", { hasText: "kept.ts" })).toBeVisible();
 
-    // 復帰時に polling effect が即時再実行され、hidden 中の変更へ 1 周期以内に追いつく。
+    // 復帰時に購読し直して今の値が届き、hidden 中の変更へ 1 周期以内に追いつく。
     await sessionView.locator(".panel-tabs .tab", { hasText: "Changes" }).click();
     const changedFile = sessionView.locator(".change-item", { hasText: "kept.ts" });
     await expect(changedFile).toBeVisible({ timeout: 4_000 });

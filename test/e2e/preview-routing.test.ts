@@ -45,14 +45,25 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
     app = launched.app;
     const window = launched.window;
     await openMainTerminal(window);
-    // テキスト差分を取得できない状態でも各プレビューが表示されることを確認する。
+    // テキスト差分が届かない状態でも各プレビューが表示されることを確認する。テキスト差分の
+    // 購読は main に渡さずに記録する。ipcMain は登録済みの処理を返さないので、内部の表から取る。
     await app.evaluate(({ ipcMain }) => {
       const calls: string[] = [];
       (globalThis as { __textDiffRequests?: string[] }).__textDiffRequests = calls;
-      ipcMain.removeHandler("git:diffDocument");
-      ipcMain.handle("git:diffDocument", (_event, _worktreeId, filePath: string) => {
-        calls.push(filePath);
-        return { ok: true, data: null };
+      const handlers = (
+        ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> }
+      )._invokeHandlers;
+      const subscribe = handlers.get("live:subscribe");
+      if (!subscribe) {
+        throw new Error("live:subscribe is not registered");
+      }
+      ipcMain.removeHandler("live:subscribe");
+      ipcMain.handle("live:subscribe", (event, subscriptionId, topic, params) => {
+        if (topic === "preview:diffDocument") {
+          calls.push((params as string[])[1]);
+          return;
+        }
+        return subscribe(event, subscriptionId, topic, params);
       });
     });
     await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
-import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
+import type { PreviewSide } from "../../shared/preview";
 import { formatBytes } from "../utils/format";
-import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { EmptyState } from "../ui/EmptyState";
 import { previewFileUrl } from "./fileUrl";
-import { invoke } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
 
 interface ImagePreviewProps {
   path: string;
@@ -34,65 +33,46 @@ type LoadState =
   | { status: "ready"; original: ImageLayer | null; current: ImageLayer | null };
 
 export default function ImagePreview({ path, scope, worktreeId, poll }: ImagePreviewProps) {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
+  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
+  const document = live.value === undefined ? null : resultDataOrNull(live.value);
+  // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。
+  const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null, poll]);
+  const [measured, setMeasured] = useState<{
+    subscriptionKey: string;
+    original: ImageLayer | null;
+    current: ImageLayer | null;
+  } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    // この effect が表示に反映済みの内容。識別子は中身ごとに変わるので、同じ版を取り直した
-    // 時は測り直しも描き直しもしない。
-    let shown: { original: string | null; current: string | null } | null = null;
-
-    const fetchImage = async (): Promise<void> => {
-      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
-      if (cancelled) {
-        return;
-      }
-
-      const document = resultDataOrNull(result);
-      if (document === null) {
-        setState({ status: "unavailable" });
-        return;
-      }
-      if (shown !== null && isSameContent(shown, document)) {
-        return;
-      }
-
-      // 自然サイズは <img> に読ませて測る。両側そろってから出して、表示後の寸法変化を避ける。
-      const [original, current] = await Promise.all([
-        toLayer(document.original),
-        toLayer(document.current),
-      ]);
-      if (cancelled) {
-        return;
-      }
-      shown = {
-        original: document.original?.contentId ?? null,
-        current: document.current?.contentId ?? null,
-      };
-      setState({ status: "ready", original, current });
-    };
-
-    // ファイルや scope が変わったら前の画像を残さない。ヘッダのファイル名と Reviewed は
-    // 新しい選択に進むので、古い画像を出したままにすると
-    // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
-    // Activity の再表示でも取得が終わるまでは古い画像を表示しない。
-    // oxlint-disable-next-line react/set-state-in-effect
-    setState({ status: "loading" });
-
-    if (!poll) {
-      void fetchImage();
-      return () => {
-        cancelled = true;
-      };
+    if (document === null) {
+      return;
     }
-
-    const stopPolling = startPollingLoop(fetchImage, 3000);
-
+    let cancelled = false;
+    // 自然サイズは <img> に読ませて測る。両側そろってから出して、表示後の寸法変化を避ける。
+    void Promise.all([toLayer(document.original), toLayer(document.current)]).then(
+      ([original, current]) => {
+        if (!cancelled) {
+          setMeasured({ subscriptionKey, original, current });
+        }
+      },
+    );
     return () => {
       cancelled = true;
-      stopPolling();
     };
-  }, [path, scope, poll, worktreeId]);
+  }, [document, subscriptionKey]);
+
+  // ファイルや scope が変わったら前の画像を残さない。ヘッダのファイル名と Reviewed は
+  // 新しい選択に進むので、古い画像を出したままにすると
+  // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
+  // 隠れていた画面に戻ったときも、新しい中身が届くまでは古い画像を表示しない。
+  // 同じ購読の中で中身が変わったときは、測り終えるまで前の画像を出し続ける。
+  const state: LoadState = live.loading
+    ? { status: "loading" }
+    : document === null
+      ? { status: "unavailable" }
+      : measured?.subscriptionKey === subscriptionKey
+        ? { status: "ready", original: measured.original, current: measured.current }
+        : { status: "loading" };
 
   if (state.status !== "ready") {
     return (
@@ -176,16 +156,6 @@ function ImageSideView({
       )}
       <div className="diff-side-meta">{describeLayer(layer)}</div>
     </div>
-  );
-}
-
-function isSameContent(
-  shown: { original: string | null; current: string | null },
-  document: PreviewDiffDocument,
-): boolean {
-  return (
-    shown.original === (document.original?.contentId ?? null) &&
-    shown.current === (document.current?.contentId ?? null)
   );
 }
 

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
-import type { GitDiffDocument } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import { BlameAnnotation } from "./blame/BlameAnnotation";
@@ -11,10 +10,9 @@ import { computeDiffHunks } from "./diffHunks";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
-import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { EmptyState } from "../ui/EmptyState";
-import { invoke } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
 
 const EditModeEditor = lazy(() => import("./editor/EditModeEditor"));
 const HtmlPreview = lazy(() => import("./HtmlPreview"));
@@ -42,8 +40,10 @@ export default function TextDiffPreview({
   poll,
   gitPathState,
 }: TextDiffPreviewProps) {
-  const [diffDocument, setDiffDocument] = useState<GitDiffDocument | null>(null);
-  const [isLoadingDiff, setIsLoadingDiff] = useState(true);
+  // 隠れていた画面に戻ったときも、新しい値が届くまでは前の中身を出し続ける。
+  const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null, poll);
+  const diffDocument = diffLive.value === undefined ? null : resultDataOrNull(diffLive.value);
+  const isLoadingDiff = diffLive.loading;
   const [tokenizedLines, setLines] = useState<SourceLine[]>([]);
   // blame を出す行。行指定で開いた行から始まりクリックで動く。行指定の強調表示とは別に持つ。
   // クリックした行はどこを開いていたときのものかと対で持ち、ファイル・scope・指定行が
@@ -94,42 +94,6 @@ export default function TextDiffPreview({
     headSha,
   });
   const { commitDetails, requestCommitDetails } = useCommitDetails({ worktreeId, path, scope });
-
-  useEffect(() => {
-    let cancelled = false;
-    // Activity の再表示を含め、最初の取得が完了するまでは loading とする。
-    // oxlint-disable-next-line react/set-state-in-effect
-    setIsLoadingDiff(true);
-    let showLoader = true;
-
-    const fetchDiff = async (): Promise<void> => {
-      const result = await invoke("git:diffDocument", worktreeId, path, scope);
-      if (cancelled) {
-        return;
-      }
-
-      const document = resultDataOrNull(result);
-      setDiffDocument(document);
-      if (showLoader) {
-        showLoader = false;
-        setIsLoadingDiff(false);
-      }
-    };
-
-    if (!poll) {
-      void fetchDiff();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const stopPolling = startPollingLoop(fetchDiff, 3000);
-
-    return () => {
-      cancelled = true;
-      stopPolling();
-    };
-  }, [path, scope, poll, worktreeId]);
 
   useEffect(() => {
     let cancelled = false;

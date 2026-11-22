@@ -21,9 +21,6 @@ const bridge: YuruBridge = {
 // iframe ではリンク操作だけを監視し、filesystem や PTY の API は本体にだけ公開する。
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld("yuru", bridge);
-  // YURU_SAVE_ENERGY=0 で起動したときだけ polling を従来の固定間隔に戻すスイッチ。
-  // 省エネ方針で画面の鮮度がどう変わるか比較できるようにするためのもの。
-  contextBridge.exposeInMainWorld("__yuruSaveEnergy", process.env.YURU_SAVE_ENERGY !== "0");
 } else if (window.location.protocol === "yuru-preview:") {
   // preload の隔離された context で検証する。HTML からの click() / dispatchEvent() は
   // isTrusted=false なので受け付けず、URL を送る API も HTML 側には公開しない。

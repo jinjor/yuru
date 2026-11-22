@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PdfPreviewOutcome, PreviewSide } from "../../shared/preview";
 import { EmptyState } from "../ui/EmptyState";
-import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { invoke } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
 
 interface PdfPreviewProps {
   path: string;
@@ -16,32 +16,15 @@ interface PdfPreviewProps {
 type LoadState = { status: "loading" | "unavailable" } | { status: "ready"; source: PreviewSide };
 
 export default function PdfPreview({ path, scope, worktreeId, poll }: PdfPreviewProps) {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
-  useEffect(() => {
-    let cancelled = false;
-    // oxlint-disable-next-line react/set-state-in-effect
-    setState({ status: "loading" });
-    const load = async (): Promise<void> => {
-      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
-      if (cancelled) {
-        return;
-      }
-      const document = resultDataOrNull(result);
-      // 差分比較はしない。削除された PDF では削除前の版を表示する。
-      const source = document?.current ?? document?.original;
-      setState(source ? { status: "ready", source } : { status: "unavailable" });
-    };
-    let stop: (() => void) | undefined;
-    if (poll) {
-      stop = startPollingLoop(load, 3000);
-    } else {
-      void load();
-    }
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, [path, scope, worktreeId, poll]);
+  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
+  const document = live.value === undefined ? null : resultDataOrNull(live.value);
+  // 差分比較はしない。削除された PDF では削除前の版を表示する。
+  const source = document?.current ?? document?.original;
+  const state: LoadState = live.loading
+    ? { status: "loading" }
+    : source
+      ? { status: "ready", source }
+      : { status: "unavailable" };
 
   if (state.status !== "ready") {
     return (

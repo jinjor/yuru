@@ -5,7 +5,6 @@ type PreviewCommand =
   | "git:diffDocument"
   | "git:blame"
   | "git:commitMessage"
-  | "git:previewDiffDocument"
   | "htmlPreview:create"
   | "htmlPreview:release"
   | "pdfPreview:create"
@@ -17,8 +16,6 @@ export function previewHandlers(preview: Preview): { [K in PreviewCommand]: Comm
       preview.diffDocument(worktreeId, filePath, scope),
     "git:blame": (worktreeId, filePath, scope) => preview.blame(worktreeId, filePath, scope),
     "git:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
-    "git:previewDiffDocument": (worktreeId, filePath, scope) =>
-      preview.mediaDocument(worktreeId, filePath, scope),
     "htmlPreview:create": (worktreeId, filePath, content) =>
       preview.createHtmlPreview(worktreeId, filePath, content),
     "htmlPreview:release": (grantId) => preview.releaseHtmlPreview(grantId),

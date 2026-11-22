@@ -136,11 +136,6 @@ export interface Commands {
     args: [worktreeId: string, oid: string];
     result: Result<CommitPullRequest[] | null>;
   };
-  // 画像・音声・動画のプレビュー用。開けない path は null。中身は含まない。
-  "git:previewDiffDocument": {
-    args: [worktreeId: string, filePath: string, scope?: GitDiffScope];
-    result: Result<PreviewDiffDocument | null>;
-  };
   "htmlPreview:create": {
     args: [worktreeId: string, filePath: string, content: string];
     result: Result<HtmlPreviewGrant>;
@@ -228,6 +223,17 @@ export interface Topics {
   "usage:planUsages": { params: []; value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
   "usage:rateLimitStops": { params: []; value: RateLimitStop[] };
+  // テキストの差分のプレビュー。scope は Changes pane から選んだときだけ入り、null は
+  // HEAD ↔ 作業ツリーの合算。follow なら、表示している間は中身の変化を追いかける。
+  "preview:diffDocument": {
+    params: [worktreeId: string, filePath: string, scope: GitDiffScope | null, follow: boolean];
+    value: Result<GitDiffDocument | null>;
+  };
+  // 画像・音声・動画・PDF のプレビュー。開けない path は null。中身は含まない。
+  "preview:mediaDocument": {
+    params: [worktreeId: string, filePath: string, scope: GitDiffScope | null, follow: boolean];
+    value: Result<PreviewDiffDocument | null>;
+  };
   // worktree の Changes とレビューの表示に要る git の状態。
   "review:gitState": { params: [worktreeId: string]; value: WorktreeGitState };
 }

@@ -383,7 +383,7 @@ App が持つ選択状態は `worktreeId` だけである (P20)。右ペイン (
 結果は操作元の (hidden な) instance にしか反映されず、表示中の worktree を引き戻す
 ことはない。
 
-hidden な instance は effect が止まる (polling・watcher・イベント購読が止まる)。
+hidden な instance は effect が止まる (live の購読・watcher・イベント購読が止まる)。
 visible に戻ると effect は再実行され、大半の state (git status、diff、Files の
 ディレクトリ一覧など) はこれで最新化される。新しい state を足す時はこの前提を踏まえる:
 
@@ -410,10 +410,6 @@ review state のようにリポジトリの大きさに比例して重くなる 
 購読をやめるので、その間は読み直さない。表示に戻ると購読し直し、今の値が届く。
 この省エネ方針は `YURU_SAVE_ENERGY=0` を付けて起動すると無効になり、すぐの読み直しをやめ、
 フォーカスも考慮しなくなる。画面の鮮度への影響を比較するためのスイッチである。
-
-renderer に残っているポーリング (`startPollingLoop`) は、プレビューの中身の読み直しだけ。
-固定間隔で回し、ウィンドウのフォーカス・再表示では次の予約を待たずに即座に 1 回実行する。
-`YURU_SAVE_ENERGY` の値は preload が `window.__yuruSaveEnergy` に公開する。
 
 ホームは複数 primary をすべて表示し、active 行は既存 runtime タブの選択、inactive 行は
 resume を行う。fresh mount はホームを表示し、session 操作 (resume / promote / 新規 session /
@@ -475,7 +471,7 @@ blob OID が同じならレビュー済み表示もその内容について移�
 `Changes` の各 scope だけでなく、`Files` / `Search` から開く scope なしの
 `HEAD ↔ worktree` 合算 diff でも、変更があれば worktree 内容をレビューできる。
 `Reviewed` を押すと、押した時点でその層にある内容の blob OID を記録する。表示していた内容とは
-照合しない。diff の polling 間隔 (3 秒) の内に agent が書き換えていた場合は、画面に出ていた内容
+照合しない。diff の読み直しの間隔 (3 秒) の内に agent が書き換えていた場合は、画面に出ていた内容
 ではなく最新の内容が記録される。この窓を狭めるより、押した操作が必ず結果に反映されることを取る。
 
 diff パネルは Markdown / HTML / 画像 / 音声・動画 / PDF をプレビューとして描画でき、それ以外は差分テキストとして見せる。

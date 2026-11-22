@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
-import { startPollingLoop } from "../utils/polling";
 import { resultDataOrNull } from "../utils/result";
 import { formatBytes, formatDuration } from "../utils/format";
 import { EmptyState } from "../ui/EmptyState";
 import { previewFileUrl } from "./fileUrl";
-import { invoke } from "../utils/ipc";
+import { useLive } from "../utils/useLive";
 
 interface MediaPreviewProps {
   path: string;
@@ -33,40 +32,16 @@ interface MeasuredMedia {
 // 再生は <audio> / <video> のコントロールに任せ、ここは「どの中身を渡すか」だけを持つ。
 // 中身は URL から要素が直接読むので、poll で運ぶのはパス・大きさ・版の識別子だけ。
 export default function MediaPreview({ path, scope, worktreeId, poll }: MediaPreviewProps) {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchDocument = async (): Promise<void> => {
-      const result = await invoke("git:previewDiffDocument", worktreeId, path, scope);
-      if (cancelled) {
-        return;
-      }
-      const document = resultDataOrNull(result);
-      setState(document === null ? { status: "unavailable" } : { status: "ready", document });
-    };
-
-    // ファイルや scope が変わったら前のメディアを残さない。ヘッダのファイル名と Reviewed は
-    // 新しい選択に進むので、古いメディアを出したままにすると
-    // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
-    // oxlint-disable-next-line react/set-state-in-effect
-    setState({ status: "loading" });
-
-    if (!poll) {
-      void fetchDocument();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const stopPolling = startPollingLoop(fetchDocument, 3000);
-
-    return () => {
-      cancelled = true;
-      stopPolling();
-    };
-  }, [path, scope, poll, worktreeId]);
+  // ファイルや scope が変わったら、新しい中身が届くまで前のメディアを残さない。ヘッダの
+  // ファイル名と Reviewed は新しい選択に進むので、古いメディアを出したままにすると
+  // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
+  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
+  const document = live.value === undefined ? null : resultDataOrNull(live.value);
+  const state: LoadState = live.loading
+    ? { status: "loading" }
+    : document === null
+      ? { status: "unavailable" }
+      : { status: "ready", document };
 
   if (state.status !== "ready") {
     return (
