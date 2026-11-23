@@ -108,6 +108,53 @@ test("ほかのモジュールから import されていない export を見つ�
   assert.deepEqual(fileA.unusedExports, ["unused"]);
 });
 
+test("同じファイルの中でも使われている export された関数を見つけ、テストからしか import されないものは数えない", (t) => {
+  const root = createSourceTree(t, {
+    "src/a.ts": [
+      "export function helper() { return 1; }",
+      "export function main() { return helper(); }",
+      "export const arrow = () => main();",
+      "const handlers = { arrow };",
+      "export function recursive(n: number): number { return n === 0 ? 0 : recursive(n - 1); }",
+      "export function shadowed() { return 1; }",
+      "export function user(shadowed: () => number) { return shadowed(); }",
+      "export function typed() { return 1; }",
+      "type Typed = ReturnType<typeof typed>;",
+      "function viaSpecifier() { return 1; }",
+      "export { viaSpecifier };",
+      "export function testedOnly() { return 1; }",
+      "export function unimported() { return testedOnly(); }",
+      "export function lonely() { return 1; }",
+      "export function caller() { return lonely(); }",
+      "export const value = 1;",
+      "export const doubled = value * 2;",
+      "",
+    ].join("\n"),
+    "src/b.tsx": [
+      "export function Row() { return <div />; }",
+      "export function List() { return <Row />; }",
+      "",
+    ].join("\n"),
+    "src/use.ts": [
+      'import { helper, main, arrow, recursive, shadowed, typed, viaSpecifier } from "./a.js";',
+      'import { Row, List } from "./b.js";',
+      "export const all = [helper, main, arrow, recursive, shadowed, typed, viaSpecifier, Row, List];",
+      "",
+    ].join("\n"),
+    "test/a.test.mjs": 'import { testedOnly } from "../src/a.ts";\nexport const t = testedOnly;\n',
+  });
+
+  const metrics = measure(path.join(root, "src"), [path.join(root, "test")]);
+  const usedInFile = (name) =>
+    metrics.files.find((file) => file.path === name).exportedFunctionsUsedInFile;
+
+  // testedOnly はテストからしか import されない偽の export なので数えない。lonely はどこからも
+  // import されていないが、export ではあるので数える。
+  assert.deepEqual(usedInFile("a.ts"), ["helper", "main", "arrow", "lonely"]);
+  assert.deepEqual(usedInFile("b.tsx"), ["Row"]);
+  assert.equal(summarize(metrics).exportedFunctionsUsedInFile, 5);
+});
+
 test("ディレクトリ間の import を数える", (t) => {
   const root = createSourceTree(t, {
     "main/git/a.ts": "export const a = 1;\n",

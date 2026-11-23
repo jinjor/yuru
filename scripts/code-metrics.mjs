@@ -255,6 +255,345 @@ function exportedNames(parseResult) {
   return names;
 }
 
+// 型の位置。関数の名前が出てきても、値として使ってはいない。
+const TYPE_KEYS = new Set([
+  "typeAnnotation",
+  "returnType",
+  "typeParameters",
+  "typeArguments",
+  "superTypeArguments",
+  "superTypeParameters",
+  "implements",
+]);
+
+// 分割代入を含む、束縛を作る位置にある名前。
+function patternNames(pattern, names = []) {
+  if (!pattern) {
+    return names;
+  }
+  if (pattern.type === "Identifier") {
+    names.push(pattern.name);
+  } else if (pattern.type === "ObjectPattern") {
+    for (const property of pattern.properties) {
+      patternNames(property.type === "RestElement" ? property.argument : property.value, names);
+    }
+  } else if (pattern.type === "ArrayPattern") {
+    for (const element of pattern.elements) {
+      patternNames(element, names);
+    }
+  } else if (pattern.type === "AssignmentPattern") {
+    patternNames(pattern.left, names);
+  } else if (pattern.type === "RestElement") {
+    patternNames(pattern.argument, names);
+  } else if (pattern.type === "TSParameterProperty") {
+    patternNames(pattern.parameter, names);
+  }
+  return names;
+}
+
+function declarationOf(statement) {
+  return statement.type === "ExportNamedDeclaration" ||
+    statement.type === "ExportDefaultDeclaration"
+    ? statement.declaration
+    : statement;
+}
+
+// ブロックの直下で宣言された名前。var は関数の単位で数える (varNames)。
+function blockNames(statements) {
+  const names = [];
+  for (const statement of statements) {
+    const declaration = declarationOf(statement);
+    if (declaration?.type === "VariableDeclaration" && declaration.kind !== "var") {
+      for (const declarator of declaration.declarations) {
+        patternNames(declarator.id, names);
+      }
+    } else if (
+      (declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration") &&
+      declaration.id
+    ) {
+      names.push(declaration.id.name);
+    }
+  }
+  return names;
+}
+
+// 関数の中で var で宣言された名前。中の関数には入らない。
+function varNames(node, names = []) {
+  for (const [, child] of childEntries(node)) {
+    if (FUNCTION_TYPES.has(child.type)) {
+      continue;
+    }
+    if (child.type === "VariableDeclaration" && child.kind === "var") {
+      for (const declarator of child.declarations) {
+        patternNames(declarator.id, names);
+      }
+    }
+    varNames(child, names);
+  }
+  return names;
+}
+
+// export された関数のうち、同じファイルの中で使われているもの。外に使わせているかは呼び出し側
+// (measure) が絞る。自分の中での再帰と、型の位置 (typeof f など) は使っているとみなさない。
+function exportedFunctionsUsedInFile(program) {
+  const functions = new Map();
+  for (const statement of program.body) {
+    const declaration = declarationOf(statement);
+    if (declaration?.type === "FunctionDeclaration" && declaration.id) {
+      functions.set(declaration.id.name, declaration);
+    } else if (declaration?.type === "VariableDeclaration") {
+      for (const declarator of declaration.declarations) {
+        if (declarator.id.type === "Identifier" && FUNCTION_TYPES.has(declarator.init?.type)) {
+          functions.set(declarator.id.name, declarator.init);
+        }
+      }
+    }
+  }
+
+  const exported = new Set();
+  for (const statement of program.body) {
+    if (statement.type === "ExportNamedDeclaration" && !statement.source) {
+      if (statement.exportKind === "type") {
+        continue;
+      }
+      const declaration = statement.declaration;
+      if (declaration?.type === "FunctionDeclaration" && declaration.id) {
+        exported.add(declaration.id.name);
+      } else if (declaration?.type === "VariableDeclaration") {
+        for (const declarator of declaration.declarations) {
+          patternNames(declarator.id).forEach((name) => exported.add(name));
+        }
+      }
+      for (const specifier of statement.specifiers) {
+        if (specifier.exportKind !== "type" && specifier.local.type === "Identifier") {
+          exported.add(specifier.local.name);
+        }
+      }
+    } else if (statement.type === "ExportDefaultDeclaration") {
+      const declaration = statement.declaration;
+      if (declaration.type === "FunctionDeclaration" && declaration.id) {
+        exported.add(declaration.id.name);
+      } else if (declaration.type === "Identifier") {
+        exported.add(declaration.name);
+      }
+    }
+  }
+  const targets = [...exported].filter((name) => functions.has(name));
+  if (targets.length === 0) {
+    return [];
+  }
+
+  const used = new Set();
+  // module 直下より内側のスコープ。ここで同じ名前を宣言していれば、別のものを指す。
+  const scopes = [];
+
+  function reference(name, node) {
+    const fn = functions.get(name);
+    if (
+      fn &&
+      !scopes.some((scope) => scope.has(name)) &&
+      (node.start < fn.start || node.start >= fn.end)
+    ) {
+      used.add(name);
+    }
+  }
+
+  function withScope(names, callback) {
+    scopes.push(new Set(names));
+    callback();
+    scopes.pop();
+  }
+
+  // 束縛される名前は飛ばし、既定値と計算されたキーだけを見る。
+  function visitPattern(pattern) {
+    if (!pattern || pattern.type === "Identifier") {
+      return;
+    }
+    if (pattern.type === "AssignmentPattern") {
+      visitPattern(pattern.left);
+      visit(pattern.right);
+    } else if (pattern.type === "ObjectPattern") {
+      for (const property of pattern.properties) {
+        if (property.type === "RestElement") {
+          visitPattern(property.argument);
+        } else {
+          if (property.computed) {
+            visit(property.key);
+          }
+          visitPattern(property.value);
+        }
+      }
+    } else if (pattern.type === "ArrayPattern") {
+      pattern.elements.forEach(visitPattern);
+    } else if (pattern.type === "RestElement") {
+      visitPattern(pattern.argument);
+    } else if (pattern.type === "TSParameterProperty") {
+      visitPattern(pattern.parameter);
+    } else {
+      visit(pattern);
+    }
+  }
+
+  function visitFunction(node) {
+    const names = node.params.flatMap((param) => patternNames(param));
+    if (node.type === "FunctionExpression" && node.id) {
+      names.push(node.id.name);
+    }
+    if (node.body) {
+      names.push(...varNames(node.body));
+    }
+    withScope(names, () => {
+      node.params.forEach(visitPattern);
+      if (node.body?.type === "BlockStatement") {
+        visitBlock(node.body.body);
+      } else if (node.body) {
+        visit(node.body);
+      }
+    });
+  }
+
+  function visitBlock(statements) {
+    withScope(blockNames(statements), () => {
+      statements.forEach(visit);
+    });
+  }
+
+  function visitJsxName(name) {
+    if (name.type === "JSXIdentifier") {
+      reference(name.name, name);
+    } else if (name.type === "JSXMemberExpression") {
+      visitJsxName(name.object);
+    }
+  }
+
+  function visitChildren(node) {
+    for (const [key, child] of childEntries(node)) {
+      if (!TYPE_KEYS.has(key)) {
+        visit(child);
+      }
+    }
+  }
+
+  function visit(node) {
+    switch (node.type) {
+      case "ImportDeclaration":
+      case "ExportAllDeclaration":
+      case "BreakStatement":
+      case "ContinueStatement":
+      case "JSXClosingElement":
+        return;
+      case "ExportNamedDeclaration":
+        // export { f } は使っているのではなく、出しているだけ。
+        if (node.declaration) {
+          visit(node.declaration);
+        }
+        return;
+      case "ExportDefaultDeclaration":
+        if (node.declaration.type !== "Identifier") {
+          visit(node.declaration);
+        }
+        return;
+      case "Identifier":
+        reference(node.name, node);
+        return;
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression":
+        visitFunction(node);
+        return;
+      case "BlockStatement":
+      case "StaticBlock":
+        visitBlock(node.body);
+        return;
+      case "SwitchStatement":
+        visit(node.discriminant);
+        withScope(blockNames(node.cases.flatMap((switchCase) => switchCase.consequent)), () => {
+          for (const switchCase of node.cases) {
+            if (switchCase.test) {
+              visit(switchCase.test);
+            }
+            switchCase.consequent.forEach(visit);
+          }
+        });
+        return;
+      case "ForStatement":
+      case "ForInStatement":
+      case "ForOfStatement": {
+        const head = node.type === "ForStatement" ? node.init : node.left;
+        const names =
+          head?.type === "VariableDeclaration" && head.kind !== "var"
+            ? head.declarations.flatMap((declarator) => patternNames(declarator.id))
+            : [];
+        withScope(names, () => {
+          visitChildren(node);
+        });
+        return;
+      }
+      case "CatchClause":
+        withScope(patternNames(node.param), () => {
+          visitPattern(node.param);
+          visit(node.body);
+        });
+        return;
+      case "VariableDeclarator":
+        visitPattern(node.id);
+        if (node.init) {
+          visit(node.init);
+        }
+        return;
+      case "ClassDeclaration":
+      case "ClassExpression":
+        withScope(node.id ? [node.id.name] : [], () => {
+          if (node.superClass) {
+            visit(node.superClass);
+          }
+          visit(node.body);
+        });
+        return;
+      case "MemberExpression":
+        visit(node.object);
+        if (node.computed) {
+          visit(node.property);
+        }
+        return;
+      case "Property":
+      case "MethodDefinition":
+      case "PropertyDefinition":
+      case "AccessorProperty":
+        if (node.computed) {
+          visit(node.key);
+        }
+        if (node.value) {
+          visit(node.value);
+        }
+        return;
+      case "LabeledStatement":
+        visit(node.body);
+        return;
+      case "JSXOpeningElement":
+        visitJsxName(node.name);
+        node.attributes.forEach(visit);
+        return;
+      case "JSXAttribute":
+        if (node.value) {
+          visit(node.value);
+        }
+        return;
+    }
+    if (node.type.startsWith("TS")) {
+      // 型は数えない。as・satisfies・! などが包む式だけを見る。
+      if (isNode(node.expression)) {
+        visit(node.expression);
+      }
+      return;
+    }
+    visitChildren(node);
+  }
+
+  visit(program);
+  return targets.filter((name) => used.has(name));
+}
+
 // 他のモジュールがどの名前を import しているか。名前空間 import と export * は「全部使う」とみなす。
 function importedNamesByModule(parsedFiles, sourceFiles) {
   const usage = new Map();
@@ -323,6 +662,11 @@ export function measure(rootDirectory, importerDirectories = []) {
     return { filePath, text, parseResult: parseSourceFile(filePath, text) };
   });
   const usage = importedNamesByModule(parsedFiles, sourceFiles);
+  // テストを除いた、測るディレクトリの中からの import だけ。
+  const usageInMeasured = importedNamesByModule(
+    parsedFiles.filter(({ filePath }) => measured.has(filePath)),
+    sourceFiles,
+  );
 
   const files = [];
   const fanIn = new Map();
@@ -350,6 +694,9 @@ export function measure(rootDirectory, importerDirectories = []) {
       }
     }
     const used = usage.get(filePath) ?? new Set();
+    const usedInMeasured = usageInMeasured.get(filePath) ?? new Set();
+    const isTestOnly = (name) =>
+      (used.has("*") || used.has(name)) && !(usedInMeasured.has("*") || usedInMeasured.has(name));
     const exports = exportedNames(parseResult);
     const { hooks, looseness } = measureNodes(parseResult.program);
     looseness.tsSuppression = parseResult.comments.filter((comment) =>
@@ -362,6 +709,12 @@ export function measure(rootDirectory, importerDirectories = []) {
       fanOut: imports.size,
       exports: exports.length,
       unusedExports: used.has("*") ? [] : exports.filter((name) => !used.has(name)),
+      // 外向けと中向けの 2 つの層の入口を同時に出していて、責務がはっきりしなくなっている
+      // かもしれないもの。テストからしか import されていないものは偽の export なので、export
+      // として数えない。
+      exportedFunctionsUsedInFile: exportedFunctionsUsedInFile(parseResult.program).filter(
+        (name) => !isTestOnly(name),
+      ),
       hooks,
       looseness,
     });
@@ -433,6 +786,7 @@ export function summarize(metrics) {
     areaEdges: metrics.areaEdges.length,
     exports: sum(files.map((file) => file.exports)),
     unusedExports: sum(files.map((file) => file.unusedExports.length)),
+    exportedFunctionsUsedInFile: sum(files.map((file) => file.exportedFunctionsUsedInFile.length)),
     hooks: Object.fromEntries(
       REACT_HOOKS.map((name) => [name, sum(files.map((file) => file.hooks[name]))]),
     ),
@@ -472,7 +826,7 @@ function printReport(metrics) {
     `ネストの深さ（基準 4）: ${dist(summary.nesting)}`,
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
-    `export ${summary.exports} / 使われていない export ${summary.unusedExports}`,
+    `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
     `フック: ${Object.entries(summary.hooks)
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
@@ -532,6 +886,15 @@ function printReport(metrics) {
       .filter((file) => file.unusedExports.length > 0)
       .map(
         (file) => `${file.unusedExports.length}\t${file.path}: ${file.unusedExports.join(", ")}`,
+      ),
+  );
+  section(
+    "同じファイルの中でも使われている、export された関数の多いファイル",
+    top(metrics.files, (file) => file.exportedFunctionsUsedInFile.length)
+      .filter((file) => file.exportedFunctionsUsedInFile.length > 0)
+      .map(
+        (file) =>
+          `${file.exportedFunctionsUsedInFile.length}\t${file.path}: ${file.exportedFunctionsUsedInFile.join(", ")}`,
       ),
   );
   console.log(lines.join("\n").trimStart());
