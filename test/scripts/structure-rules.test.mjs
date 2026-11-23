@@ -379,7 +379,7 @@ test("機能の外で作る機能のクラスが、そのクラスの名前の�
   ]);
 });
 
-test("src とテストのどこからも import されていない export を違反にする", (t) => {
+test("src のどこからも import されていない export を違反にし、テストからの import は数えない", (t) => {
   const root = createSourceTree(t, {
     "src/main/a.ts": [
       "export function used() { return 1; }",
@@ -390,38 +390,32 @@ test("src とテストのどこからも import されていない export を違
     ].join("\n"),
     "src/main/b.ts": 'import { used } from "./a.js";\nexport { used as reexported };\n',
     "src/main/c.ts": 'import { reexported } from "./b.js";\nexport const c = reexported;\n',
-    "src/main/d.ts": 'import * as all from "./c.js";\nexport const d = all;\n',
-    "test/a.test.mjs":
-      'import { testedOnly } from "../src/main/a.ts";\nimport { d } from "../src/main/d.ts";\nexport const t = [testedOnly, d];\n',
+    "src/main/d.ts": 'import * as all from "./c.js";\nconsole.log(all);\n',
+    "test/a.test.mjs": 'import { testedOnly } from "../src/main/a.ts";\nconsole.log(testedOnly);\n',
   });
 
-  const violations = checkRules(
-    loadProject(path.join(root, "src"), [path.join(root, "test")]),
-  ).find(({ rule }) => rule.id === "no-unused-exports").violations;
-
-  assert.deepEqual(violations, [
+  assert.deepEqual(violationsOf(path.join(root, "src"), "no-unused-exports"), [
     "main/a.ts: exports UnusedType that nothing imports",
+    "main/a.ts: exports testedOnly that nothing imports",
     "main/a.ts: exports unused that nothing imports",
   ]);
 });
 
 test("import() は分割代入した名前だけを使ったとみなし、それ以外の形なら全部を使ったとみなす", (t) => {
   const root = createSourceTree(t, {
-    "src/main/a.ts": "export function used() { return 1; }\nexport function unused() { return 1; }\n",
-    "src/main/b.ts": "export function kept() { return 1; }\n",
-    "test/a.test.mjs": [
-      'const { used } = await import("../src/main/a.ts");',
-      'const b = await import("../src/main/b.ts");',
-      "export const t = [used, b];",
+    "main/a.ts": "export function used() { return 1; }\nexport function unused() { return 1; }\n",
+    "main/b.ts": "export function kept() { return 1; }\n",
+    "main/c.ts": [
+      'const { used } = await import("./a.js");',
+      'const b = await import("./b.js");',
+      "console.log(used, b);",
       "",
     ].join("\n"),
   });
 
-  const violations = checkRules(
-    loadProject(path.join(root, "src"), [path.join(root, "test")]),
-  ).find(({ rule }) => rule.id === "no-unused-exports").violations;
-
-  assert.deepEqual(violations, ["main/a.ts: exports unused that nothing imports"]);
+  assert.deepEqual(violationsOf(root, "no-unused-exports"), [
+    "main/a.ts: exports unused that nothing imports",
+  ]);
 });
 
 test("クラスの外から使われていない公開メソッドを違反にし、テストからの利用は数えない", (t) => {
@@ -453,9 +447,7 @@ test("クラスの外から使われていない公開メソッドを違反に�
     ].join("\n"),
   });
 
-  const violations = checkRules(
-    loadProject(path.join(root, "src"), [path.join(root, "test")]),
-  ).find(({ rule }) => rule.id === "no-unused-public-methods").violations;
+  const violations = violationsOf(path.join(root, "src"), "no-unused-public-methods");
 
   // Store.read は other.read と同じ名前だが、other は Store のインスタンスの名前ではない。
   assert.deepEqual(violations, [

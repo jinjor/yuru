@@ -103,16 +103,11 @@ function collectImports(parseResult) {
   return [...namesBySpecifier].map(([specifier, names]) => ({ specifier, names: [...names] }));
 }
 
-// importerDirectories (テストなど) のファイルは検査しない。export が使われているかを決めるときに
-// だけ、import する側として数える。
-export function loadProject(rootDirectory, importerDirectories = []) {
+export function loadProject(rootDirectory) {
   const root = path.resolve(rootDirectory);
   const absoluteFiles = listSourceFiles(root);
-  const importerFiles = importerDirectories.flatMap((directory) =>
-    listSourceFiles(path.resolve(directory)),
-  );
-  const sourceFiles = new Set([...absoluteFiles, ...importerFiles]);
-  const load = (absolutePath) => {
+  const sourceFiles = new Set(absoluteFiles);
+  const files = absoluteFiles.map((absolutePath) => {
     const text = fs.readFileSync(absolutePath, "utf8");
     const parseResult = parseSourceFile(absolutePath, text);
     const imports = collectImports(parseResult).map(({ specifier, names }) => {
@@ -124,8 +119,8 @@ export function loadProject(rootDirectory, importerDirectories = []) {
       };
     });
     return { file: toPosix(path.relative(root, absolutePath)), text, parseResult, imports };
-  };
-  return { root, files: absoluteFiles.map(load), importers: importerFiles.map(load) };
+  });
+  return { root, files };
 }
 
 function bareModuleName(specifier) {
@@ -713,13 +708,13 @@ export const rules = [
   },
   {
     id: "no-unused-exports",
-    rule: "export するのは、src かテストのどこかが import するものだけ。",
+    rule: "export するのは、src のどこかが import するものだけ。テストからしか import しないものも export しない。",
     reason:
-      "export はモジュールが外に約束するもので、使う側があって初めて決まる。使われていない export は、外から使われていると読み手に思わせ、公開面を広げ、要らなくなったものを見つけにくくする。",
-    fix: "export を外す。宣言ごと要らなければ消す。",
+      "export はモジュールが外に約束するもので、使う側があって初めて決まる。使われていない export は、外から使われていると読み手に思わせ、公開面を広げ、要らなくなったものを見つけにくくする。テストのためだけに export すると、テストが中身に縛られ、中身を変えにくくなる。",
+    fix: "export を外す。テストは、src が呼ぶ関数を通して確かめる。宣言ごと要らなければ消す。",
     check(project) {
       const usedNames = new Map();
-      for (const { imports } of [...project.files, ...(project.importers ?? [])]) {
+      for (const { imports } of project.files) {
         for (const { target, names } of imports) {
           if (target) {
             usedNames.set(target, new Set([...(usedNames.get(target) ?? []), ...names]));
