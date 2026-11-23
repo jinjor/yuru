@@ -187,8 +187,8 @@ test("agents の外で agent の名前を比べると違反にする", (t) => {
 
 test("baseline に載っている違反は見逃し、新しい違反と直った行を返す", (t) => {
   const root = createSourceTree(t, {
-    "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
-    "main/b.ts": 'import { app } from "electron";\nexport const b = app;\n',
+    "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
+    "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
   });
   const results = checkRules(loadProject(root));
   const baseline = {
@@ -376,5 +376,31 @@ test("機能の外で作る機能のクラスが、そのクラスの名前の�
 
   assert.deepEqual(violationsOf(root, "class-files"), [
     "main/index.ts: creates CodeSearch declared outside its own file",
+  ]);
+});
+
+test("src とテストのどこからも import されていない export を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "src/main/a.ts": [
+      "export function used() { return 1; }",
+      "export function testedOnly() { return 1; }",
+      "export function unused() { return 1; }",
+      "export type UnusedType = number;",
+      "",
+    ].join("\n"),
+    "src/main/b.ts": 'import { used } from "./a.js";\nexport { used as reexported };\n',
+    "src/main/c.ts": 'import { reexported } from "./b.js";\nexport const c = reexported;\n',
+    "src/main/d.ts": 'import * as all from "./c.js";\nexport const d = all;\n',
+    "test/a.test.mjs":
+      'import { testedOnly } from "../src/main/a.ts";\nimport { d } from "../src/main/d.ts";\nexport const t = [testedOnly, d];\n',
+  });
+
+  const violations = checkRules(
+    loadProject(path.join(root, "src"), [path.join(root, "test")]),
+  ).find(({ rule }) => rule.id === "no-unused-exports").violations;
+
+  assert.deepEqual(violations, [
+    "main/a.ts: exports UnusedType that nothing imports",
+    "main/a.ts: exports unused that nothing imports",
   ]);
 });

@@ -218,10 +218,12 @@ function reportRuleResults(comparisons, rootDirectory, baselinePath) {
 }
 
 function parseArguments(args) {
-  const options = { directory: null, baselinePath: null, writeBaseline: false };
+  const options = { directory: null, baselinePath: null, writeBaseline: false, importers: [] };
   for (let index = 0; index < args.length; index++) {
     if (args[index] === "--baseline") {
       options.baselinePath = args[++index];
+    } else if (args[index] === "--importers") {
+      options.importers.push(args[++index]);
     } else if (args[index] === "--write-baseline") {
       options.writeBaseline = true;
     } else {
@@ -240,9 +242,13 @@ function readBaseline(baselinePath) {
 
 const invokedUrl = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
 if (invokedUrl === import.meta.url) {
-  const { directory, baselinePath, writeBaseline } = parseArguments(process.argv.slice(2));
+  const { directory, baselinePath, writeBaseline, importers } = parseArguments(
+    process.argv.slice(2),
+  );
   if (!directory || (writeBaseline && !baselinePath)) {
-    console.error("Usage: check-structure <directory> [--baseline <file> [--write-baseline]]");
+    console.error(
+      "Usage: check-structure <directory> [--importers <directory>] [--baseline <file> [--write-baseline]]",
+    );
     process.exitCode = 1;
   } else {
     const cycles = findSiblingDirectoryCycles(directory);
@@ -250,7 +256,7 @@ if (invokedUrl === import.meta.url) {
       reportCycles(cycles);
       process.exitCode = 1;
     }
-    const results = checkRules(loadProject(directory));
+    const results = checkRules(loadProject(directory, importers));
     if (writeBaseline) {
       fs.writeFileSync(baselinePath, `${JSON.stringify(toBaseline(results), null, 2)}\n`);
     } else {

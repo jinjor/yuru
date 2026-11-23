@@ -101,11 +101,16 @@ function collectImports(parseResult) {
   return [...namesBySpecifier].map(([specifier, names]) => ({ specifier, names: [...names] }));
 }
 
-export function loadProject(rootDirectory) {
+// importerDirectories (テストなど) のファイルは検査しない。export が使われているかを決めるときに
+// だけ、import する側として数える。
+export function loadProject(rootDirectory, importerDirectories = []) {
   const root = path.resolve(rootDirectory);
   const absoluteFiles = listSourceFiles(root);
-  const sourceFiles = new Set(absoluteFiles);
-  const files = absoluteFiles.map((absolutePath) => {
+  const importerFiles = importerDirectories.flatMap((directory) =>
+    listSourceFiles(path.resolve(directory)),
+  );
+  const sourceFiles = new Set([...absoluteFiles, ...importerFiles]);
+  const load = (absolutePath) => {
     const text = fs.readFileSync(absolutePath, "utf8");
     const parseResult = parseSourceFile(absolutePath, text);
     const imports = collectImports(parseResult).map(({ specifier, names }) => {
@@ -117,8 +122,8 @@ export function loadProject(rootDirectory) {
       };
     });
     return { file: toPosix(path.relative(root, absolutePath)), text, parseResult, imports };
-  });
-  return { root, files };
+  };
+  return { root, files: absoluteFiles.map(load), importers: importerFiles.map(load) };
 }
 
 function bareModuleName(specifier) {
@@ -700,6 +705,44 @@ export const rules = [
             }
           }
         });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "no-unused-exports",
+    rule: "export するのは、src かテストのどこかが import するものだけ。",
+    reason:
+      "export はモジュールが外に約束するもので、使う側があって初めて決まる。使われていない export は、外から使われていると読み手に思わせ、公開面を広げ、要らなくなったものを見つけにくくする。",
+    fix: "export を外す。宣言ごと要らなければ消す。",
+    check(project) {
+      const usedNames = new Map();
+      for (const { imports } of [...project.files, ...(project.importers ?? [])]) {
+        for (const { target, names } of imports) {
+          if (target) {
+            usedNames.set(target, new Set([...(usedNames.get(target) ?? []), ...names]));
+          }
+        }
+      }
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        const used = usedNames.get(file) ?? new Set();
+        if (used.has("*")) {
+          continue;
+        }
+        for (const declaration of parseResult.module.staticExports) {
+          for (const entry of declaration.entries) {
+            const name =
+              entry.exportName.kind === "Name"
+                ? entry.exportName.name
+                : entry.exportName.kind === "Default"
+                  ? "default"
+                  : null;
+            if (name && !used.has(name)) {
+              violations.push({ file, detail: `exports ${name} that nothing imports` });
+            }
+          }
+        }
       }
       return violations;
     },
