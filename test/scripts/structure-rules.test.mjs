@@ -359,3 +359,22 @@ test("関数・メソッドの名前が Of・For で終わると違反にする"
     "main/names.ts: names waitFor",
   ]);
 });
+
+test("機能の外で作る機能のクラスが、そのクラスの名前のファイルに無いと違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/features/github/github-status.ts": "export class GitHubStatus {}\n",
+    "main/features/github/index.ts": 'export { GitHubStatus } from "./github-status.js";\n',
+    "main/features/code-search/search.ts": "export class CodeSearch {}\n",
+    "main/features/code-search/index.ts": 'export { CodeSearch } from "./search.js";\n',
+    "main/index.ts": [
+      'import { GitHubStatus } from "./features/github/index.js";',
+      'import { CodeSearch } from "./features/code-search/index.js";',
+      "export const made = [new GitHubStatus(), new CodeSearch()];",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "class-files"), [
+    "main/index.ts: creates CodeSearch declared outside its own file",
+  ]);
+});

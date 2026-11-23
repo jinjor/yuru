@@ -546,6 +546,55 @@ export const rules = [
     },
   },
   {
+    id: "class-files",
+    rule: "機能の外で作る機能のクラスは、そのクラスの名前のファイルに置く (GitHubStatus なら github-status.ts)。大文字・小文字と - は問わない。",
+    reason:
+      "機能のディレクトリはドメインを、その中のクラスはドメインの中の状態を表す。クラスの名前からファイルが分かれば、探さずに済む。",
+    fix: "クラスをその名前のファイルに移すか、ファイルの名前をクラスに合わせる。",
+    check(project) {
+      const violations = [];
+      const classFiles = new Map();
+      for (const { file, parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          if (node.type === "ClassDeclaration" && node.id) {
+            classFiles.set(node.id.name, [...(classFiles.get(node.id.name) ?? []), file]);
+          }
+        });
+      }
+      const isNamedAfter = (file, name) =>
+        path.posix.basename(file, ".ts").replaceAll("-", "") === name.toLowerCase();
+      for (const { file, parseResult, imports } of project.files) {
+        if (isUnder(file, "main/features")) {
+          continue;
+        }
+        const featureByName = new Map();
+        for (const { target, names } of imports) {
+          const feature = target?.match(/^main\/features\/([^/]+)\/index\.ts$/)?.[1];
+          for (const name of feature ? names : []) {
+            featureByName.set(name, feature);
+          }
+        }
+        visitNodes(parseResult.program, (node) => {
+          const name =
+            node.type === "NewExpression" && node.callee.type === "Identifier"
+              ? node.callee.name
+              : null;
+          const feature = name ? featureByName.get(name) : undefined;
+          if (!feature) {
+            return;
+          }
+          const declaredIn = (classFiles.get(name) ?? []).filter((classFile) =>
+            isUnder(classFile, `main/features/${feature}`),
+          );
+          if (!declaredIn.some((classFile) => isNamedAfter(classFile, name))) {
+            violations.push({ file, detail: `creates ${name} declared outside its own file` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "function-names",
     rule: "関数・メソッドの名前を Of・For で終えない (pullRequestOf、contentTypeFor など)。",
     reason:
