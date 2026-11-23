@@ -4,7 +4,7 @@ import {
   type ElectronApplication,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "playwright/test";
 import type { SessionProvider } from "../../src/shared/sessions";
 import type { RepoListItem } from "../../src/shared/worktrees";
 import { execFileSync } from "node:child_process";

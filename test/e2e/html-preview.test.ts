@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Locator } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Locator } from "playwright/test";
 import {
   closeYuru,
   createCommittedRepo,

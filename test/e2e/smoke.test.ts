@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { closeYuru, createE2eContext, launchYuru } from "./helpers";
 
 test("アプリを起動するとタイトルが Yuru になる", async () => {

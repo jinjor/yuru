@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { closeYuru, createE2eContext, launchYuru } from "./helpers";
 
 // 更新は `~/Applications/Yuru.app` を差し替えるので、その app 自身として動いている時しか

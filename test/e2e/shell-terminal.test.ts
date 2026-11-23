@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Page } from "playwright/test";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import {

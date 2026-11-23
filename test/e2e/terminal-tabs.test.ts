@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication } from "@playwright/test";
+import { expect, test, type ElectronApplication } from "playwright/test";
 import { execFile } from "node:child_process";
 import { appendFile, chmod, mkdir, readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";

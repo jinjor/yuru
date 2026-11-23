@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import type { YuruBridge } from "../../src/shared/ipc";
 import { closeYuru, createE2eContext, launchYuru } from "./helpers";
 
