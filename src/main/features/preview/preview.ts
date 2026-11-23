@@ -15,14 +15,8 @@ import { getFileDocument, getGitDiffDocument } from "../../infra/git/diff.js";
 import { resolveHtmlPreviewEntry } from "../worktree-files/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
-import type { HtmlPreviewGrants } from "./html-preview.js";
-import type { PdfPreviewGrants } from "./pdf-preview.js";
-
-export interface PreviewDependencies {
-  // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
-  htmlPreviewGrants: HtmlPreviewGrants;
-  pdfPreviewGrants: PdfPreviewGrants;
-}
+import { HtmlPreviewGrants } from "./html-preview.js";
+import { PdfPreviewGrants } from "./pdf-preview.js";
 
 const worktreeUnavailable = {
   code: "invalid_path",
@@ -31,11 +25,9 @@ const worktreeUnavailable = {
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
-  private readonly dependencies: PreviewDependencies;
-
-  constructor(dependencies: PreviewDependencies) {
-    this.dependencies = dependencies;
-  }
+  // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
+  readonly htmlPreviewGrants = new HtmlPreviewGrants();
+  readonly pdfPreviewGrants = new PdfPreviewGrants();
 
   async diffDocument(
     worktreeId: string,
@@ -129,11 +121,11 @@ export class Preview {
         message: "HTML preview file is no longer available.",
       });
     }
-    return ok(await this.dependencies.htmlPreviewGrants.create(entry.root, entry.path, content));
+    return ok(await this.htmlPreviewGrants.create(entry.root, entry.path, content));
   }
 
   releaseHtmlPreview(grantId: string): void {
-    this.dependencies.htmlPreviewGrants.release(grantId);
+    this.htmlPreviewGrants.release(grantId);
   }
 
   async createPdfPreview(
@@ -151,13 +143,11 @@ export class Preview {
     }
     const source = result.data?.current ?? result.data?.original;
     return ok(
-      source
-        ? await this.dependencies.pdfPreviewGrants.create(source.absolutePath)
-        : { kind: "unavailable" },
+      source ? await this.pdfPreviewGrants.create(source.absolutePath) : { kind: "unavailable" },
     );
   }
 
   releasePdfPreview(grantId: string): void {
-    this.dependencies.pdfPreviewGrants.release(grantId);
+    this.pdfPreviewGrants.release(grantId);
   }
 }

@@ -45,14 +45,17 @@ import {
   YuruUpdater,
   yuruUpdateHandlers,
 } from "./features/yuru-update/index.js";
-import { errorsHandlers } from "./features/errors/index.js";
+import {
+  errorsHandlers,
+  recordRendererError,
+  recordRendererGone,
+  recordWindowUnresponsive,
+} from "./features/errors/index.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
   HTML_PREVIEW_SCHEME,
-  HtmlPreviewGrants,
   PDF_PREVIEW_SCHEME,
   PDF_VIEWER_ORIGIN,
-  PdfPreviewGrants,
   Preview,
   previewHandlers,
 } from "./features/preview/index.js";
@@ -96,9 +99,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-const htmlPreviewGrants = new HtmlPreviewGrants();
-const pdfPreviewGrants = new PdfPreviewGrants();
-const preview = new Preview({ htmlPreviewGrants, pdfPreviewGrants });
+const preview = new Preview();
 
 const worktreeFiles = new WorktreeFiles();
 const codeSearch = new CodeSearch();
@@ -309,7 +310,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("will-frame-navigate", (event) => {
     // Chromium は内蔵ビューアの子フレームへ PDF の stream URL を読み込む。
     const pdfNavigation =
-      pdfPreviewGrants.isActive(event.url) ||
+      preview.pdfPreviewGrants.isActive(event.url) ||
       (event.frame?.parent?.url === `${PDF_VIEWER_ORIGIN}/index.html` &&
         event.url.startsWith(`${PDF_VIEWER_ORIGIN}/`));
     if (
@@ -323,8 +324,8 @@ async function createWindow(): Promise<void> {
   // 画面を読み込み直すと、それまでの grant を release する側 (renderer) がいなくなる。
   // Files のツリーの監視も、止める側がいなくなるのでここで止める。
   mainWindow.webContents.on("did-navigate", () => {
-    htmlPreviewGrants.clear();
-    pdfPreviewGrants.clear();
+    preview.htmlPreviewGrants.clear();
+    preview.pdfPreviewGrants.clear();
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
   });
@@ -342,21 +343,14 @@ async function createWindow(): Promise<void> {
   // 画面が急に消える・固まる系の後追い調査用。error center は main 側なので、
   // renderer が死んでもリロード後にエラーログから確認できる。
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
-    htmlPreviewGrants.clear();
-    pdfPreviewGrants.clear();
+    preview.htmlPreviewGrants.clear();
+    preview.pdfPreviewGrants.clear();
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
-    recordAppError({
-      code: "unknown",
-      message: "The screen process crashed.",
-      detail: `reason: ${details.reason}, exitCode: ${details.exitCode}`,
-    });
+    recordRendererGone(details.reason, details.exitCode);
   });
   mainWindow.on("unresponsive", () => {
-    recordAppError({
-      code: "unknown",
-      message: "The screen became unresponsive.",
-    });
+    recordWindowUnresponsive();
   });
 
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
@@ -434,7 +428,7 @@ function registerIpcHandlers(): void {
     },
 
     "errors:reportRenderer": (_event, message: string, detail?: string) => {
-      recordAppError({ code: "unknown", message, detail });
+      recordRendererError(message, detail);
     },
 
     // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
@@ -445,7 +439,7 @@ function registerIpcHandlers(): void {
         event.sender !== mainWindow.webContents ||
         !frame ||
         frame.parent !== mainWindow.webContents.mainFrame ||
-        !htmlPreviewGrants.isActive(frame.url) ||
+        !preview.htmlPreviewGrants.isActive(frame.url) ||
         typeof url !== "string" ||
         !URL.canParse(url)
       ) {
@@ -480,8 +474,8 @@ app.whenReady().then(async () => {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
   });
-  registerPreviewProtocols(htmlPreviewGrants, pdfPreviewGrants);
-  configureBrowserRequests(pdfPreviewGrants);
+  registerPreviewProtocols(preview.htmlPreviewGrants, preview.pdfPreviewGrants);
+  configureBrowserRequests(preview.pdfPreviewGrants);
   configureBrowserPermissions();
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
