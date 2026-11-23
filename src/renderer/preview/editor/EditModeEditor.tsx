@@ -33,7 +33,7 @@ export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps
     setState({ status: "loading" });
 
     void Promise.all([
-      invoke("files:readWorktree", worktreeId, path),
+      invoke("worktreeFiles:read", worktreeId, path),
       invoke("git:diffDocument", worktreeId, path, "unstaged"),
     ]).then(([fileResult, diffResult]) => {
       if (cancelled) {
@@ -76,7 +76,7 @@ export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps
       originalContent={state.seed.base}
       initialContent={state.seed.content}
       onSave={(content) => {
-        void invoke("files:write", worktreeId, path, content);
+        void invoke("worktreeFiles:write", worktreeId, path, content);
       }}
     />
   );

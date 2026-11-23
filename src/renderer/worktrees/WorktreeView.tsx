@@ -194,7 +194,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const handlePathLinkActivate = useCallback(
     async (targetPath: string, line?: number): Promise<void> => {
       // worktree 内なら相対パス、外なら絶対パスが返る。ファイルはプレビューで、ディレクトリは Files で開ける。
-      const target = await invoke("files:resolvePathTarget", worktreeId, targetPath);
+      const target = await invoke("worktreeFiles:resolvePathTarget", worktreeId, targetPath);
       if (!target) {
         return;
       }

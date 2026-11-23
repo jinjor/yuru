@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { FileTreeNode, PathTarget } from "../../../shared/files.js";
+import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import { execBuffer } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { statExisting } from "../../infra/fs.js";

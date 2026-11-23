@@ -1,6 +1,6 @@
 import { type MouseEvent, useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { FileTreeNode } from "../../shared/files";
+import type { FileTreeNode } from "../../shared/worktree-files";
 import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../lib/fileDrag";
 import type { VisibleTreeRow } from "./fileTree";

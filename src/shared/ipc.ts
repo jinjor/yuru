@@ -2,7 +2,7 @@ import type { Bookmark } from "./bookmarks.js";
 import Type, { type Static, type TSchema } from "typebox";
 import { GitDiffScope } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
-import type { FileTreeNode, PathTarget } from "./files.js";
+import type { FileTreeNode, PathTarget } from "./worktree-files.js";
 import type { PullRequestSummary } from "./github.js";
 import type {
   GitBlame,
@@ -12,7 +12,7 @@ import type {
   PreviewDiffDocument,
 } from "./preview.js";
 import type { WorktreeGitState } from "./review.js";
-import type { CodeSearchResult } from "./search.js";
+import type { CodeSearchResult } from "./code-search.js";
 import {
   SessionProvider,
   TerminalRuntimeId,
@@ -140,22 +140,22 @@ export interface Commands {
     result: Result<PdfPreviewOutcome>;
   };
   "pdfPreview:release": { result: void };
-  "files:listAll": { result: Result<string[]> };
+  "worktreeFiles:listAll": { result: Result<string[]> };
   // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
-  "files:listRecent": { result: Result<string[]> };
-  "files:recordRecent": { result: void };
+  "worktreeFiles:listRecent": { result: Result<string[]> };
+  "worktreeFiles:recordRecent": { result: void };
   // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
-  "files:resolvePathTarget": {
+  "worktreeFiles:resolvePathTarget": {
     result: PathTarget | null;
   };
-  "files:readWorktree": {
+  "worktreeFiles:read": {
     result: Result<string | null>;
   };
-  "files:write": {
+  "worktreeFiles:write": {
     result: Result<void>;
   };
-  "search:code": { result: Result<CodeSearchResult> };
-  "search:cancelCode": { result: void };
+  "codeSearch:search": { result: Result<CodeSearchResult> };
+  "codeSearch:cancel": { result: void };
   "bookmarks:add": { result: Result<void> };
   // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
   "bookmarks:addImage": { result: Result<void> };
@@ -180,7 +180,7 @@ export const topicParams = {
   "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   repos: Type.Tuple([]),
-  "files:directory": Type.Tuple([AbsolutePath, RelativePath]),
+  "worktreeFiles:directory": Type.Tuple([AbsolutePath, RelativePath]),
   "yuruUpdate:state": Type.Tuple([]),
   bookmarks: Type.Tuple([WorktreeId]),
   "worktree:detail": Type.Tuple([WorktreeId]),
@@ -243,14 +243,14 @@ export const commandArgs = {
   "htmlPreview:release": Type.Tuple([GrantId]),
   "pdfPreview:create": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
   "pdfPreview:release": Type.Tuple([GrantId]),
-  "files:listAll": Type.Tuple([WorktreeId]),
-  "files:listRecent": Type.Tuple([WorktreeId]),
-  "files:recordRecent": Type.Tuple([WorktreeId, FilePath]),
-  "files:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
-  "files:readWorktree": Type.Tuple([WorktreeId, FilePath]),
-  "files:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-  "search:code": Type.Tuple([WorktreeId, Type.String() /* query */]),
-  "search:cancelCode": Type.Tuple([WorktreeId]),
+  "worktreeFiles:listAll": Type.Tuple([WorktreeId]),
+  "worktreeFiles:listRecent": Type.Tuple([WorktreeId]),
+  "worktreeFiles:recordRecent": Type.Tuple([WorktreeId, FilePath]),
+  "worktreeFiles:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
+  "worktreeFiles:read": Type.Tuple([WorktreeId, FilePath]),
+  "worktreeFiles:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+  "codeSearch:search": Type.Tuple([WorktreeId, Type.String() /* query */]),
+  "codeSearch:cancel": Type.Tuple([WorktreeId]),
   "bookmarks:add": Type.Tuple([WorktreeId, Url]),
   "bookmarks:addImage": Type.Tuple([WorktreeId, Type.String() /* dataUrl */]),
   "bookmarks:remove": Type.Tuple([WorktreeId, Url]),
@@ -309,7 +309,7 @@ export interface Topics {
   // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
   // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
   // 起こる)。
-  "files:directory": { value: Result<FileTreeNode[] | null> };
+  "worktreeFiles:directory": { value: Result<FileTreeNode[] | null> };
   // Yuru 自身の更新の進み具合。
   "yuruUpdate:state": { value: YuruUpdateState };
   // worktree のブックマーク。

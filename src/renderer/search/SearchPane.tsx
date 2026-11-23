@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppError } from "../../shared/errors";
-import type { CodeSearchFileResult, CodeSearchMatch, CodeSearchRange } from "../../shared/search";
+import type {
+  CodeSearchFileResult,
+  CodeSearchMatch,
+  CodeSearchRange,
+} from "../../shared/code-search";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
@@ -94,7 +98,7 @@ export function SearchPane({
 
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => {
-      void invoke("search:code", worktreeId, query)
+      void invoke("codeSearch:search", worktreeId, query)
         .then((searchResult) => {
           if (requestIdRef.current !== requestId) {
             return;
@@ -133,7 +137,7 @@ export function SearchPane({
   useEffect(() => {
     return () => {
       requestIdRef.current += 1;
-      void invoke("search:cancelCode", worktreeId);
+      void invoke("codeSearch:cancel", worktreeId);
     };
   }, [worktreeId]);
 
@@ -163,7 +167,7 @@ export function SearchPane({
     // effect cleanup は描画後なので、大量の直前結果を再描画してからではキャンセルが遅い。
     // 入力イベントの時点で古い検索リクエストと結果を無効にして、rg もすぐ停止する。
     requestIdRef.current += 1;
-    void invoke("search:cancelCode", worktreeId);
+    void invoke("codeSearch:cancel", worktreeId);
     // ここで result/error を空にするので、後段の effect が「この query は完了済み」と
     // 誤判定しないよう完了記録も一緒に捨てる (打ち直して同じ文字列に戻るケースの対策)。
     lastCompletedQueryRef.current = null;

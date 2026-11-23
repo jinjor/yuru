@@ -1,5 +1,5 @@
 import path from "path";
-import type { FileTreeNode, PathTarget } from "../../../shared/files.js";
+import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/ipc.js";
 import { toAppError } from "../../errors/app-error.js";
 import { fail, failAndReport, ok } from "../../errors/result.js";

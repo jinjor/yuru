@@ -1,4 +1,4 @@
-import type { FileTreeNode } from "../../shared/files";
+import type { FileTreeNode } from "../../shared/worktree-files";
 
 export const ROOT_DIRECTORY_PATH = "";
 

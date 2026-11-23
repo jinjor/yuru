@@ -156,7 +156,7 @@ const live = new Live(
     "usage:planUsages": { load: () => latestPlanUsages },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     repos: { load: () => worktrees.listRepos() },
-    "files:directory": {
+    "worktreeFiles:directory": {
       load: (rootPath, relativePath) => worktreeFiles.listDirectory(rootPath, relativePath),
       attach: ([rootPath, relativePath], invalidate) =>
         worktreeFiles.watchDirectory(rootPath, relativePath, invalidate),

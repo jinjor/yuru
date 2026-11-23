@@ -1,5 +1,5 @@
 import type { Result } from "../../../shared/ipc.js";
-import type { CodeSearchResult } from "../../../shared/search.js";
+import type { CodeSearchResult } from "../../../shared/code-search.js";
 import { toAppError } from "../../errors/app-error.js";
 import { fail, ok } from "../../errors/result.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";

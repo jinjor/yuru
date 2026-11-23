@@ -453,7 +453,7 @@ worktree 外のファイルには相対パスが無いので、そのコピー�
 (`PreviewSelection` の `path` と、その区別をする `isExternalPath`)。ターミナルのパスリンクの解決
 (`resolvePathTarget`) もこの形で返し、ファイルはプレビューで、ディレクトリは `Files` で開く。
 
-ツリーは、ルートと開いているディレクトリを 1 つずつ購読する (`files:directory`)。購読は
+ツリーは、ルートと開いているディレクトリを 1 つずつ購読する (`worktreeFiles:directory`)。購読は
 ツリーのルートを絶対パスで伝える。worktree のツリーでも worktree の ID ではなく、renderer が持っている worktree のパスを渡す。
 main はそのパスの外に出る相対パスを拒否する。表示中に開いていたディレクトリが消えるのは普通に
 起こることなので、そのときは null が届き、Error ログには記録しない。main は購読されている

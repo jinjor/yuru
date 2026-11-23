@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FileTreeNode } from "../../shared/files";
+import type { FileTreeNode } from "../../shared/worktree-files";
 import {
   applyDirectoryListing,
   buildWatchTargets,
@@ -179,7 +179,7 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
         resolveLoaded = resolve;
       });
       const directoryWatch: DirectoryWatch = {
-        liveWatch: watch("files:directory", [rootPath, relativePath], (result) => {
+        liveWatch: watch("worktreeFiles:directory", [rootPath, relativePath], (result) => {
           directoryWatch.received = true;
           setDirectoryLoading(relativePath, false);
           applyListing(relativePath, result);

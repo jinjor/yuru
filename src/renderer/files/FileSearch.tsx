@@ -22,7 +22,7 @@ export function FileSearch({ onSelectFile, openedPath, worktreeId }: FileSearchP
     if (!openedPath) {
       return;
     }
-    void invoke("files:recordRecent", worktreeId, openedPath);
+    void invoke("worktreeFiles:recordRecent", worktreeId, openedPath);
   }, [openedPath, worktreeId]);
 
   if (!isOpen) {
@@ -71,14 +71,14 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
 
   useEffect(() => {
     let cancelled = false;
-    invoke("files:listAll", worktreeId).then((result) => {
+    invoke("worktreeFiles:listAll", worktreeId).then((result) => {
       if (cancelled) {
         return;
       }
       const paths = resultDataOrNull(result) ?? [];
       setCandidates(paths.map(toCandidate));
     });
-    invoke("files:listRecent", worktreeId).then((result) => {
+    invoke("worktreeFiles:listRecent", worktreeId).then((result) => {
       if (cancelled) {
         return;
       }
