@@ -21,7 +21,7 @@ export interface SuggestedWorktreeSession {
 
 export type WorktreeSessionState = "active" | "inactive";
 
-export type PrimarySessionState = WorktreeSessionState;
+type PrimarySessionState = WorktreeSessionState;
 
 export interface PrimarySessionListItem {
   provider: SessionProvider;

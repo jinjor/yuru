@@ -8,7 +8,7 @@ export interface VisibleTreeRow {
   node: FileTreeNode;
 }
 
-export interface DirectoryListingUpdate {
+interface DirectoryListingUpdate {
   removedDirectoryPaths: string[];
   treeData: FileTreeNode[];
 }

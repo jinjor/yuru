@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TopicName, TopicParams, TopicValue } from "../../shared/ipc";
 import { watch, type LiveWatch } from "./ipc";
 
-export interface LiveState<V> {
+interface LiveState<V> {
   // 最後に届いた値。購読し直しても (params が変わった、隠れていた画面に戻った)、次の値が
   // 届くまでは前の値のまま。
   value: V | undefined;

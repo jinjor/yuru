@@ -15,7 +15,7 @@ export interface KimiStoredSessionRef {
   workDir: string;
 }
 
-export const KIMI_EVIDENCE_RANK = {
+const KIMI_EVIDENCE_RANK = {
   workDir: 0,
   mention: 1,
 } as const;

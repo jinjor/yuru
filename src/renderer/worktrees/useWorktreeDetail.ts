@@ -4,7 +4,7 @@ import type { WorktreeDetail } from "../../shared/worktrees";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 
-export interface WorktreeDetailStore {
+interface WorktreeDetailStore {
   detail: WorktreeDetail;
   // 最初の値がまだ届いていない間は false。空の表示状態と「本当に何も無い」を
   // 区別したい所 (重い取得の起点など) がこれを見る。

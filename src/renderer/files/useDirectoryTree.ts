@@ -15,7 +15,7 @@ import type { Result } from "../../shared/ipc";
 import { watch, type LiveWatch } from "../lib/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
-export type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
+type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
 
 // reveal で見せた行。同じパスの再表示でも、新しい要求としてスクロールさせるためにオブジェクトで持つ。
 export interface DirectoryTreeRevealRequest {

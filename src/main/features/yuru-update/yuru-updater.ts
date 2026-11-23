@@ -11,7 +11,7 @@ export interface YuruUpdateRunner {
   startAppReplacement(): Promise<Result<void>>;
 }
 
-export interface YuruUpdaterDeps {
+interface YuruUpdaterDeps {
   canUpdate: CanUpdateYuru;
   runner: YuruUpdateRunner;
   stateChanged(state: YuruUpdateState): void;

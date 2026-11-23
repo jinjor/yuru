@@ -1,4 +1,4 @@
-export interface ExternalUrlMatch {
+interface ExternalUrlMatch {
   url: string;
   startIndex: number;
 }

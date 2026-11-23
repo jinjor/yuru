@@ -367,7 +367,7 @@ export async function findPullRequestsContainingCommit(
   return ok(await fetchPullRequestsContainingCommit(repoSlug, oid));
 }
 
-export async function fetchPullRequestsContainingCommit(
+async function fetchPullRequestsContainingCommit(
   repoSlug: string,
   oid: string,
 ): Promise<PullRequestSummary[] | null> {

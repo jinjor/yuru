@@ -23,7 +23,7 @@ import {
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
 
-export interface BookmarksDependencies {
+interface BookmarksDependencies {
   // その worktree のブックマークが変わったことを画面に知らせる。
   notifyChanged(worktreePath: string): void;
   // どの worktree のブックマークも変わったかもしれないことを画面に知らせる。

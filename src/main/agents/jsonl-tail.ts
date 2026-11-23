@@ -2,7 +2,7 @@ import type fs from "fs";
 
 const SCAN_CHUNK_SIZE = 64 * 1024;
 
-export interface LatestJsonlEntry<T> {
+interface LatestJsonlEntry<T> {
   entry: T | null;
   completeByteOffset: number;
 }

@@ -11,7 +11,7 @@ export interface DiffHunk {
   atEnd: boolean;
 }
 
-export interface DiffHunks {
+interface DiffHunks {
   hunks: DiffHunk[];
   stat: GitLineStat;
 }

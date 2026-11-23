@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 import readline from "readline";
 
-export interface RipgrepLineMatch {
+interface RipgrepLineMatch {
   text: string;
   lineIndex: number;
 }

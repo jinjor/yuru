@@ -8,7 +8,7 @@ interface FileCursor {
   mtimeMs: number;
 }
 
-export interface IncrementalJsonlReadResult<T = unknown> {
+interface IncrementalJsonlReadResult<T = unknown> {
   entries: unknown[];
   reset: boolean;
   // tailParser 指定時の初回・reset 読み取りでは、末尾から遡って最初に受理された

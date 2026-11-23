@@ -71,7 +71,7 @@ function wait(milliseconds: number): Promise<void> {
   });
 }
 
-export interface WorktreesDependencies {
+interface WorktreesDependencies {
   // worktree を cwd にして Yuru が起動した terminal runtime を止める。
   stopTerminalRuntimes(worktreePath: string): Promise<void>;
   // worktree を削除した。その worktree に結びつく監視・検索・記録を片付ける。

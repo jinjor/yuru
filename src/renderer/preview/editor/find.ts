@@ -1,7 +1,7 @@
 import { StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 
-export interface EditorFindMatch {
+interface EditorFindMatch {
   from: number;
   to: number;
 }

@@ -13,7 +13,7 @@ export interface FileTreeHandle {
 }
 
 // 行ごとに、呼び出し側が決める部分。
-export interface FileTreeRowOptions {
+interface FileTreeRowOptions {
   // 実体のパス。Finder などアプリの外へファイルをドロップしたときに、これをコピーさせる。
   absolutePath: string;
   isSelected: boolean;

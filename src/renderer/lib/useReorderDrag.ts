@@ -18,14 +18,14 @@ const AUTO_SCROLL_MAX_SPEED_PX = 14;
 // pane のリサイズ (runPointerDrag) と同じく body の class で当たり判定を切る。
 const DRAGGING_BODY_CLASS = "is-reorder-dragging";
 
-export interface ReorderItemMetrics {
+interface ReorderItemMetrics {
   // スクロールコンテナの content 座標 (viewport 座標 + スクロール量)。この座標で持つと
   // 自動スクロールしても測り直さずに済む。
   start: number;
   size: number;
 }
 
-export type ReorderAxis = "vertical" | "horizontal";
+type ReorderAxis = "vertical" | "horizontal";
 
 // 縦か横かで読む座標が変わるだけなので、軸の違いはこの表に閉じる。
 interface AxisAccess {

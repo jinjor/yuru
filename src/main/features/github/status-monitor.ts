@@ -6,7 +6,7 @@ import { gitHubTargetKey } from "./api.js";
 // 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
 const DEFAULT_TICK_INTERVAL_MS = 10_000;
 
-export interface GitHubStatusMonitorOptions {
+interface GitHubStatusMonitorOptions {
   // tick ごとに、いま監視すべき対象を集める。重複していてもよい。
   listTargets(): Promise<readonly GitHubTarget[]>;
   fetchItems(

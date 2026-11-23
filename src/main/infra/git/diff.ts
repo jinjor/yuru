@@ -7,7 +7,7 @@ import { exec, execBuffer } from "../exec.js";
 import { readRegularFile, statRegularFile } from "../fs.js";
 import { resolveGitReviewBase, type GitReviewBase } from "./repo.js";
 
-export interface NameStatusEntry {
+interface NameStatusEntry {
   status: string;
   path: string;
   srcPath?: string;
@@ -20,13 +20,13 @@ export type DiffSource =
   | { kind: "index"; path: string }
   | { kind: "blob"; rev: string; path: string };
 
-export interface DiffSources {
+interface DiffSources {
   // null はその側にファイルが無いこと。
   original: DiffSource | null;
   current: DiffSource | null;
 }
 
-export interface DiffSourceStat {
+interface DiffSourceStat {
   byteLength: number;
   contentId: string;
 }

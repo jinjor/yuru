@@ -16,11 +16,11 @@ import { invalidArguments } from "./arguments.js";
 
 // 契約にあるすべての command に、処理を 1 つずつ割り当てる表。漏れは型の検査で見つかる。
 // 処理は引数だけを受け取り、誰から届いたかは登録する側が確かめる。
-export type CommandHandlers = {
+type CommandHandlers = {
   [K in CommandName]: CommandHandler<K>;
 };
 
-export type MessageHandlers = {
+type MessageHandlers = {
   [K in MessageName]: (event: IpcMainEvent, ...args: MessageArgs<K>) => void;
 };
 

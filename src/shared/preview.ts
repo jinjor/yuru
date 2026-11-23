@@ -48,7 +48,7 @@ export interface HtmlPreviewGrant {
   url: string;
 }
 
-export interface PdfPreviewGrant {
+interface PdfPreviewGrant {
   id: string;
   url: string;
 }

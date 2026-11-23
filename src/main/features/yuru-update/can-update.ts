@@ -4,7 +4,7 @@ import { getApplicationsDir, getManagedRepoDir } from "../../yuru-paths.js";
 
 export type CanUpdateYuru = { ok: true } | { ok: false; reason: string };
 
-export interface RunningAppContext {
+interface RunningAppContext {
   platform: string;
   packaged: boolean;
   // Electron の app.getAppPath()。packaged では <Yuru.app>/Contents/Resources/app を指す。

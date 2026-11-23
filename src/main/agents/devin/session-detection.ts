@@ -5,7 +5,7 @@ import {
   type WorktreeSessionHint,
 } from "../session-detection.js";
 
-export const DEVIN_EVIDENCE_RANK = {
+const DEVIN_EVIDENCE_RANK = {
   workDir: 0,
   mention: 1,
 } as const;

@@ -1,7 +1,7 @@
 import type { CommandHandler } from "../../../shared/ipc.js";
 import { setFileReviewed } from "./review.js";
 
-export interface ReviewHandlersDependencies {
+interface ReviewHandlersDependencies {
   // Reviewed の記録が変わったことを、表示している側に知らせる。
   reviewChanged(): void;
 }

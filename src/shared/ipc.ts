@@ -60,7 +60,7 @@ export type Result<T> =
 // main と renderer の間の IPC の契約。キーが channel 名。
 // command は renderer から main への要求で、main の返事を待つ。ここには返事の型を書き、
 // 引数は commandArgs にスキーマとして書く。
-export interface Commands {
+interface Commands {
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
   "worktreeSession:hasWorking": { result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
@@ -288,7 +288,7 @@ export interface Events {
 
 // main が持つ値の購読。購読を始めると今の値が届き、以後は変わったときだけ届く。
 // 何をいつ取り直すかは main が決める。
-export interface Topics {
+interface Topics {
   // エラーログ。
   errors: { value: AppErrorNotice[] };
   // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。

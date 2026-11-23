@@ -32,7 +32,7 @@ const SEARCH_PREVIEW_CONTEXT_BEFORE = 48;
 const SEARCH_PREVIEW_PREFIX = "...";
 const SEARCH_PREVIEW_SUFFIX = "...";
 
-export class CodeSearchCancelledError extends Error {
+class CodeSearchCancelledError extends Error {
   constructor() {
     super("Code search was cancelled.");
     this.name = "CodeSearchCancelledError";

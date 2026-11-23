@@ -34,7 +34,7 @@ interface StoredHtmlPreviewGrant {
   root: string;
 }
 
-export interface HtmlPreviewResponse {
+interface HtmlPreviewResponse {
   body: Buffer;
   headers: Record<string, string>;
   status: number;

@@ -11,7 +11,7 @@ import { invalidArguments } from "./arguments.js";
 
 // 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
 // ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
-export interface TopicPolling<K extends TopicName> {
+interface TopicPolling<K extends TopicName> {
   intervalMs: number;
   whileFocused?: boolean;
   enabled?: (...params: TopicParams<K>) => boolean;
@@ -21,7 +21,7 @@ export interface TopicPolling<K extends TopicName> {
 // invalidate を呼ぶか、poll の間隔ごとに読み直す。attach は、その params を誰かが購読して
 // いる間だけ要る準備 (ファイルの監視など) をし、変わったら invalidate を呼ぶ。返す関数は、
 // 購読する人がいなくなったときに呼ぶ。
-export interface TopicSource<K extends TopicName> {
+interface TopicSource<K extends TopicName> {
   load(...params: TopicParams<K>): TopicValue<K> | Promise<TopicValue<K>>;
   poll?: TopicPolling<K>;
   attach?(params: TopicParams<K>, invalidate: () => void): () => void;
@@ -29,10 +29,10 @@ export interface TopicSource<K extends TopicName> {
   warnOnChangeFailure?: boolean;
 }
 
-export type TopicSources = { [K in TopicName]: TopicSource<K> };
+type TopicSources = { [K in TopicName]: TopicSource<K> };
 
 // renderer の画面の状態。focused は document がフォーカスを持つか (iframe の中を含む)。
-export interface WindowState {
+interface WindowState {
   focused: boolean;
   visible: boolean;
 }

@@ -10,7 +10,7 @@ import {
   setFileReviewed as saveFileReviewed,
 } from "./review-state.js";
 
-export async function getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
+async function getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
   const worktreePath = await resolveWorktreeRoot(worktreeId);
   if (!worktreePath) {
     return ok(null);

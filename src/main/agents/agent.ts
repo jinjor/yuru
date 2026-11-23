@@ -46,7 +46,7 @@ export interface WorktreeContext {
   model?: string;
 }
 
-export interface ResumeSessionTarget {
+interface ResumeSessionTarget {
   provider: SessionProvider;
   agentSessionId: string;
   // Directory to launch the resume in (where the agent stored the session).

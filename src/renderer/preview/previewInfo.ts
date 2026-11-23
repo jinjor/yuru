@@ -1,4 +1,4 @@
-export type PreviewKind = "markdown" | "html" | "image" | "audio" | "video" | "pdf";
+type PreviewKind = "markdown" | "html" | "image" | "audio" | "video" | "pdf";
 
 interface PreviewInfo {
   kind: PreviewKind | null;

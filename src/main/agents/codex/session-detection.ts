@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { parseJsonLinesAs } from "../store-utils.js";
 import { resolveContainingWorktreePath, type WorktreeSessionHint } from "../session-detection.js";
 
-export interface CodexSessionMetaCwd {
+interface CodexSessionMetaCwd {
   agentSessionId: string;
   cwd: string;
 }
@@ -32,7 +32,7 @@ interface JsonLineEntry {
   lineIndex: number;
 }
 
-export interface CodexSessionLine {
+interface CodexSessionLine {
   text: string;
   lineIndex: number;
 }

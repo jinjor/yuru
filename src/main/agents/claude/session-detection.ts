@@ -10,7 +10,7 @@ interface JsonLineEntry {
   lineIndex: number;
 }
 
-export interface ClaudeSessionLine {
+interface ClaudeSessionLine {
   text: string;
   lineIndex: number;
 }
@@ -100,7 +100,7 @@ export function detectClaudeWorktreeSession(
   return detectClaudeWorktreeSessions(content, worktreePaths)[0] ?? null;
 }
 
-export function detectClaudeWorktreeSessions(
+function detectClaudeWorktreeSessions(
   content: string,
   worktreePaths: readonly string[],
 ): WorktreeSessionHint[] {

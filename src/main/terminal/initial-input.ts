@@ -9,11 +9,11 @@ const VERIFY_TIMEOUT_MS = 10_000;
 const BRACKETED_PASTE_START = "\u001b[200~";
 const BRACKETED_PASTE_END = "\u001b[201~";
 
-export interface InitialInputWriter {
+interface InitialInputWriter {
   write(data: string): void;
 }
 
-export interface DeliverInitialInputOptions {
+interface DeliverInitialInputOptions {
   // Confirms the agent recorded the message into its session store.
   // Delivery resolves true without verification when omitted.
   verify?: () => Promise<boolean>;

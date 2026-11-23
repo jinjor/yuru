@@ -3,7 +3,7 @@ import { getCurrentBranch, getRepoRootForProject } from "./infra/git/repo.js";
 
 export const APP_NAME = "Yuru";
 
-export interface AppTitleGitContext {
+interface AppTitleGitContext {
   appPath: string;
   mainWorktreePath: string | null;
   branch: string | null;

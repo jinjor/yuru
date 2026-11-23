@@ -8,12 +8,12 @@ import { toAppError } from "../errors/app-error.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
 
-export interface ApiRequest {
+interface ApiRequest {
   command: string;
   args: Record<string, unknown>;
 }
 
-export type ApiRequestHandler = (request: ApiRequest) => Result<unknown> | Promise<Result<unknown>>;
+type ApiRequestHandler = (request: ApiRequest) => Result<unknown> | Promise<Result<unknown>>;
 
 export interface ApiServer {
   socketPath: string;

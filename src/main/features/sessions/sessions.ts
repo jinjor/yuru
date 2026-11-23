@@ -110,7 +110,7 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
   };
 }
 
-export interface SessionsEvents {
+interface SessionsEvents {
   ptyData(terminalRuntimeId: string, data: string): void;
   terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの表示状態が変わった。
@@ -123,7 +123,7 @@ export interface SessionsEvents {
   addWorktreeWatcherRepo(repoPath: string): void;
 }
 
-export type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
+type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
 
 // Agent session ごとに「前回 renderer へ push した値」を覚えておき、変わった時だけ push する。
 interface SessionMonitorState {

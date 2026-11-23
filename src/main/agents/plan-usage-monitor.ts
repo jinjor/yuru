@@ -11,7 +11,7 @@ import { stopPlanUsageProcesses } from "./plan-usage-io.js";
 // 並列に取得する」を行う。5 時間枠は実作業で数分のうちに数 % 動くので 60 秒間隔。
 const TICK_INTERVAL_MS = 60_000;
 
-export interface PlanUsageMonitorDeps {
+interface PlanUsageMonitorDeps {
   listProviders(): { provider: SessionProvider; command: string }[];
   resolveCommandPaths(commands: readonly string[]): Promise<Map<string, ResolvedAgentCommand>>;
   loadPlanUsage(provider: SessionProvider, command: ResolvedAgentCommand): Promise<PlanUsage>;

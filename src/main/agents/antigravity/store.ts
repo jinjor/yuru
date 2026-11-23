@@ -9,7 +9,7 @@ import { antigravitySummariesDbPath } from "./paths.js";
 // missing, locked, or schema-drifted database returns the fallback instead of
 // taking down the other providers' session listing with it.
 
-export interface AntigravitySessionRow {
+interface AntigravitySessionRow {
   agentSessionId: string;
   // First workspace directory recorded for the conversation (used as resume cwd).
   workDir: string;
