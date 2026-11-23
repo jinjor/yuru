@@ -1,10 +1,12 @@
-import type { ProviderPlanUsage } from "../../shared/usage.js";
-import type { SessionProvider } from "../../shared/sessions.js";
-import type { PlanUsage } from "./agent.js";
-import { recordAppWarning } from "../errors/center.js";
-import { toAppError } from "../errors/app-error.js";
-import type { ResolvedAgentCommand } from "./command.js";
-import { stopPlanUsageProcesses } from "./plan-usage-io.js";
+import type { ProviderPlanUsage } from "../../../shared/usage.js";
+import type { SessionProvider } from "../../../shared/sessions.js";
+import {
+  stopPlanUsageProcesses,
+  type PlanUsage,
+  type ResolvedAgentCommand,
+} from "../../agents/index.js";
+import { recordAppWarning } from "../../errors/center.js";
+import { toAppError } from "../../errors/app-error.js";
 
 // ウィンドウがフォーカスされている間だけ動くプラン利用状況のポーリング。
 // 1 tick で「ログインシェルに 3 provider のパスを解決させる → 見つかった provider を
@@ -20,12 +22,18 @@ interface PlanUsageMonitorDeps {
 
 export class PlanUsageMonitor {
   private readonly deps: PlanUsageMonitorDeps;
+  // 最後に取れた一覧。まだ取れていなければ空。
+  private planUsages: ProviderPlanUsage[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private ticking = false;
   private shuttingDown = false;
 
   constructor(deps: PlanUsageMonitorDeps) {
     this.deps = deps;
+  }
+
+  getPlanUsages(): ProviderPlanUsage[] {
+    return this.planUsages;
   }
 
   start(): void {
@@ -88,7 +96,8 @@ export class PlanUsageMonitor {
         const command = commands.get(provider.command);
         return command === undefined ? [] : [{ ...provider, resolved: command }];
       });
-      this.deps.planUsageChanged(await Promise.all(installed.map((entry) => this.loadOne(entry))));
+      this.planUsages = await Promise.all(installed.map((entry) => this.loadOne(entry)));
+      this.deps.planUsageChanged(this.planUsages);
     } finally {
       this.ticking = false;
     }

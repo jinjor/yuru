@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clearErrorNotices, listErrorNotices } from "../../../src/main/errors/center.ts";
-import { PlanUsageMonitor } from "../../../src/main/agents/plan-usage-monitor.ts";
+import { clearErrorNotices, listErrorNotices } from "../../../../src/main/errors/center.ts";
+import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -175,4 +175,32 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
 
   assert.equal(loaded, 0);
   assert.equal(pushed.length, 0);
+});
+
+test("最後に取れた一覧を持ち、コマンド解決に失敗した tick ではそのまま残す", async () => {
+  clearErrorNotices();
+  let broken = false;
+  const { planUsageMonitor } = createMonitor({
+    listProviders: () => [{ provider: "claude", command: "claude" }],
+    resolveCommandPaths: async (commands) => {
+      if (broken) {
+        throw new Error("login shell is broken");
+      }
+      return new Map(
+        commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin" }]),
+      );
+    },
+  });
+
+  assert.deepEqual(planUsageMonitor.getPlanUsages(), []);
+  await planUsageMonitor.refreshOnce();
+  const fetched = planUsageMonitor.getPlanUsages();
+  assert.deepEqual(
+    fetched.map((usage) => usage.provider),
+    ["claude"],
+  );
+
+  broken = true;
+  await planUsageMonitor.refreshOnce();
+  assert.equal(planUsageMonitor.getPlanUsages(), fetched);
 });

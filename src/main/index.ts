@@ -33,7 +33,8 @@ import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import type { EventName, Events } from "../shared/ipc.js";
-import { PlanUsageMonitor, resolveCommandPaths, getAgent, agents } from "./agents/index.js";
+import { resolveCommandPaths, getAgent, agents } from "./agents/index.js";
+import { PlanUsageMonitor } from "./features/usage/index.js";
 import {
   canUpdateYuru,
   createYuruUpdateRunner,
@@ -142,10 +143,41 @@ const bookmarks = new Bookmarks(
   { gitHubStatus },
 );
 
+// プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
+// 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
+const planUsageMonitor = new PlanUsageMonitor({
+  listProviders: () =>
+    Object.values(agents).map((agent) => ({
+      provider: agent.definition.id,
+      command: agent.command,
+    })),
+  resolveCommandPaths: (commands) => resolveCommandPaths(commands),
+  loadPlanUsage: (provider, commandPath) => getAgent(provider).loadPlanUsage(commandPath),
+  planUsageChanged: sendProviderPlanUsageChanged,
+});
+
+// 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
+// Yuru.app 自身のときだけ (開発版は unavailable になる)。
+const yuruUpdater = new YuruUpdater({
+  canUpdate: canUpdateYuru({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appPath: app.getAppPath(),
+  }),
+  runner: createYuruUpdateRunner(),
+  stateChanged: () => live.invalidate("yuruUpdate:state"),
+  recordError: (error) => {
+    recordAppError(error);
+  },
+  quit: () => {
+    app.quit();
+  },
+});
+
 const live = new Live(
   {
     errors: { load: () => listErrorNotices() },
-    "usage:planUsages": { load: () => latestPlanUsages },
+    "usage:planUsages": { load: () => planUsageMonitor.getPlanUsages() },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     repos: { load: () => worktrees.listRepos() },
     "worktreeFiles:directory": {
@@ -193,37 +225,6 @@ const live = new Live(
 
 setErrorNoticesListener(sendErrorNoticesChanged);
 
-// プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
-// 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsageMonitor = new PlanUsageMonitor({
-  listProviders: () =>
-    Object.values(agents).map((agent) => ({
-      provider: agent.definition.id,
-      command: agent.command,
-    })),
-  resolveCommandPaths: (commands) => resolveCommandPaths(commands),
-  loadPlanUsage: (provider, commandPath) => getAgent(provider).loadPlanUsage(commandPath),
-  planUsageChanged: sendProviderPlanUsageChanged,
-});
-
-// 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
-// Yuru.app 自身のときだけ (開発版は unavailable になる)。
-const yuruUpdater = new YuruUpdater({
-  canUpdate: canUpdateYuru({
-    platform: process.platform,
-    packaged: app.isPackaged,
-    appPath: app.getAppPath(),
-  }),
-  runner: createYuruUpdateRunner(),
-  stateChanged: () => live.invalidate("yuruUpdate:state"),
-  recordError: (error) => {
-    recordAppError(error);
-  },
-  quit: () => {
-    app.quit();
-  },
-});
-
 function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     return;
@@ -251,8 +252,7 @@ function sendBookmarksChanged(worktreePath: string): void {
   live.invalidate("bookmarks", (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey);
 }
 
-// 最後に取れたプランの利用状況と rate limit の停止。購読が始まったときに今の値として配る。
-let latestPlanUsages: ProviderPlanUsage[] = [];
+// 最後に取れた rate limit の停止。購読が始まったときに今の値として配る。
 let latestRateLimitStops: RateLimitStop[] = [];
 
 function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
@@ -261,7 +261,6 @@ function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
 }
 
 function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
-  latestPlanUsages = usages;
   void sessions.refreshRateLimitStops(usages);
   live.invalidate("usage:planUsages");
 }
