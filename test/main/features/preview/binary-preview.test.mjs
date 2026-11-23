@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   getPreviewDiffDocument,
@@ -57,7 +57,7 @@ function git(args, cwd) {
 
 function makeRepo(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-preview-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   git(["init"], dir);

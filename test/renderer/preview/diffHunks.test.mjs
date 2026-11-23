@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { computeDiffHunks } from "../../../src/renderer/preview/diffHunks.ts";
 

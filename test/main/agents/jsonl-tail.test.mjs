@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { readLatestJsonlEntry } from "../../../src/main/agents/jsonl-tail.ts";
 
@@ -18,7 +18,7 @@ function parsePreview(entry) {
 
 test("末尾側のpreviewが見つかった時点で巨大な過去recordを読まない", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-tail-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   fs.writeFileSync(
     filePath,
@@ -30,7 +30,7 @@ test("末尾側のpreviewが見つかった時点で巨大な過去recordを読�
   );
 
   const handle = await fs.promises.open(filePath, "r");
-  t.after(() => handle.close());
+  t.onTestFinished(() => handle.close());
   let totalBytesRead = 0;
   const countingHandle = {
     async read(...args) {
@@ -50,13 +50,13 @@ test("末尾側のpreviewが見つかった時点で巨大な過去recordを読�
 
 test("改行のない末尾recordをoffsetに含めず、途中の不完全なJSONを読み飛ばす", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-tail-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   const complete = jsonl({ kind: "preview", message: "complete" });
   fs.writeFileSync(filePath, `${complete}{"kind":"preview"`);
 
   const handle = await fs.promises.open(filePath, "r");
-  t.after(() => handle.close());
+  t.onTestFinished(() => handle.close());
   const stat = await handle.stat();
 
   assert.deepEqual(await readLatestJsonlEntry(handle, stat.size, parsePreview), {

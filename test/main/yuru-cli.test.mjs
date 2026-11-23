@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { startApiServer } from "../../src/main/api/server.ts";
 
 const cliPath = path.resolve("scripts/yuru-cli/index.mjs");
@@ -34,7 +34,7 @@ function createLatestFixture(
   { auditExitCode = 0, npmVersion = "11.16.0", psRunningCalls = 0 } = {},
 ) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-latest-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -142,7 +142,7 @@ function runCli(args, env) {
 
 test("yuru add registers the specified Git repository once", (t) => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -185,7 +185,7 @@ test("yuru add registers the specified Git repository once", (t) => {
 
 test("yuru add keeps the worktree order of already registered repositories", (t) => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-order-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -251,7 +251,7 @@ test("yuru ping は Yuru API の pong を表示する", async (t) => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-ping-"));
   const socketPath = path.join(tempDir, "api.sock");
   const server = await startApiServer({ socketPath });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
@@ -298,7 +298,7 @@ test("yuru worktree create は現在の repo を渡して作成結果を表示�
       };
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
@@ -342,7 +342,7 @@ test("yuru worktree create は --repo で別の repo を指定できる", async 
       };
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
@@ -424,7 +424,7 @@ test("yuru session create は worktree、provider、model、prompt を渡して�
       };
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
@@ -485,7 +485,7 @@ test("yuru session create は --worktree 省略時に現在の worktree を渡�
       };
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { GitHubStatus } from "../../../../src/main/features/github/github-status.ts";
 import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
 
@@ -36,7 +36,7 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
   const titles = { current: "a" };
   const { fetchItems } = createFetch(titles);
   const gitHubStatus = new GitHubStatus(fetchItems);
-  t.after(() => gitHubStatus.stop());
+  t.onTestFinished(() => gitHubStatus.stop());
   const branchChanges = [];
   const numberChanges = [];
   gitHubStatus
@@ -57,7 +57,7 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
 test("まだ取っていない対象を頼まれたら、次の巡回を待たずに取りに行く", async (t) => {
   const { fetchItems, requested } = createFetch({ current: "a" });
   const gitHubStatus = new GitHubStatus(fetchItems);
-  t.after(() => gitHubStatus.stop());
+  t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);
   gitHubStatus.start();
@@ -76,7 +76,7 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
 test("どの頼みにも入っていない対象は巡回から外し、手元の値も捨てる", async (t) => {
   const { fetchItems, requested } = createFetch({ current: "a" });
   const gitHubStatus = new GitHubStatus(fetchItems);
-  t.after(() => gitHubStatus.stop());
+  t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);
   gitHubStatus.start();

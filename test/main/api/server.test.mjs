@@ -3,7 +3,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   cleanupStaleApiSockets,
@@ -41,7 +41,7 @@ test("getApiSocketPath は YURU_HOME 配下に pid 固有の path を作る", ()
 
 test("cleanupStaleApiSockets は死んだ pid の socket だけを削除する", async (t) => {
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-api-cleanup-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(runDir, { recursive: true, force: true });
   });
 
@@ -235,7 +235,7 @@ test("API server は 0600 の Unix socket で NDJSON を往復し、停止時に
   fs.writeFileSync(socketPath, "stale");
 
   const server = await startApiServer({ socketPath });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });

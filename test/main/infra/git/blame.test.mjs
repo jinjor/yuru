@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   getGitBlame,
@@ -24,7 +24,7 @@ function git(args, cwd) {
 
 function makeTempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-blame-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   return dir;

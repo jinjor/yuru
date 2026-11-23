@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   stopPlanUsageProcesses,
@@ -51,7 +51,7 @@ const node = { path: process.execPath, pathEnv: process.env.PATH };
 for (const completes of [true, false]) {
   test(`${completes ? "応答後" : "時間切れ後"}も SIGTERM を無視する CLI の終了を待つ`, async (t) => {
     let child;
-    t.after(() => {
+    t.onTestFinished(() => {
       if (child?.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     });
     const pending = withPlanUsageProcess(

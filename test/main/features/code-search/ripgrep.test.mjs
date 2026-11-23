@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 
 import { searchCode } from "../../../../src/main/features/code-search/ripgrep.ts";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-code-search-test-"));
 
-test.after(() => {
+afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 

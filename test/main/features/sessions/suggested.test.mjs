@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 
 const previousHome = process.env.HOME;
 const previousKimiCodeHome = process.env.KIMI_CODE_HOME;
@@ -173,7 +173,7 @@ fs.writeFileSync(
   ),
 );
 
-test.after(() => {
+afterAll(() => {
   if (previousHome === undefined) {
     delete process.env.HOME;
   } else {
@@ -728,7 +728,7 @@ test("loadSuggestedWorktreeSessions は短い worktree 名でも Codex ログの
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", "f40");
   const codexSessionsDir = path.join(codexDir, "sessions", "2026", "05", "short-noise");
   fs.mkdirSync(codexSessionsDir, { recursive: true });
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(codexSessionsDir, { recursive: true, force: true });
   });
 

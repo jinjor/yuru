@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -24,7 +24,7 @@ const { agent: antigravityAgent } =
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
 
-test.after(() => {
+afterAll(() => {
   if (previousHome === undefined) {
     delete process.env.HOME;
   } else {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -88,7 +88,7 @@ test("parsePorcelainZ は日本語のパスをクォートせずに扱う", () =
 
 test("両方の層に変更がある場合の合算行数は、HEAD と作業ツリーを比較する", async (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-combined-stats-"));
-  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd, stdio: "pipe" });
   git("init");
   git("config", "user.name", "Test");
@@ -111,7 +111,7 @@ test("両方の層に変更がある場合の合算行数は、HEAD と作業ツ
 
 test("初回 commit 前の staged + unstaged の合算行数は作業ツリーの行数になる", async (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-unborn-stats-"));
-  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(cwd, { recursive: true, force: true }));
   execFileSync("git", ["init"], { cwd, stdio: "pipe" });
   const file = path.join(cwd, "note.txt");
   fs.writeFileSync(file, "staged\n");

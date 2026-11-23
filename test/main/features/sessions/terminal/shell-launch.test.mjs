@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { createInteractiveShellLaunchCommand } from "../../../../../src/main/features/sessions/terminal/shell-launch.ts";
 

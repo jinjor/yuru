@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 import { setTimeout } from "node:timers/promises";
 
 const previousHome = process.env.HOME;
@@ -21,7 +21,7 @@ const { agent: kimiAgent } = await import("../../../../src/main/agents/kimi/inde
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
 
-test.after(() => {
+afterAll(() => {
   if (previousHome === undefined) {
     delete process.env.HOME;
   } else {

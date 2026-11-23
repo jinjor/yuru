@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   getYuruClaudePluginDir,
@@ -11,7 +11,7 @@ import {
 
 test("materializeYuruSkill は共有 skill と Claude plugin を毎回上書きする", async (t) => {
   const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "yuru-skill-test-"));
-  t.after(() => fs.promises.rm(tempDir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.promises.rm(tempDir, { recursive: true, force: true }));
 
   const sourceSkillPath = path.join(tempDir, "source", "SKILL.md");
   const agentsSkillsDir = path.join(tempDir, ".agents", "skills");

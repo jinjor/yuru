@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, afterEach, test } from "vitest";
 
 const previousYuruHome = process.env.YURU_HOME;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-worktree-context-test-"));
@@ -18,9 +18,9 @@ const context = {
   worktreePath: "/repo/.yuru/worktrees/feature-link",
 };
 
-test.afterEach(() => fs.rmSync(worktreeContextPromptPath(), { force: true }));
+afterEach(() => fs.rmSync(worktreeContextPromptPath(), { force: true }));
 
-test.after(() => {
+afterAll(() => {
   if (previousYuruHome === undefined) {
     delete process.env.YURU_HOME;
   } else {

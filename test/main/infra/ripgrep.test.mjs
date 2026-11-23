@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 
 import { streamRipgrepLineMatches } from "../../../src/main/infra/ripgrep.ts";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-ripgrep-test-"));
 
-test.after(() => {
+afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 

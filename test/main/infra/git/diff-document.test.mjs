@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { readWorktreeFile } from "../../../../src/main/features/worktree-files/file-io.ts";
 import { getFileDocument, getGitDiffDocument } from "../../../../src/main/infra/git/diff.ts";
@@ -30,7 +30,7 @@ function gitOutput(args, cwd, input) {
 
 function makeRepo(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-diff-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   git(["init"], dir);
@@ -118,7 +118,7 @@ test("base 表示は fork 元の内容と HEAD の内容を返し rename 元も�
 
 test("getFileDocument は worktree 外のファイルを差分なし (original = current) で返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-external-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const file = path.join(dir, "memo.md");
@@ -134,7 +134,7 @@ test("getFileDocument は worktree 外のファイルを差分なし (original =
 
 test("getFileDocument は空ファイルを '' で返し、binary は内容を送らない", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-external-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const emptyFile = path.join(dir, "empty.txt");
@@ -156,7 +156,7 @@ test("getFileDocument は空ファイルを '' で返し、binary は内容を�
 
 test("getFileDocument は不在ファイルとディレクトリを null で返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-external-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

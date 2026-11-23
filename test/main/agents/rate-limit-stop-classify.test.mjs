@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { classifyClaudeTranscriptLine } from "../../../src/main/agents/claude/rate-limit-stop.ts";
 import { classifyCodexRolloutLine } from "../../../src/main/agents/codex/rate-limit-stop.ts";

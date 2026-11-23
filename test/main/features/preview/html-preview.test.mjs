@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import {
   HTML_PREVIEW_CSP,
@@ -16,7 +16,7 @@ function makeTempDir() {
 
 test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許可ルートから読む", async (t) => {
   const dir = makeTempDir();
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, "mock"));
   fs.writeFileSync(path.join(dir, "mock", "index.html"), "working tree");
   fs.writeFileSync(path.join(dir, "mock", "style.css"), "body { color: red; }");
@@ -47,7 +47,7 @@ test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許
 test("許可ルートの外へ出る path と symlink は拒否する", async (t) => {
   const dir = makeTempDir();
   const outside = makeTempDir();
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
   });
@@ -70,7 +70,7 @@ test("許可ルートの外へ出る path と symlink は拒否する", async (t
 
 test("grant を release すると同じ URL は読めない", async (t) => {
   const dir = makeTempDir();
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, "index.html"), "<h1>preview</h1>");
 
   const htmlPreviewGrants = new HtmlPreviewGrants();

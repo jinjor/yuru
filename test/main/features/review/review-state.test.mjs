@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
@@ -49,7 +49,7 @@ async function setCurrentFileReviewed(dir, filePath, layer, reviewed = true) {
   await setFileReviewed(dir, filePath, scopeForLayer(layer), reviewed);
 }
 
-test.after(() => {
+afterAll(() => {
   fs.rmSync(testRoot, { recursive: true, force: true });
 });
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { IncrementalJsonlReader } from "../../../src/main/agents/incremental-jsonl-reader.ts";
 
@@ -12,7 +12,7 @@ function jsonl(...entries) {
 
 test("追記されたJSONだけを返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   fs.writeFileSync(filePath, jsonl({ value: 1 }));
 
@@ -26,7 +26,7 @@ test("追記されたJSONだけを返す", async (t) => {
 
 test("途中までの末尾recordは完成後に一度だけ返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   const line = JSON.stringify({ value: "complete" });
   const splitAt = Math.floor(line.length / 2);
@@ -44,7 +44,7 @@ test("途中までの末尾recordは完成後に一度だけ返す", async (t) =
 
 test("reset後は先頭から読み直す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   fs.writeFileSync(filePath, jsonl({ value: 1 }));
 
@@ -56,7 +56,7 @@ test("reset後は先頭から読み直す", async (t) => {
 
 test("file差し替え時は先頭から読み直してresetを返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "session.jsonl");
   const replacementPath = path.join(dir, "replacement.jsonl");
   fs.writeFileSync(filePath, jsonl({ value: "old" }));
@@ -74,7 +74,7 @@ test("file差し替え時は先頭から読み直してresetを返す", async (t
 
 test("存在しないfileはnullを返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const incrementalJsonlReader = new IncrementalJsonlReader(path.join(dir, "missing.jsonl"));
   assert.equal(await incrementalJsonlReader.read(), null);

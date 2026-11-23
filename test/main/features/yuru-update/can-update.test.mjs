@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { canUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
 
 function createInstallation(t, { withManagedRepo = true } = {}) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-can-update-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
     delete process.env.YURU_APPLICATIONS_DIR;
     delete process.env.YURU_REPO_DIR;

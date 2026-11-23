@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { parseLsofCwdPaths, parseLsofCwdProcesses } from "../../../src/main/repos/process-check.ts";
 import { isPathWithin } from "../../../src/main/worktree-identity.ts";

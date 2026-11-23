@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { parseHtmlTitle } from "../../../../src/main/features/bookmarks/title.ts";
 

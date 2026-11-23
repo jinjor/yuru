@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 const { toPrimarySessionListItems, toSuggestedSessionListItems } =
   await import("../../../src/main/repos/worktree-sessions.ts");

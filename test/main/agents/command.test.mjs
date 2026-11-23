@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { resolveCommandPaths } from "../../../src/main/agents/command.ts";
 

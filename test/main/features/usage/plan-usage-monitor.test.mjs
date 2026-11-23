@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { clearErrorNotices, listErrorNotices } from "../../../../src/main/errors/center.ts";
 import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";

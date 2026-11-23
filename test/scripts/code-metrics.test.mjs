@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { measure, summarize } from "../../scripts/code-metrics.mjs";
 
 function createSourceTree(t, files) {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metrics-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(rootDirectory, { recursive: true, force: true });
   });
   for (const [relativePath, contents] of Object.entries(files)) {

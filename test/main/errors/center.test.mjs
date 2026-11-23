@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, vi } from "vitest";
 
 import {
   clearErrorNotices,
@@ -11,8 +11,8 @@ import {
 } from "../../../src/main/errors/center.ts";
 
 function silenceConsole(t) {
-  t.mock.method(console, "error", () => {});
-  t.mock.method(console, "warn", () => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
 }
 
 test("recordAppError は severity error / count 1 の notice を先頭に積む", (t) => {
@@ -111,7 +111,7 @@ test("記録・削除・全消去のたびに listener へ現在の一覧が届�
   setErrorNoticesListener((notices) => {
     received.push(notices);
   });
-  t.after(() => {
+  t.onTestFinished(() => {
     setErrorNoticesListener(() => {});
   });
 

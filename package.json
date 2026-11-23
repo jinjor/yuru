@@ -8,7 +8,7 @@
     "package:local": "node ./scripts/package-local-app.mjs",
     "run": "electron .",
     "app:restart": "./scripts/restart-app-macos.sh",
-    "test": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-test-loader.mjs 'test/**/*.test.mjs'",
+    "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck:renderer": "tsc --noEmit -p src/renderer/tsconfig.json",
     "lint": "oxlint --react-plugin --import-plugin --deny import/no-cycle --deny curly --deny-warnings src/ && node scripts/check-structure.mjs src --importers test --baseline scripts/structure-baseline.json",
@@ -71,6 +71,7 @@
     "oxfmt": "^0.67.0",
     "oxlint": "^1.77.0",
     "typescript": "^7.0.2",
-    "vite": "^8.0.3"
+    "vite": "^8.0.3",
+    "vitest": "^5.1.0"
   }
 }

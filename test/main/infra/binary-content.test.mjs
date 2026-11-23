@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { isBinaryContent } from "../../../src/main/infra/binary-content.ts";
 
 test("バイナリかどうかを NUL バイトで判定する", () => {

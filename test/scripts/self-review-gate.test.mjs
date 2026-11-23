@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 const gateScript = path.resolve("scripts/self-review-gate.mjs");
 
@@ -35,7 +35,7 @@ function commitAll(repo, message) {
 
 function createRepo(t) {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-self-review-test-")));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(repo, { recursive: true, force: true });
   });
   git(repo, ["init", "-q"]);

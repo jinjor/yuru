@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 const installPath = path.resolve("install.sh");
 const wrapperSourcePath = path.resolve("bin/yuru");
@@ -15,7 +15,7 @@ function writeExecutable(filePath, contents) {
 
 function runInstall(t, { shell = "/bin/zsh", yuruBinOnPath = false } = {}) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-install-"));
-  t.after(() => {
+  t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

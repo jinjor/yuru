@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 
 // devin の内部仕様 — store の場所とスキーマ、chat_message の JSON 形、CLI フラグ —

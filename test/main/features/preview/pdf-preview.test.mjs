@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { PdfPreviewGrants } from "../../../../src/main/features/preview/pdf-preview.ts";
 
 const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
@@ -15,7 +15,7 @@ async function createGrant(pdfPreviewGrants, file) {
 
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "yuru-pdf-preview-"));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rm(dir, { recursive: true, force: true }));
   const file = path.join(dir, "selected.pdf");
   await fs.writeFile(file, "%PDF-1.4\nselected");
   return { dir, file };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 const { TerminalScreen } = await import("../../../src/main/terminal/screen.ts");
 const { Terminal } = (await import("@xterm/headless")).default;

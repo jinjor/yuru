@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { FileTreeWatcher } from "../../../../src/main/features/worktree-files/tree-watcher.ts";
 
@@ -13,7 +13,7 @@ function makeTempDir() {
 function createRecordingWatcher(t) {
   const changes = [];
   const fileTreeWatcher = new FileTreeWatcher();
-  t.after(() => fileTreeWatcher.stop());
+  t.onTestFinished(() => fileTreeWatcher.stop());
   // 変更を、ルートとそこからの相対パスで記録する監視を始める。返す関数でやめる。
   const watch = (rootPath, relativePath) =>
     fileTreeWatcher.watch(rootPath, relativePath, () => {

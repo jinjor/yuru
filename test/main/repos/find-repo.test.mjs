@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { findRepoByWorktreeId, findRepoByWorktreePath } from "../../../src/main/repos/find-repo.ts";
 import { toWorktreeId } from "../../../src/main/worktree-identity.ts";

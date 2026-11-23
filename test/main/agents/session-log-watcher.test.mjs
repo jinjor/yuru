@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 import { SessionLogWatcher } from "../../../src/main/agents/session-log-watcher.ts";
 
@@ -22,7 +22,7 @@ function parseEntry(entry) {
 
 function createFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-session-log-watcher-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   return path.join(dir, "session.jsonl");
 }
 

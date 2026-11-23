@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, beforeEach, test } from "vitest";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metadata-test-"));
 const metadataPath = path.join(tempDir, "metadata.json");
@@ -66,8 +66,8 @@ function createGitRepo(name) {
   return repoPath;
 }
 
-test.beforeEach(reset);
-test.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+beforeEach(reset);
+afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
 test("parseMetadata は repos 未定義でも空配列を返す", () => {
   assert.deepEqual(parseMetadata({}), { repos: [], taskWorktrees: [] });

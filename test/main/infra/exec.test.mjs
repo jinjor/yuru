@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { exec, execAllowingFailure, execBuffer } from "../../../src/main/infra/exec.ts";
 

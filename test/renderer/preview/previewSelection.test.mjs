@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { isExternalPath } from "../../../src/renderer/preview/previewSelection.ts";
 

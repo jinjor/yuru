@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { buildChangeSections } from "../../../src/renderer/changes/changes.ts";
 

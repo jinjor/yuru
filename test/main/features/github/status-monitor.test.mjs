@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, vi } from "vitest";
 
 import { GitHubStatusMonitor } from "../../../../src/main/features/github/status-monitor.ts";
 import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
@@ -79,7 +79,10 @@ test("repository を跨いだ対象を 1 回の取得に束ねる", async () => 
 });
 
 test("値が変わった対象のキーだけを知らせる", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const targets = [number("jinjor/yuru", 1), number("jinjor/yuru", 2)];
   const items = new Map([
     ["jinjor/yuru#1", pullRequest(1)],
@@ -100,19 +103,22 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
   assert.deepEqual(changes, [["jinjor/yuru#1", "jinjor/yuru#2"]]);
 
   // 何も変わらない tick でも呼ぶが、変わったキーは空。
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   assert.deepEqual(changes[1], []);
 
   items.set("jinjor/yuru#2", pullRequest(2, "merged"));
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
   assert.deepEqual(changes[2], ["jinjor/yuru#2"]);
 });
 
 test("title だけが変わった場合も知らせる", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const target = number("jinjor/yuru", 1);
   const status = { kind: "issue", number: 1, state: "open", url: "https://x/1" };
   const items = new Map([["jinjor/yuru#1", item(status, "Before")]]);
@@ -126,7 +132,7 @@ test("title だけが変わった場合も知らせる", async (t) => {
   gitHubStatusMonitor.start();
   await flush();
   items.set("jinjor/yuru#1", item(status, "After"));
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
 
@@ -138,7 +144,10 @@ test("title だけが変わった場合も知らせる", async (t) => {
 });
 
 test("監視対象から外れたら覚えているのをやめる", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const target = number("jinjor/yuru", 1);
   let watched = [target];
   const gitHubStatusMonitor = new GitHubStatusMonitor({
@@ -152,7 +161,7 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
   assert.equal(gitHubStatusMonitor.get(target).status.number, 1);
 
   watched = [];
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
 
@@ -160,7 +169,10 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
 });
 
 test("取得に失敗した対象は前回値のまま残す", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const target = number("jinjor/yuru", 1);
   let fetchResult = new Map([["jinjor/yuru#1", pullRequest(1)]]);
   const changes = [];
@@ -175,13 +187,13 @@ test("取得に失敗した対象は前回値のまま残す", async (t) => {
 
   // クエリ全体の失敗。
   fetchResult = null;
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   assert.equal(gitHubStatusMonitor.get(target).status.number, 1);
 
   // 一部の repository だけ解決できず、その対象が結果に入らない場合。
   fetchResult = new Map();
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -95,7 +95,8 @@ test("agy /usage の groups が空配列なら no-plan-limits にする", async 
 });
 
 test("agy /usage が未知の形式を返したら例外にする", async () => {
-  await withFakeAgy(`printf '%s\n' '{"status":"SUCCESS","command":{"name":"usage","data":{}}}'`, (command) =>
-    assert.rejects(loadAntigravityPlanUsage(command), /no quota groups/),
+  await withFakeAgy(
+    `printf '%s\n' '{"status":"SUCCESS","command":{"name":"usage","data":{}}}'`,
+    (command) => assert.rejects(loadAntigravityPlanUsage(command), /no quota groups/),
   );
 });

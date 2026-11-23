@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { afterAll, test } from "vitest";
 import { setTimeout } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 
@@ -19,7 +19,7 @@ const { agent: devinAgent } = await import("../../../../src/main/agents/devin/in
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
 
-test.after(() => {
+afterAll(() => {
   if (previousHome === undefined) {
     delete process.env.HOME;
   } else {

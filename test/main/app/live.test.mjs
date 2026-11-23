@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, vi } from "vitest";
 import { Live } from "../../../src/main/app/live.ts";
 
 function flush() {
@@ -51,7 +51,10 @@ test("購読をやめた後は送らない", async () => {
 });
 
 test("間隔ごとの読み直しは画面が見えている間だけ行い、見えるようになったらすぐ読み直す", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let value = 1;
   const { live, sent } = createLive({
     errors: { load: () => [String(value)], poll: { intervalMs: 3000 } },
@@ -61,7 +64,7 @@ test("間隔ごとの読み直しは画面が見えている間だけ行い、�
   await flush();
   live.updateWindow({ visible: false }, true);
   value = 2;
-  t.mock.timers.tick(3000);
+  vi.advanceTimersByTime(3000);
   await flush();
   assert.deepEqual(sentValues(sent), [["1"]]);
 
@@ -72,7 +75,10 @@ test("間隔ごとの読み直しは画面が見えている間だけ行い、�
 });
 
 test("whileFocused なら、フォーカスがある間だけ間隔ごとに読み直す", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let value = 1;
   const { live, sent } = createLive(
     { errors: { load: () => [String(value)], poll: { intervalMs: 3000, whileFocused: true } } },
@@ -83,21 +89,24 @@ test("whileFocused なら、フォーカスがある間だけ間隔ごとに読�
   await flush();
   live.updateWindow({ focused: false }, false);
   value = 2;
-  t.mock.timers.tick(3000);
+  vi.advanceTimersByTime(3000);
   await flush();
   // すぐに読み直す設定ではないので、フォーカスが戻っても次の予約を待つ。
   live.updateWindow({ focused: true }, true);
   await flush();
   assert.deepEqual(sentValues(sent), [["1"]]);
 
-  t.mock.timers.tick(3000);
+  vi.advanceTimersByTime(3000);
   await flush();
   live.unsubscribeAll();
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
 });
 
 test("次の読み直しまでは、間隔と前回かかった時間の長い方だけ待つ", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let calls = 0;
   const { live } = createLive({
     errors: {
@@ -110,20 +119,23 @@ test("次の読み直しまでは、間隔と前回かかった時間の長い�
   });
 
   live.subscribe("s1", "errors", []);
-  t.mock.timers.tick(5000);
+  vi.advanceTimersByTime(5000);
   await flush();
-  t.mock.timers.tick(4999);
+  vi.advanceTimersByTime(4999);
   await flush();
   assert.equal(calls, 1);
 
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await flush();
   live.unsubscribeAll();
   assert.equal(calls, 2);
 });
 
 test("enabled が false を返す購読は、最初の 1 回だけ読む", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let calls = 0;
   const { live } = createLive({
     "usage:planUsages": {
@@ -136,7 +148,7 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
   });
 
   live.subscribe("s1", "usage:planUsages", []);
-  t.mock.timers.tick(9000);
+  vi.advanceTimersByTime(9000);
   await flush();
 
   assert.equal(calls, 1);
