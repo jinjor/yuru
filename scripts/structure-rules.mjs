@@ -355,35 +355,37 @@ export const rules = [
     },
   },
   {
-    id: "renderer-feature-names",
-    rule: "renderer 直下のフォルダは lib か、main/features の機能か shared の契約（ipc.ts を除く）と同じ名前にする。",
+    id: "renderer-screen-folders",
+    rule: "renderer 直下のフォルダを、コードの種類 (components・hooks・utils など) で作らない。画面の場所の名前か lib にする。",
     reason:
-      "同じものを main と renderer で同じ言葉で呼び、どこを見ればよいかを名前だけで決められるようにする。画面の作りや種類（components・hooks など）で分けると、置き場所が人によって変わる。",
-    fix: "そのコードが扱う機能の名前のフォルダに置く。Yuru の用語が出てこない汎用のものは renderer/lib に置く。",
+      "画面の作りや種類で分けると、置き場所が人によって変わる。画面の場所で分ければ、どこを見ればよいかを画面から決められる。",
+    fix: "そのコードを使う画面の場所のフォルダに置く。Yuru の用語が出てこない汎用のものは renderer/lib に置く。",
     check(project) {
-      const featureNames = new Set(["lib"]);
-      for (const { file } of project.files) {
-        const parts = file.split("/");
-        if (isUnder(file, "main/features") && parts.length > 3) {
-          featureNames.add(parts[2]);
-        }
-        if (parts[0] === "shared" && parts.length === 2 && parts[1] !== "ipc.ts") {
-          featureNames.add(parts[1].replace(/\.ts$/, ""));
-        }
-      }
+      const kinds = new Set([
+        "components",
+        "hooks",
+        "utils",
+        "helpers",
+        "services",
+        "types",
+        "styles",
+        "ipc",
+        "api",
+        "common",
+        "shared",
+      ]);
       const reported = new Set();
       const violations = [];
       for (const { file } of project.files) {
         const parts = file.split("/");
-        if (parts[0] !== "renderer" || parts.length < 3) {
+        if (parts[0] !== "renderer" || parts.length < 3 || !kinds.has(parts[1])) {
           continue;
         }
         const directory = `renderer/${parts[1]}`;
-        if (featureNames.has(parts[1]) || reported.has(directory)) {
-          continue;
+        if (!reported.has(directory)) {
+          reported.add(directory);
+          violations.push({ file: directory, detail: "is named after a kind of code" });
         }
-        reported.add(directory);
-        violations.push({ file: directory, detail: "is not a feature name" });
       }
       return violations;
     },
