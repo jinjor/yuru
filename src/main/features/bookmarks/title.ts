@@ -1,7 +1,3 @@
-import os from "os";
-import { exec } from "../../infra/exec.js";
-import { parseGitHubItemUrl } from "../github/index.js";
-
 export function parseHtmlTitle(html: string): string | null {
   const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
   if (!title) {
@@ -19,21 +15,6 @@ export function parseHtmlTitle(html: string): string | null {
 }
 
 export async function resolveUrlTitle(url: string): Promise<string | null> {
-  const github = parseGitHubItemUrl(url);
-  if (github?.kind === "number") {
-    try {
-      const title = await exec(
-        "gh",
-        ["api", `repos/${github.repoSlug}/issues/${github.number}`, "--jq", ".title"],
-        os.homedir(),
-      );
-      if (title.trim()) {
-        return title.trim();
-      }
-    } catch {
-      // Public GitHub pages can still be resolved by the generic request below.
-    }
-  }
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) {

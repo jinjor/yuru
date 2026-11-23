@@ -1,10 +1,10 @@
 import { recordAppWarning } from "../../errors/center.js";
 import { toAppError } from "../../errors/app-error.js";
-import { gitHubTargetKey, type FetchedGitHubItem, type GitHubTarget } from "./api.js";
+import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
+import { gitHubTargetKey } from "./api.js";
 
-// tick は 10 秒ごと。対象が何件あっても 1 tick = 1 クエリなので、対象の数で
-// 間隔を変える必要はない。
-const TICK_INTERVAL_MS = 10_000;
+// 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
+const DEFAULT_TICK_INTERVAL_MS = 10_000;
 
 export interface GitHubStatusMonitorOptions {
   // tick ごとに、いま監視すべき対象を集める。重複していてもよい。
@@ -61,6 +61,7 @@ export class GitHubStatusMonitor {
   private readonly options: GitHubStatusMonitorOptions;
   private readonly cache = new Map<string, FetchedGitHubItem | null>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private intervalMs = DEFAULT_TICK_INTERVAL_MS;
   private ticking = false;
   private refreshRequested = false;
 
@@ -74,8 +75,20 @@ export class GitHubStatusMonitor {
     }
     this.timer = setInterval(() => {
       void this.tick();
-    }, TICK_INTERVAL_MS);
+    }, this.intervalMs);
     void this.tick();
+  }
+
+  // tick の間隔を変える。動いている間に変えたら、新しい間隔で始め直す。
+  setIntervalMs(intervalMs: number): void {
+    if (intervalMs === this.intervalMs) {
+      return;
+    }
+    this.intervalMs = intervalMs;
+    if (this.timer) {
+      this.stop();
+      this.start();
+    }
   }
 
   stop(): void {

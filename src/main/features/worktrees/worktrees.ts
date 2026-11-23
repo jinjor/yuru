@@ -27,23 +27,42 @@ import {
   hasLiveProcessInWorktree,
   listLiveProcessesInWorktree,
 } from "../../repos/process-check.js";
-import { getGitHubRepoSlug } from "../github/index.js";
+import {
+  getGitHubRepoSlug,
+  type GitHubStatus,
+  type GitHubSubscription,
+  type GitHubTarget,
+} from "../github/index.js";
+import type { GitHubPullRequest } from "../../../shared/github.js";
 import type {
   CreatedTaskWorktree,
+  RepoListItem,
+  WorktreeListItem,
   WorktreeProcessRef,
   WorktreeRemovalPreparationOutcome,
 } from "../../../shared/worktrees.js";
 import type { Result } from "../../../shared/ipc.js";
 import { toAppError } from "../../errors/app-error.js";
+import { recordAppWarning } from "../../errors/center.js";
 import { fail, failAndReport, failAndWarn, ok } from "../../errors/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { saveTaskWorktreeOrder } from "../../repos/worktree-order.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
+// 一覧を読み直す間隔。branch の切り替えや commit は Git の外で起きるので、決まった間隔で
+// 読み直して気づく。branch の PR を GitHub に巡回してもらう間隔も同じにする。
+const REPO_LIST_REFRESH_INTERVAL_MS = 10_000;
 
 function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
   return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
+}
+
+// task worktree の branch の PR。repo 直下 (main worktree) の PR は扱わないので頼まない。
+function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTarget | null {
+  return repo.githubRepoSlug && worktree.branch
+    ? { kind: "branch", repoSlug: repo.githubRepoSlug, branch: worktree.branch }
+    : null;
 }
 
 function wait(milliseconds: number): Promise<void> {
@@ -61,18 +80,123 @@ export interface WorktreesDependencies {
   watchRepo(repoPath: string): void;
   // repo と worktree の一覧が変わったことを画面に知らせる。
   notifyRepoListChanged(): void;
+  // worktree の PR が変わった。
+  pullRequestChanged(worktreeId: string): void;
 }
 
 // repo と worktree の一覧・作成・削除・並び替え。
 export class Worktrees {
   private readonly dependencies: WorktreesDependencies;
+  private readonly gitHubStatus: GitHubStatus;
+  // 最後に読み直した一覧。GitHub に頼む branch と、その branch の今の head をここから引く。
+  // まだ読んでいなければ null。
+  private repoList: RepoListItem[] | null = null;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshing = false;
+  private readonly branchPullRequests: GitHubSubscription;
 
-  constructor(dependencies: WorktreesDependencies) {
+  constructor(dependencies: WorktreesDependencies, features: { gitHubStatus: GitHubStatus }) {
     this.dependencies = dependencies;
+    this.gitHubStatus = features.gitHubStatus;
+    this.branchPullRequests = this.gitHubStatus.subscribe(
+      REPO_LIST_REFRESH_INTERVAL_MS,
+      (targets) => {
+        this.pullRequestsChanged(targets);
+      },
+    );
+  }
+
+  // 一覧を決まった間隔で読み直す。画面が使われている間だけ動かす。
+  startRefreshing(): void {
+    if (this.refreshTimer) {
+      return;
+    }
+    this.refreshTimer = setInterval(() => {
+      void this.refreshRepoList();
+    }, REPO_LIST_REFRESH_INTERVAL_MS);
+    void this.refreshRepoList();
+  }
+
+  stopRefreshing(): void {
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
+  // worktree の branch の PR。
+  getPullRequest(worktreeId: string): GitHubPullRequest | null {
+    for (const repo of this.repoList ?? []) {
+      const worktree = repo.taskWorktrees.find((item) => item.worktreeId === worktreeId);
+      if (!worktree) {
+        continue;
+      }
+      return repo.githubRepoSlug && worktree.branch && worktree.headSha
+        ? this.gitHubStatus.getPullRequest(repo.githubRepoSlug, worktree.branch, worktree.headSha)
+        : null;
+    }
+    return null;
   }
 
   async listRepos() {
     return loadRepoList(undefined, loadMetadata(), getGitHubRepoSlug);
+  }
+
+  // 一覧を読み直し、GitHub に頼む branch をそろえる。前に読んだ一覧と違えば画面に知らせ、
+  // branch か head が動いた worktree には、PR も変わったと知らせる。
+  private async refreshRepoList(): Promise<void> {
+    if (this.refreshing) {
+      return;
+    }
+    this.refreshing = true;
+    let repoList: RepoListItem[];
+    try {
+      repoList = await this.listRepos();
+    } catch (error) {
+      // ある回の読み直しに失敗しても、次の回でやり直す。
+      recordAppWarning(toAppError(error, { command: "git" }));
+      return;
+    } finally {
+      this.refreshing = false;
+    }
+    const previous = this.repoList;
+    this.repoList = repoList;
+    this.branchPullRequests.setTargets(
+      repoList.flatMap((repo) =>
+        repo.taskWorktrees.flatMap((worktree) => branchTarget(repo, worktree) ?? []),
+      ),
+    );
+    if (!previous || JSON.stringify(previous) === JSON.stringify(repoList)) {
+      return;
+    }
+    this.dependencies.notifyRepoListChanged();
+    const toHeadKey = (worktree: WorktreeListItem) => `${worktree.branch}\0${worktree.headSha}`;
+    const previousHeads = new Map(
+      previous
+        .flatMap((repo) => repo.taskWorktrees)
+        .map((worktree) => [worktree.worktreeId, toHeadKey(worktree)]),
+    );
+    for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
+      if (previousHeads.get(worktree.worktreeId) !== toHeadKey(worktree)) {
+        this.dependencies.pullRequestChanged(worktree.worktreeId);
+      }
+    }
+  }
+
+  private pullRequestsChanged(targets: readonly GitHubTarget[]): void {
+    for (const repo of this.repoList ?? []) {
+      for (const worktree of repo.taskWorktrees) {
+        const changed = targets.some(
+          (target) =>
+            target.kind === "branch" &&
+            target.repoSlug === repo.githubRepoSlug &&
+            target.branch === worktree.branch,
+        );
+        if (changed) {
+          this.dependencies.pullRequestChanged(worktree.worktreeId);
+        }
+      }
+    }
   }
 
   // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、

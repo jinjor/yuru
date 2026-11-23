@@ -99,32 +99,14 @@ export function removeBookmark(worktreePath: string, url: string): Bookmark | nu
 }
 
 export function updateBookmarkTitle(worktreePath: string, url: string, title: string): boolean {
-  return updateBookmarkTitles([{ worktreePath, url, title }]);
-}
-
-// まとめて書けるようにしてあるのは、ポーリングが 1 回の tick で複数の title を
-// 更新しうるため。1 度の読み書きで済ませる。
-export function updateBookmarkTitles(
-  updates: readonly { worktreePath: string; url: string; title: string }[],
-): boolean {
-  if (updates.length === 0) {
+  const store = loadStore();
+  const bookmark = store.worktrees[path.resolve(worktreePath)]?.find((entry) => entry.url === url);
+  if (!bookmark || bookmark.title === title) {
     return false;
   }
-  const store = loadStore();
-  let changed = false;
-  for (const { worktreePath, url, title } of updates) {
-    const bookmark = store.worktrees[path.resolve(worktreePath)]?.find(
-      (entry) => entry.url === url,
-    );
-    if (bookmark && bookmark.title !== title) {
-      bookmark.title = title;
-      changed = true;
-    }
-  }
-  if (changed) {
-    saveStore(store);
-  }
-  return changed;
+  bookmark.title = title;
+  saveStore(store);
+  return true;
 }
 
 export function removeBookmarks(worktreePath: string): Bookmark[] {

@@ -4,7 +4,7 @@ import { toAppError } from "../../errors/app-error.js";
 import { recordAppWarning } from "../../errors/center.js";
 import { failAndReport, ok } from "../../errors/result.js";
 import { isExternalUrlProtocol } from "../../external-url.js";
-import { parseGitHubItemUrl, type FetchedGitHubItem, type GitHubTarget } from "../github/index.js";
+import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
   bookmarkImagePath,
@@ -15,6 +15,7 @@ import {
 import {
   addBookmarks,
   addImageBookmark,
+  loadAllBookmarks,
   loadBookmarks,
   removeBookmark,
   removeBookmarks,
@@ -23,13 +24,14 @@ import {
 import { resolveUrlTitle } from "./title.js";
 
 export interface BookmarksDependencies {
-  // ブックマークした GitHub の Issue / PR について、最後に取得した状態。
-  getGitHubItem(target: GitHubTarget): FetchedGitHubItem | null | undefined;
-  // ブックマークが増えたので、GitHub の状態を取り直す。
-  refreshGitHubItems(): void;
   // その worktree のブックマークが変わったことを画面に知らせる。
-  notifyChanged(worktreeId: string): void;
+  notifyChanged(worktreePath: string): void;
+  // どの worktree のブックマークも変わったかもしれないことを画面に知らせる。
+  notifyAllChanged(): void;
 }
+
+// ブックマークした GitHub の Issue / PR の状態を取り直す間隔。
+const GITHUB_REFRESH_INTERVAL_MS = 10_000;
 
 const worktreeUnavailable = {
   code: "invalid_path",
@@ -39,9 +41,17 @@ const worktreeUnavailable = {
 // worktree ごとのブックマーク。
 export class Bookmarks {
   private readonly dependencies: BookmarksDependencies;
+  private readonly gitHubStatus: GitHubStatus;
+  private readonly gitHubItems: GitHubSubscription;
 
-  constructor(dependencies: BookmarksDependencies) {
+  constructor(dependencies: BookmarksDependencies, features: { gitHubStatus: GitHubStatus }) {
     this.dependencies = dependencies;
+    this.gitHubStatus = features.gitHubStatus;
+    // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
+    this.gitHubItems = this.gitHubStatus.subscribe(GITHUB_REFRESH_INTERVAL_MS, () => {
+      this.dependencies.notifyAllChanged();
+    });
+    this.watchGitHubItems();
   }
 
   async list(worktreeId: string): Promise<Result<Bookmark[]>> {
@@ -79,9 +89,9 @@ export class Bookmarks {
     if (added.length === 0) {
       return ok(undefined);
     }
-    this.dependencies.notifyChanged(worktreeId);
-    this.dependencies.refreshGitHubItems();
-    this.resolveTitles(worktreeId, worktreePath, added);
+    this.dependencies.notifyChanged(worktreePath);
+    this.watchGitHubItems();
+    this.resolveTitles(worktreePath, added);
     return ok(undefined);
   }
 
@@ -107,7 +117,7 @@ export class Bookmarks {
       deleteBookmarkImage(url);
       return failAndReport(toAppError(error));
     }
-    this.dependencies.notifyChanged(worktreeId);
+    this.dependencies.notifyChanged(worktreePath);
     return ok(undefined);
   }
 
@@ -122,7 +132,8 @@ export class Bookmarks {
     } catch (error) {
       return failAndReport(toAppError(error));
     }
-    this.dependencies.notifyChanged(worktreeId);
+    this.dependencies.notifyChanged(worktreePath);
+    this.watchGitHubItems();
     return ok(undefined);
   }
 
@@ -149,47 +160,69 @@ export class Bookmarks {
       return failAndReport(toAppError(error));
     }
     if (changed) {
-      this.dependencies.notifyChanged(worktreeId);
+      this.dependencies.notifyChanged(worktreePath);
     }
     return ok(undefined);
   }
 
-  // 保存されている Bookmark に、main 側だけで分かる揮発値 (GitHub の状態、リネーム可否、
-  // 画像の実体パス) を載せて renderer に渡す形にする。
+  // 削除する worktree のブックマークを、画像の実体ごと消す。
+  removeWorktree(worktreePath: string): void {
+    deleteImages(removeBookmarks(worktreePath));
+    this.watchGitHubItems();
+  }
+
+  // 全 worktree のブックマークのうち GitHub の Issue / PR を、巡回してもらう対象にそろえる。
+  private watchGitHubItems(): void {
+    let bookmarksByWorktreePath: Map<string, Bookmark[]>;
+    try {
+      bookmarksByWorktreePath = loadAllBookmarks();
+    } catch (error) {
+      recordAppWarning(toAppError(error));
+      return;
+    }
+    this.gitHubItems.setTargets(
+      [...bookmarksByWorktreePath.values()]
+        .flat()
+        .flatMap((bookmark) => parseGitHubItemUrl(bookmark.url) ?? []),
+    );
+  }
+
+  // 保存されている Bookmark に、main 側だけで分かる揮発値 (GitHub の状態とタイトル、リネーム
+  // 可否、画像の実体パス) を載せて renderer に渡す形にする。GitHub の Issue / PR のタイトルは
+  // 保存せず、まだ取れていなければ URL を出す。
   private toView(bookmark: Bookmark): Bookmark {
     const target = parseGitHubItemUrl(bookmark.url);
-    const fetched = target ? this.dependencies.getGitHubItem(target) : null;
+    const fetched = target ? this.gitHubStatus.get(target) : null;
     const imagePath = bookmark.kind === "image" ? bookmarkImagePath(bookmark.url) : null;
     return {
       ...bookmark,
+      ...(target ? { title: fetched?.title ?? bookmark.url } : {}),
       ...(fetched ? { status: fetched.status } : {}),
       ...(imagePath ? { imagePath } : {}),
       renamable: !target,
     };
   }
 
-  private resolveTitles(worktreeId: string, worktreePath: string, added: Bookmark[]): void {
+  private resolveTitles(worktreePath: string, added: Bookmark[]): void {
     void Promise.all(
-      added.map(async (bookmark) => {
-        const title = await resolveUrlTitle(bookmark.url);
-        if (!title) {
-          return;
-        }
-        try {
-          if (updateBookmarkTitle(worktreePath, bookmark.url, title)) {
-            this.dependencies.notifyChanged(worktreeId);
+      added
+        // GitHub の Issue / PR のタイトルは保存しない。一覧を出すときに GitHub の値を載せる。
+        .filter((bookmark) => !parseGitHubItemUrl(bookmark.url))
+        .map(async (bookmark) => {
+          const title = await resolveUrlTitle(bookmark.url);
+          if (!title) {
+            return;
           }
-        } catch (error) {
-          recordAppWarning(toAppError(error));
-        }
-      }),
+          try {
+            if (updateBookmarkTitle(worktreePath, bookmark.url, title)) {
+              this.dependencies.notifyChanged(worktreePath);
+            }
+          } catch (error) {
+            recordAppWarning(toAppError(error));
+          }
+        }),
     );
   }
-}
-
-// 削除する worktree のブックマークを、画像の実体ごと消す。
-export function removeWorktreeBookmarks(worktreePath: string): void {
-  deleteImages(removeBookmarks(worktreePath));
 }
 
 // ブックマークが一覧から消えたら、それが抱えていた実体ファイルも残さない。

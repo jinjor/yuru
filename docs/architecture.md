@@ -87,8 +87,9 @@ worktree の PR バッジとブックマークの Issue / PR のステータス�
 `owner/repository` と branch 名または番号でキーを作る。同じ対象を何か所が参照していても
 キーが同じなので 1 度しか取りに行かない。取得は全 repository を跨いで GraphQL 1 クエリで、
 repository をエイリアスで並べ、その中に対象 1 件を 1 エイリアスで入れる。何件載せても
-レート消費は 1 クエリ分なので、tick は repository の数にもブックマークの数にもよらず
-一律 10 秒。Yuru のウィンドウがフォーカスされている間だけ動く。tick の終わりに、値が
+レート消費は 1 クエリ分なので、tick の間隔は repository の数にもブックマークの数にも
+よらない。間隔は頼んだ側が指定したうちで最も短いもの (今はどちらも 10 秒) で、Yuru の
+ウィンドウがフォーカスされている間だけ動く。tick の終わりに、値が
 変わった対象のキーを呼び出し側に知らせる。
 
 `gh api graphql` は GraphQL の errors が 1 件でもあると非ゼロで終了するが、解決できた
@@ -97,16 +98,20 @@ repository をエイリアスで並べ、その中に対象 1 件を 1 エイリ
 前回値のままにする。この分岐は `src/main/features/github/api.ts` に閉じ込め、呼び出し側からは
 「対象ごとに結果が返るか、返らないか」だけに見えるようにしている。
 
-monitor を持つのは `GitHubStatus` (`src/main/features/github/github-status.ts`) で、Yuru 側の
-事情を知る半分 (repo → worktree → branch とブックマークを歩いて監視対象を集める `listTargets`、
-変化を worktree 単位の更新へ翻訳する `toUpdates`) も同じクラスの private メソッドにある。
-ブックマークの読み書きと、PR バッジ・ブックマークの変化の通知は、app から渡された関数で行う。
-フォーカス連動の起動・停止も `GitHubStatus` のメソッド越しに行う (Electron の app イベントを
-受けるのは index.ts の仕事)。tick ごとに repo → worktree → branch とブックマークを歩いて
-監視対象を作り、変化した分を worktree 単位の更新へ翻訳する。この翻訳は直前に集めた表を
-読むだけで、git にも GitHub にも行かない。PR バッジは GitHub 側が同じでもローカルで
-commit して head が動くと見え方が変わる (merged PR がその branch の PR でなくなる) ので、
-毎 tick 可視性を計算し直し、renderer へ最後に push した値と違うときだけ push する。
+monitor を持つのは `GitHubStatus` (`src/main/features/github/github-status.ts`) で、何を
+巡回するかは頼む側が決める。頼む側は `subscribe(intervalMs, changed)` で頼みを作り、巡回して
+ほしい対象の集合を `setTargets` で丸ごと差し替える。`GitHubStatus` はどれかの頼みに入って
+いる対象を巡回し、値が変わった対象を、それを頼んだものにだけ知らせる。誰が何のために
+頼んだかは知らない。頼むのは次の 2 つ。
+
+- `Worktrees` は、repo の一覧をウィンドウが使われている間 10 秒ごとに読み直し、task
+  worktree の branch を頼む。branch の切り替えや commit で一覧が変われば、サイドバーと
+  ターミナルの branch の表示を読み直させ、branch か head が動いた worktree の PR バッジも
+  見直させる。branch の PR は `GitHubStatus.getPullRequest(repoSlug, branch, headSha)` で
+  聞く。GitHub は branch 名で最後に作られた PR を返すので、merged / closed の PR は、その head が
+  branch の今の head と同じときだけ返す。
+- `Bookmarks` は、全 worktree のブックマークのうち GitHub の Issue / PR を頼み、ブックマークが
+  増減するたびに頼み直す。変わったと知らされたら、開いているブックマーク一覧を読み直させる。
 
 Issue と PR は GitHub 上で番号の名前空間が 1 つなので、`/issues/123` と `/pull/123` は
 同じ 1 件を指す。URL のパスからは種別を決められず、GraphQL の `__typename` で決まる。
@@ -151,10 +156,9 @@ Git 上には存在するが、まだ Yuru metadata に strong link を持たな
 この記録と Git の各層にある実際の blob OID を比較して毎回導出する。
 
 ブックマークも同じ理由で `~/.yuru/bookmarks.json` に分け、worktree の絶対 path ごとに
-URL と title の配列を追加順で保存する。GitHub の Issue / PR の title は GitHub が正で、
-ポーリングがリネームを検知したらここに書き戻す。ステータス (open / closed など) は
-GitHub から導出できる揮発値なので保存せず、ポーリングが持つメモリ上のキャッシュから
-一覧を返すたびに載せる。
+URL と title の配列を追加順で保存する。GitHub の Issue / PR は、title もステータス
+(open / closed など) も GitHub から導出できる揮発値なので保存せず、GitHub の巡回が持つ
+メモリ上の値を一覧を返すたびに載せる。まだ取れていないときは title の代わりに URL を出す。
 
 最近開いたファイルの履歴も同じ理由で `~/.yuru/recent-files.json` に分ける。
 こちらは worktree ではなく repo の絶対 path を key にし、値は開いたファイルの相対 path を
@@ -187,7 +191,7 @@ worktree 1 件ぶんの表示状態は、左ペインのカードと右ペイン
 - metadata の `primarySessions` を、対応する terminal runtime の有無で active / inactive に、
   agent store の保存済み最新メッセージで preview にする
 - その worktree に現在結びついている terminal runtime の一覧
-- その branch の PR バッジ (GitHub のポーリングが最後に確定させた値)
+- その branch の PR バッジ (`Worktrees` が最後に読んだ一覧と、GitHub の巡回が最後に取った値から決める)
 
 main は、動作中セッションの活動状態や最新メッセージが変わった時、runtime が増減した時、
 primary link が変わった時、PR バッジが変わった時に、その worktree 1 件ぶんの表示状態を

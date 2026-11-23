@@ -16,7 +16,6 @@ const {
   removeBookmark,
   removeBookmarks,
   updateBookmarkTitle,
-  updateBookmarkTitles,
 } = await import("../../../../src/main/features/bookmarks/store.ts");
 const { saveBookmarkImage } = await import("../../../../src/main/features/bookmarks/image.ts");
 
@@ -96,24 +95,6 @@ test("updateBookmarkTitle は title だけを置き換える", () => {
 
   // 同じ title への更新は書き込まない
   assert.equal(updateBookmarkTitle(worktreePath, added[0].url, "Example A"), false);
-});
-
-test("updateBookmarkTitles は複数 worktree の title をまとめて置き換える", () => {
-  cleanBookmarks();
-  addBookmarks(worktreePath, ["https://example.com/a"]);
-  addBookmarks(otherWorktreePath, ["https://example.com/b"]);
-
-  assert.equal(
-    updateBookmarkTitles([
-      { worktreePath, url: "https://example.com/a", title: "Example A" },
-      { worktreePath: otherWorktreePath, url: "https://example.com/b", title: "Example B" },
-      { worktreePath, url: "https://example.com/missing", title: "x" },
-    ]),
-    true,
-  );
-  assert.equal(loadBookmarks(worktreePath)[0].title, "Example A");
-  assert.equal(loadBookmarks(otherWorktreePath)[0].title, "Example B");
-  assert.equal(updateBookmarkTitles([]), false);
 });
 
 test("loadAllBookmarks は全 worktree のブックマークを 1 度で返す", () => {

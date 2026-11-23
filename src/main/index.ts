@@ -24,13 +24,8 @@ import {
   registerPreviewProtocols,
 } from "./app/preview-protocols.js";
 import { showFilePathContextMenu, showImageContextMenu } from "./app/context-menu.js";
-import {
-  Bookmarks,
-  loadAllBookmarks,
-  removeWorktreeBookmarks,
-  updateBookmarkTitles,
-  bookmarkHandlers,
-} from "./features/bookmarks/index.js";
+import { Bookmarks, bookmarkHandlers } from "./features/bookmarks/index.js";
+import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
 import { openExternalUrl } from "./open-external.js";
 import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
@@ -104,24 +99,23 @@ const preview = new Preview();
 const worktreeFiles = new WorktreeFiles();
 const codeSearch = new CodeSearch();
 
-const gitHubStatus = new GitHubStatus({
-  loadBookmarks: loadAllBookmarks,
-  updateBookmarkTitles,
-  pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
-  bookmarksChanged: sendBookmarksChanged,
-});
+const gitHubStatus = new GitHubStatus();
 
-const worktrees = new Worktrees({
-  stopTerminalRuntimes: (worktreePath) => sessions.stopTerminalRuntimesForWorktree(worktreePath),
-  worktreeRemoved: (worktreeId, worktreePath) => {
-    codeSearch.cancel(worktreeId);
-    worktreeFiles.stopWatchingRoot(worktreePath);
-    removeFileReviews(worktreePath);
-    removeWorktreeBookmarks(worktreePath);
+const worktrees = new Worktrees(
+  {
+    stopTerminalRuntimes: (worktreePath) => sessions.stopTerminalRuntimesForWorktree(worktreePath),
+    worktreeRemoved: (worktreeId, worktreePath) => {
+      codeSearch.cancel(worktreeId);
+      worktreeFiles.stopWatchingRoot(worktreePath);
+      removeFileReviews(worktreePath);
+      bookmarks.removeWorktree(worktreePath);
+    },
+    watchRepo: addWorktreeWatcherRepo,
+    notifyRepoListChanged: sendRepoListChanged,
+    pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
   },
-  watchRepo: addWorktreeWatcherRepo,
-  notifyRepoListChanged: sendRepoListChanged,
-});
+  { gitHubStatus },
+);
 
 const sessions = new Sessions(
   {
@@ -130,7 +124,6 @@ const sessions = new Sessions(
     worktreeDetailChanged: sendWorktreeDetailChanged,
     repoListChanged: sendRepoListChanged,
     rateLimitStopsChanged: sendRateLimitStopsChanged,
-    bookmarksChanged: sendBookmarksChanged,
     refreshPlanUsage: () => {
       void planUsageMonitor.refreshOnce();
     },
@@ -141,14 +134,13 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { gitHubStatus, worktrees },
+  { worktrees },
 );
 
-const bookmarks = new Bookmarks({
-  getGitHubItem: (target) => gitHubStatus.getItem(target),
-  refreshGitHubItems: () => gitHubStatus.refresh(),
-  notifyChanged: sendBookmarksChanged,
-});
+const bookmarks = new Bookmarks(
+  { notifyChanged: sendBookmarksChanged, notifyAllChanged: () => live.invalidate("bookmarks") },
+  { gitHubStatus },
+);
 
 const live = new Live(
   {
@@ -254,8 +246,9 @@ function sendWorktreeDetailChanged(worktreeId: string): void {
   live.invalidate("worktreeSession:suggested");
 }
 
-function sendBookmarksChanged(worktreeId: string): void {
-  live.invalidate("bookmarks", (bookmarksWorktreeId) => bookmarksWorktreeId === worktreeId);
+function sendBookmarksChanged(worktreePath: string): void {
+  const worktreePathKey = toWorktreePathKey(worktreePath);
+  live.invalidate("bookmarks", (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey);
 }
 
 // 最後に取れたプランの利用状況と rate limit の停止。購読が始まったときに今の値として配る。
@@ -383,6 +376,7 @@ async function stopApplicationServices(): Promise<void> {
     apiServer = null;
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
+    worktrees.stopRefreshing();
     gitHubStatus.stop();
     await sessions.stop();
   }
@@ -537,16 +531,19 @@ app.whenReady().then(async () => {
   // iframe にフォーカスがある間に Yuru から離れたり戻ったりしても、renderer には知らせが来ない。
   app.on("browser-window-focus", () => {
     live.updateWindow({ focused: true }, false);
+    worktrees.startRefreshing();
     gitHubStatus.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
     live.updateWindow({ focused: false }, false);
+    worktrees.stopRefreshing();
     gitHubStatus.stop();
     planUsageMonitor.stop();
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   if (mainWindow?.isFocused()) {
+    worktrees.startRefreshing();
     gitHubStatus.start();
     planUsageMonitor.start();
   } else {

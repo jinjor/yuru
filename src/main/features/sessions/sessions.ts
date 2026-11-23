@@ -18,7 +18,6 @@ import {
 import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
-import type { GitHubStatus } from "../github/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   getAgent,
@@ -117,7 +116,6 @@ export interface SessionsEvents {
   // worktree 1 件ぶんの表示状態が変わった。
   worktreeDetailChanged(worktreeId: string): void;
   rateLimitStopsChanged(stops: RateLimitStop[]): void;
-  bookmarksChanged(worktreeId: string): void;
   // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
   refreshPlanUsage(): void;
   repoListChanged(): void;
@@ -247,12 +245,12 @@ export class Sessions {
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
-  private readonly features: { gitHubStatus: GitHubStatus; worktrees: Worktrees };
+  private readonly features: { worktrees: Worktrees };
 
   constructor(
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
-    features: { gitHubStatus: GitHubStatus; worktrees: Worktrees },
+    features: { worktrees: Worktrees },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
@@ -291,7 +289,7 @@ export class Sessions {
         source,
       ),
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
-      githubPullRequest: this.features.gitHubStatus.getPullRequest(worktreeId),
+      githubPullRequest: this.features.worktrees.getPullRequest(worktreeId),
     };
   }
 

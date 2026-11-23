@@ -1,6 +1,7 @@
 import os from "os";
-import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
+import type { PullRequestSummary, GitHubPullRequest } from "../../../shared/github.js";
 import type { Result } from "../../../shared/ipc.js";
+import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { recordAppWarning } from "../../errors/center.js";
 import { toAppError } from "../../errors/app-error.js";
 import { ok } from "../../errors/result.js";
@@ -10,20 +11,6 @@ import { exec, execAllowingFailure } from "../../infra/exec.js";
 interface TimedValue<T> {
   expiresAt: number;
   value: T;
-}
-
-// 監視する対象。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
-export type GitHubTarget =
-  | { kind: "branch"; repoSlug: string; branch: string }
-  | { kind: "number"; repoSlug: string; number: number };
-
-// GitHub から取れた 1 件。status は renderer にそのまま渡す分で、残りは main だけが使う。
-export interface FetchedGitHubItem {
-  status: GitHubItem;
-  title: string;
-  // PR の head コミット。その branch の PR かどうかの判定に使う (toVisiblePullRequest を参照)。
-  // issue は null。
-  headRefOid: string | null;
 }
 
 // gh の存在・認証は滅多に変わらないので長めに覚える。gh auth status は
@@ -427,10 +414,11 @@ function recordGraphqlFailure(error: Error | null): void {
   );
 }
 
-// ブランチ名は使い回されることがあるので、名前一致だけでは過去の PR を誤って拾う。
-// open/draft は同名ブランチへの push で同じ PR が更新されるため名前一致で十分だが、
-// merged/closed は PR の head コミットが worktree の head と一致するときだけこのブランチの PR とみなす。
-export function toVisiblePullRequest(
+// branch 名で聞いた PR のうち、その branch の今の head の PR とみなせるもの。GitHub は branch 名で
+// 最後に作られた PR を返すが、branch 名は使い回されるので、昔の同名 branch の PR が返ることがある。
+// open / draft は同じ branch への push で更新されるので名前が同じなら十分。merged / closed は、
+// PR の head が branch の今の head と同じときだけ、その branch の PR とみなす。
+export function toBranchPullRequest(
   fetched: FetchedGitHubItem | null,
   headSha: string,
 ): GitHubPullRequest | null {

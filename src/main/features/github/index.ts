@@ -1,8 +1,8 @@
-export { GitHubStatus, type GitHubStatusDependencies } from "./github-status.js";
 export {
-  getGitHubRepoSlug,
-  parseGitHubItemUrl,
+  GitHubStatus,
   type FetchedGitHubItem,
+  type GitHubSubscription,
   type GitHubTarget,
-} from "./api.js";
+} from "./github-status.js";
+export { getGitHubRepoSlug, parseGitHubItemUrl } from "./api.js";
 export { githubHandlers } from "./handlers.js";

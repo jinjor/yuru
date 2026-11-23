@@ -19,7 +19,7 @@ const FORBIDDEN_FEATURE_DEPENDENCIES = {
     "code-search",
     "sessions",
   ],
-  github: ["sessions"],
+  github: ["bookmarks", "sessions"],
   changes: ["preview", "review"],
   "worktree-files": ["preview"],
   errors: ["sessions", "yuru-update"],

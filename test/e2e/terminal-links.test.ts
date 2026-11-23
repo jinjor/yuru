@@ -61,13 +61,6 @@ async function clickTerminalRowStart(row: Locator, window: Page): Promise<void> 
   await window.mouse.click(x, y);
 }
 
-async function createFakeGh(home: string): Promise<string> {
-  const binDir = path.join(home, "bin");
-  await mkdir(binDir, { recursive: true });
-  await writeFile(path.join(binDir, "gh"), '#!/bin/sh\necho "Issue title"\n', { mode: 0o755 });
-  return `${binDir}:${process.env.PATH ?? ""}`;
-}
-
 test("OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
@@ -191,9 +184,7 @@ test("ターミナルで #番号をクリックすると現在の GitHub Issue /
     const repoDir = await createCommittedRepo(context);
     git(["remote", "add", "origin", "https://github.com/jinjor/yuru.git"], repoDir);
     await registerRepo(context, repoDir);
-    const launched = await launchWindow(context, {
-      env: { PATH: await createFakeGh(context.tmpHome) },
-    });
+    const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
     await stubOpenExternal(app);
@@ -212,7 +203,6 @@ test("ターミナルで #番号をクリックすると現在の GitHub Issue /
     await window.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
     const bookmark = window.locator(".bookmark-row", { hasText: expectedUrl });
     await expect(bookmark).toHaveCount(1);
-    await expect(bookmark).toContainText("Issue title");
   } finally {
     await closeYuru(app);
     await context.cleanup();
