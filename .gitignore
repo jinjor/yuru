@@ -9,3 +9,4 @@ codex-worktrees
 reviews/
 playwright-report/
 test-results/
+.vitest/

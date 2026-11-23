@@ -365,7 +365,7 @@ function startSession(
 
 // 掴んだ項目を抜くと詰まる幅。隣との隙間を含むので、項目の大きさがばらばらでも
 // 間にある項目はどれもちょうどこの分だけずれる。
-export function toSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): number {
+function toSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): number {
   const dragged = metrics[fromIndex];
   const next = metrics[fromIndex + 1];
   if (next) {
@@ -390,7 +390,7 @@ function toOffset(session: DragSession): number {
 // 比較する位置はその中心から半スロット後ろ = 「その項目の前に置く」場合と「後ろに置く」
 // 場合のちょうど中間なので、半スロット動かすたびに 1 つずつ入れ替わる。基準側は
 // ドラッグ中ずっと動かないため、境界で行ったり来たりするちらつきも起きない。
-export function resolveTargetIndex(
+function resolveTargetIndex(
   metrics: readonly ReorderItemMetrics[],
   fromIndex: number,
   slotSize: number,
@@ -441,7 +441,7 @@ function toAutoScrollSpeed(distance: number): number {
   );
 }
 
-export function moveItem(itemIds: readonly string[], fromIndex: number, toIndex: number): string[] {
+function moveItem(itemIds: readonly string[], fromIndex: number, toIndex: number): string[] {
   const next = [...itemIds];
   const [moved] = next.splice(fromIndex, 1);
   next.splice(toIndex, 0, moved);
