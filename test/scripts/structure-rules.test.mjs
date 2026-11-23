@@ -423,3 +423,43 @@ test("import() は分割代入した名前だけを使ったとみなし、そ�
 
   assert.deepEqual(violations, ["main/a.ts: exports unused that nothing imports"]);
 });
+
+test("クラスの外から使われていない公開メソッドを違反にし、テストからの利用は数えない", (t) => {
+  const root = createSourceTree(t, {
+    "src/main/store.ts": [
+      "export class Store {",
+      "  load() { return this.read(); }",
+      "  read() { return 1; }",
+      "  testedOnly() { return 1; }",
+      "  private hidden() { return 1; }",
+      "}",
+      "export class Other {",
+      "  read() { return 2; }",
+      "}",
+      "",
+    ].join("\n"),
+    "src/main/use.ts": [
+      'import { Other, Store } from "./store.js";',
+      "const store = new Store();",
+      "const previousStore = new Store();",
+      "const other = new Other();",
+      "export const values = [store.load(), previousStore.load(), other.read()];",
+      "",
+    ].join("\n"),
+    "test/store.test.mjs": [
+      'import { Store } from "../src/main/store.ts";',
+      "export const t = new Store().testedOnly();",
+      "",
+    ].join("\n"),
+  });
+
+  const violations = checkRules(
+    loadProject(path.join(root, "src"), [path.join(root, "test")]),
+  ).find(({ rule }) => rule.id === "no-unused-public-methods").violations;
+
+  // Store.read は other.read と同じ名前だが、other は Store のインスタンスの名前ではない。
+  assert.deepEqual(violations, [
+    "main/store.ts: makes Store.read public, but nothing outside the class uses it",
+    "main/store.ts: makes Store.testedOnly public, but nothing outside the class uses it",
+  ]);
+});

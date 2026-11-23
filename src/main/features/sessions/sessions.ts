@@ -295,7 +295,7 @@ export class Sessions {
 
   // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体を
   // 走査するため、一覧にも表示状態にも載せず、Terminal のホームが必要とした時だけ取る。
-  async getSuggestedSessions(worktreeId: string): Promise<SuggestedSessionListItem[]> {
+  private async getSuggestedSessions(worktreeId: string): Promise<SuggestedSessionListItem[]> {
     const worktreePath = toWorktreePath(worktreeId);
     if (!worktreePath) {
       return [];

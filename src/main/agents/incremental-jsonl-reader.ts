@@ -36,12 +36,6 @@ export class IncrementalJsonlReader {
     return this.enqueue(() => this.readNext(tailParser));
   }
 
-  reset(): Promise<void> {
-    return this.enqueue(() => {
-      this.cursor = null;
-    });
-  }
-
   private async readNext<T>(
     tailParser?: (entry: unknown) => T | null,
   ): Promise<IncrementalJsonlReadResult<T> | null> {

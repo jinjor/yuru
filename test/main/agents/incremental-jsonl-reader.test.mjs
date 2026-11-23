@@ -42,18 +42,6 @@ test("途中までの末尾recordは完成後に一度だけ返す", async (t) =
   assert.deepEqual(await incrementalJsonlReader.read(), { entries: [], reset: false });
 });
 
-test("reset後は先頭から読み直す", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
-  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const filePath = path.join(dir, "session.jsonl");
-  fs.writeFileSync(filePath, jsonl({ value: 1 }));
-
-  const incrementalJsonlReader = new IncrementalJsonlReader(filePath);
-  await incrementalJsonlReader.read();
-  await incrementalJsonlReader.reset();
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [{ value: 1 }], reset: false });
-});
-
 test("file差し替え時は先頭から読み直してresetを返す", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-jsonl-reader-"));
   t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -9,6 +9,7 @@ import {
   parseSourceFile,
   resolveRelativeModule,
 } from "./source-files.mjs";
+import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./class-members.mjs";
 
 const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
@@ -741,6 +742,45 @@ export const rules = [
                   : null;
             if (name && !used.has(name)) {
               violations.push({ file, detail: `exports ${name} that nothing imports` });
+            }
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "no-unused-public-methods",
+    rule: "クラスのメソッドを公開するのは、src のクラスの外から使うものだけ。テストからしか使わないものも公開しない。外から使っているかは、インスタンスを入れた名前 (クラス名で終わる) のメンバーとして触れているかで見る。",
+    reason:
+      "公開メソッドはクラスが外に約束するもので、使う側があって初めて決まる。使われていない公開メソッドは、外から使われていると読み手に思わせ、クラスの公開面を広げる。テストのためだけに公開すると、テストが中身に縛られ、中身を変えにくくなる。",
+    fix: "private にする。テストは、外から使われているメソッドを通して確かめる。要らなければ消す。",
+    check(project) {
+      const accessesByFile = project.files.map(({ file, parseResult }) => ({
+        file,
+        accesses: memberAccesses(parseResult.program),
+      }));
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        for (const classNode of namedClasses(parseResult.program)) {
+          const className = classNode.id.name;
+          const isOutside = (accessFile, start) =>
+            accessFile !== file || start < classNode.start || start >= classNode.end;
+          for (const method of publicMethods(classNode)) {
+            const name = method.key.name;
+            const used = accessesByFile.some(({ file: accessFile, accesses }) =>
+              accesses.some(
+                (access) =>
+                  access.name === name &&
+                  isReceiverOf(access.receiver, className) &&
+                  isOutside(accessFile, access.start),
+              ),
+            );
+            if (!used) {
+              violations.push({
+                file,
+                detail: `makes ${className}.${name} public, but nothing outside the class uses it`,
+              });
             }
           }
         }
