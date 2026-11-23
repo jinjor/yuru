@@ -166,6 +166,41 @@ test("import() は分割代入した名前だけを使ったとみなす", (t) =
   assert.deepEqual(fileA.unusedExports, ["unused"]);
 });
 
+test("自分のクラスの中でも使われている公開メソッドを見つけ、テストからしか使われないものは数えない", (t) => {
+  const root = createSourceTree(t, {
+    "src/store.ts": [
+      "export class Store {",
+      "  load() { return this.read() + this.testedOnly() + this.lonely(); }",
+      "  read() { return 1; }",
+      "  testedOnly() { return 1; }",
+      "  lonely() { return 1; }",
+      "  again(n: number): number { return n === 0 ? 0 : this.again(n - 1); }",
+      "  private hidden() { return this.read(); }",
+      "}",
+      "",
+    ].join("\n"),
+    "src/use.ts": [
+      'import { Store } from "./store.js";',
+      "const store = new Store();",
+      "export const values = [store.load(), store.read(), store.again(1)];",
+      "",
+    ].join("\n"),
+    "test/store.test.mjs": [
+      'import { Store } from "../src/store.ts";',
+      "const store = new Store();",
+      "export const t = store.testedOnly();",
+      "",
+    ].join("\n"),
+  });
+
+  const metrics = measure(path.join(root, "src"), [path.join(root, "test")]);
+  const store = metrics.files.find((file) => file.path === "store.ts");
+
+  // again は自分の中からしか呼ばれない。testedOnly はテストからしか使われない偽の公開メソッド。
+  assert.deepEqual(store.publicMethodsUsedInClass, ["Store.read", "Store.lonely"]);
+  assert.equal(summarize(metrics).publicMethodsUsedInClass, 2);
+});
+
 test("ディレクトリ間の import を数える", (t) => {
   const root = createSourceTree(t, {
     "main/git/a.ts": "export const a = 1;\n",

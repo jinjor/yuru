@@ -13,6 +13,7 @@ import {
   parseSourceFile,
   resolveRelativeModule,
 } from "./source-files.mjs";
+import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./class-members.mjs";
 
 const FUNCTION_TYPES = new Set([
   "FunctionDeclaration",
@@ -650,6 +651,46 @@ function importedNamesByModule(parsedFiles, sourceFiles) {
   return usage;
 }
 
+// 公開メソッドのうち、自分のクラスの中でも this から使われているもの（自分の中からの呼び出しは
+// 除く）。テストからしか使われていないものは偽の公開メソッドなので数えない。どこからも使われて
+// いないものは、公開ではあるので数える。
+function publicMethodsUsedInClass(filePath, program, accessesInMeasured, accessesInImporters) {
+  const ownAccesses =
+    accessesInMeasured.find((entry) => entry.filePath === filePath)?.accesses ?? [];
+  const names = [];
+  for (const classNode of namedClasses(program)) {
+    const className = classNode.id.name;
+    const isOutside = (accessFile, start) =>
+      accessFile !== filePath || start < classNode.start || start >= classNode.end;
+    const isUsedFrom = (accessesByFile, name) =>
+      accessesByFile.some(({ filePath: accessFile, accesses }) =>
+        accesses.some(
+          (access) =>
+            access.name === name &&
+            isReceiverOf(access.receiver, className) &&
+            isOutside(accessFile, access.start),
+        ),
+      );
+    for (const method of publicMethods(classNode)) {
+      const name = method.key.name;
+      const isUsedInClass = ownAccesses.some(
+        (access) =>
+          access.name === name &&
+          access.receiver === "this" &&
+          access.start >= classNode.start &&
+          access.start < classNode.end &&
+          (access.start < method.start || access.start >= method.end),
+      );
+      const isTestOnly =
+        !isUsedFrom(accessesInMeasured, name) && isUsedFrom(accessesInImporters, name);
+      if (isUsedInClass && !isTestOnly) {
+        names.push(`${className}.${name}`);
+      }
+    }
+  }
+  return names;
+}
+
 // main/git/diff.ts → "main/git"、main/service.ts → "main"。
 function areaOf(rootDirectory, filePath) {
   const parts = path.relative(rootDirectory, filePath).split(path.sep);
@@ -676,6 +717,15 @@ export function measure(rootDirectory, importerDirectories = []) {
     parsedFiles.filter(({ filePath }) => measured.has(filePath)),
     sourceFiles,
   );
+
+  const accessesInMeasured = [];
+  const accessesInImporters = [];
+  for (const { filePath, parseResult } of parsedFiles) {
+    (measured.has(filePath) ? accessesInMeasured : accessesInImporters).push({
+      filePath,
+      accesses: memberAccesses(parseResult.program),
+    });
+  }
 
   const files = [];
   const fanIn = new Map();
@@ -723,6 +773,13 @@ export function measure(rootDirectory, importerDirectories = []) {
       // として数えない。
       exportedFunctionsUsedInFile: exportedFunctionsUsedInFile(parseResult.program).filter(
         (name) => !isTestOnly(name),
+      ),
+      // 外向けと中向けの 2 つの層の入口を同じクラスが出しているかもしれないもの。
+      publicMethodsUsedInClass: publicMethodsUsedInClass(
+        filePath,
+        parseResult.program,
+        accessesInMeasured,
+        accessesInImporters,
       ),
       hooks,
       looseness,
@@ -796,6 +853,7 @@ export function summarize(metrics) {
     exports: sum(files.map((file) => file.exports)),
     unusedExports: sum(files.map((file) => file.unusedExports.length)),
     exportedFunctionsUsedInFile: sum(files.map((file) => file.exportedFunctionsUsedInFile.length)),
+    publicMethodsUsedInClass: sum(files.map((file) => file.publicMethodsUsedInClass.length)),
     hooks: Object.fromEntries(
       REACT_HOOKS.map((name) => [name, sum(files.map((file) => file.hooks[name]))]),
     ),
@@ -836,6 +894,7 @@ function printReport(metrics) {
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
     `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
+    `自分のクラスでも使われている公開メソッド ${summary.publicMethodsUsedInClass}`,
     `フック: ${Object.entries(summary.hooks)
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
@@ -904,6 +963,15 @@ function printReport(metrics) {
       .map(
         (file) =>
           `${file.exportedFunctionsUsedInFile.length}\t${file.path}: ${file.exportedFunctionsUsedInFile.join(", ")}`,
+      ),
+  );
+  section(
+    "自分のクラスの中でも使われている、公開メソッドの多いファイル",
+    top(metrics.files, (file) => file.publicMethodsUsedInClass.length)
+      .filter((file) => file.publicMethodsUsedInClass.length > 0)
+      .map(
+        (file) =>
+          `${file.publicMethodsUsedInClass.length}\t${file.path}: ${file.publicMethodsUsedInClass.join(", ")}`,
       ),
   );
   console.log(lines.join("\n").trimStart());
