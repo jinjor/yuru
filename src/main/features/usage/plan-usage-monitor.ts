@@ -1,8 +1,9 @@
 import type { ProviderPlanUsage } from "../../../shared/usage.js";
-import type { SessionProvider } from "../../../shared/sessions.js";
 import {
+  agents,
+  resolveCommandPaths,
   stopPlanUsageProcesses,
-  type PlanUsage,
+  type Agent,
   type ResolvedAgentCommand,
 } from "../../agents/index.js";
 import { recordAppWarning } from "../../errors/center.js";
@@ -14,9 +15,6 @@ import { toAppError } from "../../errors/app-error.js";
 const TICK_INTERVAL_MS = 60_000;
 
 interface PlanUsageMonitorDeps {
-  listProviders(): { provider: SessionProvider; command: string }[];
-  resolveCommandPaths(commands: readonly string[]): Promise<Map<string, ResolvedAgentCommand>>;
-  loadPlanUsage(provider: SessionProvider, command: ResolvedAgentCommand): Promise<PlanUsage>;
   planUsageChanged(usages: ProviderPlanUsage[]): void;
 }
 
@@ -73,12 +71,10 @@ export class PlanUsageMonitor {
     }
     this.ticking = true;
     try {
-      const providers = this.deps.listProviders();
+      const allAgents = Object.values(agents);
       let commands: Map<string, ResolvedAgentCommand>;
       try {
-        commands = await this.deps.resolveCommandPaths(
-          providers.map((provider) => provider.command),
-        );
+        commands = await resolveCommandPaths(allAgents.map((agent) => agent.command));
       } catch (error) {
         // ログインシェルが起動しないのは想定外。ここで空の一覧を push すると
         // 「どの provider も入っていない」ことになり、セッションを開始できなくなる。
@@ -92,25 +88,23 @@ export class PlanUsageMonitor {
       }
       // 見つからなかった provider は結果に入れない。「一覧に居ない = 入っていない」
       // として、利用状況の行にも新規セッションの選択肢にも出さない。
-      const installed = providers.flatMap((provider) => {
-        const command = commands.get(provider.command);
-        return command === undefined ? [] : [{ ...provider, resolved: command }];
+      const installed = allAgents.flatMap((agent) => {
+        const command = commands.get(agent.command);
+        return command === undefined ? [] : [{ agent, command }];
       });
-      this.planUsages = await Promise.all(installed.map((entry) => this.loadOne(entry)));
+      this.planUsages = await Promise.all(
+        installed.map(({ agent, command }) => this.loadOne(agent, command)),
+      );
       this.deps.planUsageChanged(this.planUsages);
     } finally {
       this.ticking = false;
     }
   }
 
-  private async loadOne(entry: {
-    provider: SessionProvider;
-    command: string;
-    resolved: ResolvedAgentCommand;
-  }): Promise<ProviderPlanUsage> {
-    const provider = entry.provider;
+  private async loadOne(agent: Agent, command: ResolvedAgentCommand): Promise<ProviderPlanUsage> {
+    const provider = agent.definition.id;
     try {
-      const usage = await this.deps.loadPlanUsage(provider, entry.resolved);
+      const usage = await agent.loadPlanUsage(command);
       if (usage.state !== "ok") {
         // 未ログインとプラン外は「そういう状態である」だけなのでエラーにしない。
         return { provider, state: usage.state };
@@ -123,7 +117,7 @@ export class PlanUsageMonitor {
         fetchedAt: Date.now(),
       };
     } catch (error) {
-      recordAppWarning(toAppError(error, { command: entry.command }));
+      recordAppWarning(toAppError(error, { command: agent.command }));
       return { provider, state: "failed" };
     }
   }

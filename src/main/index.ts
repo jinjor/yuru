@@ -33,7 +33,6 @@ import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import type { EventName, Events } from "../shared/ipc.js";
-import { resolveCommandPaths, getAgent, agents } from "./agents/index.js";
 import { PlanUsageMonitor } from "./features/usage/index.js";
 import {
   canUpdateYuru,
@@ -145,16 +144,7 @@ const bookmarks = new Bookmarks(
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
 // 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsageMonitor = new PlanUsageMonitor({
-  listProviders: () =>
-    Object.values(agents).map((agent) => ({
-      provider: agent.definition.id,
-      command: agent.command,
-    })),
-  resolveCommandPaths: (commands) => resolveCommandPaths(commands),
-  loadPlanUsage: (provider, commandPath) => getAgent(provider).loadPlanUsage(commandPath),
-  planUsageChanged: sendProviderPlanUsageChanged,
-});
+const planUsageMonitor = new PlanUsageMonitor({ planUsageChanged: sendProviderPlanUsageChanged });
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
 // Yuru.app 自身のときだけ (開発版は unavailable になる)。

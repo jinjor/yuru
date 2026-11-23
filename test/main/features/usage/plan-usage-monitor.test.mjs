@@ -1,40 +1,58 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { beforeEach, test, vi } from "vitest";
 
+import { agents, resolveCommandPaths } from "../../../../src/main/agents/index.ts";
 import { clearErrorNotices, listErrorNotices } from "../../../../src/main/errors/center.ts";
 import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";
+
+// CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
+// 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
+vi.mock("../../../../src/main/agents/index.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  resolveCommandPaths: vi.fn(),
+}));
+
+// providers の CLI だけが、ログインシェルで見つかる。
+function installOnly(...providers) {
+  const installed = providers.map((provider) => agents[provider].command);
+  vi.mocked(resolveCommandPaths).mockImplementation(
+    async (commands) =>
+      new Map(
+        commands
+          .filter((command) => installed.includes(command))
+          .map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" }]),
+      ),
+  );
+}
+
+// 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
+function answerPlanUsage(load) {
+  for (const agent of Object.values(agents)) {
+    vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.definition.id));
+  }
+}
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-const allProviders = [
-  { provider: "claude", command: "claude" },
-  { provider: "codex", command: "codex" },
-  { provider: "kimi", command: "kimi" },
-];
-
-function createMonitor(overrides = {}) {
+function createMonitor() {
   const pushed = [];
   const planUsageMonitor = new PlanUsageMonitor({
-    listProviders: () => allProviders,
-    resolveCommandPaths: async (commands) =>
-      new Map(
-        commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" }]),
-      ),
-    loadPlanUsage: async () => ({ state: "ok", fiveHour: null, weekly: null }),
     planUsageChanged: (usages) => pushed.push(usages),
-    ...overrides,
   });
   return { planUsageMonitor, pushed };
 }
 
-test("解決できなかった provider は結果に現れない", async () => {
+beforeEach(() => {
   clearErrorNotices();
-  const { planUsageMonitor, pushed } = createMonitor({
-    resolveCommandPaths: async () =>
-      new Map([["claude", { path: "/bin/claude", pathEnv: "/bin:/usr/bin" }]]),
-  });
+  installOnly(...Object.keys(agents));
+  answerPlanUsage(async () => ({ state: "ok", fiveHour: null, weekly: null }));
+});
+
+test("見つからなかった provider は結果に現れない", async () => {
+  installOnly("claude");
+  const { planUsageMonitor, pushed } = createMonitor();
   planUsageMonitor.start();
   planUsageMonitor.stop();
   await flush();
@@ -47,14 +65,14 @@ test("解決できなかった provider は結果に現れない", async () => {
 });
 
 test("未ログインとプラン外はエラーにせずそのまま状態として返す", async () => {
-  clearErrorNotices();
+  installOnly("claude", "codex", "kimi");
   const states = { claude: "logged-out", codex: "no-plan-limits", kimi: "ok" };
-  const { planUsageMonitor, pushed } = createMonitor({
-    loadPlanUsage: async (provider) =>
-      states[provider] === "ok"
-        ? { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null }
-        : { state: states[provider] },
-  });
+  answerPlanUsage(async (provider) =>
+    states[provider] === "ok"
+      ? { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null }
+      : { state: states[provider] },
+  );
+  const { planUsageMonitor, pushed } = createMonitor();
   planUsageMonitor.start();
   planUsageMonitor.stop();
   await flush();
@@ -71,15 +89,13 @@ test("未ログインとプラン外はエラーにせずそのまま状態と�
 });
 
 test("想定外の失敗は failed として返し error center に記録する", async () => {
-  clearErrorNotices();
-  const { planUsageMonitor, pushed } = createMonitor({
-    loadPlanUsage: async (provider) => {
-      if (provider === "codex") {
-        throw new Error("app-server exploded");
-      }
-      return { state: "ok", fiveHour: null, weekly: null };
-    },
+  answerPlanUsage(async (provider) => {
+    if (provider === "codex") {
+      throw new Error("app-server exploded");
+    }
+    return { state: "ok", fiveHour: null, weekly: null };
   });
+  const { planUsageMonitor, pushed } = createMonitor();
   planUsageMonitor.start();
   planUsageMonitor.stop();
   await flush();
@@ -92,12 +108,8 @@ test("想定外の失敗は failed として返し error center に記録する"
 });
 
 test("コマンド解決に失敗した tick は push せず、前回の一覧を消さない", async () => {
-  clearErrorNotices();
-  const { planUsageMonitor, pushed } = createMonitor({
-    resolveCommandPaths: async () => {
-      throw new Error("login shell is broken");
-    },
-  });
+  vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
+  const { planUsageMonitor, pushed } = createMonitor();
   planUsageMonitor.start();
   planUsageMonitor.stop();
   await flush();
@@ -107,16 +119,14 @@ test("コマンド解決に失敗した tick は push せず、前回の一覧�
 });
 
 test("取得できた枠は取得時刻つきで返る", async () => {
-  clearErrorNotices();
+  installOnly("claude");
+  answerPlanUsage(async () => ({
+    state: "ok",
+    fiveHour: { usedPercent: 28, resetsAt: 1786000000000 },
+    weekly: { usedPercent: 13, resetsAt: null },
+  }));
   const before = Date.now();
-  const { planUsageMonitor, pushed } = createMonitor({
-    listProviders: () => [{ provider: "claude", command: "claude" }],
-    loadPlanUsage: async () => ({
-      state: "ok",
-      fiveHour: { usedPercent: 28, resetsAt: 1786000000000 },
-      weekly: { usedPercent: 13, resetsAt: null },
-    }),
-  });
+  const { planUsageMonitor, pushed } = createMonitor();
   planUsageMonitor.start();
   planUsageMonitor.stop();
   await flush();
@@ -129,15 +139,13 @@ test("取得できた枠は取得時刻つきで返る", async () => {
 });
 
 test("refreshOnce は 1 回取得するだけで定期取得を始めない", async () => {
-  clearErrorNotices();
+  installOnly("claude");
   let ticks = 0;
-  const { planUsageMonitor, pushed } = createMonitor({
-    listProviders: () => [{ provider: "claude", command: "claude" }],
-    loadPlanUsage: async () => {
-      ticks += 1;
-      return { state: "ok", fiveHour: null, weekly: null };
-    },
+  answerPlanUsage(async () => {
+    ticks += 1;
+    return { state: "ok", fiveHour: null, weekly: null };
   });
+  const { planUsageMonitor, pushed } = createMonitor();
   await planUsageMonitor.refreshOnce();
 
   assert.equal(ticks, 1);
@@ -147,12 +155,10 @@ test("refreshOnce は 1 回取得するだけで定期取得を始めない", as
 });
 
 test("終了処理に入った後の tick は CLI を起動しない", async () => {
-  clearErrorNotices();
   let resolvePaths;
-  let loaded = 0;
-  const { planUsageMonitor, pushed } = createMonitor({
-    // パスの解決中に終了が始まる状況を作る。
-    resolveCommandPaths: (commands) =>
+  // パスの解決中に終了が始まる状況を作る。
+  vi.mocked(resolveCommandPaths).mockImplementation(
+    (commands) =>
       new Promise((resolve) => {
         resolvePaths = () =>
           resolve(
@@ -161,11 +167,13 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
             ),
           );
       }),
-    loadPlanUsage: async () => {
-      loaded += 1;
-      return { state: "ok", fiveHour: null, weekly: null };
-    },
+  );
+  let loaded = 0;
+  answerPlanUsage(async () => {
+    loaded += 1;
+    return { state: "ok", fiveHour: null, weekly: null };
   });
+  const { planUsageMonitor, pushed } = createMonitor();
 
   planUsageMonitor.start();
   await flush();
@@ -178,19 +186,8 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
 });
 
 test("最後に取れた一覧を持ち、コマンド解決に失敗した tick ではそのまま残す", async () => {
-  clearErrorNotices();
-  let broken = false;
-  const { planUsageMonitor } = createMonitor({
-    listProviders: () => [{ provider: "claude", command: "claude" }],
-    resolveCommandPaths: async (commands) => {
-      if (broken) {
-        throw new Error("login shell is broken");
-      }
-      return new Map(
-        commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin" }]),
-      );
-    },
-  });
+  installOnly("claude");
+  const { planUsageMonitor } = createMonitor();
 
   assert.deepEqual(planUsageMonitor.getPlanUsages(), []);
   await planUsageMonitor.refreshOnce();
@@ -200,7 +197,7 @@ test("最後に取れた一覧を持ち、コマンド解決に失敗した tick
     ["claude"],
   );
 
-  broken = true;
+  vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
   await planUsageMonitor.refreshOnce();
   assert.equal(planUsageMonitor.getPlanUsages(), fetched);
 });
