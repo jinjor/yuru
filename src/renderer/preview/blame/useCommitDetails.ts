@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { CommitPullRequest } from "../../../shared/github";
+import type { PullRequestSummary } from "../../../shared/github";
 import type { GitDiffScope } from "../../../shared/changes";
 import { resultDataOrNull } from "../../lib/result";
 import { invoke } from "../../lib/ipc";
@@ -7,7 +7,7 @@ import { invoke } from "../../lib/ipc";
 // カードの中身。undefined は取得中、null は取れなかったこと。
 export interface CommitDetails {
   message: string | null | undefined;
-  pullRequests: CommitPullRequest[] | null | undefined;
+  pullRequests: PullRequestSummary[] | null | undefined;
 }
 
 interface UseCommitDetailsOptions {
@@ -61,7 +61,7 @@ export function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOp
       void invoke("git:commitMessage", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { message: resultDataOrNull(result) });
       });
-      void invoke("github:commitPullRequests", worktreeId, oid).then((result) => {
+      void invoke("github:findPullRequestsContainingCommit", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { pullRequests: resultDataOrNull(result) });
       });
     },

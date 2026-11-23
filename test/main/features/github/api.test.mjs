@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   buildGitHubItemsQuery,
-  parseCommitPullRequestsResponse,
+  parsePullRequestsContainingCommitResponse,
   gitHubTargetKey,
   parseGitHubItemUrl,
   parseGitHubItemsResponse,
@@ -267,12 +267,12 @@ test("toVisiblePullRequest は PR なしと issue を null にする", () => {
   );
 });
 
-function commitPullRequestsResponse(object) {
+function pullRequestsContainingCommitResponse(object) {
   return JSON.stringify({ data: { repository: { object } } });
 }
 
-test("parseCommitPullRequestsResponse は commit に紐づく PR を全部返す", () => {
-  const response = commitPullRequestsResponse({
+test("parsePullRequestsContainingCommitResponse は commit に紐づく PR を全部返す", () => {
+  const response = pullRequestsContainingCommitResponse({
     associatedPullRequests: {
       nodes: [
         pullRequestNode({ number: 1, state: "MERGED", bodyText: "Body of 1" }),
@@ -281,7 +281,7 @@ test("parseCommitPullRequestsResponse は commit に紐づく PR を全部返す
     },
   });
 
-  assert.deepEqual(parseCommitPullRequestsResponse(response), [
+  assert.deepEqual(parsePullRequestsContainingCommitResponse(response), [
     {
       status: {
         kind: "pr",
@@ -307,12 +307,18 @@ test("parseCommitPullRequestsResponse は commit に紐づく PR を全部返す
   ]);
 });
 
-test("parseCommitPullRequestsResponse は GitHub に無い commit を空配列にする", () => {
-  assert.deepEqual(parseCommitPullRequestsResponse(commitPullRequestsResponse(null)), []);
+test("parsePullRequestsContainingCommitResponse は GitHub に無い commit を空配列にする", () => {
+  assert.deepEqual(
+    parsePullRequestsContainingCommitResponse(pullRequestsContainingCommitResponse(null)),
+    [],
+  );
 });
 
-test("parseCommitPullRequestsResponse は想定外の形なら null を返す", () => {
-  assert.equal(parseCommitPullRequestsResponse(""), null);
-  assert.equal(parseCommitPullRequestsResponse(JSON.stringify({ errors: [] })), null);
-  assert.equal(parseCommitPullRequestsResponse(commitPullRequestsResponse({})), null);
+test("parsePullRequestsContainingCommitResponse は想定外の形なら null を返す", () => {
+  assert.equal(parsePullRequestsContainingCommitResponse(""), null);
+  assert.equal(parsePullRequestsContainingCommitResponse(JSON.stringify({ errors: [] })), null);
+  assert.equal(
+    parsePullRequestsContainingCommitResponse(pullRequestsContainingCommitResponse({})),
+    null,
+  );
 });

@@ -1,11 +1,9 @@
 import type { CommandHandler } from "../../../shared/ipc.js";
-import type { GitHubStatus } from "./github-status.js";
+import { findPullRequestsContainingCommit } from "./api.js";
 
-export function githubHandlers(gitHubStatus: GitHubStatus): {
-  "github:commitPullRequests": CommandHandler<"github:commitPullRequests">;
-} {
-  return {
-    "github:commitPullRequests": (worktreeId, oid) =>
-      gitHubStatus.commitPullRequests(worktreeId, oid),
-  };
-}
+export const githubHandlers: {
+  "github:findPullRequestsContainingCommit": CommandHandler<"github:findPullRequestsContainingCommit">;
+} = {
+  "github:findPullRequestsContainingCommit": (worktreeId, oid) =>
+    findPullRequestsContainingCommit(worktreeId, oid),
+};

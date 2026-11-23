@@ -398,7 +398,7 @@ function registerIpcHandlers(): void {
       ...filesHandlers(worktreeFiles),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
-      ...githubHandlers(gitHubStatus),
+      ...githubHandlers,
       ...errorsHandlers,
       ...yuruUpdateHandlers(yuruUpdater),
       "live:subscribe": (subscriptionId, topic, params) =>

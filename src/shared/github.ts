@@ -1,5 +1,5 @@
 // commit に紐づく PR 1 件。カードに出す分だけを持つ。
-export interface CommitPullRequest {
+export interface PullRequestSummary {
   status: GitHubPullRequest;
   title: string;
   // 本文を平文にしたもの。

@@ -3,7 +3,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { GitDiffScope } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
 import type { FileTreeNode, PathTarget } from "./files.js";
-import type { CommitPullRequest } from "./github.js";
+import type { PullRequestSummary } from "./github.js";
 import type {
   GitBlame,
   GitDiffDocument,
@@ -129,8 +129,8 @@ export interface Commands {
   "git:commitMessage": { result: Result<string | null> };
   // その commit に紐づく PR。GitHub に問い合わせられないとき (gh が無い・未認証・GitHub の
   // repository でない・通信失敗) は null。
-  "github:commitPullRequests": {
-    result: Result<CommitPullRequest[] | null>;
+  "github:findPullRequestsContainingCommit": {
+    result: Result<PullRequestSummary[] | null>;
   };
   "htmlPreview:create": {
     result: Result<HtmlPreviewGrant>;
@@ -238,7 +238,7 @@ export const commandArgs = {
   "git:diffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
   "git:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
   "git:commitMessage": Type.Tuple([WorktreeId, Oid]),
-  "github:commitPullRequests": Type.Tuple([WorktreeId, Oid]),
+  "github:findPullRequestsContainingCommit": Type.Tuple([WorktreeId, Oid]),
   "htmlPreview:create": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
   "htmlPreview:release": Type.Tuple([GrantId]),
   "pdfPreview:create": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),

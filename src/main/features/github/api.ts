@@ -1,7 +1,10 @@
 import os from "os";
-import type { CommitPullRequest, GitHubItem, GitHubPullRequest } from "../../../shared/github.js";
+import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
+import type { Result } from "../../../shared/ipc.js";
 import { recordAppWarning } from "../../errors/center.js";
 import { toAppError } from "../../errors/app-error.js";
+import { ok } from "../../errors/result.js";
+import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
 
 interface TimedValue<T> {
@@ -312,13 +315,15 @@ export async function fetchGitHubItems(
 }
 
 // first は GitHub の 1 ページの上限。返るのは merged PR 1 件と open な PR だけなので、実際には届かない。
-const COMMIT_PULL_REQUESTS_QUERY =
+const PULL_REQUESTS_CONTAINING_COMMIT_QUERY =
   "query($owner: String!, $name: String!, $oid: GitObjectID!) { " +
   "repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit { " +
   `associatedPullRequests(first: 100) { nodes { ${PULL_REQUEST_FIELDS} bodyText } } } } } }`;
 
 // 応答が想定外なら null。commit が GitHub に無い (まだ push していない) ときは空配列。
-export function parseCommitPullRequestsResponse(raw: string): CommitPullRequest[] | null {
+export function parsePullRequestsContainingCommitResponse(
+  raw: string,
+): PullRequestSummary[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -343,7 +348,7 @@ export function parseCommitPullRequestsResponse(raw: string): CommitPullRequest[
     return null;
   }
 
-  const pullRequests: CommitPullRequest[] = [];
+  const pullRequests: PullRequestSummary[] = [];
   for (const node of nodes) {
     const fetched = toFetchedItem(node);
     if (fetched?.status.kind !== "pr") {
@@ -362,10 +367,23 @@ export function parseCommitPullRequestsResponse(raw: string): CommitPullRequest[
 // commit に紐づく PR。GitHub のスキーマの説明では、その commit を入れた merged PR と、
 // commit がまだ default branch に無いときはそれを含む open な PR が返る。
 // null は GitHub に問い合わせられなかったこと (gh が無い・未認証・通信失敗・応答が想定外)。
-export async function fetchCommitPullRequests(
+// blame のカードに出す、その commit を含む PR。worktree の repo が GitHub に無ければ null。
+export async function findPullRequestsContainingCommit(
+  worktreeId: string,
+  oid: string,
+): Promise<Result<PullRequestSummary[] | null>> {
+  const repo = findRepoByWorktreeId(worktreeId);
+  const repoSlug = repo ? await getGitHubRepoSlug(repo.repoPath) : null;
+  if (!repoSlug) {
+    return ok(null);
+  }
+  return ok(await fetchPullRequestsContainingCommit(repoSlug, oid));
+}
+
+export async function fetchPullRequestsContainingCommit(
   repoSlug: string,
   oid: string,
-): Promise<CommitPullRequest[] | null> {
+): Promise<PullRequestSummary[] | null> {
   if (!(await hasGhAuthenticated())) {
     return null;
   }
@@ -377,7 +395,7 @@ export async function fetchCommitPullRequests(
       "api",
       "graphql",
       "-f",
-      `query=${COMMIT_PULL_REQUESTS_QUERY}`,
+      `query=${PULL_REQUESTS_CONTAINING_COMMIT_QUERY}`,
       "-f",
       `owner=${owner}`,
       "-f",
@@ -388,7 +406,7 @@ export async function fetchCommitPullRequests(
     os.homedir(),
   );
 
-  const result = parseCommitPullRequestsResponse(stdout);
+  const result = parsePullRequestsContainingCommitResponse(stdout);
   if (!result) {
     recordGraphqlFailure(error);
   }

@@ -1,15 +1,11 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
-import type { CommitPullRequest, GitHubPullRequest } from "../../../shared/github.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { GitHubPullRequest } from "../../../shared/github.js";
 import { toAppError } from "../../errors/app-error.js";
 import { recordAppWarning } from "../../errors/center.js";
-import { ok } from "../../errors/result.js";
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
-import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { loadRepos } from "../../repos/metadata.js";
 import { toWorktreeId, toWorktreePathKey } from "../../worktree-identity.js";
 import {
-  fetchCommitPullRequests,
   fetchGitHubItems,
   getGitHubRepoSlug,
   gitHubTargetKey,
@@ -114,19 +110,6 @@ export class GitHubStatus {
 
   getPullRequest(worktreeId: string): GitHubPullRequest | null {
     return this.pullRequestByWorktreeId.get(worktreeId) ?? null;
-  }
-
-  // blame のカードに出す、その commit を含む PR。
-  async commitPullRequests(
-    worktreeId: string,
-    oid: string,
-  ): Promise<Result<CommitPullRequest[] | null>> {
-    const repo = findRepoByWorktreeId(worktreeId);
-    const repoSlug = repo ? await getGitHubRepoSlug(repo.repoPath) : null;
-    if (!repoSlug) {
-      return ok(null);
-    }
-    return ok(await fetchCommitPullRequests(repoSlug, oid));
   }
 
   // GitHub に聞くべき対象を集める。同時に、どの worktree のどの branch /
