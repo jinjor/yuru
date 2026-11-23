@@ -84,7 +84,7 @@ export function parseRawDiffZ(output: string): RawDiffEntry[] {
 // `git diff --name-status -z` の出力を解釈する。
 // 全 field が NUL 区切りで `<status>\0<path>\0` と並び、
 // rename/copy では `<R|C><score>\0<src>\0<dst>\0` になる。
-export function parseNameStatusZ(output: string): NameStatusEntry[] {
+function parseNameStatusZ(output: string): NameStatusEntry[] {
   const entries: NameStatusEntry[] = [];
   const tokens = output.split("\0");
 

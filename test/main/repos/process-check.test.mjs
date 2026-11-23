@@ -1,46 +1,61 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "vitest";
 
-import { parseLsofCwdPaths, parseLsofCwdProcesses } from "../../../src/main/repos/process-check.ts";
+import {
+  hasLiveProcessInWorktree,
+  listLiveProcessesInWorktree,
+} from "../../../src/main/repos/process-check.ts";
 import { isPathWithin } from "../../../src/main/worktree-identity.ts";
 
-test("parseLsofCwdPaths は lsof -F pn 出力から cwd パス (n 行) だけ取り出す", () => {
-  const output = [
-    "p411",
-    "fcwd",
-    "n/",
-    "p597",
-    "fcwd",
-    "n/Users/jinjor/projects/yuru/.git/worktrees/task-a",
-  ].join("\n");
+// repo と、その中の worktree (task-a) と、名前が前方一致するだけの別の worktree (task-ab)。
+// lsof は実際のパスを返すので、一時ディレクトリも実際のパスにそろえる (macOS の /var は symlink)。
+function createWorktrees(t) {
+  const repoPath = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-process-check-")));
+  t.onTestFinished(() => fs.rmSync(repoPath, { recursive: true, force: true }));
+  const worktreePath = path.join(repoPath, "task-a");
+  const otherWorktreePath = path.join(repoPath, "task-ab");
+  fs.mkdirSync(path.join(worktreePath, "src"), { recursive: true });
+  fs.mkdirSync(otherWorktreePath);
+  return { repoPath, worktreePath, otherWorktreePath };
+}
 
-  assert.deepEqual(parseLsofCwdPaths(output), [
-    "/",
-    "/Users/jinjor/projects/yuru/.git/worktrees/task-a",
-  ]);
+// cwd で動き続けるプロセス。テストの終わりに止める。
+async function startProcessIn(t, cwd) {
+  const child = spawn("sleep", ["30"], { cwd, stdio: "ignore" });
+  t.onTestFinished(() => {
+    child.kill();
+  });
+  await once(child, "spawn");
+  return child;
+}
+
+test("worktree の中を cwd にして動いているプロセスを見つける", async (t) => {
+  const { repoPath, worktreePath } = createWorktrees(t);
+  const child = await startProcessIn(t, path.join(worktreePath, "src"));
+
+  assert.equal(await hasLiveProcessInWorktree(worktreePath, repoPath), true);
+  const processes = await listLiveProcessesInWorktree(worktreePath, repoPath);
+  assert.deepEqual(
+    processes.filter((processInfo) => processInfo.pid === child.pid),
+    [{ pid: child.pid, command: "sleep 30" }],
+  );
 });
 
-test("parseLsofCwdPaths は空出力で空配列を返す", () => {
-  assert.deepEqual(parseLsofCwdPaths(""), []);
-});
+test("名前が前方一致するだけの別の worktree で動いているプロセスは数えない", async (t) => {
+  const { repoPath, worktreePath, otherWorktreePath } = createWorktrees(t);
+  const child = await startProcessIn(t, otherWorktreePath);
 
-test("parseLsofCwdProcesses は lsof 出力をプロセス単位にまとめる", () => {
-  const output = [
-    "p411",
-    "fcwd",
-    "n/",
-    "p31631",
-    "fcwd",
-    "n/Users/jinjor/projects/yuru/.yuru/worktrees/update-icon-2",
-  ].join("\n");
-
-  assert.deepEqual(parseLsofCwdProcesses(output), [
-    { pid: 411, cwd: "/" },
-    {
-      pid: 31631,
-      cwd: "/Users/jinjor/projects/yuru/.yuru/worktrees/update-icon-2",
-    },
-  ]);
+  assert.equal(await hasLiveProcessInWorktree(worktreePath, repoPath), false);
+  const processes = await listLiveProcessesInWorktree(worktreePath, repoPath);
+  assert.equal(
+    processes.some((processInfo) => processInfo.pid === child.pid),
+    false,
+  );
 });
 
 test("isPathWithin は同一パスと配下のみ true にする", () => {

@@ -36,7 +36,7 @@ export async function listWorktrees(cwd: string): Promise<WorktreeInfo[]> {
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
-export function parseWorktreeListPorcelain(
+function parseWorktreeListPorcelain(
   output: string,
   mainWorktreePath: string | null,
 ): WorktreeListPorcelainEntry[] {

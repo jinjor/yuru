@@ -78,19 +78,28 @@ test("devin store は Yuru が読むテーブルとカラムを持つ", skipNoDb
   });
 });
 
-test("記録された chat_message は本番の parseMessage で読める形をしている", skipNoDb, async () => {
-  const { parseMessage } = await import("../../../../src/main/agents/devin/store.ts");
+test("記録された assistant の chat_message を本番のコードで読める", skipNoDb, async () => {
+  const { readLastAssistantMessage } = await import("../../../../src/main/agents/devin/store.ts");
 
   withRealDb((db) => {
-    const rows = db
-      .prepare(`SELECT chat_message FROM message_nodes ORDER BY row_id DESC LIMIT 50`)
-      .all();
-    if (rows.length === 0) {
+    const sessionIds = [
+      ...new Set(
+        db
+          .prepare(
+            `SELECT session_id FROM message_nodes
+             WHERE json_valid(chat_message) AND json_extract(chat_message, '$.role') = 'assistant'
+             ORDER BY row_id DESC LIMIT 50`,
+          )
+          .all()
+          .map((row) => row.session_id),
+      ),
+    ];
+    if (sessionIds.length === 0) {
       return;
     }
     assert.ok(
-      rows.some((row) => parseMessage(JSON.parse(row.chat_message)) !== null),
-      "直近の chat_message がどれも { role, content } として parse できない",
+      sessionIds.some((sessionId) => readLastAssistantMessage(db, sessionId) !== null),
+      "直近の session のどれからも、assistant の文章を読めない",
     );
   });
 });

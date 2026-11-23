@@ -3,13 +3,29 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
-import {
-  getGitBlame,
-  getGitCommitMessage,
-  parseBlamePorcelain,
-} from "../../../../src/main/infra/git/blame.ts";
+import { getGitBlame, getGitCommitMessage } from "../../../../src/main/infra/git/blame.ts";
+import { exec } from "../../../../src/main/infra/exec.ts";
+
+// git は本物を動かす。本物の git が出さない形の出力を確かめるときだけ、blame の出力を差し替える。
+vi.mock("../../../../src/main/infra/exec.ts", async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, exec: vi.fn(original.exec) };
+});
+
+// このテストの間だけ、git blame が output を返す。
+async function answerBlame(t, output) {
+  const { exec: realExec } = await vi.importActual("../../../../src/main/infra/exec.ts");
+  vi.mocked(exec).mockImplementation((command, args, ...rest) =>
+    command === "git" && args[0] === "blame"
+      ? Promise.resolve(output)
+      : realExec(command, args, ...rest),
+  );
+  t.onTestFinished(() => {
+    vi.mocked(exec).mockImplementation(realExec);
+  });
+}
 
 function cleanGitEnv(env) {
   const next = { ...env };
@@ -38,9 +54,12 @@ function makeRepo(t) {
   return dir;
 }
 
-function commitAll(dir, message) {
+function commitAll(dir, message, date) {
   git(["add", "."], dir);
-  git(["-c", "commit.gpgsign=false", "commit", "-m", message], dir);
+  git(
+    ["-c", "commit.gpgsign=false", "commit", "-m", message, ...(date ? ["--date", date] : [])],
+    dir,
+  );
   return git(["rev-parse", "HEAD"], dir);
 }
 
@@ -50,65 +69,47 @@ function summaries(blame) {
 }
 
 const OID_A = "a".repeat(40);
-const OID_B = "b".repeat(40);
-const OID_ZERO = "0".repeat(40);
 
-function porcelainCommit(oid, summary) {
-  return [
-    "author Alice",
-    "author-mail <alice@example.com>",
-    "author-time 1700000000",
-    "author-tz +0900",
-    "committer Alice",
-    "committer-mail <alice@example.com>",
-    "committer-time 1700000000",
-    "committer-tz +0900",
-    `summary ${summary}`,
-    "boundary",
-    "filename a.txt",
-  ];
-}
+test("getGitBlame は行ごとに commit を割り当て、commit の作者・時刻・要約を返す", async (t) => {
+  const dir = makeRepo(t);
+  fs.writeFileSync(path.join(dir, "a.txt"), "line 1\nline 2\n");
+  const first = commitAll(dir, "first", "@1700000000 +0900");
+  fs.writeFileSync(path.join(dir, "a.txt"), "line 1\nline 2\nline 4\n");
+  const second = commitAll(dir, "second", "@1700000100 +0900");
+  fs.writeFileSync(path.join(dir, "a.txt"), "line 1\nline 2\nline 3\nline 4\n");
 
-test("parseBlamePorcelain は行ごとに commit を割り当て、2 回目以降の commit は情報行なしでも引ける", () => {
-  const output = [
-    `${OID_A} 1 1 2`,
-    ...porcelainCommit(OID_A, "first"),
-    "\tline 1",
-    `${OID_A} 2 2`,
-    "filename a.txt",
-    "\tline 2",
-    `${OID_ZERO} 3 3 1`,
-    ...porcelainCommit(OID_ZERO, "Version of a.txt from standard input"),
-    "\t",
-    `${OID_B} 3 4 1`,
-    ...porcelainCommit(OID_B, "second"),
-    "\tline 4",
-    "",
-  ].join("\n");
+  const blame = await getGitBlame(dir, "a.txt", undefined);
 
-  const blame = parseBlamePorcelain(output);
-
+  // 2 行目の first は、1 行目で出た commit なので git は情報行を省く。それでも同じ commit を指す。
   assert.deepEqual(blame.lines, [0, 0, null, 1]);
   assert.deepEqual(blame.commits, [
     {
-      oid: OID_A,
-      author: "Alice",
+      oid: first,
+      author: "Test",
       authorTime: 1700000000 * 1000,
       summary: "first",
+      historyTruncated: false,
     },
     {
-      oid: OID_B,
-      author: "Alice",
-      authorTime: 1700000000 * 1000,
+      oid: second,
+      author: "Test",
+      authorTime: 1700000100 * 1000,
       summary: "second",
+      historyTruncated: false,
     },
   ]);
 });
 
-test("parseBlamePorcelain は想定外の header と、行の順に来ない出力を拒否する", () => {
-  assert.throws(() => parseBlamePorcelain("not a header\n"), /Unexpected blame/);
-  const skipped = [`${OID_A} 2 2 1`, ...porcelainCommit(OID_A, "first"), "\tline 2", ""].join("\n");
-  assert.throws(() => parseBlamePorcelain(skipped), /expected line 1, got 2/);
+test("getGitBlame は git blame の想定外の header と、行の順に来ない出力を拒否する", async (t) => {
+  const dir = makeRepo(t);
+  fs.writeFileSync(path.join(dir, "a.txt"), "line 1\nline 2\n");
+  commitAll(dir, "first");
+
+  await answerBlame(t, "not a header\n");
+  await assert.rejects(getGitBlame(dir, "a.txt", undefined), /Unexpected blame/);
+
+  await answerBlame(t, [`${OID_A} 2 2 1`, "author-time 1700000000", "\tline 2", ""].join("\n"));
+  await assert.rejects(getGitBlame(dir, "a.txt", undefined), /expected line 1, got 2/);
 });
 
 test("getGitBlame は作業ツリーの未コミットの行を null にする", async (t) => {

@@ -78,7 +78,7 @@ async function hasGhAuthenticated(): Promise<boolean> {
   return value;
 }
 
-export function parseGitHubRepoSlug(remoteUrl: string): string | null {
+function parseGitHubRepoSlug(remoteUrl: string): string | null {
   const trimmed = remoteUrl.trim();
   const patterns = [
     /^git@github\.com:([^/]+\/[^/]+?)(?:\.git)?$/,
@@ -151,7 +151,7 @@ function targetAlias(alias: string, target: GitHubTarget): string {
 // 全 repository の全対象を 1 クエリに束ねる。repository をエイリアスで並べ、その中に
 // 対象 1 件を 1 エイリアスで入れる。何件載せてもレート消費は 1 クエリ分
 // (実測で 2 repository x 20 エイリアスでも cost 1)。
-export function buildGitHubItemsQuery(
+function buildGitHubItemsQuery(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
 ): string {
   const repositories = [...targetsByRepoSlug].map(([repoSlug, targets], repoIndex) => {
@@ -234,7 +234,7 @@ function toFetchedItem(node: unknown): FetchedGitHubItem | null {
 // 無くなったなど) 場合、その repository のエイリアスは null になるので、その分の対象は
 // 結果に入らない = 今回は取得しなかった扱いになる。クエリ全体が失敗して data すら
 // 取れないときは null。
-export function parseGitHubItemsResponse(
+function parseGitHubItemsResponse(
   raw: string,
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
 ): Map<string, FetchedGitHubItem | null> | null {
@@ -308,9 +308,7 @@ const PULL_REQUESTS_CONTAINING_COMMIT_QUERY =
   `associatedPullRequests(first: 100) { nodes { ${PULL_REQUEST_FIELDS} bodyText } } } } } }`;
 
 // 応答が想定外なら null。commit が GitHub に無い (まだ push していない) ときは空配列。
-export function parsePullRequestsContainingCommitResponse(
-  raw: string,
-): PullRequestSummary[] | null {
+function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSummary[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

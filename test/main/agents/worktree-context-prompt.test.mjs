@@ -8,7 +8,7 @@ const previousYuruHome = process.env.YURU_HOME;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-worktree-context-test-"));
 process.env.YURU_HOME = tempDir;
 
-const { loadWorktreeContextPrompt, worktreeContextPromptPath } =
+const { loadWorktreeContextPrompt } =
   await import("../../../src/main/agents/worktree-context-prompt.ts");
 
 const context = {
@@ -18,7 +18,10 @@ const context = {
   worktreePath: "/repo/.yuru/worktrees/feature-link",
 };
 
-afterEach(() => fs.rmSync(worktreeContextPromptPath(), { force: true }));
+// ユーザーが Yuru のホームに置いて、既定の文面を差し替えるファイル。
+const customPromptPath = path.join(tempDir, "worktree-context-prompt.txt");
+
+afterEach(() => fs.rmSync(customPromptPath, { force: true }));
 
 afterAll(() => {
   if (previousYuruHome === undefined) {
@@ -48,7 +51,7 @@ test("default worktree context は検出に使うマーカーと worktree path �
 });
 
 test("GitHub Issue / PR の表記は custom worktree context にも付加する", async () => {
-  fs.writeFileSync(worktreeContextPromptPath(), "Custom context for {branchName}.\n");
+  fs.writeFileSync(customPromptPath, "Custom context for {branchName}.\n");
 
   assert.equal(
     await loadWorktreeContextPrompt(context),

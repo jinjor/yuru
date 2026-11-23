@@ -17,7 +17,7 @@ export async function getWindowTitleForAppPath(appPath: string): Promise<string>
   return buildWindowTitle({ appPath, mainWorktreePath, branch });
 }
 
-export function buildWindowTitle(context: AppTitleGitContext): string {
+function buildWindowTitle(context: AppTitleGitContext): string {
   const worktreeLabel = getLinkedWorktreeLabel(context);
   return worktreeLabel ? `${APP_NAME} - worktree: ${worktreeLabel}` : APP_NAME;
 }

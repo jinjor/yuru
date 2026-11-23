@@ -1,5 +1,4 @@
 import { fileURLToPath } from "node:url";
-import { parseJsonLinesAs } from "../store-utils.js";
 import { resolveContainingWorktreePath, type WorktreeSessionHint } from "../session-detection.js";
 
 interface CodexSessionMetaCwd {
@@ -48,33 +47,6 @@ const CODEX_EVIDENCE_RANK = {
   patch: 1,
   cwd: 2,
 } as const;
-
-function parseCodexSessionMetaCwd(entry: unknown): CodexSessionMetaCwd | null {
-  if (typeof entry !== "object" || entry === null) {
-    return null;
-  }
-
-  const maybeEntry = entry as {
-    type?: unknown;
-    payload?: {
-      id?: unknown;
-      cwd?: unknown;
-    };
-  };
-
-  if (maybeEntry.type !== "session_meta" || !maybeEntry.payload) {
-    return null;
-  }
-
-  if (typeof maybeEntry.payload.id !== "string" || typeof maybeEntry.payload.cwd !== "string") {
-    return null;
-  }
-
-  return {
-    agentSessionId: maybeEntry.payload.id,
-    cwd: maybeEntry.payload.cwd,
-  };
-}
 
 function parseCodexExecCommandEndCwd(entry: unknown): CodexExecCommandEndCwd | null {
   if (typeof entry !== "object" || entry === null) {
@@ -248,35 +220,6 @@ function parseJsonLineEntries(lines: readonly CodexSessionLine[]): JsonLineEntry
       return [];
     }
   });
-}
-
-function parseContentLines(content: string): CodexSessionLine[] {
-  return content
-    .split("\n")
-    .flatMap((line, index) => (line ? [{ text: line, lineIndex: index }] : []));
-}
-
-export function detectCodexWorktreeSession(
-  content: string,
-  worktreePaths: readonly string[],
-): WorktreeSessionHint | null {
-  return detectCodexWorktreeSessions(content, worktreePaths)[0] ?? null;
-}
-
-export function detectCodexWorktreeSessions(
-  content: string,
-  worktreePaths: readonly string[],
-): WorktreeSessionHint[] {
-  const sessionMeta = parseJsonLinesAs(content, parseCodexSessionMetaCwd)[0];
-  if (!sessionMeta) {
-    return [];
-  }
-
-  return detectCodexWorktreeSessionEntries(
-    sessionMeta,
-    parseJsonLineEntries(parseContentLines(content)),
-    worktreePaths,
-  );
 }
 
 export function detectCodexWorktreeSessionLines(

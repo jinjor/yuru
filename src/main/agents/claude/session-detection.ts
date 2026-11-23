@@ -55,12 +55,6 @@ function parseJsonLineEntries(lines: readonly ClaudeSessionLine[]): JsonLineEntr
   });
 }
 
-function parseContentLines(content: string): ClaudeSessionLine[] {
-  return content
-    .split("\n")
-    .flatMap((line, index) => (line ? [{ text: line, lineIndex: index }] : []));
-}
-
 function readSessionId(entry: unknown): string | null {
   if (typeof entry !== "object" || entry === null) {
     return null;
@@ -91,20 +85,6 @@ function readToolUseFilePaths(value: unknown): string[] {
     ...ownFilePath,
     ...Object.values(value as Record<string, unknown>).flatMap(readToolUseFilePaths),
   ];
-}
-
-export function detectClaudeWorktreeSession(
-  content: string,
-  worktreePaths: readonly string[],
-): WorktreeSessionHint | null {
-  return detectClaudeWorktreeSessions(content, worktreePaths)[0] ?? null;
-}
-
-function detectClaudeWorktreeSessions(
-  content: string,
-  worktreePaths: readonly string[],
-): WorktreeSessionHint[] {
-  return detectClaudeWorktreeSessionLines(parseContentLines(content), worktreePaths);
 }
 
 export function detectClaudeWorktreeSessionLines(

@@ -1,4 +1,4 @@
-export function parseHtmlTitle(html: string): string | null {
+function parseHtmlTitle(html: string): string | null {
   const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
   if (!title) {
     return null;

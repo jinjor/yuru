@@ -19,7 +19,7 @@ type PorcelainCommit = Omit<GitBlameCommit, "historyTruncated">;
 // 最終版の 1 行ごとに `<oid> <元の行番号> <最終の行番号> [<行数>]` の header が来て、
 // その commit が初めて出たときだけ `<key> <value>` の情報行が続き、最後に TAB で始まる
 // 行の中身が来る。header は最終版の行の順に来る。
-export function parseBlamePorcelain(output: string): {
+function parseBlamePorcelain(output: string): {
   lines: GitBlame["lines"];
   commits: PorcelainCommit[];
 } {

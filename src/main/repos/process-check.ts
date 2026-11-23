@@ -59,7 +59,7 @@ export async function hasLiveProcessInWorktree(
   return parseLsofCwdPaths(output).some((cwd) => isPathWithin(worktreePath, cwd));
 }
 
-export function parseLsofCwdProcesses(output: string): LsofCwdProcess[] {
+function parseLsofCwdProcesses(output: string): LsofCwdProcess[] {
   const processes: LsofCwdProcess[] = [];
   let pid: number | null = null;
   let cwd: string | null = null;
@@ -87,7 +87,7 @@ export function parseLsofCwdProcesses(output: string): LsofCwdProcess[] {
   return processes;
 }
 
-export function parseLsofCwdPaths(output: string): string[] {
+function parseLsofCwdPaths(output: string): string[] {
   return output
     .split("\n")
     .filter((line) => line.startsWith("n"))

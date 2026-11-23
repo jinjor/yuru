@@ -34,7 +34,7 @@ export const WORKTREE_CONTEXT_PROMPT_MARKER = "Yuru opened this session for the 
 // alongside the worktree context; this prefix separates the two.
 export const USER_REQUEST_PREFIX = "User request:\n\n";
 
-export function worktreeContextPromptPath(): string {
+function worktreeContextPromptPath(): string {
   return path.join(getYuruHome(), TEMPLATE_PATH);
 }
 

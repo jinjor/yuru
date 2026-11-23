@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { detectClaudeWorktreeSession } from "../../../src/main/agents/claude/session-detection.ts";
-import {
-  detectCodexWorktreeSession,
-  detectCodexWorktreeSessions,
-} from "../../../src/main/agents/codex/session-detection.ts";
+import { detectClaudeWorktreeSessionLines } from "../../../src/main/agents/claude/session-detection.ts";
+import { detectCodexWorktreeSessionLines } from "../../../src/main/agents/codex/session-detection.ts";
 import {
   detectKimiMentionHints,
   detectKimiWorkDirHint,
@@ -18,6 +15,30 @@ import {
 
 function jsonl(...entries) {
   return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;
+}
+
+// session の記録を、agent が ripgrep から受け取る形 (行の中身と行番号) にする。
+function toSessionLines(content) {
+  return content.split("\n").flatMap((text, lineIndex) => (text ? [{ text, lineIndex }] : []));
+}
+
+function detectClaudeHint(content, worktreePaths) {
+  return detectClaudeWorktreeSessionLines(toSessionLines(content), worktreePaths)[0] ?? null;
+}
+
+// codex の agent は、記録の先頭の session_meta を別に読んで渡す。
+function detectCodexHints(content, worktreePaths) {
+  const lines = toSessionLines(content);
+  const { payload } = JSON.parse(lines[0].text);
+  return detectCodexWorktreeSessionLines(
+    { agentSessionId: payload.id, cwd: payload.cwd },
+    lines,
+    worktreePaths,
+  );
+}
+
+function detectCodexHint(content, worktreePaths) {
+  return detectCodexHints(content, worktreePaths)[0] ?? null;
 }
 
 test("resolveContainingWorktreePath は path boundary を守って最も深い worktree を返す", () => {
@@ -52,8 +73,8 @@ test("resolveMentionedWorktreePaths は path boundary を守って絶対 path �
   );
 });
 
-test("detectClaudeWorktreeSession は worktree-state を hint として読まない", () => {
-  const hint = detectClaudeWorktreeSession(
+test("detectClaudeWorktreeSessionLines は worktree-state を hint として読まない", () => {
+  const hint = detectClaudeHint(
     jsonl({
       type: "worktree-state",
       sessionId: "claude-session",
@@ -67,8 +88,8 @@ test("detectClaudeWorktreeSession は worktree-state を hint として読まな
   assert.equal(hint, null);
 });
 
-test("detectClaudeWorktreeSession は cwd が既知 worktree 配下なら hint として読む", () => {
-  const hint = detectClaudeWorktreeSession(
+test("detectClaudeWorktreeSessionLines は cwd が既知 worktree 配下なら hint として読む", () => {
+  const hint = detectClaudeHint(
     jsonl({
       type: "user",
       sessionId: "claude-session",
@@ -85,8 +106,8 @@ test("detectClaudeWorktreeSession は cwd が既知 worktree 配下なら hint �
   });
 });
 
-test("detectClaudeWorktreeSession は tool_use の file_path を弱い hint として読む", () => {
-  const hint = detectClaudeWorktreeSession(
+test("detectClaudeWorktreeSessionLines は tool_use の file_path を弱い hint として読む", () => {
+  const hint = detectClaudeHint(
     jsonl({
       type: "assistant",
       sessionId: "claude-session",
@@ -113,8 +134,8 @@ test("detectClaudeWorktreeSession は tool_use の file_path を弱い hint と�
   });
 });
 
-test("detectCodexWorktreeSession は session_meta.cwd を primary hint として読む", () => {
-  const hint = detectCodexWorktreeSession(
+test("detectCodexWorktreeSessionLines は session_meta.cwd を primary hint として読む", () => {
+  const hint = detectCodexHint(
     jsonl({
       type: "session_meta",
       payload: {
@@ -133,8 +154,8 @@ test("detectCodexWorktreeSession は session_meta.cwd を primary hint として
   });
 });
 
-test("detectCodexWorktreeSession は exec_command_end.cwd を fallback hint として読み turn_context.cwd は無視する", () => {
-  const hint = detectCodexWorktreeSession(
+test("detectCodexWorktreeSessionLines は exec_command_end.cwd を fallback hint として読み turn_context.cwd は無視する", () => {
+  const hint = detectCodexHint(
     jsonl(
       {
         type: "session_meta",
@@ -168,8 +189,8 @@ test("detectCodexWorktreeSession は exec_command_end.cwd を fallback hint と�
   });
 });
 
-test("detectCodexWorktreeSessions は 0.130 の function_call.arguments.workdir を読む", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は 0.130 の function_call.arguments.workdir を読む", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -203,8 +224,8 @@ test("detectCodexWorktreeSessions は 0.130 の function_call.arguments.workdir 
   ]);
 });
 
-test("detectCodexWorktreeSessions は patch_apply_end.changes を読む", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は patch_apply_end.changes を読む", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -238,8 +259,8 @@ test("detectCodexWorktreeSessions は patch_apply_end.changes を読む", () => 
   ]);
 });
 
-test("detectCodexWorktreeSessions は 0.147 の event_msg item_completed CommandExecution.cwd (file URL) を読む", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は 0.147 の event_msg item_completed CommandExecution.cwd (file URL) を読む", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -281,8 +302,8 @@ test("detectCodexWorktreeSessions は 0.147 の event_msg item_completed Command
   ]);
 });
 
-test("detectCodexWorktreeSessions は 0.147 の item_completed CommandExecution.cwd が file URL でなければ無視する", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は 0.147 の item_completed CommandExecution.cwd が file URL でなければ無視する", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -308,8 +329,8 @@ test("detectCodexWorktreeSessions は 0.147 の item_completed CommandExecution.
   assert.deepEqual(hints, []);
 });
 
-test("detectCodexWorktreeSessions は 0.147 の event_msg item_completed FileChange.changes を読む", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は 0.147 の event_msg item_completed FileChange.changes を読む", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -346,13 +367,13 @@ test("detectCodexWorktreeSessions は 0.147 の event_msg item_completed FileCha
   ]);
 });
 
-test("detectCodexWorktreeSessions は session 内の worktreeRank を provider 側で決める", () => {
+test("detectCodexWorktreeSessionLines は session 内の worktreeRank を provider 側で決める", () => {
   const metaWorktree = "/repo/.yuru/worktrees/meta";
   const patchWorktree = "/repo/.yuru/worktrees/patch";
   const oldCwdWorktree = "/repo/.yuru/worktrees/old-cwd";
   const newCwdWorktree = "/repo/.yuru/worktrees/new-cwd";
   const textWorktree = "/repo/.yuru/worktrees/text";
-  const hints = detectCodexWorktreeSessions(
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",
@@ -411,8 +432,8 @@ test("detectCodexWorktreeSessions は session 内の worktreeRank を provider �
   );
 });
 
-test("detectCodexWorktreeSessions は既知 worktree の絶対 path 文字列だけでは hint にしない", () => {
-  const hints = detectCodexWorktreeSessions(
+test("detectCodexWorktreeSessionLines は既知 worktree の絶対 path 文字列だけでは hint にしない", () => {
+  const hints = detectCodexHints(
     jsonl(
       {
         type: "session_meta",

@@ -201,7 +201,7 @@ export function removeTaskWorktreeByPath(worktreePath: string): void {
   saveMetadata(metadata);
 }
 
-export function parseMetadata(value: unknown): YuruMetadata {
+function parseMetadata(value: unknown): YuruMetadata {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Yuru metadata must be a JSON object.");
   }

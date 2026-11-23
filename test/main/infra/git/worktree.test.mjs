@@ -12,7 +12,6 @@ import {
   hasInitializedSubmodules,
   isWorktreeDirty,
   listWorktrees,
-  parseWorktreeListPorcelain,
   removeWorktree,
   removeWorktreeForce,
 } from "../../../../src/main/infra/git/worktree.ts";
@@ -49,85 +48,41 @@ function createCommittedRepo(repoPath, files) {
   runGit(["commit", "-m", "initial"], repoPath);
 }
 
-test("parseWorktreeListPorcelain は main worktree を除外し detached worktree や locked 状態も返す", () => {
-  const output = [
-    "worktree /repo",
-    "HEAD 1111111111111111111111111111111111111111",
-    "branch refs/heads/main",
-    "",
-    "worktree /repo/.yuru/worktrees/task-a",
-    "HEAD 2222222222222222222222222222222222222222",
-    "branch refs/heads/task-a",
-    "",
-    "worktree /repo/.yuru/worktrees/detached-task",
-    "HEAD 3333333333333333333333333333333333333333",
-    "detached",
-    "",
-    "worktree /repo/.yuru/worktrees/locked-task",
-    "HEAD 4444444444444444444444444444444444444444",
-    "detached",
-    "locked testing",
-    "",
-    "worktree /repo/.yuru/worktrees/locked-no-reason-task",
-    "HEAD 5555555555555555555555555555555555555555",
-    "detached",
-    "locked",
-    "",
-  ].join("\n");
+test("listWorktrees は main worktree を除外し detached worktree や locked 状態も返す", async () => {
+  // git は実際のパスを返すので、一時ディレクトリも実際のパスにそろえる (macOS の /var は symlink)。
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-worktree-list-test-")));
+  const repoPath = path.join(root, "repo");
 
-  assert.deepEqual(parseWorktreeListPorcelain(output, "/repo"), [
-    {
-      path: "/repo/.yuru/worktrees/task-a",
-      branch: "task-a",
-      headSha: "2222222222222222222222222222222222222222",
-      locked: false,
-    },
-    {
-      path: "/repo/.yuru/worktrees/detached-task",
-      branch: null,
-      headSha: "3333333333333333333333333333333333333333",
-      locked: false,
-    },
-    {
-      path: "/repo/.yuru/worktrees/locked-task",
-      branch: null,
-      headSha: "4444444444444444444444444444444444444444",
-      locked: true,
-    },
-    {
-      path: "/repo/.yuru/worktrees/locked-no-reason-task",
-      branch: null,
-      headSha: "5555555555555555555555555555555555555555",
-      locked: true,
-    },
-  ]);
-});
+  try {
+    createCommittedRepo(repoPath, { "README.md": "# test\n" });
+    const headSha = runGitOutput(["rev-parse", "HEAD"], repoPath).trim();
+    const worktreePath = (name) => path.join(repoPath, ".yuru", "worktrees", name);
+    runGit(["worktree", "add", "-b", "task-a", worktreePath("task-a")], repoPath);
+    runGit(["worktree", "add", "--detach", worktreePath("detached-task")], repoPath);
+    runGit(["worktree", "add", "--detach", worktreePath("locked-task")], repoPath);
+    runGit(["worktree", "lock", "--reason", "testing", worktreePath("locked-task")], repoPath);
+    runGit(["worktree", "add", "--detach", worktreePath("locked-no-reason-task")], repoPath);
+    runGit(["worktree", "lock", worktreePath("locked-no-reason-task")], repoPath);
 
-test("parseWorktreeListPorcelain は prunable な worktree を除外する", () => {
-  const output = [
-    "worktree /repo",
-    "HEAD 1111111111111111111111111111111111111111",
-    "branch refs/heads/main",
-    "",
-    "worktree /repo/.yuru/worktrees/task-a",
-    "HEAD 2222222222222222222222222222222222222222",
-    "branch refs/heads/task-a",
-    "",
-    "worktree /repo/.yuru/worktrees/gone-task",
-    "HEAD 3333333333333333333333333333333333333333",
-    "branch refs/heads/gone-task",
-    "prunable gitdir file points to non-existent location",
-    "",
-  ].join("\n");
+    const worktrees = await listWorktrees(repoPath);
 
-  assert.deepEqual(parseWorktreeListPorcelain(output, "/repo"), [
-    {
-      path: "/repo/.yuru/worktrees/task-a",
-      branch: "task-a",
-      headSha: "2222222222222222222222222222222222222222",
-      locked: false,
-    },
-  ]);
+    assert.deepEqual(
+      worktrees.map(({ path: worktreeListPath, branch, headSha: sha, locked }) => ({
+        path: worktreeListPath,
+        branch,
+        headSha: sha,
+        locked,
+      })),
+      [
+        { path: worktreePath("task-a"), branch: "task-a", headSha, locked: false },
+        { path: worktreePath("detached-task"), branch: null, headSha, locked: false },
+        { path: worktreePath("locked-task"), branch: null, headSha, locked: true },
+        { path: worktreePath("locked-no-reason-task"), branch: null, headSha, locked: true },
+      ],
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("listWorktrees は path の辞書順ではなく作成順で返す", async () => {

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -6,10 +8,8 @@ import path from "node:path";
 import { test } from "vitest";
 
 import {
-  cleanupStaleApiSockets,
   createApiRequestHandler,
   getApiSocketPath,
-  handleApiRequest,
   startApiServer,
 } from "../../../src/main/api/server.ts";
 
@@ -39,33 +39,39 @@ test("getApiSocketPath は YURU_HOME 配下に pid 固有の path を作る", ()
   assert.equal(getApiSocketPath("/tmp/yuru-home", 123), "/tmp/yuru-home/run/123.sock");
 });
 
-test("cleanupStaleApiSockets は死んだ pid の socket だけを削除する", async (t) => {
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-api-cleanup-"));
+// pid が live なら動き続けるプロセスの、そうでなければ終わったプロセスの pid。
+async function processId(t, live) {
+  const child = spawn(live ? "sleep" : "true", live ? ["30"] : [], { stdio: "ignore" });
   t.onTestFinished(() => {
-    fs.rmSync(runDir, { recursive: true, force: true });
+    child.kill();
   });
+  await once(child, "spawn");
+  if (!live) {
+    await once(child, "exit");
+  }
+  return child.pid;
+}
 
-  for (const name of ["101.sock", "202.sock", "303.sock", "other.sock"]) {
+test("API server は起動時に、終わったプロセスの socket だけを消す", async (t) => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-api-cleanup-"));
+  const runDir = path.join(tempDir, "run");
+  fs.mkdirSync(runDir);
+  const deadPid = await processId(t, false);
+  const livePid = await processId(t, true);
+  for (const name of [`${deadPid}.sock`, `${livePid}.sock`, `${process.pid}.sock`, "other.sock"]) {
     fs.writeFileSync(path.join(runDir, name), "");
   }
 
-  await cleanupStaleApiSockets(runDir, 202, (pid) => pid === 101);
-
-  assert.deepEqual(fs.readdirSync(runDir).sort(), ["101.sock", "202.sock", "other.sock"]);
-});
-
-test("handleApiRequest は ping に pong を返し、未知の command を拒否する", () => {
-  assert.deepEqual(handleApiRequest({ command: "ping", args: {} }), {
-    ok: true,
-    data: "pong",
+  const server = await startApiServer({ socketPath: path.join(runDir, "api.sock") });
+  t.onTestFinished(async () => {
+    await server.stop();
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
-  assert.deepEqual(handleApiRequest({ command: "missing", args: {} }), {
-    ok: false,
-    error: {
-      code: "unknown",
-      message: "Unknown command: missing",
-    },
-  });
+
+  assert.deepEqual(
+    fs.readdirSync(runDir).sort(),
+    [`${livePid}.sock`, `${process.pid}.sock`, "api.sock", "other.sock"].sort(),
+  );
 });
 
 test("createApiRequestHandler は worktree.create を service に渡す", async () => {
@@ -250,6 +256,13 @@ test("API server は 0600 の Unix socket で NDJSON を往復し、停止時に
     error: {
       code: "unknown",
       message: "Invalid JSON request.",
+    },
+  });
+  assert.deepEqual(await request(socketPath, JSON.stringify({ command: "missing", args: {} })), {
+    ok: false,
+    error: {
+      code: "unknown",
+      message: "Unknown command: missing",
     },
   });
 

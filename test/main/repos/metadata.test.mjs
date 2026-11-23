@@ -15,7 +15,6 @@ const {
   detachPrimarySessionByPath,
   findRepoByPath,
   loadMetadata,
-  parseMetadata,
   removeTaskWorktreeByPath,
   savePrimarySessionOrder,
   saveRepoOrder,
@@ -35,6 +34,12 @@ function reset() {
 
 function seed(metadata) {
   fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
+}
+
+// metadata.json に metadata を書いて、Yuru として読み直す。
+function loadSeeded(metadata) {
+  seed(metadata);
+  return loadMetadata();
 }
 
 function listGitWorktreesFrom(worktreesByRepoPath) {
@@ -69,12 +74,12 @@ function createGitRepo(name) {
 beforeEach(reset);
 afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
-test("parseMetadata は repos 未定義でも空配列を返す", () => {
-  assert.deepEqual(parseMetadata({}), { repos: [], taskWorktrees: [] });
+test("loadMetadata は repos 未定義でも空配列を返す", () => {
+  assert.deepEqual(loadSeeded({}), { repos: [], taskWorktrees: [] });
 });
 
-test("parseMetadata は taskWorktrees の primarySessions を読み取る", () => {
-  const result = parseMetadata({
+test("loadMetadata は taskWorktrees の primarySessions を読み取る", () => {
+  const result = loadSeeded({
     repos: [],
     taskWorktrees: [
       {
@@ -93,8 +98,8 @@ test("parseMetadata は taskWorktrees の primarySessions を読み取る", () =
   ]);
 });
 
-test("parseMetadata は旧 primarySession を単要素配列に migrate する", () => {
-  const result = parseMetadata({
+test("loadMetadata は旧 primarySession を単要素配列に migrate する", () => {
+  const result = loadSeeded({
     repos: [],
     taskWorktrees: [
       {
@@ -110,8 +115,8 @@ test("parseMetadata は旧 primarySession を単要素配列に migrate する",
   ]);
 });
 
-test("parseMetadata は旧 providerSessionId を agentSessionId として読む", () => {
-  const result = parseMetadata({
+test("loadMetadata は旧 providerSessionId を agentSessionId として読む", () => {
+  const result = loadSeeded({
     repos: [],
     taskWorktrees: [
       {
@@ -127,9 +132,9 @@ test("parseMetadata は旧 providerSessionId を agentSessionId として読む"
   ]);
 });
 
-test("parseMetadata は不正な provider を弾く", () => {
+test("loadMetadata は不正な provider を弾く", () => {
   assert.throws(() =>
-    parseMetadata({
+    loadSeeded({
       repos: [],
       taskWorktrees: [
         {
@@ -142,13 +147,13 @@ test("parseMetadata は不正な provider を弾く", () => {
   );
 });
 
-test("parseMetadata は型違いの repos を弾く", () => {
-  assert.throws(() => parseMetadata({ repos: "not-array" }));
+test("loadMetadata は型違いの repos を弾く", () => {
+  assert.throws(() => loadSeeded({ repos: "not-array" }));
 });
 
-test("parseMetadata は配列ではない primarySessions を弾く", () => {
+test("loadMetadata は配列ではない primarySessions を弾く", () => {
   assert.throws(() =>
-    parseMetadata({
+    loadSeeded({
       taskWorktrees: [{ repoId: "repo-1", worktreePath: "/tmp/wt", primarySessions: {} }],
     }),
   );
@@ -671,17 +676,17 @@ test("saveRepoOrder は知らない ID を無視する", () => {
   assert.deepEqual(loadMetadata().repos, [{ id: "repo-1", repoPath: "/tmp/repo-a" }]);
 });
 
-test("parseMetadata は repo の worktreeOrder を読み取る", () => {
-  const metadata = parseMetadata({
+test("loadMetadata は repo の worktreeOrder を読み取る", () => {
+  const metadata = loadSeeded({
     repos: [{ id: "repo-1", repoPath: "/tmp/repo", worktreeOrder: ["/tmp/wt-b", "/tmp/wt-a"] }],
   });
 
   assert.deepEqual(metadata.repos[0].worktreeOrder, ["/tmp/wt-b", "/tmp/wt-a"]);
 });
 
-test("parseMetadata は文字列以外を含む worktreeOrder を弾く", () => {
+test("loadMetadata は文字列以外を含む worktreeOrder を弾く", () => {
   assert.throws(() =>
-    parseMetadata({
+    loadSeeded({
       repos: [{ id: "repo-1", repoPath: "/tmp/repo", worktreeOrder: ["/tmp/wt", 1] }],
     }),
   );

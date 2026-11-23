@@ -88,7 +88,7 @@ async function getJson(server: KimiServer, path: string): Promise<unknown> {
 // 5 時間枠は limits[] に入る。各枠は window: { duration, unit } (例: { duration: 5,
 // unit: "hour" }) で窓の長さを持つので、どの枠かはこれで見分ける。読めなければ、
 // 間違った数字を出すより枠が無いものとして扱う。
-export function findFiveHourRow(limits: unknown): unknown {
+function findFiveHourRow(limits: unknown): unknown {
   if (!Array.isArray(limits)) {
     return null;
   }

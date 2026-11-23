@@ -45,8 +45,6 @@ interface StartApiServerOptions {
   onError?: (error: AppError) => void;
 }
 
-type IsProcessAlive = (pid: number) => boolean;
-
 function fail(error: AppError): Result<never> {
   return {
     ok: false,
@@ -114,11 +112,7 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-export async function cleanupStaleApiSockets(
-  runDir: string,
-  currentPid = process.pid,
-  checkProcessAlive: IsProcessAlive = isProcessAlive,
-): Promise<void> {
+async function cleanupStaleApiSockets(runDir: string): Promise<void> {
   const entries = await fs.promises.readdir(runDir, { withFileTypes: true });
   for (const entry of entries) {
     const match = /^([1-9]\d*)\.sock$/.exec(entry.name);
@@ -127,16 +121,16 @@ export async function cleanupStaleApiSockets(
     }
 
     const pid = Number(match[1]);
-    if (!Number.isSafeInteger(pid) || pid > 0x7fffffff || pid === currentPid) {
+    if (!Number.isSafeInteger(pid) || pid > 0x7fffffff || pid === process.pid) {
       continue;
     }
-    if (!checkProcessAlive(pid)) {
+    if (!isProcessAlive(pid)) {
       await fs.promises.rm(path.join(runDir, entry.name), { force: true });
     }
   }
 }
 
-export function handleApiRequest(request: ApiRequest): Result<unknown> {
+function handleApiRequest(request: ApiRequest): Result<unknown> {
   if (request.command === "ping") {
     return {
       ok: true,

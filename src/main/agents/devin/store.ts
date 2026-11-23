@@ -166,7 +166,7 @@ export function hasSessionRow(db: DatabaseSync, agentSessionId: string): boolean
   return row !== undefined;
 }
 
-export function parseMessage(raw: unknown): DevinMessage | null {
+function parseMessage(raw: unknown): DevinMessage | null {
   if (typeof raw !== "object" || raw === null) {
     return null;
   }
