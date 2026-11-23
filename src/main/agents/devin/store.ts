@@ -8,7 +8,7 @@ import { devinSessionsDbPath } from "./paths.js";
 // returns the empty result instead of taking down the other providers' session
 // listing with it.
 
-export interface DevinSessionRow {
+interface DevinSessionRow {
   agentSessionId: string;
   // devin realpath-resolves the working directory before recording it
   // (e.g. /tmp becomes /private/tmp on macOS).
@@ -18,7 +18,7 @@ export interface DevinSessionRow {
   lastActivityAt: number;
 }
 
-export interface DevinMessage {
+interface DevinMessage {
   role: string;
   content: string;
 }

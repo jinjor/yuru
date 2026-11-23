@@ -68,7 +68,7 @@ export async function loadRepoList(
 // 表示順はユーザーが並び替えた worktreeOrder の順。そこに無い worktree (新しく作った
 // ものや git で直接掘ったもの) は、渡された作成日時順のまま末尾に並ぶ。worktreeOrder に
 // 残った実在しない path はここで自然に落ちる。
-export function sortWorktreesByOrder(
+function sortWorktreesByOrder(
   gitWorktrees: readonly WorktreeInfo[],
   worktreeOrder: readonly string[] | undefined,
 ): WorktreeInfo[] {

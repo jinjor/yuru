@@ -7,7 +7,7 @@ import { toWorktreePathKey } from "../worktree-identity.js";
 type ListWorktrees = (repoPath: string) => Promise<readonly WorktreeInfo[]>;
 type IsSupportedGitRepo = (repoPath: string) => Promise<boolean>;
 
-export interface RemovedRepo {
+interface RemovedRepo {
   repoId: string;
   repoPath: string;
 }
@@ -38,12 +38,12 @@ export async function cleanupBrokenRepos(
   return removedRepos;
 }
 
-export interface CleanupStaleTaskWorktreesResult {
+interface CleanupStaleTaskWorktreesResult {
   removedTaskWorktreeCount: number;
   skippedRepos: CleanupSkippedRepo[];
 }
 
-export interface CleanupSkippedRepo {
+interface CleanupSkippedRepo {
   repoId: string;
   repoPath: string;
   error: unknown;

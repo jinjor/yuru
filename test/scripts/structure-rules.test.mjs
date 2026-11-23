@@ -404,3 +404,22 @@ test("src とテストのどこからも import されていない export を違
     "main/a.ts: exports unused that nothing imports",
   ]);
 });
+
+test("import() は分割代入した名前だけを使ったとみなし、それ以外の形なら全部を使ったとみなす", (t) => {
+  const root = createSourceTree(t, {
+    "src/main/a.ts": "export function used() { return 1; }\nexport function unused() { return 1; }\n",
+    "src/main/b.ts": "export function kept() { return 1; }\n",
+    "test/a.test.mjs": [
+      'const { used } = await import("../src/main/a.ts");',
+      'const b = await import("../src/main/b.ts");',
+      "export const t = [used, b];",
+      "",
+    ].join("\n"),
+  });
+
+  const violations = checkRules(
+    loadProject(path.join(root, "src"), [path.join(root, "test")]),
+  ).find(({ rule }) => rule.id === "no-unused-exports").violations;
+
+  assert.deepEqual(violations, ["main/a.ts: exports unused that nothing imports"]);
+});

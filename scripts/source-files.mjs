@@ -80,6 +80,45 @@ export function moduleSpecifiers(parseResult) {
   return [...specifiers];
 }
 
+// import() で読み込むモジュールと、そこから使う名前。`const { a, b } = await import("x")` なら
+// a と b。ほかの形では何を使うかが分からないので、"*"（全部）とする。
+export function dynamicImports(parseResult) {
+  const imports = [];
+  const destructured = new Set();
+  const isLiteralImport = (node) =>
+    node?.type === "ImportExpression" &&
+    node.source.type === "Literal" &&
+    typeof node.source.value === "string";
+  const visitor = new Visitor({
+    VariableDeclarator(node) {
+      if (
+        node.id.type !== "ObjectPattern" ||
+        node.init?.type !== "AwaitExpression" ||
+        !isLiteralImport(node.init.argument)
+      ) {
+        return;
+      }
+      const names = node.id.properties.map((property) =>
+        property.type === "Property" && !property.computed && property.key.type === "Identifier"
+          ? property.key.name
+          : null,
+      );
+      if (names.includes(null)) {
+        return;
+      }
+      destructured.add(node.init.argument);
+      imports.push({ specifier: node.init.argument.source.value, names });
+    },
+    ImportExpression(node) {
+      if (isLiteralImport(node) && !destructured.has(node)) {
+        imports.push({ specifier: node.source.value, names: ["*"] });
+      }
+    },
+  });
+  visitor.visit(parseResult.program);
+  return imports;
+}
+
 export function resolveRelativeModule(fromFile, specifier, sourceFiles) {
   if (!specifier.startsWith(".")) {
     return null;

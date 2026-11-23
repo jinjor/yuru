@@ -10,7 +10,7 @@ import { toSessionKey } from "../session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の
 // worktree にだけ現れる。
-export interface UnresolvedTerminalRuntime {
+interface UnresolvedTerminalRuntime {
   provider: SessionProvider;
   terminalRuntimeId: string;
 }

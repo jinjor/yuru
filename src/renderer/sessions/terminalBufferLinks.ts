@@ -1,7 +1,7 @@
 import type { IBuffer, IBufferLine, IBufferRange } from "@xterm/xterm";
 import { findTerminalLinks, hasFileExtension, type TerminalLink } from "./terminalLinks.js";
 
-export type TerminalBufferLink = TerminalLink & {
+type TerminalBufferLink = TerminalLink & {
   range: IBufferRange;
 };
 

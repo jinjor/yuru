@@ -3,7 +3,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { listSourceFiles, parseSourceFile, resolveRelativeModule } from "./source-files.mjs";
+import {
+  dynamicImports,
+  listSourceFiles,
+  parseSourceFile,
+  resolveRelativeModule,
+} from "./source-files.mjs";
 
 const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
@@ -89,15 +94,11 @@ function collectImports(parseResult) {
       }
     }
   }
-  visitNodes(parseResult.program, (node) => {
-    if (
-      node.type === "ImportExpression" &&
-      node.source.type === "Literal" &&
-      typeof node.source.value === "string"
-    ) {
-      add(node.source.value, null);
+  for (const { specifier, names } of dynamicImports(parseResult)) {
+    for (const name of names) {
+      add(specifier, name === "*" ? null : { kind: "Name", name });
     }
-  });
+  }
   return [...namesBySpecifier].map(([specifier, names]) => ({ specifier, names: [...names] }));
 }
 

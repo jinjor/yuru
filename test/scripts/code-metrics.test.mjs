@@ -155,6 +155,17 @@ test("同じファイルの中でも使われている export された関数を
   assert.equal(summarize(metrics).exportedFunctionsUsedInFile, 5);
 });
 
+test("import() は分割代入した名前だけを使ったとみなす", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": "export const used = 1;\nexport const unused = 2;\n",
+    "b.ts": 'const { used } = await import("./a.js");\nexport const value = used;\n',
+  });
+
+  const fileA = measure(root).files.find((file) => file.path === "a.ts");
+
+  assert.deepEqual(fileA.unusedExports, ["unused"]);
+});
+
 test("ディレクトリ間の import を数える", (t) => {
   const root = createSourceTree(t, {
     "main/git/a.ts": "export const a = 1;\n",

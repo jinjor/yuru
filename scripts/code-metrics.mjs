@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  dynamicImports,
   listSourceFiles,
   moduleSpecifiers,
   parseSourceFile,
@@ -594,7 +595,7 @@ function exportedFunctionsUsedInFile(program) {
   return targets.filter((name) => used.has(name));
 }
 
-// 他のモジュールがどの名前を import しているか。名前空間 import と export * は「全部使う」とみなす。
+// 他のモジュールがどの名前を import しているか。名前空間 import と export *、分割代入しない import() は「全部使う」とみなす。
 function importedNamesByModule(parsedFiles, sourceFiles) {
   const usage = new Map();
 
@@ -626,13 +627,21 @@ function importedNamesByModule(parsedFiles, sourceFiles) {
         use(target, kind === "Name" ? entry.importName.name : "*");
       }
     }
+    const dynamic = dynamicImports(parseResult);
+    for (const { specifier, names } of dynamic) {
+      for (const name of names) {
+        use(resolveRelativeModule(filePath, specifier, sourceFiles), name);
+      }
+    }
+    // 残りは型の位置の import("x")。
     for (const specifier of moduleSpecifiers(parseResult)) {
-      const isStatic =
+      const isListed =
         parseResult.module.staticImports.some((item) => item.moduleRequest.value === specifier) ||
         parseResult.module.staticExports.some((item) =>
           item.entries.some((entry) => entry.moduleRequest?.value === specifier),
-        );
-      if (!isStatic) {
+        ) ||
+        dynamic.some((item) => item.specifier === specifier);
+      if (!isListed) {
         use(resolveRelativeModule(filePath, specifier, sourceFiles), "*");
       }
     }
