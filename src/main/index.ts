@@ -6,7 +6,7 @@ import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenan
 import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
+import { registerInvokeHandlers, registerSendHandlers, sendEvent } from "./app/ipc.js";
 import { Live } from "./app/live.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
@@ -358,7 +358,7 @@ async function stopApplicationServices(): Promise<void> {
 }
 
 function registerIpcHandlers(): void {
-  registerCommandHandlers(
+  registerInvokeHandlers(
     {
       ...worktreesHandlers(worktrees),
       ...sessionsHandlers(sessions),
@@ -392,7 +392,7 @@ function registerIpcHandlers(): void {
     errors,
   );
 
-  registerMessageHandlers(
+  registerSendHandlers(
     {
       "live:windowState": (_event, focused: boolean, visible: boolean, returned: boolean) => {
         live.updateWindow({ focused, visible }, returned);

@@ -58,9 +58,9 @@ export type Result<T> =
     };
 
 // main と renderer の間の IPC の契約。キーが channel 名。
-// command は renderer から main への要求で、main の返事を待つ。ここには返事の型を書き、
-// 引数は commandArgs にスキーマとして書く。
-interface Commands {
+// invoke は renderer から main への要求で、main の返事を待つ。ここには返事の型を書き、
+// 引数は invokeArgs にスキーマとして書く。
+interface Invokes {
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
   "worktreeSession:hasWorking": { result: boolean };
   // 並び替え後の全 repo ID。渡した順がそのまま保存される。
@@ -193,8 +193,8 @@ export const topicParams = {
 const TopicName = Type.KeyOf(Type.Object(topicParams));
 const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
 
-// command の引数のスキーマ。main は受け取った引数をこれで検証してから処理に渡す。
-export const commandArgs = {
+// invoke の引数のスキーマ。main は受け取った引数をこれで検証してから処理に渡す。
+export const invokeArgs = {
   "worktreeSession:hasWorking": Type.Tuple([]),
   "repos:reorder": Type.Tuple([Type.Array(RepoId)]),
   "worktrees:reorder": Type.Tuple([RepoId, Type.Array(WorktreePath)]),
@@ -258,10 +258,10 @@ export const commandArgs = {
   "pty:attach": Type.Tuple([TerminalRuntimeId]),
   "pty:ready": Type.Tuple([TerminalRuntimeId]),
   "pty:detach": Type.Tuple([TerminalRuntimeId]),
-} satisfies { [K in keyof Commands]: TSchema };
+} satisfies { [K in keyof Invokes]: TSchema };
 
 // renderer から main への、返事を待たない通知。キーが channel 名、値が引数のスキーマ。
-export const messageArgs = {
+export const sendArgs = {
   "errors:reportRenderer": Type.Tuple(
     [Type.String() /* message */, Type.Optional(Type.Union([Type.String(), Type.Undefined()]))],
     { minItems: 1 },
@@ -323,23 +323,23 @@ interface Topics {
   "worktreeSession:suggested": { value: SuggestedSessionListItem[] };
 }
 
-export type CommandName = keyof Commands;
-export type CommandArgs<K extends CommandName> = Static<(typeof commandArgs)[K]>;
-export type CommandResult<K extends CommandName> = Commands[K]["result"];
-// command 1 つを処理する関数の形。誰から届いたかは受け取らない。
-export type CommandHandler<K extends CommandName> = (
-  ...args: CommandArgs<K>
-) => CommandResult<K> | Promise<CommandResult<K>>;
-export type MessageName = keyof typeof messageArgs;
-export type MessageArgs<K extends MessageName> = Static<(typeof messageArgs)[K]>;
+export type InvokeName = keyof Invokes;
+export type InvokeArgs<K extends InvokeName> = Static<(typeof invokeArgs)[K]>;
+export type InvokeResult<K extends InvokeName> = Invokes[K]["result"];
+// invoke 1 つを処理する関数の形。誰から届いたかは受け取らない。
+export type InvokeHandler<K extends InvokeName> = (
+  ...args: InvokeArgs<K>
+) => InvokeResult<K> | Promise<InvokeResult<K>>;
+export type SendName = keyof typeof sendArgs;
+export type SendArgs<K extends SendName> = Static<(typeof sendArgs)[K]>;
 export type EventName = keyof Events;
 export type TopicName = keyof Topics;
 export type TopicParams<K extends TopicName> = Static<(typeof topicParams)[K]>;
 export type TopicValue<K extends TopicName> = Topics[K]["value"];
 
-// preload が renderer に出す橋。command ごとの関数は持たない。
+// preload が renderer に出す橋。channel ごとの関数は持たない。
 export interface YuruBridge {
-  invoke<K extends CommandName>(name: K, ...args: CommandArgs<K>): Promise<CommandResult<K>>;
-  send<K extends MessageName>(name: K, ...args: MessageArgs<K>): void;
+  invoke<K extends InvokeName>(name: K, ...args: InvokeArgs<K>): Promise<InvokeResult<K>>;
+  send<K extends SendName>(name: K, ...args: SendArgs<K>): void;
   on<K extends EventName>(name: K, listener: (...args: Events[K]) => void): () => void;
 }

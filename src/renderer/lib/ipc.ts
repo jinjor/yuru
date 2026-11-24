@@ -1,11 +1,11 @@
 import type {
-  CommandArgs,
-  CommandName,
-  CommandResult,
+  InvokeArgs,
+  InvokeName,
+  InvokeResult,
   EventName,
   Events,
-  MessageArgs,
-  MessageName,
+  SendArgs,
+  SendName,
   TopicName,
   TopicParams,
   TopicValue,
@@ -14,15 +14,15 @@ import type {
 // preload が出す橋に触れるのは、このモジュールだけ。
 
 // main に要求し、返事を待つ。
-export function invoke<K extends CommandName>(
+export function invoke<K extends InvokeName>(
   name: K,
-  ...args: CommandArgs<K>
-): Promise<CommandResult<K>> {
+  ...args: InvokeArgs<K>
+): Promise<InvokeResult<K>> {
   return window.yuru.invoke(name, ...args);
 }
 
 // main に通知する。返事は待たない。
-export function send<K extends MessageName>(name: K, ...args: MessageArgs<K>): void {
+export function send<K extends SendName>(name: K, ...args: SendArgs<K>): void {
   window.yuru.send(name, ...args);
 }
 

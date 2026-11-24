@@ -1,14 +1,14 @@
-import type { CommandHandler } from "../../../shared/ipc.js";
+import type { InvokeHandler } from "../../../shared/ipc.js";
 import type { Bookmarks } from "./bookmarks.js";
 
-type BookmarkCommand =
+type BookmarkChannel =
   | "bookmarks:add"
   | "bookmarks:addImage"
   | "bookmarks:remove"
   | "bookmarks:rename";
 
 export function bookmarkHandlers(bookmarks: Bookmarks): {
-  [K in BookmarkCommand]: CommandHandler<K>;
+  [K in BookmarkChannel]: InvokeHandler<K>;
 } {
   return {
     "bookmarks:add": (worktreeId, url) => bookmarks.add(worktreeId, url),

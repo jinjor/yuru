@@ -214,8 +214,8 @@ export const rules = [
     id: "generic-preload",
     rule: "preload は channel 名を持たない。ipcRenderer には、受け取った名前をそのまま渡す。",
     reason:
-      "command を足すたびに preload を書き換えなくて済むようにする。名前と型は shared/ipc.ts の契約だけが持つ。",
-    fix: "command・message・event は shared/ipc.ts の契約に足し、preload の汎用の橋（invoke・send・on）を通す。",
+      "channel を足すたびに preload を書き換えなくて済むようにする。名前と型は shared/ipc.ts の契約だけが持つ。",
+    fix: "invoke・send・event の channel は shared/ipc.ts の契約に足し、preload の汎用の橋（invoke・send・on）を通す。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {

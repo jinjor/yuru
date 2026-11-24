@@ -1,7 +1,7 @@
-import type { CommandHandler } from "../../../shared/ipc.js";
+import type { InvokeHandler } from "../../../shared/ipc.js";
 import type { WorktreeFiles } from "./worktree-files.js";
 
-type FilesCommand =
+type FilesChannel =
   | "worktreeFiles:listAll"
   | "worktreeFiles:listRecent"
   | "worktreeFiles:recordRecent"
@@ -10,7 +10,7 @@ type FilesCommand =
   | "worktreeFiles:write";
 
 export function filesHandlers(worktreeFiles: WorktreeFiles): {
-  [K in FilesCommand]: CommandHandler<K>;
+  [K in FilesChannel]: InvokeHandler<K>;
 } {
   return {
     "worktreeFiles:listAll": (worktreeId) => worktreeFiles.listAll(worktreeId),

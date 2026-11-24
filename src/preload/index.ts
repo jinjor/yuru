@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { YuruBridge } from "../shared/ipc.js";
 
-// renderer に出す橋。channel 名と引数をそのまま main に渡し、command ごとの処理は持たない。
+// renderer に出す橋。channel 名と引数をそのまま main に渡し、channel ごとの処理は持たない。
 const bridge: YuruBridge = {
   invoke: (name, ...args) => ipcRenderer.invoke(name, ...args),
   send: (name, ...args) => {

@@ -1,7 +1,7 @@
-import type { CommandHandler } from "../../../shared/ipc.js";
+import type { InvokeHandler } from "../../../shared/ipc.js";
 import type { Preview } from "./preview.js";
 
-type PreviewCommand =
+type PreviewChannel =
   | "git:diffDocument"
   | "git:blame"
   | "git:commitMessage"
@@ -10,7 +10,7 @@ type PreviewCommand =
   | "pdfPreview:create"
   | "pdfPreview:release";
 
-export function previewHandlers(preview: Preview): { [K in PreviewCommand]: CommandHandler<K> } {
+export function previewHandlers(preview: Preview): { [K in PreviewChannel]: InvokeHandler<K> } {
   return {
     "git:diffDocument": (worktreeId, filePath, scope) =>
       preview.diffDocument(worktreeId, filePath, scope),

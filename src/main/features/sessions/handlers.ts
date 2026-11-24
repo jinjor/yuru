@@ -1,7 +1,7 @@
-import type { CommandHandler } from "../../../shared/ipc.js";
+import type { InvokeHandler } from "../../../shared/ipc.js";
 import type { Sessions } from "./sessions.js";
 
-type SessionsCommand =
+type SessionsChannel =
   | "worktreeSession:hasWorking"
   | "pty:attach"
   | "pty:ready"
@@ -16,7 +16,7 @@ type SessionsCommand =
   | "terminalRuntime:kill";
 
 export function sessionsHandlers(sessions: Sessions): {
-  [K in SessionsCommand]: CommandHandler<K>;
+  [K in SessionsChannel]: InvokeHandler<K>;
 } {
   return {
     "worktreeSession:hasWorking": () => sessions.hasWorkingSession(),

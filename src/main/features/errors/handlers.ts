@@ -1,8 +1,8 @@
-import type { CommandHandler } from "../../../shared/ipc.js";
+import type { InvokeHandler } from "../../../shared/ipc.js";
 import type { Errors } from "./errors.js";
 
 export function errorsHandlers(errors: Errors): {
-  [K in "errors:dismiss" | "errors:clear"]: CommandHandler<K>;
+  [K in "errors:dismiss" | "errors:clear"]: InvokeHandler<K>;
 } {
   return {
     "errors:dismiss": (id) => {
