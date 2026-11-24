@@ -5,8 +5,7 @@ import {
   type TopicParams,
   type TopicValue,
 } from "../../shared/ipc.js";
-import { toAppError } from "../errors/app-error.js";
-import { recordAppError, recordAppWarning } from "../errors/center.js";
+import { toAppError, type Errors } from "../features/errors/index.js";
 import { invalidArguments } from "./arguments.js";
 
 // 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
@@ -61,6 +60,7 @@ export class Live {
   private readonly send: (subscriptionId: string, value: unknown) => void;
   // フォーカスが戻ったときと見え方が変わったときに、次の予約を待たずに読み直すか。
   private readonly refreshOnReturn: boolean;
+  private readonly errors: Errors;
   private readonly channels = new Map<string, Channel>();
   private readonly channelBySubscription = new Map<string, Channel>();
   private readonly validators = new Map<TopicName, Validator>();
@@ -70,10 +70,12 @@ export class Live {
     sources: TopicSources,
     send: (subscriptionId: string, value: unknown) => void,
     options: { refreshOnReturn: boolean },
+    features: { errors: Errors },
   ) {
     this.sources = sources;
     this.send = send;
     this.refreshOnReturn = options.refreshOnReturn;
+    this.errors = features.errors;
     for (const topic of Object.keys(topicParams) as TopicName[]) {
       this.validators.set(topic, Compile(topicParams[topic]));
     }
@@ -229,7 +231,11 @@ export class Live {
   private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
     const warns = cause === "change" && this.sources[channel.topic].warnOnChangeFailure;
     const load = this.load(channel).catch((error: unknown) => {
-      (warns ? recordAppWarning : recordAppError)(toAppError(error));
+      if (warns) {
+        this.errors.recordAppWarning(toAppError(error));
+      } else {
+        this.errors.recordAppError(toAppError(error));
+      }
     });
     channel.latestLoad = load;
     return load;

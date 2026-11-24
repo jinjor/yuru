@@ -10,8 +10,7 @@ import {
   type MessageArgs,
   type MessageName,
 } from "../../shared/ipc.js";
-import { toAppError } from "../errors/app-error.js";
-import { recordAppError } from "../errors/center.js";
+import { toAppError, type Errors } from "../features/errors/index.js";
 import { invalidArguments } from "./arguments.js";
 
 // 契約にあるすべての command に、処理を 1 つずつ割り当てる表。漏れは型の検査で見つかる。
@@ -30,6 +29,7 @@ type MessageHandlers = {
 export function registerCommandHandlers(
   handlers: CommandHandlers,
   acceptsSender: (event: IpcMainInvokeEvent) => boolean,
+  errors: Errors,
 ): void {
   for (const name of Object.keys(handlers) as CommandName[]) {
     const handler = handlers[name] as (...args: unknown[]) => unknown;
@@ -44,20 +44,20 @@ export function registerCommandHandlers(
         }
         return await handler(...args);
       } catch (error) {
-        recordAppError(toAppError(error));
+        errors.recordAppError(toAppError(error));
         throw error;
       }
     });
   }
 }
 
-export function registerMessageHandlers(handlers: MessageHandlers): void {
+export function registerMessageHandlers(handlers: MessageHandlers, errors: Errors): void {
   for (const name of Object.keys(handlers) as MessageName[]) {
     const handler = handlers[name] as (event: IpcMainEvent, ...args: unknown[]) => void;
     const validator = Compile(messageArgs[name]);
     ipcMain.on(name, (event, ...args) => {
       if (!validator.Check(args)) {
-        recordAppError(toAppError(invalidArguments(name, validator, args)));
+        errors.recordAppError(toAppError(invalidArguments(name, validator, args)));
         return;
       }
       handler(event, ...args);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { GitHubStatus } from "../../../../src/main/features/github/github-status.ts";
 import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
+import { Errors } from "../../../../src/main/features/errors/errors.ts";
 
 const branchTarget = (branch) => ({ kind: "branch", repoSlug: "jinjor/yuru", branch });
 const numberTarget = (number) => ({ kind: "number", repoSlug: "jinjor/yuru", number });
@@ -35,7 +36,10 @@ function createFetch(titles) {
 test("頼んだ対象のうち変わったものだけを、頼んだものに知らせる", async (t) => {
   const titles = { current: "a" };
   const { fetchItems } = createFetch(titles);
-  const gitHubStatus = new GitHubStatus(fetchItems);
+  const gitHubStatus = new GitHubStatus(
+    { errors: new Errors({ noticesChanged: () => {} }) },
+    fetchItems,
+  );
   t.onTestFinished(() => gitHubStatus.stop());
   const branchChanges = [];
   const numberChanges = [];
@@ -56,7 +60,10 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
 
 test("まだ取っていない対象を頼まれたら、次の巡回を待たずに取りに行く", async (t) => {
   const { fetchItems, requested } = createFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus(fetchItems);
+  const gitHubStatus = new GitHubStatus(
+    { errors: new Errors({ noticesChanged: () => {} }) },
+    fetchItems,
+  );
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);
@@ -75,7 +82,10 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
 
 test("どの頼みにも入っていない対象は巡回から外し、手元の値も捨てる", async (t) => {
   const { fetchItems, requested } = createFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus(fetchItems);
+  const gitHubStatus = new GitHubStatus(
+    { errors: new Errors({ noticesChanged: () => {} }) },
+    fetchItems,
+  );
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);

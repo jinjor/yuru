@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { Live } from "../../../src/main/app/live.ts";
+import { Errors } from "../../../src/main/features/errors/errors.ts";
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -8,9 +9,12 @@ function flush() {
 
 function createLive(sources, { refreshOnReturn = true } = {}) {
   const sent = [];
-  const live = new Live(sources, (subscriptionId, value) => sent.push([subscriptionId, value]), {
-    refreshOnReturn,
-  });
+  const live = new Live(
+    sources,
+    (subscriptionId, value) => sent.push([subscriptionId, value]),
+    { refreshOnReturn },
+    { errors: new Errors({ noticesChanged: () => {} }) },
+  );
   return { live, sent };
 }
 

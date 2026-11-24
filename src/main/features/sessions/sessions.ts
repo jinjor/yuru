@@ -48,9 +48,6 @@ import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
 import type { RateLimitStop, ProviderPlanUsage } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
-import { toAppError } from "../../errors/app-error.js";
-import { fail, failAndReport, ok } from "../../errors/result.js";
-import { recordAppError, recordAppWarning } from "../../errors/center.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import { deliverInitialInput } from "../../terminal/initial-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
@@ -63,6 +60,7 @@ import {
   isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
 } from "./terminal/runtime-routing.js";
+import { fail, ok, toAppError, type Errors } from "../errors/index.js";
 
 const STARTUP_OUTPUT_LIMIT = 4000;
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
@@ -245,12 +243,12 @@ export class Sessions {
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
-  private readonly features: { worktrees: Worktrees };
+  private readonly features: { worktrees: Worktrees; errors: Errors };
 
   constructor(
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
-    features: { worktrees: Worktrees },
+    features: { worktrees: Worktrees; errors: Errors },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
@@ -329,7 +327,7 @@ export class Sessions {
     if (!scan) {
       // 走査の失敗は Errors に入れ、提案は無いものとして扱う。走査し直すのは顔ぶれが変わったときだけ。
       scan = this.getSuggestedSessions(worktreeId).catch((error: unknown) => {
-        recordAppError(toAppError(error));
+        this.features.errors.recordAppError(toAppError(error));
         return [];
       });
       this.suggestedSessionScans.set(key, scan);
@@ -416,7 +414,7 @@ export class Sessions {
         }
       })
       .catch((error: unknown) => {
-        recordAppWarning(toAppError(error));
+        this.features.errors.recordAppWarning(toAppError(error));
       });
   }
 
@@ -515,7 +513,7 @@ export class Sessions {
   async detachPrimarySession(worktreeId: string, agentSessionKey: string): Promise<Result<void>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return failAndReport<void>({
+      return this.features.errors.failAndReport<void>({
         code: "unknown",
         message: "This primary session no longer exists.",
       });
@@ -523,7 +521,7 @@ export class Sessions {
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
     if (activeTerminalRuntimeId && this.ptyProcesses.has(activeTerminalRuntimeId)) {
-      return failAndReport<void>({
+      return this.features.errors.failAndReport<void>({
         code: "unknown",
         message: "This session is still running. Exit it in the terminal before detaching.",
       });
@@ -545,7 +543,7 @@ export class Sessions {
   ): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return failAndReport<WorktreeSessionSelection>({
+      return this.features.errors.failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -573,7 +571,7 @@ export class Sessions {
       const appError = toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
         ? fail<WorktreeSessionSelection>(appError)
-        : failAndReport<WorktreeSessionSelection>(appError);
+        : this.features.errors.failAndReport<WorktreeSessionSelection>(appError);
     }
   }
 
@@ -593,10 +591,10 @@ export class Sessions {
     try {
       repo = await findRepoByWorktreePath(worktreePath);
     } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
+      return this.features.errors.failAndReport(toAppError(error, { command: "git" }));
     }
     if (!repo) {
-      return failAndReport({
+      return this.features.errors.failAndReport({
         code: "unknown",
         message: `Worktree "${worktreePath}" does not belong to a repository registered in Yuru.`,
       });
@@ -624,7 +622,7 @@ export class Sessions {
   async openWorktreeTerminal(worktreeId: string): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return failAndReport<WorktreeSessionSelection>({
+      return this.features.errors.failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -658,7 +656,7 @@ export class Sessions {
       const appError = toAppError(error, { command: pending?.command });
       return pending?.startupFailureReported
         ? fail<WorktreeSessionSelection>(appError)
-        : failAndReport<WorktreeSessionSelection>(appError);
+        : this.features.errors.failAndReport<WorktreeSessionSelection>(appError);
     }
   }
 
@@ -1009,7 +1007,7 @@ export class Sessions {
       pending.terminalScreen.dispose();
       if (!pending.startupSettled && !pending.startupFailureReported) {
         pending.startupFailureReported = true;
-        recordAppError(startupFailureMessage(pending, exitCode, signal));
+        this.features.errors.recordAppError(startupFailureMessage(pending, exitCode, signal));
       }
       if (!this.ptyProcesses.has(pending.terminalRuntimeId)) {
         return;
@@ -1142,7 +1140,7 @@ export class Sessions {
       // must report the failure and release its runtime, just like eager startup.
       if (!pending.exited) {
         pending.startupFailureReported = true;
-        recordAppError(toAppError(error, { command: agent.command }));
+        this.features.errors.recordAppError(toAppError(error, { command: agent.command }));
         pending.proc.kill();
       }
       return;
@@ -1443,7 +1441,7 @@ export class Sessions {
           });
           this.emitWorktreeDetail(target.worktreeId);
         }
-        return failAndReport<string>({
+        return this.features.errors.failAndReport<string>({
           code: "command_failed",
           message: "This session no longer exists.",
           detail: `${target.provider} session ${target.agentSessionId} was not found in saved conversations.`,
@@ -1465,7 +1463,7 @@ export class Sessions {
       const appError = isAppError(error) ? error : toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
         ? fail<string>(appError)
-        : failAndReport<string>(appError);
+        : this.features.errors.failAndReport<string>(appError);
     } finally {
       this.activatingSessionKeys.delete(agentSessionKey);
     }
@@ -1477,7 +1475,7 @@ export class Sessions {
   ): Promise<Result<WorktreeSessionSelection>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return failAndReport<WorktreeSessionSelection>({
+      return this.features.errors.failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This primary session no longer exists.",
       });
@@ -1501,7 +1499,7 @@ export class Sessions {
   ): Promise<Result<WorktreeSessionSelection>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return failAndReport<WorktreeSessionSelection>({
+      return this.features.errors.failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -1512,7 +1510,7 @@ export class Sessions {
       agentSessionKey,
     );
     if (!suggestedSession) {
-      return failAndReport<WorktreeSessionSelection>({
+      return this.features.errors.failAndReport<WorktreeSessionSelection>({
         code: "unknown",
         message: "This suggested session no longer exists.",
       });
@@ -1552,7 +1550,7 @@ export class Sessions {
         provider: pending.provider,
         agentSessionId,
       });
-      recordAppWarning({
+      this.features.errors.recordAppWarning({
         code: "unknown",
         message: `The initial prompt may not have been delivered to the ${agent.definition.label} session.`,
         detail:

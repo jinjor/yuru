@@ -6,8 +6,7 @@ import {
   type Agent,
   type ResolvedAgentCommand,
 } from "../../agents/index.js";
-import { recordAppWarning } from "../../errors/center.js";
-import { toAppError } from "../../errors/app-error.js";
+import { toAppError, type Errors } from "../errors/index.js";
 
 // ウィンドウがフォーカスされている間だけ動くプラン利用状況のポーリング。
 // 1 tick で「ログインシェルに 3 provider のパスを解決させる → 見つかった provider を
@@ -20,14 +19,16 @@ interface PlanUsageMonitorDeps {
 
 export class PlanUsageMonitor {
   private readonly deps: PlanUsageMonitorDeps;
+  private readonly errors: Errors;
   // 最後に取れた一覧。まだ取れていなければ空。
   private planUsages: ProviderPlanUsage[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private ticking = false;
   private shuttingDown = false;
 
-  constructor(deps: PlanUsageMonitorDeps) {
+  constructor(deps: PlanUsageMonitorDeps, features: { errors: Errors }) {
     this.deps = deps;
+    this.errors = features.errors;
   }
 
   getPlanUsages(): ProviderPlanUsage[] {
@@ -79,7 +80,7 @@ export class PlanUsageMonitor {
         // ログインシェルが起動しないのは想定外。ここで空の一覧を push すると
         // 「どの provider も入っていない」ことになり、セッションを開始できなくなる。
         // 前回の一覧を残したいので、この tick は何も push せずに終える。
-        recordAppWarning(toAppError(error, { command: "login shell" }));
+        this.errors.recordAppWarning(toAppError(error, { command: "login shell" }));
         return;
       }
       // 終了処理に入った後に取得を始めると、起動した CLI を止める人がいなくなる。
@@ -117,7 +118,7 @@ export class PlanUsageMonitor {
         fetchedAt: Date.now(),
       };
     } catch (error) {
-      recordAppWarning(toAppError(error, { command: agent.command }));
+      this.errors.recordAppWarning(toAppError(error, { command: agent.command }));
       return { provider, state: "failed" };
     }
   }

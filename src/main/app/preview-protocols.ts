@@ -1,6 +1,5 @@
 import { protocol, session } from "electron";
-import { toAppError } from "../errors/app-error.js";
-import { recordAppError } from "../errors/center.js";
+import { toAppError, type Errors } from "../features/errors/index.js";
 import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
@@ -34,6 +33,7 @@ export function isPdfFrame(frame: Electron.WebFrameMain | null | undefined): boo
 export function registerPreviewProtocols(
   htmlPreviewGrants: HtmlPreviewGrants,
   pdfPreviewGrants: PdfPreviewGrants,
+  errors: Errors,
 ): void {
   protocol.handle(PDF_PREVIEW_SCHEME, (request) =>
     pdfPreviewGrants.respond(request.url, request.method),
@@ -46,7 +46,7 @@ export function registerPreviewProtocols(
         status: response.status,
       });
     } catch (error) {
-      recordAppError(toAppError(error));
+      errors.recordAppError(toAppError(error));
       return new Response("HTML preview failed", {
         headers: {
           "Content-Security-Policy": HTML_PREVIEW_CSP,

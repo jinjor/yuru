@@ -2,9 +2,8 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
-import { toAppError } from "../../errors/app-error.js";
-import { recordAppWarning } from "../../errors/center.js";
 import { getYuruHome } from "../../yuru-paths.js";
+import { toAppError, type Errors } from "../errors/index.js";
 
 // 貼り付けた画像の実体を置く場所。bookmarks.json と同じ ~/.yuru の下。
 function imagesDirectory(): string {
@@ -57,7 +56,7 @@ export function bookmarkImagePath(url: string): string | null {
 }
 
 // ブックマークを消すときに実体も消す。消せなくてもブックマークの削除自体は成立させる。
-export function deleteBookmarkImage(url: string): void {
+export function deleteBookmarkImage(url: string, errors: Errors): void {
   const filePath = bookmarkImagePath(url);
   if (!filePath) {
     return;
@@ -65,6 +64,6 @@ export function deleteBookmarkImage(url: string): void {
   try {
     fs.rmSync(filePath, { force: true });
   } catch (error) {
-    recordAppWarning(toAppError(error));
+    errors.recordAppWarning(toAppError(error));
   }
 }

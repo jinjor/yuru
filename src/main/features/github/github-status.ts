@@ -1,6 +1,7 @@
 import type { GitHubItem, GitHubPullRequest } from "../../../shared/github.js";
 import { fetchGitHubItems, gitHubTargetKey, toBranchPullRequest } from "./api.js";
 import { GitHubStatusMonitor } from "./status-monitor.js";
+import type { Errors } from "../errors/index.js";
 
 // 巡回を頼む単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
 // どちらも 1 回の問い合わせにまとめて取る。
@@ -35,13 +36,17 @@ export class GitHubStatus {
   private readonly subscribers = new Set<Subscriber>();
   private readonly gitHubStatusMonitor: GitHubStatusMonitor;
 
-  constructor(fetchItems = fetchGitHubItems) {
+  constructor(
+    features: { errors: Errors },
+    fetchItems: typeof fetchGitHubItems = fetchGitHubItems,
+  ) {
     this.gitHubStatusMonitor = new GitHubStatusMonitor({
       listTargets: async () => [...this.subscribers].flatMap((subscriber) => subscriber.targets),
-      fetchItems,
+      fetchItems: (targetsByRepoSlug) => fetchItems(targetsByRepoSlug, features.errors),
       tickCompleted: (changedKeys) => {
         this.notifyChanged(changedKeys);
       },
+      errors: features.errors,
     });
   }
 

@@ -13,6 +13,7 @@ import {
   parseGitHubItemUrl,
   toBranchPullRequest,
 } from "../../../../src/main/features/github/api.ts";
+import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import { execAllowingFailure } from "../../../../src/main/infra/exec.ts";
 import { saveMetadata } from "../../../../src/main/repos/metadata.ts";
 import { toWorktreeId } from "../../../../src/main/worktree-identity.ts";
@@ -43,8 +44,11 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
+let errors;
+
 beforeEach(() => {
   vi.mocked(execAllowingFailure).mockReset();
+  errors = new Errors({ noticesChanged: () => {} });
 });
 
 // gh api graphql が response を返す。gh は GraphQL の errors があると失敗で終わるので、
@@ -147,7 +151,10 @@ test("gitHubTargetKey は repository 名の大小を無視して同じ対象を�
 
 test("fetchGitHubItems は branch と番号のエイリアスを 1 クエリに束ねる", async () => {
   respondToGraphql({ data: {} });
-  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget("feature-a"), numberTarget(71)]]]));
+  await fetchGitHubItems(
+    new Map([["jinjor/yuru", [branchTarget("feature-a"), numberTarget(71)]]]),
+    errors,
+  );
   const query = sentQuery();
   assert.match(query, /r0: repository\(owner: "jinjor", name: "yuru"\)/);
   assert.match(query, /t0: pullRequests\(headRefName: "feature-a", first: 1/);
@@ -163,6 +170,7 @@ test("fetchGitHubItems は repository を跨いでも 1 クエリに束ねる", 
       ["jinjor/yuru", [numberTarget(71)]],
       ["cli/cli", [{ kind: "number", repoSlug: "cli/cli", number: 900 }]],
     ]),
+    errors,
   );
   const query = sentQuery();
   assert.match(query, /^query \{ r0: repository\(owner: "jinjor", name: "yuru"\) /);
@@ -171,7 +179,7 @@ test("fetchGitHubItems は repository を跨いでも 1 クエリに束ねる", 
 
 test("fetchGitHubItems は branch 名の引用符をエスケープする", async () => {
   respondToGraphql({ data: {} });
-  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget('a"b')]]]));
+  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget('a"b')]]]), errors);
   const query = sentQuery();
   assert.match(query, /headRefName: "a\\"b"/);
 });
@@ -213,7 +221,7 @@ test("fetchGitHubItems は state と isDraft を PR の状態へ写す", async (
       },
     },
   });
-  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]));
+  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]), errors);
   assert.deepEqual(result.get(gitHubTargetKey(targets[0])), {
     status: {
       kind: "pr",
@@ -248,7 +256,7 @@ test("fetchGitHubItems は種別を __typename で決める", async () => {
       },
     },
   });
-  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]));
+  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]), errors);
   assert.deepEqual(result.get(gitHubTargetKey(targets[0])), {
     status: {
       kind: "issue",
@@ -278,6 +286,7 @@ test("fetchGitHubItems は解決できなかった repository の分だけを結
       ["jinjor/yuru", yuruTargets],
       ["cli/cli", [cliTarget]],
     ]),
+    errors,
   );
   assert.equal(result.get(gitHubTargetKey(yuruTargets[0])).status.number, 71);
   assert.equal(result.has(gitHubTargetKey(cliTarget)), false, "取れなかった分は前回値を使う");
@@ -287,7 +296,7 @@ test("fetchGitHubItems は想定外の形なら null を返す", async () => {
   const targetsByRepoSlug = new Map([["jinjor/yuru", [branchTarget("a")]]]);
   for (const response of ["not json", {}, { data: null }]) {
     respondToGraphql(response);
-    assert.equal(await fetchGitHubItems(targetsByRepoSlug), null, JSON.stringify(response));
+    assert.equal(await fetchGitHubItems(targetsByRepoSlug, errors), null, JSON.stringify(response));
   }
 });
 
@@ -301,7 +310,7 @@ test("fetchGitHubItems は必須フィールドが欠けた node を対象なし
       },
     },
   });
-  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]));
+  const result = await fetchGitHubItems(new Map([["jinjor/yuru", targets]]), errors);
   assert.equal(result.get(gitHubTargetKey(targets[0])), null);
   assert.equal(result.get(gitHubTargetKey(targets[1])), null);
 });
@@ -366,6 +375,7 @@ test("findPullRequestsContainingCommit は commit に紐づく PR を全部返�
   const result = await findPullRequestsContainingCommit(
     registerRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
+    errors,
   );
 
   assert.deepEqual(sentArgument("oid"), "sha-1");
@@ -403,6 +413,7 @@ test("findPullRequestsContainingCommit は GitHub に無い commit を空配列�
   const result = await findPullRequestsContainingCommit(
     registerRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
+    errors,
   );
 
   assert.deepEqual(result.data, []);
@@ -417,7 +428,7 @@ test("findPullRequestsContainingCommit は想定外の形なら null を返す",
   ]) {
     respondToGraphql(response);
     assert.equal(
-      (await findPullRequestsContainingCommit(worktreeId, "sha-1")).data,
+      (await findPullRequestsContainingCommit(worktreeId, "sha-1", errors)).data,
       null,
       response,
     );
@@ -428,6 +439,7 @@ test("findPullRequestsContainingCommit は GitHub に無い repo なら問い合
   const result = await findPullRequestsContainingCommit(
     registerRepo("https://gitlab.com/jinjor/yuru.git"),
     "sha-1",
+    errors,
   );
 
   assert.equal(result.data, null);

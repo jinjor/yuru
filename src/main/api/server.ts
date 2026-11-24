@@ -4,7 +4,6 @@ import path from "node:path";
 import type { Result } from "../../shared/ipc.js";
 import type { AppError } from "../../shared/errors.js";
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
-import { toAppError } from "../errors/app-error.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
 
@@ -42,7 +41,8 @@ interface ApiService {
 interface StartApiServerOptions {
   socketPath?: string;
   handleRequest?: ApiRequestHandler;
-  onError?: (error: AppError) => void;
+  // ハンドラが投げた想定外の例外。記録は呼び出し側が持つ。
+  onError?: (error: unknown) => void;
 }
 
 function fail(error: AppError): Result<never> {
@@ -232,11 +232,16 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
         return;
       }
 
-      void Promise.resolve(handleRequest(request))
+      // ハンドラが同期的に投げても下の catch で受けるよう、promise の中で呼ぶ。
+      void Promise.resolve()
+        .then(() => handleRequest(request))
         .catch((error: unknown) => {
-          const appError = toAppError(error);
-          options.onError?.(appError);
-          return fail(appError);
+          options.onError?.(error);
+          // CLI はメッセージを表示するだけなので、失敗の分類はせずにメッセージだけ返す。
+          return fail({
+            code: "unknown",
+            message: error instanceof Error ? error.message : String(error),
+          });
         })
         .then((response) => {
           socket.end(`${JSON.stringify(response)}\n`);

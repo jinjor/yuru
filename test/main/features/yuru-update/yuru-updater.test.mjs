@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { clearErrorNotices } from "../../../../src/main/errors/center.ts";
 import { YuruUpdater } from "../../../../src/main/features/yuru-update/yuru-updater.ts";
 
 function createUpdater(overrides = {}) {
@@ -24,7 +23,6 @@ function createUpdater(overrides = {}) {
 }
 
 test("更新できない app では unavailable のまま何も起動しない", async () => {
-  clearErrorNotices();
   let started = false;
   const { yuruUpdater, pushed } = createUpdater({
     canUpdate: { ok: false, reason: "development build" },
@@ -43,7 +41,6 @@ test("更新できない app では unavailable のまま何も起動しない",
 });
 
 test("前半が成功すると ready で止まり、再起動は押されるまで行わない", async () => {
-  clearErrorNotices();
   const { yuruUpdater, pushed, quits } = createUpdater();
 
   await yuruUpdater.start();
@@ -53,7 +50,6 @@ test("前半が成功すると ready で止まり、再起動は押されるま�
 });
 
 test("ready から押し直すと、もう一度前半を走らせる", async () => {
-  clearErrorNotices();
   let runs = 0;
   const { yuruUpdater, pushed } = createUpdater({
     runner: {
@@ -77,7 +73,6 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
 });
 
 test("前半が失敗したら ready にせず、失敗を記録する", async () => {
-  clearErrorNotices();
   const error = { code: "command_failed", message: "Updating Yuru failed.", detail: "npm ci" };
   const { yuruUpdater, pushed, recorded } = createUpdater({
     runner: {
@@ -92,7 +87,6 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
 });
 
 test("ready からの再実行が失敗した時も ready には戻さない", async () => {
-  clearErrorNotices();
   let runs = 0;
   const { yuruUpdater } = createUpdater({
     runner: {
@@ -112,7 +106,6 @@ test("ready からの再実行が失敗した時も ready には戻さない", a
 });
 
 test("ready でなければ再起動しない", async () => {
-  clearErrorNotices();
   let replacements = 0;
   const { yuruUpdater, quits } = createUpdater({
     runner: {
@@ -130,7 +123,6 @@ test("ready でなければ再起動しない", async () => {
 });
 
 test("再起動は後半を起動してから終了する", async () => {
-  clearErrorNotices();
   const order = [];
   const yuruUpdater = new YuruUpdater({
     canUpdate: { ok: true },
@@ -153,7 +145,6 @@ test("再起動は後半を起動してから終了する", async () => {
 });
 
 test("後半を起動できなければ終了せず、ready のまま押し直せる", async () => {
-  clearErrorNotices();
   const error = { code: "command_failed", message: "Yuru could not start the update." };
   let attempts = 0;
   const { yuruUpdater, recorded, quits } = createUpdater({

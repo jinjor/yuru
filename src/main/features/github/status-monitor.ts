@@ -1,7 +1,6 @@
-import { recordAppWarning } from "../../errors/center.js";
-import { toAppError } from "../../errors/app-error.js";
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { gitHubTargetKey } from "./api.js";
+import { toAppError, type Errors } from "../errors/index.js";
 
 // 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
 const DEFAULT_TICK_INTERVAL_MS = 10_000;
@@ -16,6 +15,7 @@ interface GitHubStatusMonitorOptions {
   // 何が変わったかの解釈は呼び出し側が行う。GitHub 側に変化が無くてもローカルの
   // 事情で表示が変わることがあるため、空でも呼ぶ。
   tickCompleted(changedKeys: ReadonlySet<string>): void;
+  errors: Errors;
 }
 
 // 変化検知のための比較用。呼び出し側に渡る値がすべて入っていればよい。
@@ -138,7 +138,7 @@ export class GitHubStatusMonitor {
       this.options.tickCompleted(fetched ? this.store(fetched) : new Set());
     } catch (error) {
       // 対象の収集 (git 呼び出しなど) の失敗。次の tick でやり直す。
-      recordAppWarning(toAppError(error));
+      this.options.errors.recordAppWarning(toAppError(error));
     } finally {
       this.ticking = false;
       const rerun = this.refreshRequested && this.timer === timer;

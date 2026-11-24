@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 
 import { agents, resolveCommandPaths } from "../../../../src/main/agents/index.ts";
-import { clearErrorNotices, listErrorNotices } from "../../../../src/main/errors/center.ts";
+import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
@@ -36,16 +36,19 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
+let errors;
+
 function createMonitor() {
   const pushed = [];
-  const planUsageMonitor = new PlanUsageMonitor({
-    planUsageChanged: (usages) => pushed.push(usages),
-  });
+  const planUsageMonitor = new PlanUsageMonitor(
+    { planUsageChanged: (usages) => pushed.push(usages) },
+    { errors },
+  );
   return { planUsageMonitor, pushed };
 }
 
 beforeEach(() => {
-  clearErrorNotices();
+  errors = new Errors({ noticesChanged: () => {} });
   installOnly(...Object.keys(agents));
   answerPlanUsage(async () => ({ state: "ok", fiveHour: null, weekly: null }));
 });
@@ -85,7 +88,7 @@ test("未ログインとプラン外はエラーにせずそのまま状態と�
       ["kimi", "ok"],
     ],
   );
-  assert.equal(listErrorNotices().length, 0);
+  assert.equal(errors.listErrorNotices().length, 0);
 });
 
 test("想定外の失敗は failed として返し error center に記録する", async () => {
@@ -102,7 +105,7 @@ test("想定外の失敗は failed として返し error center に記録する"
 
   const codex = pushed[0].find((usage) => usage.provider === "codex");
   assert.equal(codex.state, "failed");
-  const notices = listErrorNotices();
+  const notices = errors.listErrorNotices();
   assert.equal(notices.length, 1);
   assert.match(notices[0].detail ?? notices[0].message, /app-server exploded/);
 });
@@ -115,7 +118,7 @@ test("コマンド解決に失敗した tick は push せず、前回の一覧�
   await flush();
 
   assert.equal(pushed.length, 0);
-  assert.equal(listErrorNotices().length, 1);
+  assert.equal(errors.listErrorNotices().length, 1);
 });
 
 test("取得できた枠は取得時刻つきで返る", async () => {

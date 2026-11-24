@@ -2,11 +2,9 @@ import os from "os";
 import type { PullRequestSummary, GitHubPullRequest } from "../../../shared/github.js";
 import type { Result } from "../../../shared/ipc.js";
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
-import { recordAppWarning } from "../../errors/center.js";
-import { toAppError } from "../../errors/app-error.js";
-import { ok } from "../../errors/result.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
+import { ok, toAppError, type Errors } from "../errors/index.js";
 
 interface TimedValue<T> {
   expiresAt: number;
@@ -274,6 +272,7 @@ function parseGitHubItemsResponse(
 // (gh が使えない・認証切れ・通信失敗・応答が想定外)。
 export async function fetchGitHubItems(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
+  errors: Errors,
 ): Promise<ReadonlyMap<string, FetchedGitHubItem | null> | null> {
   if (targetsByRepoSlug.size === 0 || !(await hasGhAuthenticated())) {
     return null;
@@ -291,12 +290,12 @@ export async function fetchGitHubItems(
   const result = parseGitHubItemsResponse(stdout, targetsByRepoSlug);
   if (!result) {
     // 通信断や認証切れなど、クエリ全体の失敗。バッジは前回値のまま、記録は残す。
-    recordGraphqlFailure(error);
+    recordGraphqlFailure(error, errors);
     return null;
   }
   if (error) {
     // 一部の repository だけが解決できなかった。取れた分は使い、理由は記録に残す。
-    recordAppWarning(toAppError(error, { command: "gh" }));
+    errors.recordAppWarning(toAppError(error, { command: "gh" }));
   }
   return result;
 }
@@ -356,18 +355,20 @@ function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSumm
 export async function findPullRequestsContainingCommit(
   worktreeId: string,
   oid: string,
+  errors: Errors,
 ): Promise<Result<PullRequestSummary[] | null>> {
   const repo = findRepoByWorktreeId(worktreeId);
   const repoSlug = repo ? await getGitHubRepoSlug(repo.repoPath) : null;
   if (!repoSlug) {
     return ok(null);
   }
-  return ok(await fetchPullRequestsContainingCommit(repoSlug, oid));
+  return ok(await fetchPullRequestsContainingCommit(repoSlug, oid, errors));
 }
 
 async function fetchPullRequestsContainingCommit(
   repoSlug: string,
   oid: string,
+  errors: Errors,
 ): Promise<PullRequestSummary[] | null> {
   if (!(await hasGhAuthenticated())) {
     return null;
@@ -393,15 +394,15 @@ async function fetchPullRequestsContainingCommit(
 
   const result = parsePullRequestsContainingCommitResponse(stdout);
   if (!result) {
-    recordGraphqlFailure(error);
+    recordGraphqlFailure(error, errors);
   }
   return result;
 }
 
 // gh api graphql の応答から結果を取り出せなかったときの記録。gh が失敗していればその理由、
 // 失敗していなければ応答の形が想定外だったこと。
-function recordGraphqlFailure(error: Error | null): void {
-  recordAppWarning(
+function recordGraphqlFailure(error: Error | null, errors: Errors): void {
+  errors.recordAppWarning(
     error
       ? toAppError(error, { command: "gh" })
       : {

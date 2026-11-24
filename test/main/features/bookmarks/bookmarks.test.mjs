@@ -8,6 +8,7 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-bookmarks-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
 const { Bookmarks } = await import("../../../../src/main/features/bookmarks/bookmarks.ts");
+const { Errors } = await import("../../../../src/main/features/errors/errors.ts");
 const { addBookmarks, updateBookmarkTitle } =
   await import("../../../../src/main/features/bookmarks/store.ts");
 const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
@@ -43,7 +44,7 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   updateBookmarkTitle(worktreePath, "https://example.com/page", "Example page");
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },
-    { gitHubStatus },
+    { gitHubStatus, errors: new Errors({ noticesChanged: () => {} }) },
   );
 
   const result = await bookmarks.list(worktreeId);

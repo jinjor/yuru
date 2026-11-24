@@ -6,13 +6,6 @@ import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenan
 import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import {
-  listErrorNotices,
-  recordAppError,
-  recordAppWarning,
-  setErrorNoticesListener,
-} from "./errors/center.js";
-import { toAppError } from "./errors/app-error.js";
 import { registerCommandHandlers, registerMessageHandlers, sendEvent } from "./app/ipc.js";
 import { Live } from "./app/live.js";
 import { installApplicationMenu } from "./app/menu.js";
@@ -40,12 +33,7 @@ import {
   YuruUpdater,
   yuruUpdateHandlers,
 } from "./features/yuru-update/index.js";
-import {
-  errorsHandlers,
-  recordRendererError,
-  recordRendererGone,
-  recordWindowUnresponsive,
-} from "./features/errors/index.js";
+import { Errors, errorsHandlers, toAppError } from "./features/errors/index.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
   HTML_PREVIEW_SCHEME,
@@ -94,12 +82,14 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-const preview = new Preview();
+const errors = new Errors({ noticesChanged: sendErrorNoticesChanged });
 
-const worktreeFiles = new WorktreeFiles();
+const preview = new Preview({ errors });
+
+const worktreeFiles = new WorktreeFiles({ errors });
 const codeSearch = new CodeSearch();
 
-const gitHubStatus = new GitHubStatus();
+const gitHubStatus = new GitHubStatus({ errors });
 
 const worktrees = new Worktrees(
   {
@@ -114,7 +104,7 @@ const worktrees = new Worktrees(
     notifyRepoListChanged: sendRepoListChanged,
     pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
   },
-  { gitHubStatus },
+  { gitHubStatus, errors },
 );
 
 const sessions = new Sessions(
@@ -134,17 +124,20 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { worktrees },
+  { worktrees, errors },
 );
 
 const bookmarks = new Bookmarks(
   { notifyChanged: sendBookmarksChanged, notifyAllChanged: () => live.invalidate("bookmarks") },
-  { gitHubStatus },
+  { gitHubStatus, errors },
 );
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
 // 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsageMonitor = new PlanUsageMonitor({ planUsageChanged: sendProviderPlanUsageChanged });
+const planUsageMonitor = new PlanUsageMonitor(
+  { planUsageChanged: sendProviderPlanUsageChanged },
+  { errors },
+);
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
 // Yuru.app 自身のときだけ (開発版は unavailable になる)。
@@ -157,7 +150,7 @@ const yuruUpdater = new YuruUpdater({
   runner: createYuruUpdateRunner(),
   stateChanged: () => live.invalidate("yuruUpdate:state"),
   recordError: (error) => {
-    recordAppError(error);
+    errors.recordAppError(error);
   },
   quit: () => {
     app.quit();
@@ -166,7 +159,7 @@ const yuruUpdater = new YuruUpdater({
 
 const live = new Live(
   {
-    errors: { load: () => listErrorNotices() },
+    errors: { load: () => errors.listErrorNotices() },
     "usage:planUsages": { load: () => planUsageMonitor.getPlanUsages() },
     "usage:rateLimitStops": { load: () => latestRateLimitStops },
     repos: { load: () => worktrees.listRepos() },
@@ -194,7 +187,7 @@ const live = new Live(
     },
     // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
     "review:gitState": {
-      load: loadGitState,
+      load: (worktreeId) => loadGitState(worktreeId, errors),
       poll: { intervalMs: 3000, whileFocused: saveEnergy },
     },
     // 中身が動きうるファイルだけ、表示している間は追いかける。
@@ -211,9 +204,8 @@ const live = new Live(
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
   { refreshOnReturn: saveEnergy },
+  { errors },
 );
-
-setErrorNoticesListener(sendErrorNoticesChanged);
 
 function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -329,10 +321,10 @@ async function createWindow(): Promise<void> {
     preview.pdfPreviewGrants.clear();
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
-    recordRendererGone(details.reason, details.exitCode);
+    errors.recordRendererGone(details.reason, details.exitCode);
   });
   mainWindow.on("unresponsive", () => {
-    recordWindowUnresponsive();
+    errors.recordWindowUnresponsive();
   });
 
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
@@ -377,12 +369,12 @@ function registerIpcHandlers(): void {
       ...worktreesHandlers(worktrees),
       ...sessionsHandlers(sessions),
       ...bookmarkHandlers(bookmarks),
-      ...reviewHandlers({ reviewChanged: () => live.invalidate("review:gitState") }),
+      ...reviewHandlers({ reviewChanged: () => live.invalidate("review:gitState") }, { errors }),
       ...filesHandlers(worktreeFiles),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
-      ...githubHandlers,
-      ...errorsHandlers,
+      ...githubHandlers({ errors }),
+      ...errorsHandlers(errors),
       ...yuruUpdateHandlers(yuruUpdater),
       "live:subscribe": (subscriptionId, topic, params) =>
         live.subscribe(subscriptionId, topic, params),
@@ -403,48 +395,52 @@ function registerIpcHandlers(): void {
       },
     },
     isMainFrameSender,
+    errors,
   );
 
-  registerMessageHandlers({
-    "live:windowState": (_event, focused: boolean, visible: boolean, returned: boolean) => {
-      live.updateWindow({ focused, visible }, returned);
-    },
+  registerMessageHandlers(
+    {
+      "live:windowState": (_event, focused: boolean, visible: boolean, returned: boolean) => {
+        live.updateWindow({ focused, visible }, returned);
+      },
 
-    "errors:reportRenderer": (_event, message: string, detail?: string) => {
-      recordRendererError(message, detail);
-    },
+      "errors:reportRenderer": (_event, message: string, detail?: string) => {
+        errors.recordRendererError(message, detail);
+      },
 
-    // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
-    "htmlPreview:openExternal": (event, url: unknown) => {
-      const frame = event.senderFrame;
-      if (
-        !mainWindow ||
-        event.sender !== mainWindow.webContents ||
-        !frame ||
-        frame.parent !== mainWindow.webContents.mainFrame ||
-        !preview.htmlPreviewGrants.isActive(frame.url) ||
-        typeof url !== "string" ||
-        !URL.canParse(url)
-      ) {
-        return;
-      }
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return;
-      }
-      void openExternalUrl(parsed.href).catch((error: unknown) => {
-        recordAppError(toAppError(error));
-      });
-    },
+      // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
+      "htmlPreview:openExternal": (event, url: unknown) => {
+        const frame = event.senderFrame;
+        if (
+          !mainWindow ||
+          event.sender !== mainWindow.webContents ||
+          !frame ||
+          frame.parent !== mainWindow.webContents.mainFrame ||
+          !preview.htmlPreviewGrants.isActive(frame.url) ||
+          typeof url !== "string" ||
+          !URL.canParse(url)
+        ) {
+          return;
+        }
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return;
+        }
+        void openExternalUrl(parsed.href).catch((error: unknown) => {
+          errors.recordAppError(toAppError(error));
+        });
+      },
 
-    "pty:write": (_event, terminalRuntimeId: string, data: Uint8Array) => {
-      sessions.ptyWrite(terminalRuntimeId, data);
-    },
+      "pty:write": (_event, terminalRuntimeId: string, data: Uint8Array) => {
+        sessions.ptyWrite(terminalRuntimeId, data);
+      },
 
-    "pty:resize": (_event, terminalRuntimeId: string, cols: number, rows: number) => {
-      sessions.ptyResize(terminalRuntimeId, cols, rows);
+      "pty:resize": (_event, terminalRuntimeId: string, cols: number, rows: number) => {
+        sessions.ptyResize(terminalRuntimeId, cols, rows);
+      },
     },
-  });
+    errors,
+  );
 }
 
 app.whenReady().then(async () => {
@@ -457,14 +453,14 @@ app.whenReady().then(async () => {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
   });
-  registerPreviewProtocols(preview.htmlPreviewGrants, preview.pdfPreviewGrants);
+  registerPreviewProtocols(preview.htmlPreviewGrants, preview.pdfPreviewGrants, errors);
   configureBrowserRequests(preview.pdfPreviewGrants);
   configureBrowserPermissions();
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
   } catch (error) {
     const appError = toAppError(error);
-    recordAppWarning({
+    errors.recordAppWarning({
       ...appError,
       message: "Yuru skill could not be installed.",
       detail: appError.message,
@@ -473,7 +469,7 @@ app.whenReady().then(async () => {
   // 壊れた repo を先に消しておくと、その repo の worktree list 失敗が
   // stale task worktree cleanup の skip として二重に警告されない。
   for (const removedRepo of await cleanupBrokenRepos()) {
-    recordAppWarning({
+    errors.recordAppWarning({
       code: "git_failed",
       message: `Removed ${removedRepo.repoPath} from Yuru because it is no longer a Git repository.`,
     });
@@ -481,7 +477,7 @@ app.whenReady().then(async () => {
   const cleanupResult = await cleanupStaleTaskWorktrees();
   for (const skippedRepo of cleanupResult.skippedRepos) {
     const appError = toAppError(skippedRepo.error);
-    recordAppWarning({
+    errors.recordAppWarning({
       ...appError,
       message: `Skipped stale task worktree cleanup for ${skippedRepo.repoPath}.`,
       detail: appError.message,
@@ -496,11 +492,11 @@ app.whenReady().then(async () => {
         createSessionForWorktreePath: (worktreePath, provider, initialPrompt, model) =>
           sessions.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
       }),
-      onError: recordAppError,
+      onError: (error) => errors.recordAppError(toAppError(error)),
     });
   } catch (error) {
     const appError = toAppError(error);
-    recordAppWarning({
+    errors.recordAppWarning({
       ...appError,
       message: "Yuru API could not start.",
       detail: appError.message,

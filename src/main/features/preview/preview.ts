@@ -8,8 +8,6 @@ import type {
   PdfPreviewOutcome,
   PreviewDiffDocument,
 } from "../../../shared/preview.js";
-import { toAppError } from "../../errors/app-error.js";
-import { fail, failAndReport, ok } from "../../errors/result.js";
 import { getGitBlame, getGitCommitMessage } from "../../infra/git/blame.js";
 import { getFileDocument, getGitDiffDocument } from "../../infra/git/diff.js";
 import { resolveHtmlPreviewEntry } from "../worktree-files/index.js";
@@ -17,6 +15,7 @@ import { resolveWorktreeRoot } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import { HtmlPreviewGrants } from "./html-preview.js";
 import { PdfPreviewGrants } from "./pdf-preview.js";
+import { fail, ok, toAppError, type Errors } from "../errors/index.js";
 
 const worktreeUnavailable = {
   code: "invalid_path",
@@ -25,9 +24,14 @@ const worktreeUnavailable = {
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
+  private readonly errors: Errors;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   readonly htmlPreviewGrants = new HtmlPreviewGrants();
   readonly pdfPreviewGrants = new PdfPreviewGrants();
+
+  constructor(features: { errors: Errors }) {
+    this.errors = features.errors;
+  }
 
   async diffDocument(
     worktreeId: string,
@@ -48,7 +52,7 @@ export class Preview {
     } catch (error) {
       // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
       // Result の失敗として返し、renderer の表示を Loading のままにしない。
-      return failAndReport(
+      return this.errors.failAndReport(
         toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
@@ -67,7 +71,7 @@ export class Preview {
     try {
       return ok(await getGitBlame(worktreePath, filePath, scope));
     } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -79,7 +83,7 @@ export class Preview {
     try {
       return ok(await getGitCommitMessage(worktreePath, oid));
     } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -99,7 +103,7 @@ export class Preview {
       }
       return ok(await getPreviewDiffDocument(worktreePath, filePath, scope));
     } catch (error) {
-      return failAndReport(
+      return this.errors.failAndReport(
         toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }

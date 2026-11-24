@@ -1,13 +1,15 @@
 import type { CommandHandler } from "../../../shared/ipc.js";
-import { clearErrorNotices, dismissErrorNotice } from "../../errors/center.js";
+import type { Errors } from "./errors.js";
 
-export const errorsHandlers: {
+export function errorsHandlers(errors: Errors): {
   [K in "errors:dismiss" | "errors:clear"]: CommandHandler<K>;
-} = {
-  "errors:dismiss": (id) => {
-    dismissErrorNotice(id);
-  },
-  "errors:clear": () => {
-    clearErrorNotices();
-  },
-};
+} {
+  return {
+    "errors:dismiss": (id) => {
+      errors.dismissErrorNotice(id);
+    },
+    "errors:clear": () => {
+      errors.clearErrorNotices();
+    },
+  };
+}

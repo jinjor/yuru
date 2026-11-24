@@ -1,7 +1,5 @@
 import type { Result } from "../../../shared/ipc.js";
 import type { CodeSearchResult } from "../../../shared/code-search.js";
-import { toAppError } from "../../errors/app-error.js";
-import { fail, ok } from "../../errors/result.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
   CODE_SEARCH_RESULT_LIMIT,
@@ -9,6 +7,7 @@ import {
   isCodeSearchCancelledError,
   searchCode,
 } from "./ripgrep.js";
+import { fail, ok, toAppError } from "../errors/index.js";
 
 // worktree の中の全文検索。worktree ごとに、走っている検索は 1 つだけにする。
 export class CodeSearch {

@@ -1,8 +1,6 @@
 import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/ipc.js";
-import { toAppError } from "../../errors/app-error.js";
-import { fail, failAndReport, ok } from "../../errors/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
@@ -16,6 +14,7 @@ import {
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { FileTreeWatcher } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
+import { fail, ok, toAppError, type Errors } from "../errors/index.js";
 
 const worktreeUnavailable = {
   code: "invalid_path",
@@ -31,7 +30,12 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
+  private readonly errors: Errors;
   private readonly fileTreeWatcher = new FileTreeWatcher();
+
+  constructor(features: { errors: Errors }) {
+    this.errors = features.errors;
+  }
 
   async listDirectory(
     rootPath: string,
@@ -41,7 +45,7 @@ export class WorktreeFiles {
       assertAbsoluteTreeRoot(rootPath);
       return ok(await listDirectory(rootPath, relativePath));
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 
@@ -53,7 +57,7 @@ export class WorktreeFiles {
     try {
       return ok(await listAllFiles(worktreePath));
     } catch (error) {
-      return failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
     }
   }
 
@@ -65,7 +69,7 @@ export class WorktreeFiles {
     try {
       return ok(loadRecentFiles(repo.repoPath));
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 
@@ -90,7 +94,7 @@ export class WorktreeFiles {
     try {
       return ok(await readWorktreeFile(worktreePath, filePath));
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 
@@ -107,7 +111,7 @@ export class WorktreeFiles {
       if (isErrnoException(error) && error.code === "ENOENT") {
         return fail({ code: "filesystem_failed", message: "File no longer exists." });
       }
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 

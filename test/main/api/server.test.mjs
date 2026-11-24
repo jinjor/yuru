@@ -269,3 +269,27 @@ test("API server は 0600 の Unix socket で NDJSON を往復し、停止時に
   await server.stop();
   assert.equal(fs.existsSync(socketPath), false);
 });
+
+test("ハンドラが投げた例外は、生のまま知らせ、クライアントにはメッセージだけ返す", async (t) => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-api-throw-"));
+  const socketPath = path.join(tempDir, "run", "api.sock");
+  const thrown = new Error("boom");
+  const reported = [];
+  const server = await startApiServer({
+    socketPath,
+    handleRequest: () => {
+      throw thrown;
+    },
+    onError: (error) => reported.push(error),
+  });
+  t.onTestFinished(async () => {
+    await server.stop();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  assert.deepEqual(await request(socketPath, JSON.stringify({ command: "ping", args: {} })), {
+    ok: false,
+    error: { code: "unknown", message: "boom" },
+  });
+  assert.deepEqual(reported, [thrown]);
+});

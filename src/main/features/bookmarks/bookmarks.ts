@@ -1,8 +1,5 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
 import type { Result } from "../../../shared/ipc.js";
-import { toAppError } from "../../errors/app-error.js";
-import { recordAppWarning } from "../../errors/center.js";
-import { failAndReport, ok } from "../../errors/result.js";
 import { isExternalUrlProtocol } from "../../external-url.js";
 import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
@@ -22,6 +19,7 @@ import {
   updateBookmarkTitle,
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
+import { ok, toAppError, type Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
   // その worktree のブックマークが変わったことを画面に知らせる。
@@ -42,10 +40,15 @@ const worktreeUnavailable = {
 export class Bookmarks {
   private readonly dependencies: BookmarksDependencies;
   private readonly gitHubStatus: GitHubStatus;
+  private readonly errors: Errors;
   private readonly gitHubItems: GitHubSubscription;
 
-  constructor(dependencies: BookmarksDependencies, features: { gitHubStatus: GitHubStatus }) {
+  constructor(
+    dependencies: BookmarksDependencies,
+    features: { gitHubStatus: GitHubStatus; errors: Errors },
+  ) {
     this.dependencies = dependencies;
+    this.errors = features.errors;
     this.gitHubStatus = features.gitHubStatus;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
     this.gitHubItems = this.gitHubStatus.subscribe(GITHUB_REFRESH_INTERVAL_MS, () => {
@@ -62,7 +65,7 @@ export class Bookmarks {
     try {
       return ok(loadBookmarks(worktreePath).map((bookmark) => this.toView(bookmark)));
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 
@@ -70,7 +73,7 @@ export class Bookmarks {
   async add(worktreeId: string, url: string): Promise<Result<void>> {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
     if (!parsedUrl || !isExternalUrlProtocol(parsedUrl.protocol)) {
-      return failAndReport({
+      return this.errors.failAndReport({
         code: "invalid_path",
         message: "Only http/https/chrome URLs can be bookmarked.",
         detail: url,
@@ -78,13 +81,13 @@ export class Bookmarks {
     }
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return failAndReport(worktreeUnavailable);
+      return this.errors.failAndReport(worktreeUnavailable);
     }
     let added: Bookmark[];
     try {
       added = addBookmarks(worktreePath, [url]);
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
     if (added.length === 0) {
       return ok(undefined);
@@ -99,23 +102,23 @@ export class Bookmarks {
   async addImage(worktreeId: string, dataUrl: string): Promise<Result<void>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return failAndReport(worktreeUnavailable);
+      return this.errors.failAndReport(worktreeUnavailable);
     }
     let url: string | null;
     try {
       url = saveBookmarkImage(dataUrl);
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
     if (!url) {
-      return failAndReport({ code: "invalid_path", message: unsupportedImageMessage });
+      return this.errors.failAndReport({ code: "invalid_path", message: unsupportedImageMessage });
     }
     try {
       addImageBookmark(worktreePath, url, "Pasted image");
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
-      deleteBookmarkImage(url);
-      return failAndReport(toAppError(error));
+      deleteBookmarkImage(url, this.errors);
+      return this.errors.failAndReport(toAppError(error));
     }
     this.dependencies.notifyChanged(worktreePath);
     return ok(undefined);
@@ -124,13 +127,13 @@ export class Bookmarks {
   async remove(worktreeId: string, url: string): Promise<Result<void>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return failAndReport(worktreeUnavailable);
+      return this.errors.failAndReport(worktreeUnavailable);
     }
     try {
       const removed = removeBookmark(worktreePath, url);
-      deleteImages(removed ? [removed] : []);
+      deleteImages(removed ? [removed] : [], this.errors);
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
     this.dependencies.notifyChanged(worktreePath);
     this.watchGitHubItems();
@@ -140,10 +143,13 @@ export class Bookmarks {
   async rename(worktreeId: string, url: string, title: string): Promise<Result<void>> {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      return failAndReport({ code: "invalid_path", message: "Bookmark title can't be empty." });
+      return this.errors.failAndReport({
+        code: "invalid_path",
+        message: "Bookmark title can't be empty.",
+      });
     }
     if (parseGitHubItemUrl(url)) {
-      return failAndReport({
+      return this.errors.failAndReport({
         code: "invalid_path",
         message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
         detail: url,
@@ -151,13 +157,13 @@ export class Bookmarks {
     }
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return failAndReport(worktreeUnavailable);
+      return this.errors.failAndReport(worktreeUnavailable);
     }
     let changed: boolean;
     try {
       changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
     } catch (error) {
-      return failAndReport(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
     if (changed) {
       this.dependencies.notifyChanged(worktreePath);
@@ -167,7 +173,7 @@ export class Bookmarks {
 
   // 削除する worktree のブックマークを、画像の実体ごと消す。
   removeWorktree(worktreePath: string): void {
-    deleteImages(removeBookmarks(worktreePath));
+    deleteImages(removeBookmarks(worktreePath), this.errors);
     this.watchGitHubItems();
   }
 
@@ -177,7 +183,7 @@ export class Bookmarks {
     try {
       bookmarksByWorktreePath = loadAllBookmarks();
     } catch (error) {
-      recordAppWarning(toAppError(error));
+      this.errors.recordAppWarning(toAppError(error));
       return;
     }
     this.gitHubItems.setTargets(
@@ -218,7 +224,7 @@ export class Bookmarks {
               this.dependencies.notifyChanged(worktreePath);
             }
           } catch (error) {
-            recordAppWarning(toAppError(error));
+            this.errors.recordAppWarning(toAppError(error));
           }
         }),
     );
@@ -226,10 +232,10 @@ export class Bookmarks {
 }
 
 // ブックマークが一覧から消えたら、それが抱えていた実体ファイルも残さない。
-function deleteImages(removed: readonly Bookmark[]): void {
+function deleteImages(removed: readonly Bookmark[], errors: Errors): void {
   for (const bookmark of removed) {
     if (bookmark.kind === "image") {
-      deleteBookmarkImage(bookmark.url);
+      deleteBookmarkImage(bookmark.url, errors);
     }
   }
 }
