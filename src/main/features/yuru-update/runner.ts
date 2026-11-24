@@ -5,7 +5,6 @@ import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
 import { resolveCommandPaths } from "../../agents/index.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
-import type { YuruUpdateRunner } from "./yuru-updater.js";
 
 // scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。
 const UPDATE_CHECKOUT_FLAG = "--update-checkout";
@@ -16,6 +15,14 @@ const REPLACE_APP_FLAG = "--replace-app";
 const UPDATE_LOG_FILE = "update.log";
 // 失敗を error center に残すときに、message の下に付ける出力の行数。
 const ERROR_DETAIL_LINE_COUNT = 20;
+
+export interface YuruUpdateRunner {
+  // 更新の前半 (fetch / pull / audit / npm ci / build)。完了まで待つ。
+  updateCheckout(): Promise<Result<void>>;
+  // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
+  // 起動できたかどうかだけを返し、完了は待たない。
+  startAppReplacement(): Promise<Result<void>>;
+}
 
 export function createYuruUpdateRunner(): YuruUpdateRunner {
   const logPath = path.join(getYuruHome(), UPDATE_LOG_FILE);

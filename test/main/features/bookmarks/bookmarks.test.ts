@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import type { FetchedGitHubItem } from "../../../../src/main/features/github/github-status.ts";
-import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
+import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
+
+// GitHub への問い合わせ (gh) は偽物にする。
+vi.mock("../../../../src/main/features/github/api.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchGitHubItems: vi.fn(),
+}));
 
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-bookmarks-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
@@ -47,10 +53,8 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   addBookmarks(worktreePath, [fetchedUrl, pendingUrl, "https://example.com/page"]);
   updateBookmarkTitle(worktreePath, pendingUrl, "Old title");
   updateBookmarkTitle(worktreePath, "https://example.com/page", "Example page");
-  // GitHub への問い合わせ (gh) だけを偽物にする。番号 75 の PR だけが取れる。
-  const errors = new Errors({ noticesChanged: () => {} });
-  const gitHubStatus = new GitHubStatus(
-    { errors },
+  // GitHub に問い合わせると、番号 75 の PR だけが取れる。
+  vi.mocked(fetchGitHubItems).mockImplementation(
     async (targetsByRepoSlug) =>
       new Map(
         [...targetsByRepoSlug.values()]
@@ -59,6 +63,8 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
           .map((target): [string, FetchedGitHubItem] => [gitHubTargetKey(target), pullRequest75]),
       ),
   );
+  const errors = new Errors({ noticesChanged: () => {} });
+  const gitHubStatus = new GitHubStatus({ errors });
   gitHubStatus.start();
   t.onTestFinished(() => gitHubStatus.stop());
   const bookmarks = new Bookmarks(

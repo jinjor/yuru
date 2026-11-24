@@ -1,5 +1,5 @@
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
-import { gitHubTargetKey } from "./api.js";
+import { fetchGitHubItems, gitHubTargetKey } from "./api.js";
 import { toAppError, type Errors } from "../errors/index.js";
 
 // 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
@@ -8,9 +8,6 @@ const DEFAULT_TICK_INTERVAL_MS = 10_000;
 interface GitHubStatusMonitorOptions {
   // tick ごとに、いま監視すべき対象を集める。重複していてもよい。
   listTargets(): Promise<readonly GitHubTarget[]>;
-  fetchItems(
-    targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
-  ): Promise<ReadonlyMap<string, FetchedGitHubItem | null> | null>;
   // tick の終わりに毎回呼ぶ。changedKeys は今回値が変わった対象のキーで、
   // 何が変わったかの解釈は呼び出し側が行う。GitHub 側に変化が無くてもローカルの
   // 事情で表示が変わることがあるため、空でも呼ぶ。
@@ -131,7 +128,7 @@ export class GitHubStatusMonitor {
       }
       this.forgetUnwatched(targets);
 
-      const fetched = await this.options.fetchItems(groupByRepoSlug(targets));
+      const fetched = await fetchGitHubItems(groupByRepoSlug(targets), this.options.errors);
       if (this.timer !== timer) {
         return;
       }

@@ -1,5 +1,5 @@
 import type { GitHubItem, GitHubPullRequest } from "../../../shared/github.js";
-import { fetchGitHubItems, gitHubTargetKey, toBranchPullRequest } from "./api.js";
+import { gitHubTargetKey, toBranchPullRequest } from "./api.js";
 import { GitHubStatusMonitor } from "./status-monitor.js";
 import type { Errors } from "../errors/index.js";
 
@@ -36,13 +36,9 @@ export class GitHubStatus {
   private readonly subscribers = new Set<Subscriber>();
   private readonly gitHubStatusMonitor: GitHubStatusMonitor;
 
-  constructor(
-    features: { errors: Errors },
-    fetchItems: typeof fetchGitHubItems = fetchGitHubItems,
-  ) {
+  constructor(features: { errors: Errors }) {
     this.gitHubStatusMonitor = new GitHubStatusMonitor({
       listTargets: async () => [...this.subscribers].flatMap((subscriber) => subscriber.targets),
-      fetchItems: (targetsByRepoSlug) => fetchItems(targetsByRepoSlug, features.errors),
       tickCompleted: (changedKeys) => {
         this.notifyChanged(changedKeys);
       },

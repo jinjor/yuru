@@ -4,9 +4,6 @@ import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
 import { loadMetadata, saveMetadata } from "./metadata.js";
 import { toWorktreePathKey } from "../worktree-identity.js";
 
-type ListWorktrees = (repoPath: string) => Promise<readonly WorktreeInfo[]>;
-type IsSupportedGitRepo = (repoPath: string) => Promise<boolean>;
-
 interface RemovedRepo {
   repoId: string;
   repoPath: string;
@@ -14,14 +11,12 @@ interface RemovedRepo {
 
 // repoPath が Git repository でなくなった repo entry を消す。その repo の task worktree
 // record も一緒に消す (repo が消えると誰も読まない死んだデータになるため)。
-export async function cleanupBrokenRepos(
-  isSupportedRepo: IsSupportedGitRepo = isSupportedGitRepo,
-): Promise<RemovedRepo[]> {
+export async function cleanupBrokenRepos(): Promise<RemovedRepo[]> {
   const metadata = loadMetadata();
   const removedRepos: RemovedRepo[] = [];
 
   for (const repo of metadata.repos) {
-    if (!(await isSupportedRepo(repo.repoPath))) {
+    if (!(await isSupportedGitRepo(repo.repoPath))) {
       removedRepos.push({ repoId: repo.id, repoPath: repo.repoPath });
     }
   }
@@ -49,16 +44,14 @@ interface CleanupSkippedRepo {
   error: unknown;
 }
 
-export async function cleanupStaleTaskWorktrees(
-  listGitWorktrees: ListWorktrees = listWorktrees,
-): Promise<CleanupStaleTaskWorktreesResult> {
+export async function cleanupStaleTaskWorktrees(): Promise<CleanupStaleTaskWorktreesResult> {
   const metadata = loadMetadata();
   const listedPathKeysByRepoId = new Map<string, Set<string>>();
   const skippedRepos: CleanupSkippedRepo[] = [];
 
   for (const repo of metadata.repos) {
     try {
-      const gitWorktrees = await listGitWorktrees(repo.repoPath);
+      const gitWorktrees = await listWorktrees(repo.repoPath);
       listedPathKeysByRepoId.set(repo.id, toWorktreePathKeySet(gitWorktrees));
     } catch (error) {
       skippedRepos.push(toCleanupSkippedRepo(repo, error));

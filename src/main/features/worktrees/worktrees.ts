@@ -3,7 +3,6 @@ import path from "path";
 import {
   saveRepoOrder,
   findRepoByPath,
-  loadMetadata,
   loadRepos,
   removeTaskWorktreeByPath,
   upsertTaskWorktree,
@@ -142,7 +141,7 @@ export class Worktrees {
   }
 
   async listRepos() {
-    return loadRepoList(undefined, loadMetadata(), getGitHubRepoSlug);
+    return loadRepoList(getGitHubRepoSlug);
   }
 
   // 一覧を読み直し、GitHub に頼む branch をそろえる。前に読んだ一覧と違えば画面に知らせ、

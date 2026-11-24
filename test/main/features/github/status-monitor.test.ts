@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
 import { GitHubStatusMonitor } from "../../../../src/main/features/github/status-monitor.ts";
-import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
+import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
 import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import type {
   FetchedGitHubItem,
@@ -10,7 +10,22 @@ import type {
 } from "../../../../src/main/features/github/github-status.ts";
 import type { GitHubItem, GitHubPullRequest } from "../../../../src/shared/github.ts";
 
+// GitHub への問い合わせは偽物にする。本物は gh で GitHub に問い合わせる。
+vi.mock("../../../../src/main/features/github/api.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchGitHubItems: vi.fn(),
+}));
+
 type FetchedItems = Map<string, FetchedGitHubItem | null>;
+
+// GitHub に問い合わせると、fetch の結果が返る。
+function answerFetch(
+  fetch: (
+    targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
+  ) => Promise<FetchedItems | null>,
+): void {
+  vi.mocked(fetchGitHubItems).mockImplementation(fetch);
+}
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -58,10 +73,10 @@ function fetchFrom(itemsByKey: ReadonlyMap<string, FetchedGitHubItem>, log?: unk
 test("同じ対象を複数の worktree が見ていても 1 度しか取りに行かない", async () => {
   const target = number("jinjor/yuru", 71);
   const fetches: unknown[] = [];
+  answerFetch(fetchFrom(new Map(), fetches));
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => [target, { ...target }, branch("jinjor/yuru", "task-a")],
-    fetchItems: fetchFrom(new Map(), fetches),
     tickCompleted: () => {},
   });
 
@@ -74,6 +89,7 @@ test("同じ対象を複数の worktree が見ていても 1 度しか取りに�
 
 test("repository を跨いだ対象を 1 回の取得に束ねる", async () => {
   const fetches: unknown[] = [];
+  answerFetch(fetchFrom(new Map(), fetches));
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => [
@@ -82,7 +98,6 @@ test("repository を跨いだ対象を 1 回の取得に束ねる", async () => 
       // repository 名の大小は GitHub 上で区別されないので同じ束にまとまる。
       number("Jinjor/Yuru", 72),
     ],
-    fetchItems: fetchFrom(new Map(), fetches),
     tickCompleted: () => {},
   });
 
@@ -109,10 +124,10 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
     ["jinjor/yuru#2", pullRequest(2)],
   ]);
   const changes: string[][] = [];
+  answerFetch(fetchFrom(items));
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => targets,
-    fetchItems: fetchFrom(items),
     tickCompleted: (changedKeys) => {
       changes.push([...changedKeys].sort());
     },
@@ -144,10 +159,10 @@ test("title だけが変わった場合も知らせる", async (t) => {
   const status: GitHubItem = { kind: "issue", number: 1, state: "open", url: "https://x/1" };
   const items = new Map([["jinjor/yuru#1", item(status, "Before")]]);
   const changes: string[][] = [];
+  answerFetch(fetchFrom(items));
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => [target],
-    fetchItems: fetchFrom(items),
     tickCompleted: (changedKeys) => changes.push([...changedKeys]),
   });
 
@@ -172,10 +187,10 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
   });
   const target = number("jinjor/yuru", 1);
   let watched: GitHubTarget[] = [target];
+  answerFetch(fetchFrom(new Map([["jinjor/yuru#1", pullRequest(1)]])));
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => watched,
-    fetchItems: fetchFrom(new Map([["jinjor/yuru#1", pullRequest(1)]])),
     tickCompleted: () => {},
   });
 
@@ -199,10 +214,10 @@ test("取得に失敗した対象は前回値のまま残す", async (t) => {
   const target = number("jinjor/yuru", 1);
   let fetchResult: FetchedItems | null = new Map([["jinjor/yuru#1", pullRequest(1)]]);
   const changes: string[][] = [];
+  answerFetch(async () => fetchResult);
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => [target],
-    fetchItems: async () => fetchResult,
     tickCompleted: (changedKeys) => changes.push([...changedKeys]),
   });
 
@@ -228,18 +243,18 @@ test("取得に失敗した対象は前回値のまま残す", async (t) => {
 test("tick 中に来た refresh() は捨てずに、その tick のあとで取り直す", async () => {
   const fetches: unknown[] = [];
   let resolveFirstFetch: (items: FetchedItems) => void = () => {};
+  answerFetch((targetsByRepoSlug) => {
+    fetches.push(targetsByRepoSlug);
+    if (fetches.length === 1) {
+      return new Promise<FetchedItems>((resolve) => {
+        resolveFirstFetch = resolve;
+      });
+    }
+    return Promise.resolve(new Map());
+  });
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     errors: new Errors({ noticesChanged: () => {} }),
     listTargets: async () => [number("jinjor/yuru", 1)],
-    fetchItems: (targetsByRepoSlug) => {
-      fetches.push(targetsByRepoSlug);
-      if (fetches.length === 1) {
-        return new Promise<FetchedItems>((resolve) => {
-          resolveFirstFetch = resolve;
-        });
-      }
-      return Promise.resolve(new Map());
-    },
     tickCompleted: () => {},
   });
 
@@ -261,13 +276,15 @@ test("tick 中に来た refresh() は捨てずに、その tick のあとで取�
 
 test("stop() されたら実行中の tick の残りを通知しない", async () => {
   let resolveFetch: (items: FetchedItems) => void = () => {};
-  const gitHubStatusMonitor = new GitHubStatusMonitor({
-    errors: new Errors({ noticesChanged: () => {} }),
-    listTargets: async () => [number("jinjor/yuru", 1)],
-    fetchItems: () =>
+  answerFetch(
+    () =>
       new Promise<FetchedItems>((resolve) => {
         resolveFetch = resolve;
       }),
+  );
+  const gitHubStatusMonitor = new GitHubStatusMonitor({
+    errors: new Errors({ noticesChanged: () => {} }),
+    listTargets: async () => [number("jinjor/yuru", 1)],
     tickCompleted: () => assert.fail("stop() 後に通知してはいけない"),
   });
 

@@ -1,6 +1,6 @@
 import path from "path";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees.js";
-import type { RepoMetadata, YuruMetadata } from "./metadata.js";
+import type { RepoMetadata } from "./metadata.js";
 import {
   getCurrentBranch,
   getHeadCommittedAt,
@@ -11,7 +11,6 @@ import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
 import { loadMetadata } from "./metadata.js";
 import { toWorktreeId, toWorktreePathKey } from "../worktree-identity.js";
 
-type ListWorktrees = (repoPath: string) => Promise<readonly WorktreeInfo[]>;
 type GetGitHubRepoSlug = (repoPath: string) => Promise<string | null>;
 
 interface WorktreeListSource {
@@ -30,21 +29,18 @@ interface RepoListSource {
 
 // 一覧は repo と worktree の顔ぶれ・並び・Git の位置だけを組み立てる。session や PR の
 // ような worktree ごとの表示状態は、カードと WorktreeView が worktreeId で個別に取る。
-export async function loadRepoList(
-  listGitWorktrees: ListWorktrees = listWorktrees,
-  metadata: YuruMetadata = loadMetadata(),
-  getGitHubRepoSlug?: GetGitHubRepoSlug,
-): Promise<RepoListItem[]> {
+export async function loadRepoList(getGitHubRepoSlug: GetGitHubRepoSlug): Promise<RepoListItem[]> {
+  const metadata = loadMetadata();
   const repoEntries = (
     await Promise.all(
-      metadata.repos.map(async (repo) => {
+      metadata.repos.map(async (repo): Promise<RepoListSource | null> => {
         if (!(await isSupportedGitRepo(repo.repoPath))) {
           return null;
         }
         const [gitWorktrees, mainWorktree, githubRepoSlug] = await Promise.all([
-          listGitWorktrees(repo.repoPath),
+          listWorktrees(repo.repoPath),
           loadMainWorktree(repo.repoPath),
-          getGitHubRepoSlug?.(repo.repoPath) ?? null,
+          getGitHubRepoSlug(repo.repoPath),
         ]);
         return { repo, githubRepoSlug, gitWorktrees, mainWorktree };
       }),

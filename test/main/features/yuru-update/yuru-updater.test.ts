@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
+import { YuruUpdater } from "../../../../src/main/features/yuru-update/yuru-updater.ts";
 import {
-  YuruUpdater,
+  createYuruUpdateRunner,
   type YuruUpdateRunner,
-} from "../../../../src/main/features/yuru-update/yuru-updater.ts";
+} from "../../../../src/main/features/yuru-update/runner.ts";
 import type { CanUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
 import type { AppError } from "../../../../src/shared/errors.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
+
+// 更新の実行は偽物にする。本物は Yuru の checkout を更新し、Yuru.app を差し替える。
+vi.mock("../../../../src/main/features/yuru-update/runner.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  createYuruUpdateRunner: vi.fn(),
+}));
 
 function createUpdater(
   overrides: { runner?: Partial<YuruUpdateRunner>; canUpdate?: CanUpdateYuru } = {},
@@ -20,9 +27,9 @@ function createUpdater(
     startAppReplacement: async () => ({ ok: true, data: undefined }),
     ...(overrides.runner ?? {}),
   };
+  vi.mocked(createYuruUpdateRunner).mockReturnValue(runner);
   const yuruUpdater = new YuruUpdater({
     canUpdate: overrides.canUpdate ?? { ok: true },
-    runner,
     stateChanged: (state) => pushed.push(state),
     recordError: (error) => recorded.push(error),
     quit: () => quits.push(true),
@@ -136,15 +143,15 @@ test("ready でなければ再起動しない", async () => {
 
 test("再起動は後半を起動してから終了する", async () => {
   const order: string[] = [];
+  vi.mocked(createYuruUpdateRunner).mockReturnValue({
+    updateCheckout: async () => ({ ok: true, data: undefined }),
+    startAppReplacement: async () => {
+      order.push("start replacement");
+      return { ok: true, data: undefined };
+    },
+  });
   const yuruUpdater = new YuruUpdater({
     canUpdate: { ok: true },
-    runner: {
-      updateCheckout: async () => ({ ok: true, data: undefined }),
-      startAppReplacement: async () => {
-        order.push("start replacement");
-        return { ok: true, data: undefined };
-      },
-    },
     stateChanged: () => {},
     recordError: () => {},
     quit: () => order.push("quit"),

@@ -1,19 +1,10 @@
-import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
 import type { YuruUpdateState } from "../../../shared/yuru-update.js";
 import type { CanUpdateYuru } from "./can-update.js";
-
-export interface YuruUpdateRunner {
-  // 更新の前半 (fetch / pull / audit / npm ci / build)。完了まで待つ。
-  updateCheckout(): Promise<Result<void>>;
-  // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
-  // 起動できたかどうかだけを返し、完了は待たない。
-  startAppReplacement(): Promise<Result<void>>;
-}
+import { createYuruUpdateRunner, type YuruUpdateRunner } from "./runner.js";
 
 interface YuruUpdaterDeps {
   canUpdate: CanUpdateYuru;
-  runner: YuruUpdateRunner;
   stateChanged(state: YuruUpdateState): void;
   // 更新は画面に出力を出さないので、失敗はここから error center へ渡す。
   recordError(error: AppError): void;
@@ -24,6 +15,7 @@ interface YuruUpdaterDeps {
 // 前半が終わった `ready` の状態で止まる。いつ再起動するかはユーザーが決める。
 export class YuruUpdater {
   private readonly deps: YuruUpdaterDeps;
+  private readonly runner: YuruUpdateRunner = createYuruUpdateRunner();
   private state: YuruUpdateState;
   private restarting = false;
 
@@ -46,7 +38,7 @@ export class YuruUpdater {
     }
 
     this.setState({ phase: "updating" });
-    const result = await this.deps.runner.updateCheckout();
+    const result = await this.runner.updateCheckout();
     if (!result.ok) {
       // pull だけ済んで build が失敗した checkout を差し替えさせないよう、ready には戻さない。
       this.setState({ phase: "idle" });
@@ -62,7 +54,7 @@ export class YuruUpdater {
     }
 
     this.restarting = true;
-    const result = await this.deps.runner.startAppReplacement();
+    const result = await this.runner.startAppReplacement();
     if (!result.ok) {
       // build 済みの checkout はそのままなので、ready に留めて押し直せるようにする。
       this.restarting = false;

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { GitHubStatus } from "../../../../src/main/features/github/github-status.ts";
-import { gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
+
+// GitHub への問い合わせは偽物にする。本物は gh で GitHub に問い合わせる。
+vi.mock("../../../../src/main/features/github/api.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchGitHubItems: vi.fn(),
+}));
+import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/features/github/api.ts";
 import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import type {
   FetchedGitHubItem,
@@ -34,10 +40,10 @@ async function waitFor(condition: () => boolean): Promise<void> {
   assert.ok(condition());
 }
 
-// 呼ばれるたびに、頼まれた対象すべてに titles の値を返す。
-function createFetch(titles: { current: string }) {
+// GitHub に問い合わせるたびに、頼まれた対象すべてに titles の値が返る。
+function answerFetch(titles: { current: string }) {
   const requested: string[][] = [];
-  const fetchItems = async (targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>) => {
+  vi.mocked(fetchGitHubItems).mockImplementation(async (targetsByRepoSlug) => {
     const targets = [...targetsByRepoSlug.values()].flat();
     requested.push(targets.map(gitHubTargetKey));
     return new Map(
@@ -46,17 +52,14 @@ function createFetch(titles: { current: string }) {
         item(titles.current),
       ]),
     );
-  };
-  return { fetchItems, requested };
+  });
+  return { requested };
 }
 
 test("頼んだ対象のうち変わったものだけを、頼んだものに知らせる", async (t) => {
   const titles = { current: "a" };
-  const { fetchItems } = createFetch(titles);
-  const gitHubStatus = new GitHubStatus(
-    { errors: new Errors({ noticesChanged: () => {} }) },
-    fetchItems,
-  );
+  answerFetch(titles);
+  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
   t.onTestFinished(() => gitHubStatus.stop());
   const branchChanges: GitHubTarget[][] = [];
   const numberChanges: GitHubTarget[][] = [];
@@ -76,11 +79,8 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
 });
 
 test("まだ取っていない対象を頼まれたら、次の巡回を待たずに取りに行く", async (t) => {
-  const { fetchItems, requested } = createFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus(
-    { errors: new Errors({ noticesChanged: () => {} }) },
-    fetchItems,
-  );
+  const { requested } = answerFetch({ current: "a" });
+  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);
@@ -98,11 +98,8 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
 });
 
 test("どの頼みにも入っていない対象は巡回から外し、手元の値も捨てる", async (t) => {
-  const { fetchItems, requested } = createFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus(
-    { errors: new Errors({ noticesChanged: () => {} }) },
-    fetchItems,
-  );
+  const { requested } = answerFetch({ current: "a" });
+  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(10_000, () => {});
   subscription.setTargets([numberTarget(1)]);

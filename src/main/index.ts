@@ -27,12 +27,7 @@ import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import type { EventName, Events } from "../shared/ipc.js";
 import { PlanUsageMonitor } from "./features/usage/index.js";
-import {
-  canUpdateYuru,
-  createYuruUpdateRunner,
-  YuruUpdater,
-  yuruUpdateHandlers,
-} from "./features/yuru-update/index.js";
+import { canUpdateYuru, YuruUpdater, yuruUpdateHandlers } from "./features/yuru-update/index.js";
 import { Errors, errorsHandlers, toAppError } from "./features/errors/index.js";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
 import {
@@ -147,7 +142,6 @@ const yuruUpdater = new YuruUpdater({
     packaged: app.isPackaged,
     appPath: app.getAppPath(),
   }),
-  runner: createYuruUpdateRunner(),
   stateChanged: () => live.invalidate("yuruUpdate:state"),
   recordError: (error) => {
     errors.recordAppError(error);
