@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "vitest";
+import { measure, summarize } from "../../scripts/code-metrics.mjs";
+
+function createSourceTree(t: TestContext, files: Record<string, string>): string {
+  const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metrics-"));
+  t.onTestFinished(() => {
+    fs.rmSync(rootDirectory, { recursive: true, force: true });
+  });
+  for (const [relativePath, contents] of Object.entries(files)) {
+    const filePath = path.join(rootDirectory, relativePath);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, contents);
+  }
+  return rootDirectory;
+}
+
+type Metrics = ReturnType<typeof measure>;
+
+function functionNamed(metrics: Metrics, name: string) {
+  return metrics.files.flatMap((file) => file.functions).find((fn) => fn.name === name);
+}
+
+test("認知的複雑度は分岐ごとに深さを足して数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "export function f(items: number[], flag: boolean) {",
+      "  for (const item of items) {", // +1
+      "    if (item > 0 && flag) {", // +2 (深さ 1) と && の +1
+      "      return item;",
+      "    } else if (item < 0) {", // +1
+      "      return -item;",
+      "    } else {", // +1
+      "      continue;",
+      "    }",
+      "  }",
+      "  return 0;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const fn = functionNamed(measure(root), "f");
+
+  assert.equal(fn.cognitive, 6);
+  assert.equal(fn.cyclomatic, 5);
+  assert.equal(fn.maxNesting, 2);
+  assert.equal(fn.lines, 12);
+});
+
+test("同じ演算子の連なりは 1 つ、違う演算子に変わるたびに 1 つ数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "export const same = (a: boolean, b: boolean, c: boolean) => a && b && c;",
+      "export const mixed = (a: boolean, b: boolean, c: boolean) => (a && b) || c;",
+      "",
+    ].join("\n"),
+  });
+  const metrics = measure(root);
+
+  assert.equal(functionNamed(metrics, "same").cognitive, 1);
+  assert.equal(functionNamed(metrics, "mixed").cognitive, 2);
+});
+
+test("関数の中の関数は外側の関数に含め、深さを 1 つ増やす", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "export function outer(items: number[]) {",
+      "  return items.map((item) => (item > 0 ? item : 0));", // 深さ 1 の三項演算子で +2
+      "}",
+      "",
+    ].join("\n"),
+  });
+  const metrics = measure(root);
+
+  assert.equal(metrics.files[0].functions.length, 1);
+  assert.equal(functionNamed(metrics, "outer").cognitive, 2);
+});
+
+test("クラスのメソッドはクラス名付きで数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": "export class Service {\n  run() {\n    return 1;\n  }\n}\n",
+  });
+
+  assert.ok(functionNamed(measure(root), "Service.run"));
+});
+
+test("日本語を含むファイルでも行番号を正しく数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": "// 日本語のコメント\n// もう一行\nexport function f() {\n  return 1;\n}\n",
+  });
+
+  const fn = functionNamed(measure(root), "f");
+
+  assert.equal(fn.startLine, 3);
+  assert.equal(fn.lines, 3);
+});
+
+test("ほかのモジュールから import されていない export を見つける", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": "export const used = 1;\nexport const unused = 2;\n",
+    "b.ts": 'import { used } from "./a.js";\nexport const value = used;\n',
+  });
+
+  const fileA = measure(root).files.find((file) => file.path === "a.ts");
+
+  assert.deepEqual(fileA?.unusedExports, ["unused"]);
+});
+
+test("同じファイルの中でも使われている export された関数を見つけ、テストからしか import されないものは数えない", (t) => {
+  const root = createSourceTree(t, {
+    "src/a.ts": [
+      "export function helper() { return 1; }",
+      "export function main() { return helper(); }",
+      "export const arrow = () => main();",
+      "const handlers = { arrow };",
+      "export function recursive(n: number): number { return n === 0 ? 0 : recursive(n - 1); }",
+      "export function shadowed() { return 1; }",
+      "export function user(shadowed: () => number) { return shadowed(); }",
+      "export function typed() { return 1; }",
+      "type Typed = ReturnType<typeof typed>;",
+      "function viaSpecifier() { return 1; }",
+      "export { viaSpecifier };",
+      "export function testedOnly() { return 1; }",
+      "export function unimported() { return testedOnly(); }",
+      "export function lonely() { return 1; }",
+      "export function caller() { return lonely(); }",
+      "export const value = 1;",
+      "export const doubled = value * 2;",
+      "",
+    ].join("\n"),
+    "src/b.tsx": [
+      "export function Row() { return <div />; }",
+      "export function List() { return <Row />; }",
+      "",
+    ].join("\n"),
+    "src/use.ts": [
+      'import { helper, main, arrow, recursive, shadowed, typed, viaSpecifier } from "./a.js";',
+      'import { Row, List } from "./b.js";',
+      "export const all = [helper, main, arrow, recursive, shadowed, typed, viaSpecifier, Row, List];",
+      "",
+    ].join("\n"),
+    "test/a.test.mjs": 'import { testedOnly } from "../src/a.ts";\nexport const t = testedOnly;\n',
+  });
+
+  const metrics = measure(path.join(root, "src"), [path.join(root, "test")]);
+  const usedInFile = (name: string) =>
+    metrics.files.find((file) => file.path === name)?.exportedFunctionsUsedInFile;
+
+  // testedOnly はテストからしか import されない偽の export なので数えない。lonely はどこからも
+  // import されていないが、export ではあるので数える。
+  assert.deepEqual(usedInFile("a.ts"), ["helper", "main", "arrow", "lonely"]);
+  assert.deepEqual(usedInFile("b.tsx"), ["Row"]);
+  assert.equal(summarize(metrics).exportedFunctionsUsedInFile, 5);
+});
+
+test("import() は分割代入した名前だけを使ったとみなす", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": "export const used = 1;\nexport const unused = 2;\n",
+    "b.ts": 'const { used } = await import("./a.js");\nexport const value = used;\n',
+  });
+
+  const fileA = measure(root).files.find((file) => file.path === "a.ts");
+
+  assert.deepEqual(fileA?.unusedExports, ["unused"]);
+});
+
+test("自分のクラスの中でも使われている公開メソッドを見つけ、テストからしか使われないものは数えない", (t) => {
+  const root = createSourceTree(t, {
+    "src/store.ts": [
+      "export class Store {",
+      "  load() { return this.read() + this.testedOnly() + this.lonely(); }",
+      "  read() { return 1; }",
+      "  testedOnly() { return 1; }",
+      "  lonely() { return 1; }",
+      "  again(n: number): number { return n === 0 ? 0 : this.again(n - 1); }",
+      "  private hidden() { return this.read(); }",
+      "}",
+      "",
+    ].join("\n"),
+    "src/use.ts": [
+      'import { Store } from "./store.js";',
+      "const store = new Store();",
+      "export const values = [store.load(), store.read(), store.again(1)];",
+      "",
+    ].join("\n"),
+    "test/store.test.mjs": [
+      'import { Store } from "../src/store.ts";',
+      "const store = new Store();",
+      "export const t = store.testedOnly();",
+      "",
+    ].join("\n"),
+  });
+
+  const metrics = measure(path.join(root, "src"), [path.join(root, "test")]);
+  const store = metrics.files.find((file) => file.path === "store.ts");
+
+  // again は自分の中からしか呼ばれない。testedOnly はテストからしか使われない偽の公開メソッド。
+  assert.deepEqual(store?.publicMethodsUsedInClass, ["Store.read", "Store.lonely"]);
+  assert.equal(summarize(metrics).publicMethodsUsedInClass, 2);
+});
+
+test("ディレクトリ間の import を数える", (t) => {
+  const root = createSourceTree(t, {
+    "main/git/a.ts": "export const a = 1;\n",
+    "main/repos/b.ts": 'import { a } from "../git/a.js";\nexport const b = a;\n',
+  });
+
+  const metrics = measure(root);
+
+  assert.deepEqual(metrics.areaEdges, [{ from: "main/repos", to: "main/git", imports: 1 }]);
+  assert.equal(
+    metrics.files.find((file) => file.path === path.join("main", "git", "a.ts"))?.fanIn,
+    1,
+  );
+});
+
+test("フックの呼び出しと型の断定を数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.tsx": [
+      'import { useEffect, useState } from "react";',
+      "export function C() {",
+      "  const [value] = useState(0);",
+      "  useEffect(() => {}, []);",
+      "  const x = value as number;",
+      "  const y = [1] as const;",
+      "  return x + y[0]!;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const file = measure(root).files[0];
+
+  assert.equal(file.hooks.useEffect, 1);
+  assert.equal(file.hooks.useState, 1);
+  assert.equal(file.looseness.asAssertion, 1);
+  assert.equal(file.looseness.nonNullAssertion, 1);
+});
+
+test("関数の数と複雑度の合計を出す", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "export function f(a: boolean) {",
+      "  if (a) {",
+      "    return 1;",
+      "  }",
+      "  return 0;",
+      "}",
+      "export function g(a: boolean) {",
+      "  return a ? 1 : 0;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const summary = summarize(measure(root));
+
+  assert.equal(summary.functions, 2);
+  assert.equal(summary.cognitiveTotal, 2);
+  assert.equal(summary.cyclomaticTotal, 4);
+});

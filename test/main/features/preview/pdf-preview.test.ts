@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "vitest";
+import { PdfPreviewGrants } from "../../../../src/main/features/preview/pdf-preview.ts";
+
+const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
+
+async function createGrant(pdfPreviewGrants: PdfPreviewGrants, file: string) {
+  const outcome = await pdfPreviewGrants.create(file);
+  assert.equal(outcome.kind, "ready");
+  return outcome.grant;
+}
+
+async function fixture(t: TestContext) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "yuru-pdf-preview-"));
+  t.onTestFinished(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "selected.pdf");
+  await fs.writeFile(file, "%PDF-1.4\nselected");
+  return { dir, file };
+}
+
+test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル・パス逸脱・別 method を拒否する", async (t) => {
+  const { file } = await fixture(t);
+  const pdfPreviewGrants = new PdfPreviewGrants();
+  const grant = await createGrant(pdfPreviewGrants, file);
+  assert.equal(grant.url.includes(file), false);
+  await fs.writeFile(file, "new content");
+  const response = pdfPreviewGrants.respond(grant.url, "GET");
+  assert.equal(await response.text(), "%PDF-1.4\nselected");
+  assert.equal(response.headers.get("Content-Type"), "application/pdf");
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  for (const relative of [
+    "./secret.txt",
+    "./entry.html",
+    "./%2e%2e%2fsecret.txt",
+    "./%2fetc%2fpasswd",
+  ]) {
+    assert.equal(pdfPreviewGrants.respond(new URL(relative, grant.url).href, "GET").status, 404);
+  }
+  assert.equal(pdfPreviewGrants.respond(grant.url, "POST").status, 404);
+  assert.equal(
+    pdfPreviewGrants.respond(grant.url.replace("yuru-pdf:", "https:"), "GET").status,
+    404,
+  );
+});
+
+test("表示終了・再読み込みで許可を解放すると、同じ URL からは読めない", async (t) => {
+  const { file } = await fixture(t);
+  const pdfPreviewGrants = new PdfPreviewGrants();
+  const first = await createGrant(pdfPreviewGrants, file);
+  const second = await createGrant(pdfPreviewGrants, file);
+  assert.equal(pdfPreviewGrants.isActive(first.url), true);
+  pdfPreviewGrants.release(first.id);
+  assert.equal(pdfPreviewGrants.respond(first.url, "GET").status, 404);
+  assert.equal(pdfPreviewGrants.respond(second.url, "GET").status, 200);
+  pdfPreviewGrants.clear();
+  assert.equal(pdfPreviewGrants.respond(second.url, "GET").status, 404);
+  const pending = pdfPreviewGrants.create(file);
+  pdfPreviewGrants.clear();
+  assert.deepEqual(await pending, { kind: "unavailable" });
+});
+
+test("サイズ上限は開いた実ファイルに適用する", async (t) => {
+  const { file } = await fixture(t);
+  const pdfPreviewGrants = new PdfPreviewGrants();
+  const handle = await fs.open(file, "r+");
+  await handle.truncate(MAX_PDF_PREVIEW_BYTES + 1);
+  await handle.close();
+  assert.deepEqual(await pdfPreviewGrants.create(file), {
+    kind: "too-large",
+    maxBytes: MAX_PDF_PREVIEW_BYTES,
+  });
+});
+
+test("読込み前に symlink に差し替えられたファイルは辿らない", async (t) => {
+  const { dir, file } = await fixture(t);
+  const secret = path.join(dir, "secret.txt");
+  await fs.writeFile(secret, "not selected");
+  await fs.rm(file);
+  await fs.symlink(secret, file);
+  await assert.rejects(new PdfPreviewGrants().create(file), { code: "ELOOP" });
+});

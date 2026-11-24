@@ -1,0 +1,20 @@
+{
+  // 単体テストの型検査。vitest の typecheck が、流すテストの分だけ使う。
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // テストが import する scripts の .mjs は、型を推論して使うだけで、中身は検査しない。
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["test/**/*.ts"],
+  "exclude": ["test/e2e"]
+}

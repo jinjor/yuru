@@ -783,6 +783,8 @@ export function measure(rootDirectory, importerDirectories = []) {
       ),
       hooks,
       looseness,
+      // ほかのファイルから import される数。全ファイルを見終えてから数える。
+      fanIn: 0,
     });
   }
   for (const file of files) {
