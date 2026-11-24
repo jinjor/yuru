@@ -1,5 +1,3 @@
-import { setTimeout } from "node:timers/promises";
-
 // The TUI treats input arriving in one chunk as a paste and swallows an Enter
 // included in it (observed suppression window ~120ms), so the message and the
 // Enter must be separate writes with a gap.
@@ -17,9 +15,13 @@ interface DeliverInitialInputOptions {
   // Confirms the agent recorded the message into its session store.
   // Delivery resolves true without verification when omitted.
   verify?: () => Promise<boolean>;
-  enterDelayMs?: number;
-  verifyPollIntervalMs?: number;
-  verifyTimeoutMs?: number;
+}
+
+// テストの偽の時計 (vi.useFakeTimers) で進められるよう、グローバルの setTimeout で待つ。
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 export function assertValidTerminalInput(input: string): void {
@@ -45,18 +47,18 @@ export async function deliverInitialInput(
 ): Promise<boolean> {
   assertValidTerminalInput(initialInput);
   writer.write(`${BRACKETED_PASTE_START}${initialInput}${BRACKETED_PASTE_END}`);
-  await setTimeout(options.enterDelayMs ?? ENTER_DELAY_MS);
+  await sleep(ENTER_DELAY_MS);
   writer.write("\r");
 
   if (!options.verify) {
     return true;
   }
-  const deadline = Date.now() + (options.verifyTimeoutMs ?? VERIFY_TIMEOUT_MS);
+  const deadline = Date.now() + VERIFY_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (await options.verify()) {
       return true;
     }
-    await setTimeout(options.verifyPollIntervalMs ?? VERIFY_POLL_INTERVAL_MS);
+    await sleep(VERIFY_POLL_INTERVAL_MS);
   }
   return false;
 }
