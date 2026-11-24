@@ -10,17 +10,15 @@ const CLAUDE_PLUGIN_MANIFEST = {
 
 interface MaterializeYuruSkillOptions {
   sourceSkillPath: string;
-  agentsSkillsDir?: string;
-  yuruHome?: string;
 }
 
-export function getYuruClaudePluginDir(yuruHome = getYuruHome()): string {
-  return path.join(yuruHome, "plugin");
+export function getYuruClaudePluginDir(): string {
+  return path.join(getYuruHome(), "plugin");
 }
 
 export async function materializeYuruSkill(options: MaterializeYuruSkillOptions): Promise<void> {
-  const agentsSkillsDir = options.agentsSkillsDir ?? path.join(os.homedir(), ".agents", "skills");
-  const pluginDir = getYuruClaudePluginDir(options.yuruHome);
+  const agentsSkillsDir = path.join(os.homedir(), ".agents", "skills");
+  const pluginDir = getYuruClaudePluginDir();
   const agentsSkillDir = path.join(agentsSkillsDir, "yuru");
   const pluginSkillDir = path.join(pluginDir, "skills", "yuru");
   const pluginMetadataDir = path.join(pluginDir, ".claude-plugin");

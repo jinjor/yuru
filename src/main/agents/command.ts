@@ -25,9 +25,8 @@ export interface ResolvedAgentCommand {
 // 「入っていない provider をどこにも出さない」の判定もこれで行う。
 export async function resolveCommandPaths(
   commands: readonly string[],
-  baseEnv: Record<string, string | undefined> = process.env,
 ): Promise<Map<string, ResolvedAgentCommand>> {
-  const lines = (await runLoginShell(buildResolveScript(commands), baseEnv))
+  const lines = (await runLoginShell(buildResolveScript(commands)))
     .split("\n")
     .map((line) => line.trimEnd());
   if (!lines.includes(SENTINEL)) {
@@ -62,11 +61,8 @@ function buildResolveScript(commands: readonly string[]): string {
   ].join("; ");
 }
 
-function runLoginShell(
-  script: string,
-  baseEnv: Record<string, string | undefined>,
-): Promise<string> {
-  const shell = baseEnv.SHELL || os.userInfo().shell || "sh";
+function runLoginShell(script: string): Promise<string> {
+  const shell = process.env.SHELL || os.userInfo().shell || "sh";
   return new Promise((resolve, reject) => {
     // ログインシェルにするのは、ユーザーの PATH 設定が rc / profile にあるため。
     // 起動と同じ条件で解決しないと、起動できる CLI を見落とす。

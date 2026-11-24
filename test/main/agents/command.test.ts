@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { beforeEach, test, vi } from "vitest";
 
 import { resolveCommandPaths } from "../../../src/main/agents/command.ts";
 
 // ログインシェルの代わりに、渡されたスクリプトをそのまま実行する sh を使う。
 // -i -l を付けても sh は素直に -c のスクリプトを実行する。
-const shellEnv = { SHELL: "/bin/sh" };
+beforeEach(() => {
+  vi.stubEnv("SHELL", "/bin/sh");
+});
 
 test("見つかった command だけを、ログインシェルの PATH つきで返す", async () => {
-  const resolved = await resolveCommandPaths(["sh", "definitely-not-a-command"], shellEnv);
+  const resolved = await resolveCommandPaths(["sh", "definitely-not-a-command"]);
 
   assert.deepEqual([...resolved.keys()], ["sh"]);
   const sh = resolved.get("sh");
@@ -18,7 +20,7 @@ test("見つかった command だけを、ログインシェルの PATH つき�
 });
 
 test("1 つも見つからなくても成功として空を返す", async () => {
-  const resolved = await resolveCommandPaths(["definitely-not-a-command"], shellEnv);
+  const resolved = await resolveCommandPaths(["definitely-not-a-command"]);
 
   assert.equal(resolved.size, 0);
 });
@@ -26,15 +28,11 @@ test("1 つも見つからなくても成功として空を返す", async () => 
 test("シェルが即座に終わったときは失敗にする (未インストール扱いにしない)", async () => {
   // スクリプトを実行せずに終わるシェル。出力が空になる点は「1 つも見つからなかった」
   // 場合と同じなので、目印の行が出ていないことで区別できている必要がある。
-  await assert.rejects(
-    () => resolveCommandPaths(["sh"], { SHELL: "/usr/bin/false" }),
-    /login shell exited before resolving/,
-  );
+  vi.stubEnv("SHELL", "/usr/bin/false");
+  await assert.rejects(() => resolveCommandPaths(["sh"]), /login shell exited before resolving/);
 });
 
 test("シェルが存在しないときも失敗にする", async () => {
-  await assert.rejects(
-    () => resolveCommandPaths(["sh"], { SHELL: "/nonexistent/shell" }),
-    /ENOENT/,
-  );
+  vi.stubEnv("SHELL", "/nonexistent/shell");
+  await assert.rejects(() => resolveCommandPaths(["sh"]), /ENOENT/);
 });

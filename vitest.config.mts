@@ -7,8 +7,9 @@ const notUnitTests = [...configDefaults.exclude, "test/e2e/**"];
 // 単体テスト。renderer の build 用の vite.config.mts (root が src/renderer) は使わない。
 export default defineConfig({
   test: {
-    // vi.spyOn で差し替えたものを、テストごとに元へ戻す。
+    // vi.spyOn で差し替えたものと、vi.stubEnv で差し替えた環境変数を、テストごとに元へ戻す。
     restoreMocks: true,
+    unstubEnvs: true,
     projects: [
       {
         extends: true,

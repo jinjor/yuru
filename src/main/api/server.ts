@@ -93,8 +93,8 @@ function isFailure(value: ApiRequest | Result<never>): value is Result<never> {
   return "ok" in value;
 }
 
-export function getApiSocketPath(yuruHome = getYuruHome(), pid = process.pid): string {
-  return path.join(yuruHome, "run", `${pid}.sock`);
+export function getApiSocketPath(): string {
+  return path.join(getYuruHome(), "run", `${process.pid}.sock`);
 }
 
 function isProcessAlive(pid: number): boolean {

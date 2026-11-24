@@ -5,7 +5,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { test, type TestContext } from "vitest";
+import { test, vi, type TestContext } from "vitest";
 
 import {
   createApiRequestHandler,
@@ -51,7 +51,9 @@ function request(socketPath: string, value: string): Promise<unknown> {
 }
 
 test("getApiSocketPath は YURU_HOME 配下に pid 固有の path を作る", () => {
-  assert.equal(getApiSocketPath("/tmp/yuru-home", 123), "/tmp/yuru-home/run/123.sock");
+  vi.stubEnv("YURU_HOME", "/tmp/yuru-home");
+
+  assert.equal(getApiSocketPath(), `/tmp/yuru-home/run/${process.pid}.sock`);
 });
 
 // pid が live なら動き続けるプロセスの、そうでなければ終わったプロセスの pid。

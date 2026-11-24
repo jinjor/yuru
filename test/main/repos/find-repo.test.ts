@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test, vi, type TestContext } from "vitest";
 
 import { findRepoByWorktreeId, findRepoByWorktreePath } from "../../../src/main/repos/find-repo.ts";
 import { toWorktreeId } from "../../../src/main/worktree-identity.ts";
@@ -15,6 +18,15 @@ vi.mock("../../../src/main/infra/git/repo.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   isSupportedGitRepo: vi.fn(),
 }));
+
+// このテストの間、Yuru に repos が登録されている。
+function registerRepos(t: TestContext, repos: { id: string; repoPath: string }[]): void {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-find-repo-"));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const metadataPath = path.join(dir, "metadata.json");
+  fs.writeFileSync(metadataPath, JSON.stringify({ repos, taskWorktrees: [] }));
+  vi.stubEnv("YURU_METADATA_PATH", metadataPath);
+}
 
 // git worktree list に出る 1 件。path 以外はこのテストでは見ない。
 function gitWorktree(worktreePath: string): WorktreeInfo {
@@ -74,21 +86,22 @@ test("findRepoByWorktreePath は利用できない登録 repo を読み飛ばす
   assert.deepEqual(listedRepoPaths, ["/repos/a"]);
 });
 
-test("findRepoByWorktreeId は worktreeId が持つ repoId から repo を解決する", () => {
+test("findRepoByWorktreeId は worktreeId が持つ repoId から repo を解決する", (t) => {
   const repos = [
     { id: "repo-a", repoPath: "/repos/a" },
     { id: "repo-b", repoPath: "/repos/b" },
   ];
+  registerRepos(t, repos);
 
   // worktree path にコロンが含まれても repoId だけを取り出す。
   const worktreeId = toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task:1");
 
-  assert.deepEqual(findRepoByWorktreeId(worktreeId, repos), repos[1]);
+  assert.deepEqual(findRepoByWorktreeId(worktreeId), repos[1]);
 });
 
-test("findRepoByWorktreeId は未登録の repo と worktreeId でない文字列に null を返す", () => {
-  const repos = [{ id: "repo-a", repoPath: "/repos/a" }];
+test("findRepoByWorktreeId は未登録の repo と worktreeId でない文字列に null を返す", (t) => {
+  registerRepos(t, [{ id: "repo-a", repoPath: "/repos/a" }]);
 
-  assert.equal(findRepoByWorktreeId(toWorktreeId("repo-b", "/repos/b"), repos), null);
-  assert.equal(findRepoByWorktreeId("/repos/a", repos), null);
+  assert.equal(findRepoByWorktreeId(toWorktreeId("repo-b", "/repos/b")), null);
+  assert.equal(findRepoByWorktreeId("/repos/a"), null);
 });

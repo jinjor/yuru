@@ -22,13 +22,10 @@ export async function findRepoByWorktreePath(
 }
 
 // worktreeId は repoId を含むので、git を読まずに repo だけを引ける。
-export function findRepoByWorktreeId(
-  worktreeId: string,
-  repos: readonly RepoMetadata[] = loadRepos(),
-): RepoMetadata | null {
+export function findRepoByWorktreeId(worktreeId: string): RepoMetadata | null {
   const repoId = toRepoId(worktreeId);
   if (!repoId) {
     return null;
   }
-  return repos.find((repo) => repo.id === repoId) ?? null;
+  return loadRepos().find((repo) => repo.id === repoId) ?? null;
 }
