@@ -82,7 +82,7 @@ export function ExternalDirectoryTree({
             isSelected: previewPath === absolutePath,
             onContextMenu: (event) => {
               event.preventDefault();
-              void invoke("contextMenu:filePath", worktreeId, absolutePath);
+              void invoke("worktreeFiles:showPathMenu", worktreeId, absolutePath);
             },
             onFileClick: () => onPreviewSelectionChange({ path: absolutePath }),
             pastePath: absolutePath,

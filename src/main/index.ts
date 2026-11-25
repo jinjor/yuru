@@ -16,7 +16,7 @@ import {
   isPdfFrame,
   registerPreviewProtocols,
 } from "./app/preview-protocols.js";
-import { showFilePathContextMenu, showImageContextMenu } from "./app/context-menu.js";
+import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
@@ -391,14 +391,6 @@ function registerIpcHandlers(): void {
         live.subscribe(subscriptionId, topic, params),
 
       "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
-
-      "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
-        const paths = await worktreeFiles.resolveFilePaths(worktreeId, filePath);
-        if (!paths) {
-          return;
-        }
-        showFilePathContextMenu(paths.absolutePath, paths.relativePath);
-      },
     },
     isMainFrameSender,
     errors,

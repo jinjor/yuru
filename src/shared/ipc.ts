@@ -112,9 +112,6 @@ interface Invokes {
   "worktree:executeRemoval": { result: Result<void> };
   // URL をブラウザなど OS の既定のアプリで開く。外部で開けないスキームは何もしない。
   "externalUrl:open": { result: void };
-  // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
-  // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
-  "contextMenu:filePath": { result: void };
   "git:setFileReviewed": {
     result: Result<void>;
   };
@@ -155,6 +152,9 @@ interface Invokes {
   "worktreeFiles:listDirectory": {
     result: Result<FileTreeNode[] | null>;
   };
+  // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
+  // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
+  "worktreeFiles:showPathMenu": { result: void };
   "worktreeFiles:write": {
     result: Result<void>;
   };
@@ -231,7 +231,6 @@ export const invokeArgs = {
   ),
   "worktree:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
   "externalUrl:open": Type.Tuple([Url]),
-  "contextMenu:filePath": Type.Tuple([WorktreeId, FilePath]),
   "git:setFileReviewed": Type.Tuple([
     WorktreeId,
     FilePath,
@@ -252,6 +251,7 @@ export const invokeArgs = {
   "worktreeFiles:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
   "worktreeFiles:read": Type.Tuple([WorktreeId, FilePath]),
   "worktreeFiles:listDirectory": Type.Tuple([AbsolutePath, RelativePath]),
+  "worktreeFiles:showPathMenu": Type.Tuple([WorktreeId, FilePath]),
   "worktreeFiles:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
   "codeSearch:search": Type.Tuple([WorktreeId, Type.String() /* query */]),
   "codeSearch:cancel": Type.Tuple([WorktreeId]),

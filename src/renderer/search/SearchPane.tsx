@@ -298,7 +298,7 @@ function SearchFileGroup({
         title={file.path}
         onContextMenu={(event) => {
           event.preventDefault();
-          void invoke("contextMenu:filePath", worktreeId, file.path);
+          void invoke("worktreeFiles:showPathMenu", worktreeId, file.path);
         }}
       >
         <span className="code-search-file-name">{basename(file.path)}</span>

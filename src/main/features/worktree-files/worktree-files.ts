@@ -2,6 +2,7 @@ import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/ipc.js";
 import { isErrnoException } from "../../infra/errno.js";
+import { popupMenu } from "../../infra/menu.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
@@ -11,6 +12,7 @@ import {
   resolvePathTarget,
   writeFile,
 } from "./file-io.js";
+import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { FileTreeWatcher } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
@@ -123,9 +125,19 @@ export class WorktreeFiles {
     return await resolvePathTarget(worktreePath, targetPath);
   }
 
-  // 右ペインのパス (worktree 内は worktree 基準の相対パス、外は絶対パス) の、絶対パスと相対パス。
-  // worktree 外のファイルに相対パスは無い。worktree が無くなっていれば null。
-  async resolveFilePaths(
+  // 右ペインのパス (worktree 内は worktree 基準の相対パス、外は絶対パス) の右クリックメニューを出す。
+  // worktree が無くなっていれば何もしない。
+  async showPathMenu(worktreeId: string, filePath: string): Promise<void> {
+    const paths = await this.resolveFilePaths(worktreeId, filePath);
+    if (!paths) {
+      return;
+    }
+    popupMenu(pathMenuItems(paths.absolutePath, paths.relativePath));
+  }
+
+  // 右ペインのパスの、絶対パスと相対パス。worktree 外のファイルに相対パスは無い。
+  // worktree が無くなっていれば null。
+  private async resolveFilePaths(
     worktreeId: string,
     filePath: string,
   ): Promise<{ absolutePath: string; relativePath: string | null } | null> {

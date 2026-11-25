@@ -92,7 +92,7 @@ export function WorktreeFileTree({
             nameClassName: `${statusClass} ${isIgnored ? "ignored" : ""} ${isTestFile(node.path) ? "test-file" : ""}`,
             onContextMenu: (event) => {
               event.preventDefault();
-              void invoke("contextMenu:filePath", worktreeId, node.path);
+              void invoke("worktreeFiles:showPathMenu", worktreeId, node.path);
             },
             onFileClick: () => onPreviewSelectionChange({ path: node.path }),
             pastePath: node.path,
