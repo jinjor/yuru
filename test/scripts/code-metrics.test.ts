@@ -218,6 +218,49 @@ test("ディレクトリ間の import を数える", (t) => {
   );
 });
 
+test("import し合うファイルが同じディレクトリにあるほど、ディレクトリのモジュール性が高い", (t) => {
+  // a1・a2 と b1・b2 が、それぞれ import し合っている。
+  const grouped = createSourceTree(t, {
+    "a/a1.ts": 'import { a2 } from "./a2.js";\nexport const a1 = a2;\n',
+    "a/a2.ts": "export const a2 = 1;\n",
+    "b/b1.ts": 'import { b2 } from "./b2.js";\nexport const b1 = b2;\n',
+    "b/b2.ts": "export const b2 = 1;\n",
+  });
+  // 同じつながりのまま、置き場所だけを入れ違えた。
+  const scattered = createSourceTree(t, {
+    "a/a1.ts": 'import { a2 } from "../b/a2.js";\nexport const a1 = a2;\n',
+    "b/a2.ts": "export const a2 = 1;\n",
+    "b/b1.ts": 'import { b2 } from "../a/b2.js";\nexport const b1 = b2;\n',
+    "a/b2.ts": "export const b2 = 1;\n",
+  });
+
+  assert.equal(summarize(measure(grouped)).directoryModularity, 0.5);
+  assert.equal(summarize(measure(scattered)).directoryModularity, -0.5);
+});
+
+test("自分のディレクトリより、ほかのディレクトリとの import が多いファイルを見つける", (t) => {
+  const root = createSourceTree(t, {
+    "a/a1.ts": "export const a1 = 1;\n",
+    "a/a2.ts": "export const a2 = 1;\n",
+    "a/a3.ts":
+      'import { a1 } from "./a1.js";\nimport { a2 } from "./a2.js";\nexport const a3 = a1 + a2;\n',
+    "b/b1.ts": 'import { b2 } from "./b2.js";\nexport const b1 = b2;\n',
+    "b/b2.ts": "export const b2 = 1;\n",
+    // misplaced は a のものばかり使う。
+    "b/misplaced.ts": [
+      'import { a1 } from "../a/a1.js";',
+      'import { a2 } from "../a/a2.js";',
+      'import { b2 } from "./b2.js";',
+      "export const m = a1 + a2 + b2;",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(measure(root).filesPulledElsewhere, [
+    { path: path.join("b", "misplaced.ts"), ownLinks: 1, otherDirectory: "a", otherLinks: 2 },
+  ]);
+});
+
 test("フックの呼び出しと型の断定を数える", (t) => {
   const root = createSourceTree(t, {
     "a.tsx": [

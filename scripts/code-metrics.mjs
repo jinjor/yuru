@@ -697,6 +697,62 @@ function areaOf(rootDirectory, filePath) {
   return parts.length > 2 ? `${parts[0]}/${parts[1]}` : parts[0];
 }
 
+// ディレクトリのモジュール性 (Newman)。import のつながりを向きを見ずに数え、同じディレクトリの
+// 中に収まる割合から、同じ数のつながりを偶然に結んだ場合に収まる割合を引いたもの。-0.5 以上 1 未満
+// で、0 は偶然と同じ程度。高いほど、import し合うファイルが同じディレクトリにまとまっている。
+function directoryModularity(links) {
+  const degree = new Map();
+  const inside = new Map();
+  for (const [a, b] of links) {
+    degree.set(a, (degree.get(a) ?? 0) + 1);
+    degree.set(b, (degree.get(b) ?? 0) + 1);
+    if (path.dirname(a) === path.dirname(b)) {
+      inside.set(path.dirname(a), (inside.get(path.dirname(a)) ?? 0) + 1);
+    }
+  }
+  const directoryDegree = new Map();
+  for (const [file, count] of degree) {
+    const directory = path.dirname(file);
+    directoryDegree.set(directory, (directoryDegree.get(directory) ?? 0) + count);
+  }
+  const total = links.length;
+  if (total === 0) {
+    return 0;
+  }
+  let modularity = 0;
+  for (const [directory, count] of directoryDegree) {
+    modularity += (inside.get(directory) ?? 0) / total - (count / (2 * total)) ** 2;
+  }
+  return modularity;
+}
+
+// 自分のディレクトリの中より、ほかの 1 つのディレクトリとの import のつながりが多いファイル。
+// 置き場所を見直す候補。
+function filesPulledElsewhere(links) {
+  const byFile = new Map();
+  const add = (file, other) => {
+    const counts = byFile.get(file) ?? new Map();
+    counts.set(path.dirname(other), (counts.get(path.dirname(other)) ?? 0) + 1);
+    byFile.set(file, counts);
+  };
+  for (const [a, b] of links) {
+    add(a, b);
+    add(b, a);
+  }
+  const pulled = [];
+  for (const [file, counts] of byFile) {
+    const ownDirectory = path.dirname(file);
+    const ownLinks = counts.get(ownDirectory) ?? 0;
+    const [otherDirectory, otherLinks] = [...counts]
+      .filter(([directory]) => directory !== ownDirectory)
+      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))[0] ?? [null, 0];
+    if (otherDirectory !== null && otherLinks > ownLinks) {
+      pulled.push({ path: file, ownLinks, otherDirectory, otherLinks });
+    }
+  }
+  return pulled;
+}
+
 export function measure(rootDirectory, importerDirectories = []) {
   const root = path.resolve(rootDirectory);
   const measuredFiles = listSourceFiles(root);
@@ -730,6 +786,7 @@ export function measure(rootDirectory, importerDirectories = []) {
   const files = [];
   const fanIn = new Map();
   const areaEdges = new Map();
+  const links = [];
   for (const { filePath, text, parseResult } of parsedFiles) {
     if (!measured.has(filePath)) {
       continue;
@@ -743,6 +800,7 @@ export function measure(rootDirectory, importerDirectories = []) {
     );
     for (const target of imports) {
       fanIn.set(target, (fanIn.get(target) ?? 0) + 1);
+      links.push([relativePath, path.relative(root, target)]);
       const from = areaOf(root, filePath);
       const to = areaOf(root, target);
       if (from !== to) {
@@ -794,6 +852,8 @@ export function measure(rootDirectory, importerDirectories = []) {
   return {
     files,
     areaEdges: [...areaEdges.values()],
+    directoryModularity: directoryModularity(links),
+    filesPulledElsewhere: filesPulledElsewhere(links),
   };
 }
 
@@ -852,6 +912,7 @@ export function summarize(metrics) {
       15,
     ),
     areaEdges: metrics.areaEdges.length,
+    directoryModularity: Number(metrics.directoryModularity.toFixed(4)),
     exports: sum(files.map((file) => file.exports)),
     unusedExports: sum(files.map((file) => file.unusedExports.length)),
     exportedFunctionsUsedInFile: sum(files.map((file) => file.exportedFunctionsUsedInFile.length)),
@@ -895,6 +956,7 @@ function printReport(metrics) {
     `ネストの深さ（基準 4）: ${dist(summary.nesting)}`,
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
+    `ディレクトリのモジュール性（-0.5〜1、高いほど import し合うファイルが同じディレクトリにある）: ${summary.directoryModularity}`,
     `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
     `自分のクラスでも使われている公開メソッド ${summary.publicMethodsUsedInClass}`,
     `フック: ${Object.entries(summary.hooks)
@@ -930,6 +992,12 @@ function printReport(metrics) {
     "ディレクトリ間の import の多い組",
     top(metrics.areaEdges, (edge) => edge.imports).map(
       (edge) => `${edge.imports}\t${edge.from} -> ${edge.to}`,
+    ),
+  );
+  section(
+    "自分のディレクトリより、ほかのディレクトリとの import が多いファイル（自分のディレクトリ・ほかのディレクトリ）",
+    top(metrics.filesPulledElsewhere, (file) => file.otherLinks - file.ownLinks).map(
+      (file) => `${file.ownLinks}\t${file.otherLinks}\t${file.path} -> ${file.otherDirectory}`,
     ),
   );
   section(
@@ -998,6 +1066,12 @@ if (invokedUrl === import.meta.url) {
       ...edge,
       from: path.join(prefix, edge.from),
       to: path.join(prefix, edge.to),
+    })),
+    directoryModularity: measured.directoryModularity,
+    filesPulledElsewhere: measured.filesPulledElsewhere.map((file) => ({
+      ...file,
+      path: path.join(prefix, file.path),
+      otherDirectory: path.join(prefix, file.otherDirectory),
     })),
   };
   if (jsonPath) {
