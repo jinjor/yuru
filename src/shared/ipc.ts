@@ -85,8 +85,6 @@ interface Invokes {
     result: void;
   };
   "live:unsubscribe": { result: void };
-  // 購読している値を今すぐ読み直す。読み直した値が届いてから返る。
-  "live:refresh": { result: void };
   "errors:clear": { result: void };
   "worktreeSession:resumePrimary": {
     result: Result<WorktreeSessionSelection>;
@@ -151,6 +149,11 @@ interface Invokes {
   "worktreeFiles:read": {
     result: Result<string | null>;
   };
+  // ディレクトリの今の中身を 1 回だけ読む。購読 (worktreeFiles:directory) の知らせを待たずに
+  // 読みたいとき (作られたばかりのファイルを見せるときなど) に使う。
+  "worktreeFiles:listDirectory": {
+    result: Result<FileTreeNode[] | null>;
+  };
   "worktreeFiles:write": {
     result: Result<void>;
   };
@@ -208,7 +211,6 @@ export const invokeArgs = {
   "errors:dismiss": Type.Tuple([Type.String() /* id */]),
   "live:subscribe": Type.Tuple([SubscriptionId, TopicName, Type.Array(Type.Unknown())]),
   "live:unsubscribe": Type.Tuple([SubscriptionId]),
-  "live:refresh": Type.Tuple([SubscriptionId]),
   "errors:clear": Type.Tuple([]),
   "worktreeSession:resumePrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
   "worktreeSession:resumeSuggested": Type.Tuple([WorktreeId, AgentSessionKey]),
@@ -248,6 +250,7 @@ export const invokeArgs = {
   "worktreeFiles:recordRecent": Type.Tuple([WorktreeId, FilePath]),
   "worktreeFiles:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
   "worktreeFiles:read": Type.Tuple([WorktreeId, FilePath]),
+  "worktreeFiles:listDirectory": Type.Tuple([AbsolutePath, RelativePath]),
   "worktreeFiles:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
   "codeSearch:search": Type.Tuple([WorktreeId, Type.String() /* query */]),
   "codeSearch:cancel": Type.Tuple([WorktreeId]),

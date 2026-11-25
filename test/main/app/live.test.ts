@@ -44,10 +44,10 @@ test("購読を始めると今の値を送り、値が変わったときだけ�
 
   live.subscribe("s1", "errors", []);
   await flush();
-  live.invalidate("errors");
+  void live.invalidate("errors");
   await flush();
   notices = ["a", "b"];
-  live.invalidate("errors");
+  void live.invalidate("errors");
   await flush();
 
   assert.deepEqual(sent, [
@@ -64,7 +64,7 @@ test("購読をやめた後は送らない", async () => {
   await flush();
   live.unsubscribe("s1");
   notices = ["b"];
-  live.invalidate("errors");
+  void live.invalidate("errors");
   await flush();
 
   assert.deepEqual(sent, [["s1", ["a"]]]);
@@ -189,7 +189,7 @@ test("同じ topic・params の購読は、変わったときの読み直しを 
   live.subscribe("s2", "errors", []);
   await flush();
   calls = 10;
-  live.invalidate("errors");
+  void live.invalidate("errors");
   await flush();
   live.unsubscribeAll();
 
@@ -228,16 +228,31 @@ test("attach は購読する人がいる間だけ準備し、変わったと知�
   assert.deepEqual(sentValues(sent).at(-1), { ok: true, data: [{ worktreeId: "w1", value: "b" }] });
 });
 
-test("refresh は読み直した値を送ってから返る", async () => {
+test("invalidate は読み直した値を送ってから解決する", async () => {
   let value = 1;
   const { live, sent } = createLive({ errors: { load: async () => [String(value)] } });
 
   live.subscribe("s1", "errors", []);
   await flush();
   value = 2;
-  await live.refresh("s1");
+  await live.invalidate("errors");
 
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
+});
+
+test("invalidate は、待っている間に始まった読み直しの値を送ってから解決する", async () => {
+  let value = 1;
+  const { live, sent } = createLive({ errors: { load: async () => [String(value)] } });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  value = 2;
+  const first = live.invalidate("errors");
+  value = 3;
+  void live.invalidate("errors");
+  await first;
+
+  assert.deepEqual(sentValues(sent), [["1"], ["3"]]);
 });
 
 test("契約に合わない params での購読は受け付けない", () => {

@@ -12,7 +12,7 @@ import {
   type VisibleTreeRow,
 } from "./fileTree";
 import type { Result } from "../../shared/ipc";
-import { watch, type LiveWatch } from "../lib/ipc";
+import { invoke, watch, type LiveWatch } from "../lib/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
@@ -220,14 +220,18 @@ export function useDirectoryTree(rootPath: string, selectedPath: string | null):
       const pinned = pinnedDirectoriesRef.current;
       pinned.set(relativePath, (pinned.get(relativePath) ?? 0) + 1);
       const directoryWatch = openWatch(relativePath);
-      // まだ最初の中身が届いていなければ、それが今の中身。
+      // まだ最初の中身が届いていなければ、それが今の中身。届いていれば、ファイルの監視の
+      // 知らせを待たずに今の中身を 1 回読む。作られたばかりのファイルも見せられる。
       if (fresh && directoryWatch.received) {
-        await directoryWatch.liveWatch.refresh();
+        applyListing(
+          relativePath,
+          await invoke("worktreeFiles:listDirectory", rootPath, relativePath),
+        );
         return;
       }
       await directoryWatch.loaded;
     },
-    [openWatch],
+    [applyListing, openWatch, rootPath],
   );
 
   const unpinDirectories = useCallback(

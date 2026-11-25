@@ -123,7 +123,12 @@ const sessions = new Sessions(
 );
 
 const bookmarks = new Bookmarks(
-  { notifyChanged: sendBookmarksChanged, notifyAllChanged: () => live.invalidate("bookmarks") },
+  {
+    notifyChanged: sendBookmarksChanged,
+    notifyAllChanged: () => {
+      void live.invalidate("bookmarks");
+    },
+  },
   { gitHubStatus, errors },
 );
 
@@ -142,7 +147,9 @@ const yuruUpdater = new YuruUpdater({
     packaged: app.isPackaged,
     appPath: app.getAppPath(),
   }),
-  stateChanged: () => live.invalidate("yuruUpdate:state"),
+  stateChanged: () => {
+    void live.invalidate("yuruUpdate:state");
+  },
   recordError: (error) => {
     errors.recordAppError(error);
   },
@@ -218,14 +225,16 @@ function sendTerminalRuntimeExited(terminalRuntimeId: string): void {
 
 // 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
 // どの worktree が変わっても読み直す。
-function sendWorktreeDetailChanged(worktreeId: string): void {
-  live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId);
-  live.invalidate("worktreeSession:suggested");
+async function sendWorktreeDetailChanged(worktreeId: string): Promise<void> {
+  await Promise.all([
+    live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId),
+    live.invalidate("worktreeSession:suggested"),
+  ]);
 }
 
 function sendBookmarksChanged(worktreePath: string): void {
   const worktreePathKey = toWorktreePathKey(worktreePath);
-  live.invalidate("bookmarks", (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey);
+  void live.invalidate("bookmarks", (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey);
 }
 
 // 最後に取れた rate limit の停止。購読が始まったときに今の値として配る。
@@ -233,20 +242,20 @@ let latestRateLimitStops: RateLimitStop[] = [];
 
 function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
   latestRateLimitStops = stops;
-  live.invalidate("usage:rateLimitStops");
+  void live.invalidate("usage:rateLimitStops");
 }
 
 function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
   void sessions.refreshRateLimitStops(usages);
-  live.invalidate("usage:planUsages");
+  void live.invalidate("usage:planUsages");
 }
 
-function sendRepoListChanged(): void {
-  live.invalidate("repos");
+function sendRepoListChanged(): Promise<void> {
+  return live.invalidate("repos");
 }
 
 function sendErrorNoticesChanged(): void {
-  live.invalidate("errors");
+  void live.invalidate("errors");
 }
 
 function addWorktreeWatcherRepo(repoPath: string): void {
@@ -363,7 +372,14 @@ function registerIpcHandlers(): void {
       ...worktreesHandlers(worktrees),
       ...sessionsHandlers(sessions),
       ...bookmarkHandlers(bookmarks),
-      ...reviewHandlers({ reviewChanged: () => live.invalidate("review:gitState") }, { errors }),
+      ...reviewHandlers(
+        {
+          reviewChanged: () => {
+            void live.invalidate("review:gitState");
+          },
+        },
+        { errors },
+      ),
       ...filesHandlers(worktreeFiles),
       ...searchHandlers(codeSearch),
       ...previewHandlers(preview),
@@ -374,7 +390,6 @@ function registerIpcHandlers(): void {
         live.subscribe(subscriptionId, topic, params),
 
       "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
-      "live:refresh": (subscriptionId) => live.refresh(subscriptionId),
 
       "shell:openExternal": (url: string) => {
         return openExternalUrl(url);
@@ -502,7 +517,7 @@ app.whenReady().then(async () => {
   worktreeWatcher = new WorktreeWatcher();
   worktreeWatcher.onChange(() => {
     void refreshWorktreeWatcher();
-    sendRepoListChanged();
+    void sendRepoListChanged();
   });
   void refreshWorktreeWatcher();
   registerIpcHandlers();

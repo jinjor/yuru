@@ -73,7 +73,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const {
     detail,
     isLoaded: isDetailLoaded,
-    refresh: refreshDetail,
     reorderPrimarySessions,
   } = useWorktreeDetail(worktreeId);
   const worktreeViewColumnRef = useRef<HTMLDivElement>(null);
@@ -125,16 +124,14 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
           onError(result.error);
           return;
         }
+        // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
+        // ガードを外さず、その間の再クリックを無視して二重起動を防ぐ。
         setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
-        // 表示状態が新しい runtime を含むまでは activeTerminalRuntimeIds 側に載っておらず
-        // displayedTerminalRuntimeId が一時的に null (start surface) に戻る。ガードを
-        // 外すのをここまで待つことで、その間の再クリックを無視して二重起動を防ぐ。
-        await refreshDetail();
       } finally {
         isStartingRef.current = false;
       }
     },
-    [onError, refreshDetail],
+    [onError],
   );
 
   const detachPrimarySession = useCallback(
@@ -144,19 +141,15 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       }
       isStartingRef.current = true;
       try {
-        const result = await invoke("worktreeSession:detachPrimary", worktreeId, agentSessionKey);
-        if (!result.ok) {
-          return;
-        }
-        // 取り直すと worktree の primary が消え、Terminal は既存 / 新規 session の
-        // 選択肢に切り替わる。resume と違い表示の切り替えをこの再取得だけに頼るので、
-        // 完了までガードを保持して古い Resume / Detach への再操作を無視する。
-        await refreshDetail();
+        // 返事が届いた時点で、表示状態から primary はもう消えていて、Terminal は既存 / 新規
+        // session の選択肢に切り替わっている。返事を待つ間はガードを外さず、古い Resume /
+        // Detach への再操作を無視する。
+        await invoke("worktreeSession:detachPrimary", worktreeId, agentSessionKey);
       } finally {
         isStartingRef.current = false;
       }
     },
-    [refreshDetail, worktreeId],
+    [worktreeId],
   );
 
   const killingTerminalRuntimeIdsRef = useRef(new Set<TerminalRuntimeId>());

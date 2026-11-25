@@ -35,11 +35,10 @@ export function subscribe<K extends EventName>(
 }
 
 // main が持つ値を購読する。今の値と、以後は変わったときの値が届く。
+// renderer の操作 (invoke) の返事が届いた時点で、その操作の結果を反映した値はもう届いている。
 export interface LiveWatch {
   // 購読をやめる。
   stop(): void;
-  // 今すぐ読み直させる。読み直した値が届いてから解決する。
-  refresh(): Promise<void>;
 }
 
 export function watch<K extends TopicName>(
@@ -60,7 +59,6 @@ export function watch<K extends TopicName>(
       stop();
       void invoke("live:unsubscribe", subscriptionId);
     },
-    refresh: () => invoke("live:refresh", subscriptionId),
   };
 }
 

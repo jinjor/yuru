@@ -9,9 +9,6 @@ interface WorktreeDetailStore {
   // 最初の値がまだ届いていない間は false。空の表示状態と「本当に何も無い」を
   // 区別したい所 (重い取得の起点など) がこれを見る。
   isLoaded: boolean;
-  // session の開始・解除のように、結果を待ってから表示を切り替えたい操作のための読み直し。
-  // 読み直した値が届いてから解決する。
-  refresh: () => Promise<void>;
   // ホームとタブの並び替え。渡すのはこの worktree の全 primary session の key。
   reorderPrimarySessions: (agentSessionKeys: string[]) => void;
 }
@@ -25,21 +22,19 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
   };
 }
 
-// この worktree の表示状態を購読する。並び替えは、書き込んで読み直した値が届くまで、
-// ドロップした並びで描き続ける。
+// この worktree の表示状態を購読する。並び替えは、書き込みの返事が届くまで、ドロップした
+// 並びで描き続ける。返事が届いた時点で、書き込みの結果を反映した値はもう届いている。
 export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
-  const { value: liveDetail, refresh } = useLive("worktree:detail", worktreeId);
+  const { value: liveDetail } = useLive("worktree:detail", worktreeId);
   const [pendingOrder, setPendingOrder] = useState<{ token: object; keys: string[] } | null>(null);
 
   const reorderPrimarySessions = useCallback(
     (agentSessionKeys: string[]): void => {
       const token = {};
       setPendingOrder({ token, keys: agentSessionKeys });
-      // ドラッグ中に session が増減していた場合、並びは書かれない。どちらでも読み直した値に戻す。
+      // ドラッグ中に session が増減していた場合、並びは書かれない。どちらでも購読している値に戻す。
       const settle = (): void => {
-        void refresh().finally(() => {
-          setPendingOrder((prev) => (prev?.token === token ? null : prev));
-        });
+        setPendingOrder((prev) => (prev?.token === token ? null : prev));
       };
       invoke("worktreeSession:reorderPrimary", worktreeId, agentSessionKeys)
         .then(settle)
@@ -49,7 +44,7 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
           settle();
         });
     },
-    [refresh, worktreeId],
+    [worktreeId],
   );
 
   const emptyDetail = useMemo(() => emptyWorktreeDetail(worktreeId), [worktreeId]);
@@ -69,7 +64,6 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
   return {
     detail: detail ?? emptyDetail,
     isLoaded: detail !== undefined,
-    refresh,
     reorderPrimarySessions,
   };
 }

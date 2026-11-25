@@ -39,15 +39,13 @@ const noRepos: RepoListItem[] = [];
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const worktreeCreateRequestRef = useRef(0);
-  const { value: liveRepos, refresh: refreshRepos } = useLive("repos");
-  // 並び替えと削除の結果。書き込んで読み直した一覧が届くまで、その一覧の代わりに描く。
+  const { value: liveRepos } = useLive("repos");
+  // 並び替えた一覧。書き込みの返事が届くまで、購読している一覧の代わりに描く。
   const [pendingRepos, setPendingRepos] = useState<{
     token: object;
     repos: RepoListItem[];
   } | null>(null);
   const repos = pendingRepos?.repos ?? liveRepos ?? noRepos;
-  // 作成した直後に選んだ worktree。読み直した一覧が届くまでは、一覧に無くても選んだままにする。
-  const [justCreatedWorktreeId, setJustCreatedWorktreeId] = useState<string | null>(null);
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
   const planUsages = useLive("usage:planUsages").value ?? noPlanUsages;
@@ -55,9 +53,7 @@ export function App() {
   const [selection, setSelection] = useState<string | null>(null);
   // 選んだ worktree が一覧から消えていれば、選んでいないものとして扱う。
   const selectedWorktreeId =
-    selection !== null && (selection === justCreatedWorktreeId || findWorktree(repos, selection))
-      ? selection
-      : null;
+    selection !== null && findWorktree(repos, selection) ? selection : null;
   // 一度選択した worktree の id。keep-alive の対象 (main ∪ 訪問済み ∪ 選択中) を決める。
   // 選択解除 (削除・作成中断など) では触らない — 一度訪れた worktree はそのまま残す。
   const [visitedWorktreeIds, setVisitedWorktreeIds] = useState<ReadonlySet<string>>(
@@ -89,18 +85,17 @@ export function App() {
     setToastError(null);
   }, []);
 
-  // 一覧を update で描き替え、返す関数が呼ばれたら読み直して、その値に戻す。
-  const showReposUntilRefreshed = useCallback(
+  // 一覧を update で描き替え、返す関数が呼ばれたら購読している一覧に戻す。返す関数は書き込みの
+  // 返事を受けてから呼ぶ。そのときには、書き込みの結果を反映した一覧がもう届いている。
+  const showReposUntilSettled = useCallback(
     (update: (current: RepoListItem[]) => RepoListItem[]): (() => void) => {
       const token = {};
       setPendingRepos((prev) => ({ token, repos: update(prev?.repos ?? liveRepos ?? noRepos) }));
       return () => {
-        void refreshRepos().finally(() => {
-          setPendingRepos((prev) => (prev?.token === token ? null : prev));
-        });
+        setPendingRepos((prev) => (prev?.token === token ? null : prev));
       };
     },
-    [liveRepos, refreshRepos],
+    [liveRepos],
   );
 
   const handleSidebarResizeStart = useCallback(
@@ -122,45 +117,32 @@ export function App() {
     [selectedWorktreeId, sidebarWidth],
   );
 
-  const handleWorktreeRemovalReady = useCallback(
-    (worktreeId: string, force: boolean): void => {
-      setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
-      setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
+  const handleWorktreeRemovalReady = useCallback((worktreeId: string, force: boolean): void => {
+    setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
+    setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
 
-      void invoke("worktree:executeRemoval", worktreeId, force)
-        .then((result) => {
-          if (!result.ok) {
-            void refreshRepos();
-            return;
-          }
-          showReposUntilRefreshed((current) =>
-            current.map((repo) => ({
-              ...repo,
-              taskWorktrees: repo.taskWorktrees.filter(
-                (worktree) => worktree.worktreeId !== worktreeId,
-              ),
-            })),
-          )();
+    // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
+    void invoke("worktree:executeRemoval", worktreeId, force)
+      .then((result) => {
+        if (result.ok) {
           setSelection((prev) => (prev === worktreeId ? null : prev));
-        })
-        .catch((error) => {
-          console.error("Failed to remove worktree.", error);
-          void refreshRepos();
-        })
-        .finally(() => {
-          setRemovingWorktreeIds((prev) => {
-            const next = new Set(prev);
-            next.delete(worktreeId);
-            return next;
-          });
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to remove worktree.", error);
+      })
+      .finally(() => {
+        setRemovingWorktreeIds((prev) => {
+          const next = new Set(prev);
+          next.delete(worktreeId);
+          return next;
         });
-    },
-    [refreshRepos, showReposUntilRefreshed],
-  );
+      });
+  }, []);
 
   const handleReorderRepos = useCallback(
     (repoIds: string[]): void => {
-      const settle = showReposUntilRefreshed((current) => sortReposByIds(current, repoIds));
+      const settle = showReposUntilSettled((current) => sortReposByIds(current, repoIds));
       invoke("repos:reorder", repoIds)
         .then(settle)
         .catch((error) => {
@@ -169,15 +151,15 @@ export function App() {
           settle();
         });
     },
-    [showReposUntilRefreshed],
+    [showReposUntilSettled],
   );
 
   const handleReorderWorktrees = useCallback(
     (repoId: string, worktreePaths: string[]): void => {
-      const settle = showReposUntilRefreshed((current) =>
+      const settle = showReposUntilSettled((current) =>
         sortTaskWorktreesByPaths(current, repoId, worktreePaths),
       );
-      // ドラッグ中に worktree が増減していた場合、並びは書かれない。どちらでも読み直した一覧に戻す。
+      // ドラッグ中に worktree が増減していた場合、並びは書かれない。どちらでも購読している一覧に戻す。
       invoke("worktrees:reorder", repoId, worktreePaths)
         .then(settle)
         .catch((error) => {
@@ -186,7 +168,7 @@ export function App() {
           settle();
         });
     },
-    [showReposUntilRefreshed],
+    [showReposUntilSettled],
   );
 
   const handleCreateWorktree = useCallback(
@@ -203,7 +185,7 @@ export function App() {
           ? await invoke("worktree:createFromRemoteBranch", repoPath, branchName)
           : await invoke("worktree:create", repoPath, branchName);
       // fetch 中にモーダルを閉じて開き直せるため、その後に届いた古い結果は反映しない。
-      // 作成が成功していれば worktree watcher の push で一覧に現れ、失敗は error center に残る。
+      // 作成が成功していれば、返事が届いた時点で一覧に載っている。失敗は error center に残る。
       if (worktreeCreateRequestRef.current !== requestId) {
         return;
       }
@@ -212,15 +194,10 @@ export function App() {
         return;
       }
 
-      const createdWorktreeId = result.data.worktreeId;
-      setJustCreatedWorktreeId(createdWorktreeId);
-      selectWorktree(createdWorktreeId);
+      selectWorktree(result.data.worktreeId);
       setWorktreeTarget(null);
-      void refreshRepos().finally(() => {
-        setJustCreatedWorktreeId((prev) => (prev === createdWorktreeId ? null : prev));
-      });
     },
-    [refreshRepos, selectWorktree, worktreeTarget],
+    [selectWorktree, worktreeTarget],
   );
 
   const errorCount = errorNotices.filter((notice) => notice.severity === "error").length;

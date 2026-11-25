@@ -75,8 +75,9 @@ interface WorktreesDependencies {
   worktreeRemoved(worktreeId: string, worktreePath: string): void;
   // repo を、worktree の増減の監視に加える。
   watchRepo(repoPath: string): void;
-  // repo と worktree の一覧が変わったことを画面に知らせる。
-  notifyRepoListChanged(): void;
+  // repo と worktree の一覧が変わったことを画面に知らせる。読み直した一覧を送り終えてから
+  // 解決する。renderer から頼まれた操作は、これを待ってから返す。
+  notifyRepoListChanged(): Promise<void>;
   // worktree の PR が変わった。
   pullRequestChanged(worktreeId: string): void;
 }
@@ -171,7 +172,7 @@ export class Worktrees {
     if (!previous || JSON.stringify(previous) === JSON.stringify(repoList)) {
       return;
     }
-    this.dependencies.notifyRepoListChanged();
+    void this.dependencies.notifyRepoListChanged();
     const toHeadKey = (worktree: WorktreeListItem) => `${worktree.branch}\0${worktree.headSha}`;
     const previousHeads = new Map(
       previous
@@ -203,13 +204,13 @@ export class Worktrees {
 
   // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、
   // 送られた順をそのまま書く。
-  reorderRepos(repoIds: string[]): void {
+  async reorderRepos(repoIds: string[]): Promise<void> {
     saveRepoOrder(repoIds);
-    this.dependencies.notifyRepoListChanged();
+    await this.dependencies.notifyRepoListChanged();
   }
 
   // 並び替えは renderer が持っている一覧の全 task worktree を順に送る。書けなかった時は
-  // 一覧が古かった時なので、error center には残さず renderer に取り直させる。
+  // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
   async reorderTaskWorktrees(repoId: string, worktreePaths: string[]): Promise<Result<void>> {
     if (!(await saveTaskWorktreeOrder(repoId, worktreePaths))) {
       return fail({
@@ -217,7 +218,7 @@ export class Worktrees {
         message: "Worktrees changed while reordering. The new order was not saved.",
       });
     }
-    this.dependencies.notifyRepoListChanged();
+    await this.dependencies.notifyRepoListChanged();
     return ok(undefined);
   }
 
@@ -235,10 +236,6 @@ export class Worktrees {
     if (!result.ok) {
       return result;
     }
-    // API callers cannot refresh the renderer after receiving the result. This
-    // explicit push also covers a repo whose first task worktree was just
-    // created, because its .git/worktrees watcher did not exist before creation.
-    this.dependencies.notifyRepoListChanged();
     return ok({
       worktreePath: resolveTaskWorktreePath(repoPath, branchName),
       branchName,
@@ -293,6 +290,7 @@ export class Worktrees {
     }
     upsertTaskWorktree(repo.id, worktreePath);
     this.dependencies.watchRepo(repoPath);
+    await this.dependencies.notifyRepoListChanged();
     return ok({ worktreeId: toWorktreeId(repo.id, worktreePath) });
   }
 
@@ -433,6 +431,7 @@ export class Worktrees {
     // worktree ディレクトリが消えた以上、そこに紐づく監視・検索・記録はもう無効。
     // 消えたパスを指したまま残さないよう片付けてもらう。
     this.dependencies.worktreeRemoved(worktreeId, worktree.worktreePath);
+    await this.dependencies.notifyRepoListChanged();
     return ok(undefined);
   }
 

@@ -127,32 +127,20 @@ export class Live {
   }
 
   // 情報源の値が変わった。その topic の購読を読み直す。matches を渡すと、params が当てはまる
-  // 購読だけを読み直す。
-  invalidate<K extends TopicName>(
+  // 購読だけを読み直す。読み直した値を送り終えてから解決する。renderer の操作は、これを
+  // 待ってから返事をする。値と返事は同じ通り道を順に流れるので、返事を受けた renderer の
+  // 手元には、もう操作の結果を反映した値が届いている。
+  async invalidate<K extends TopicName>(
     topic: K,
     matches?: (...params: TopicParams<K>) => boolean,
-  ): void {
+  ): Promise<void> {
+    const reloads: Promise<void>[] = [];
     for (const channel of this.channels.values()) {
       if (channel.topic === topic && (!matches || matches(...(channel.params as TopicParams<K>)))) {
-        void this.reload(channel, "change");
+        reloads.push(this.settle(channel, this.reload(channel, "change")));
       }
     }
-  }
-
-  // 購読した側が、自分の操作の結果を待ってから表示を切り替えたいときに読み直させる。
-  // 読み直した値を送ってから返る。
-  async refresh(subscriptionId: string): Promise<void> {
-    const channel = this.channelBySubscription.get(subscriptionId);
-    if (!channel) {
-      return;
-    }
-    let load = this.reload(channel);
-    await load;
-    // 待っている間に始まった読み直しがあれば、こちらの結果は送られていない。その結果を待つ。
-    while (channel.latestLoad && channel.latestLoad !== load) {
-      load = channel.latestLoad;
-      await load;
-    }
+    await Promise.all(reloads);
   }
 
   // 画面の状態が変わった。returned は、フォーカスが戻ったか見え方が変わったという知らせ。
@@ -224,6 +212,17 @@ export class Live {
       },
       Math.max(channel.intervalMs, Date.now() - startedAt),
     );
+  }
+
+  // load の読み直しが終わるまで待つ。待っている間に始まった読み直しがあれば、load の結果は
+  // 送られていないので、その結果を待つ。
+  private async settle(channel: Channel, load: Promise<void>): Promise<void> {
+    let latest = load;
+    await latest;
+    while (channel.latestLoad && channel.latestLoad !== latest) {
+      latest = channel.latestLoad;
+      await latest;
+    }
   }
 
   // 読み直して、前に送った値と違う購読にだけ送る。失敗は Errors に入れる。cause は、変わったと
