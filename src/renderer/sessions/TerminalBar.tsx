@@ -45,7 +45,7 @@ export function TerminalBar({
               void invoke("bookmarks:add", worktreeId, currentGitHub.url).catch((error) => {
                 console.error("Failed to bookmark pull request URL.", error);
               });
-              void invoke("shell:openExternal", currentGitHub.url).catch((error) => {
+              void invoke("externalUrl:open", currentGitHub.url).catch((error) => {
                 console.error("Failed to open pull request URL.", error);
               });
             }}

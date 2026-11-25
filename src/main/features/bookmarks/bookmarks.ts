@@ -1,6 +1,6 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
 import type { Result } from "../../../shared/ipc.js";
-import { isExternalUrlProtocol } from "../../external-url.js";
+import { isExternalUrlProtocol } from "../external-url/index.js";
 import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {

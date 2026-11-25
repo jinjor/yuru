@@ -20,7 +20,7 @@ import { showFilePathContextMenu, showImageContextMenu } from "./app/context-men
 import { Bookmarks, bookmarkHandlers } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
-import { openExternalUrl } from "./open-external.js";
+import { externalUrlHandlers, openExternalUrl } from "./features/external-url/index.js";
 import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
 import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
@@ -386,14 +386,11 @@ function registerIpcHandlers(): void {
       ...githubHandlers({ errors }),
       ...errorsHandlers(errors),
       ...yuruUpdateHandlers(yuruUpdater),
+      ...externalUrlHandlers(),
       "live:subscribe": (subscriptionId, topic, params) =>
         live.subscribe(subscriptionId, topic, params),
 
       "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
-
-      "shell:openExternal": (url: string) => {
-        return openExternalUrl(url);
-      },
 
       "contextMenu:filePath": async (worktreeId: string, filePath: string) => {
         const paths = await worktreeFiles.resolveFilePaths(worktreeId, filePath);

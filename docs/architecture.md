@@ -596,7 +596,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り）
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
 - `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の機能の名前とそろえる必要はない。main の値は `useLive` で購読する
-- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・changes・review・worktree-files・code-search・preview・bookmarks・github・usage・yuru-update・errors）。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（`〜Handlers`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
+- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（`〜Handlers`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 

@@ -110,7 +110,8 @@ interface Invokes {
     result: Result<WorktreeRemovalPreparationOutcome>;
   };
   "worktree:executeRemoval": { result: Result<void> };
-  "shell:openExternal": { result: void };
+  // URL をブラウザなど OS の既定のアプリで開く。外部で開けないスキームは何もしない。
+  "externalUrl:open": { result: void };
   // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
   // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
   "contextMenu:filePath": { result: void };
@@ -229,7 +230,7 @@ export const invokeArgs = {
     { minItems: 2 },
   ),
   "worktree:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
-  "shell:openExternal": Type.Tuple([Url]),
+  "externalUrl:open": Type.Tuple([Url]),
   "contextMenu:filePath": Type.Tuple([WorktreeId, FilePath]),
   "git:setFileReviewed": Type.Tuple([
     WorktreeId,

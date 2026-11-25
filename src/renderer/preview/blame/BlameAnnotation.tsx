@@ -121,7 +121,7 @@ function showPopover(element: HTMLElement | null): void {
 }
 
 function openPullRequest(url: string): void {
-  void invoke("shell:openExternal", url);
+  void invoke("externalUrl:open", url);
 }
 
 function BlameCard({

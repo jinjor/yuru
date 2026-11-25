@@ -107,7 +107,7 @@ export function BookmarksPane({
       }
       return;
     }
-    void invoke("shell:openExternal", bookmark.url).catch((error: unknown) => {
+    void invoke("externalUrl:open", bookmark.url).catch((error: unknown) => {
       onError({
         code: "unknown",
         message: "Failed to open bookmark.",

@@ -38,7 +38,7 @@ export default function MarkdownPreview({ content, hunks }: MarkdownPreviewProps
       return;
     }
     // 外部で開いてよいスキームかは main が判断する。
-    void invoke("shell:openExternal", new URL(href).toString());
+    void invoke("externalUrl:open", new URL(href).toString());
   };
 
   return (

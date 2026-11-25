@@ -97,7 +97,7 @@ export function TerminalPanel({
       linkHandler: {
         activate(_event, uri): void {
           registerUrlBookmark(uri);
-          void invoke("shell:openExternal", uri).catch((error) => {
+          void invoke("externalUrl:open", uri).catch((error) => {
             console.error("Failed to open terminal URL.", error);
           });
         },
@@ -135,7 +135,7 @@ export function TerminalPanel({
             activate(): void {
               if (entry.kind === "url") {
                 registerUrlBookmark(entry.url);
-                void invoke("shell:openExternal", entry.url).catch((error) => {
+                void invoke("externalUrl:open", entry.url).catch((error) => {
                   console.error("Failed to open terminal URL.", error);
                 });
                 return;
