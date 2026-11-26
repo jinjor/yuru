@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Worktrees } from "./worktrees.js";
 
 type WorktreesChannel =
@@ -10,7 +10,7 @@ type WorktreesChannel =
   | "worktree:executeRemoval";
 
 export function worktreesHandlers(worktrees: Worktrees): {
-  [K in WorktreesChannel]: InvokeHandler<K>;
+  [K in WorktreesChannel]: IpcHandler<K>;
 } {
   return {
     "repos:reorder": (repoIds) => worktrees.reorderRepos(repoIds),

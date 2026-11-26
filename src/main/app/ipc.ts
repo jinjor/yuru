@@ -3,40 +3,37 @@ import { Compile } from "typebox/compile";
 import {
   invokeArgs,
   sendArgs,
-  type InvokeHandler,
-  type InvokeName,
   type EventName,
   type Events,
-  type SendArgs,
+  type InvokeName,
+  type IpcHandler,
+  type IpcName,
   type SendName,
 } from "../../shared/ipc.js";
 import { toAppError, type Errors } from "../features/errors/index.js";
 import { invalidArguments } from "./arguments.js";
 
-// 契約にあるすべての invoke に、処理を 1 つずつ割り当てる表。漏れは型の検査で見つかる。
+// 契約にあるすべての invoke と send に、処理を 1 つずつ割り当てる表。漏れは型の検査で見つかる。
 // 処理は引数だけを受け取り、誰から届いたかは登録する側が確かめる。
-type InvokeHandlers = {
-  [K in InvokeName]: InvokeHandler<K>;
+export type IpcHandlers = {
+  [K in IpcName]: IpcHandler<K>;
 };
 
-type SendHandlers = {
-  [K in SendName]: (event: IpcMainEvent, ...args: SendArgs<K>) => void;
-};
-
-// acceptsSender が認めた送り元（renderer のメインフレーム）からの invoke だけを処理する。
-// 処理は失敗を Result で返すが、想定外の例外が投げられた場合も error center に記録してから
-// 投げ直し、エラーログで気づけるようにする。
-export function registerInvokeHandlers(
-  handlers: InvokeHandlers,
-  acceptsSender: (event: IpcMainInvokeEvent) => boolean,
+// acceptsSender が認めた送り元からの invoke と send だけを処理する。invoke か send かは契約で
+// 決まる。invoke の処理は失敗を Result で返すが、想定外の例外が投げられた場合も error center に
+// 記録してから投げ直し、エラーログで気づけるようにする。send は返事をしないので、引数の誤りも
+// 例外も記録だけする。認めない送り元からの send は捨てる。
+export function registerIpcHandlers(
+  handlers: IpcHandlers,
+  acceptsSender: (name: IpcName, event: IpcMainEvent | IpcMainInvokeEvent) => boolean,
   errors: Errors,
 ): void {
-  for (const name of Object.keys(handlers) as InvokeName[]) {
+  for (const name of Object.keys(invokeArgs) as InvokeName[]) {
     const handler = handlers[name] as (...args: unknown[]) => unknown;
     const validator = Compile(invokeArgs[name]);
     ipcMain.handle(name, async (event, ...args) => {
-      if (!acceptsSender(event)) {
-        throw new Error(`${name} is only accepted from the main frame.`);
+      if (!acceptsSender(name, event)) {
+        throw new Error(`${name} is not accepted from this sender.`);
       }
       try {
         if (!validator.Check(args)) {
@@ -49,18 +46,21 @@ export function registerInvokeHandlers(
       }
     });
   }
-}
-
-export function registerSendHandlers(handlers: SendHandlers, errors: Errors): void {
-  for (const name of Object.keys(handlers) as SendName[]) {
-    const handler = handlers[name] as (event: IpcMainEvent, ...args: unknown[]) => void;
+  for (const name of Object.keys(sendArgs) as SendName[]) {
+    const handler = handlers[name] as (...args: unknown[]) => void;
     const validator = Compile(sendArgs[name]);
     ipcMain.on(name, (event, ...args) => {
-      if (!validator.Check(args)) {
-        errors.recordAppError(toAppError(invalidArguments(name, validator, args)));
+      if (!acceptsSender(name, event)) {
         return;
       }
-      handler(event, ...args);
+      try {
+        if (!validator.Check(args)) {
+          throw invalidArguments(name, validator, args);
+        }
+        handler(...args);
+      } catch (error) {
+        errors.recordAppError(toAppError(error));
+      }
     });
   }
 }

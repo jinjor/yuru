@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Preview } from "./preview.js";
 
 type PreviewChannel =
@@ -10,7 +10,7 @@ type PreviewChannel =
   | "pdfPreview:create"
   | "pdfPreview:release";
 
-export function previewHandlers(preview: Preview): { [K in PreviewChannel]: InvokeHandler<K> } {
+export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcHandler<K> } {
   return {
     "git:diffDocument": (worktreeId, filePath, scope) =>
       preview.diffDocument(worktreeId, filePath, scope),

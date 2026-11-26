@@ -1,12 +1,12 @@
 import { app, BrowserWindow, protocol } from "electron";
-import type { IpcMainInvokeEvent } from "electron";
+import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
 import { loadRepos } from "./repos/metadata.js";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
 import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import { registerInvokeHandlers, registerSendHandlers, sendEvent } from "./app/ipc.js";
+import { registerIpcHandlers, sendEvent, type IpcHandlers } from "./app/ipc.js";
 import { Live, liveHandlers } from "./app/live.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
@@ -25,7 +25,7 @@ import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
 import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
-import type { EventName, Events } from "../shared/ipc.js";
+import type { EventName, Events, IpcName } from "../shared/ipc.js";
 import { PlanUsageMonitor } from "./features/usage/index.js";
 import { canUpdateYuru, YuruUpdater, yuruUpdateHandlers } from "./features/yuru-update/index.js";
 import { Errors, errorsHandlers, toAppError } from "./features/errors/index.js";
@@ -333,15 +333,18 @@ async function createWindow(): Promise<void> {
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
-// Electron は右クリックメニューを出さないので、画像の上でだけ「画像をコピー」を出す。
-// copyImageAt はメインフレームの中で画像を探すので、preview iframe 内の画像は対象にしない。
-function isMainFrameSender(event: IpcMainInvokeEvent): boolean {
-  return (
-    !!mainWindow &&
-    !mainWindow.isDestroyed() &&
-    event.sender === mainWindow.webContents &&
-    event.senderFrame === mainWindow.webContents.mainFrame
-  );
+// IPC を受け付ける送り元。HTML プレビューのリンクは、許可を出した preview iframe から届く。
+// それ以外は renderer のメインフレームからだけ受け付ける。
+function acceptsSender(name: IpcName, event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+    return false;
+  }
+  const frame = event.senderFrame;
+  const { mainFrame } = mainWindow.webContents;
+  if (name === "htmlPreview:openExternal") {
+    return !!frame && frame.parent === mainFrame && preview.htmlPreviewGrants.isActive(frame.url);
+  }
+  return frame === mainFrame;
 }
 
 async function refreshWorktreeWatcher(): Promise<void> {
@@ -366,76 +369,44 @@ async function stopApplicationServices(): Promise<void> {
   }
 }
 
-function registerIpcHandlers(): void {
-  registerInvokeHandlers(
-    {
-      ...worktreesHandlers(worktrees),
-      ...sessionsHandlers(sessions),
-      ...bookmarkHandlers(bookmarks),
-      ...reviewHandlers(
-        {
-          reviewChanged: () => {
-            void live.invalidate("review:gitState");
-          },
+function ipcHandlers(): IpcHandlers {
+  return {
+    ...worktreesHandlers(worktrees),
+    ...sessionsHandlers(sessions),
+    ...bookmarkHandlers(bookmarks),
+    ...reviewHandlers(
+      {
+        reviewChanged: () => {
+          void live.invalidate("review:gitState");
         },
-        { errors },
-      ),
-      ...filesHandlers(worktreeFiles),
-      ...searchHandlers(codeSearch),
-      ...previewHandlers(preview),
-      ...githubHandlers({ errors }),
-      ...errorsHandlers(errors),
-      ...yuruUpdateHandlers(yuruUpdater),
-      ...externalUrlHandlers(),
-      ...liveHandlers(live),
+      },
+      { errors },
+    ),
+    ...filesHandlers(worktreeFiles),
+    ...searchHandlers(codeSearch),
+    ...previewHandlers(preview),
+    ...githubHandlers({ errors }),
+    ...errorsHandlers(errors),
+    ...yuruUpdateHandlers(yuruUpdater),
+    ...externalUrlHandlers(),
+    ...liveHandlers(live),
+    "window:reportVisibility": (visible) => {
+      live.updateWindow({ visible });
     },
-    isMainFrameSender,
-    errors,
-  );
-
-  registerSendHandlers(
-    {
-      "window:reportVisibility": (_event, visible: boolean) => {
-        live.updateWindow({ visible });
-      },
-
-      "errors:reportRenderer": (_event, message: string, detail?: string) => {
-        errors.recordRendererError(message, detail);
-      },
-
-      // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
-      "htmlPreview:openExternal": (event, url: unknown) => {
-        const frame = event.senderFrame;
-        if (
-          !mainWindow ||
-          event.sender !== mainWindow.webContents ||
-          !frame ||
-          frame.parent !== mainWindow.webContents.mainFrame ||
-          !preview.htmlPreviewGrants.isActive(frame.url) ||
-          typeof url !== "string" ||
-          !URL.canParse(url)
-        ) {
-          return;
-        }
-        const parsed = new URL(url);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          return;
-        }
-        void openExternalUrl(parsed.href).catch((error: unknown) => {
-          errors.recordAppError(toAppError(error));
-        });
-      },
-
-      "pty:write": (_event, terminalRuntimeId: string, data: Uint8Array) => {
-        sessions.ptyWrite(terminalRuntimeId, data);
-      },
-
-      "pty:resize": (_event, terminalRuntimeId: string, cols: number, rows: number) => {
-        sessions.ptyResize(terminalRuntimeId, cols, rows);
-      },
+    // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
+    "htmlPreview:openExternal": (url) => {
+      if (!URL.canParse(url)) {
+        return;
+      }
+      const parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return;
+      }
+      void openExternalUrl(parsed.href).catch((error: unknown) => {
+        errors.recordAppError(toAppError(error));
+      });
     },
-    errors,
-  );
+  };
 }
 
 app.whenReady().then(async () => {
@@ -506,7 +477,7 @@ app.whenReady().then(async () => {
     void sendRepoListChanged();
   });
   void refreshWorktreeWatcher();
-  registerIpcHandlers();
+  registerIpcHandlers(ipcHandlers(), acceptsSender, errors);
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に
   // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。

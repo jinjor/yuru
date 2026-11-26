@@ -1,8 +1,8 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Errors } from "./errors.js";
 
 export function errorsHandlers(errors: Errors): {
-  [K in "errors:dismiss" | "errors:clear"]: InvokeHandler<K>;
+  [K in "errors:dismiss" | "errors:clear" | "errors:reportRenderer"]: IpcHandler<K>;
 } {
   return {
     "errors:dismiss": (id) => {
@@ -10,6 +10,9 @@ export function errorsHandlers(errors: Errors): {
     },
     "errors:clear": () => {
       errors.clearErrorNotices();
+    },
+    "errors:reportRenderer": (message, detail) => {
+      errors.recordRendererError(message, detail);
     },
   };
 }

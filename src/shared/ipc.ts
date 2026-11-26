@@ -326,12 +326,16 @@ interface Topics {
 export type InvokeName = keyof Invokes;
 export type InvokeArgs<K extends InvokeName> = Static<(typeof invokeArgs)[K]>;
 export type InvokeResult<K extends InvokeName> = Invokes[K]["result"];
-// invoke 1 つを処理する関数の形。誰から届いたかは受け取らない。
-export type InvokeHandler<K extends InvokeName> = (
-  ...args: InvokeArgs<K>
-) => InvokeResult<K> | Promise<InvokeResult<K>>;
 export type SendName = keyof typeof sendArgs;
 export type SendArgs<K extends SendName> = Static<(typeof sendArgs)[K]>;
+export type IpcName = InvokeName | SendName;
+// invoke か send 1 つを処理する関数の形。誰から届いたかは受け取らない。invoke なら返事を返し、
+// send なら何も返さない。
+export type IpcHandler<K extends IpcName> = K extends InvokeName
+  ? (...args: InvokeArgs<K>) => InvokeResult<K> | Promise<InvokeResult<K>>
+  : K extends SendName
+    ? (...args: SendArgs<K>) => void
+    : never;
 export type EventName = keyof Events;
 export type TopicName = keyof Topics;
 export type TopicParams<K extends TopicName> = Static<(typeof topicParams)[K]>;

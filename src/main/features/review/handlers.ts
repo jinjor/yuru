@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Errors } from "../errors/index.js";
 import { setFileReviewed } from "./review.js";
 
@@ -11,7 +11,7 @@ export function reviewHandlers(
   dependencies: ReviewHandlersDependencies,
   features: { errors: Errors },
 ): {
-  "git:setFileReviewed": InvokeHandler<"git:setFileReviewed">;
+  "git:setFileReviewed": IpcHandler<"git:setFileReviewed">;
 } {
   return {
     "git:setFileReviewed": async (worktreeId, filePath, scope, reviewed) => {

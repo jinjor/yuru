@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { WorktreeFiles } from "./worktree-files.js";
 
 type FilesChannel =
@@ -12,7 +12,7 @@ type FilesChannel =
   | "worktreeFiles:write";
 
 export function filesHandlers(worktreeFiles: WorktreeFiles): {
-  [K in FilesChannel]: InvokeHandler<K>;
+  [K in FilesChannel]: IpcHandler<K>;
 } {
   return {
     "worktreeFiles:listAll": (worktreeId) => worktreeFiles.listAll(worktreeId),

@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Sessions } from "./sessions.js";
 
 type SessionsChannel =
@@ -6,6 +6,8 @@ type SessionsChannel =
   | "pty:attach"
   | "pty:ready"
   | "pty:detach"
+  | "pty:write"
+  | "pty:resize"
   | "rateLimitStops:setContinue"
   | "worktreeSession:resumePrimary"
   | "worktreeSession:resumeSuggested"
@@ -16,13 +18,19 @@ type SessionsChannel =
   | "terminalRuntime:kill";
 
 export function sessionsHandlers(sessions: Sessions): {
-  [K in SessionsChannel]: InvokeHandler<K>;
+  [K in SessionsChannel]: IpcHandler<K>;
 } {
   return {
     "worktreeSession:hasWorking": () => sessions.hasWorkingSession(),
     "pty:attach": (terminalRuntimeId) => sessions.attachPty(terminalRuntimeId),
     "pty:ready": (terminalRuntimeId) => sessions.readyPty(terminalRuntimeId),
     "pty:detach": (terminalRuntimeId) => sessions.detachPty(terminalRuntimeId),
+    "pty:write": (terminalRuntimeId, data) => {
+      sessions.ptyWrite(terminalRuntimeId, data);
+    },
+    "pty:resize": (terminalRuntimeId, cols, rows) => {
+      sessions.ptyResize(terminalRuntimeId, cols, rows);
+    },
     "rateLimitStops:setContinue": (terminalRuntimeId, continueWhenReset) =>
       sessions.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset),
     "worktreeSession:resumePrimary": (worktreeId, agentSessionKey) =>

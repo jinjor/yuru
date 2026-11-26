@@ -1,4 +1,4 @@
-import type { InvokeHandler } from "../../../shared/ipc.js";
+import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Bookmarks } from "./bookmarks.js";
 
 type BookmarkChannel =
@@ -8,7 +8,7 @@ type BookmarkChannel =
   | "bookmarks:rename";
 
 export function bookmarkHandlers(bookmarks: Bookmarks): {
-  [K in BookmarkChannel]: InvokeHandler<K>;
+  [K in BookmarkChannel]: IpcHandler<K>;
 } {
   return {
     "bookmarks:add": (worktreeId, url) => bookmarks.add(worktreeId, url),
