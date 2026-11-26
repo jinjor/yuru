@@ -20,7 +20,7 @@ import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
-import { externalUrlHandlers, openExternalUrl } from "./features/external-url/index.js";
+import { externalUrlHandlers } from "./features/external-url/index.js";
 import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
 import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
@@ -392,19 +392,6 @@ function ipcHandlers(): IpcHandlers {
     ...liveHandlers(live),
     "window:reportVisibility": (visible) => {
       live.updateWindow({ visible });
-    },
-    // この IPC は隔離された preload のリンク監視からだけ送る。HTML 側には公開しない。
-    "htmlPreview:openExternal": (url) => {
-      if (!URL.canParse(url)) {
-        return;
-      }
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return;
-      }
-      void openExternalUrl(parsed.href).catch((error: unknown) => {
-        errors.recordAppError(toAppError(error));
-      });
     },
   };
 }

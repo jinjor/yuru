@@ -10,6 +10,7 @@ import type {
 } from "../../../shared/preview.js";
 import { getGitBlame, getGitCommitMessage } from "../../infra/git/blame.js";
 import { getFileDocument, getGitDiffDocument } from "../../infra/git/diff.js";
+import { openExternalUrl } from "../external-url/index.js";
 import { resolveHtmlPreviewEntry } from "../worktree-files/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
@@ -126,6 +127,22 @@ export class Preview {
       });
     }
     return ok(await this.htmlPreviewGrants.create(entry.root, entry.path, content));
+  }
+
+  // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
+  // 中で動く preload だけ。preload は HTML のスクリプトから触れない環境で、本物のクリックかを
+  // 確かめてから送る。HTML のスクリプト自身には、この IPC を使う手段を渡していない。
+  openHtmlPreviewLink(url: string): void {
+    if (!URL.canParse(url)) {
+      return;
+    }
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return;
+    }
+    void openExternalUrl(parsed.href).catch((error: unknown) => {
+      this.errors.recordAppError(toAppError(error));
+    });
   }
 
   releaseHtmlPreview(grantId: string): void {

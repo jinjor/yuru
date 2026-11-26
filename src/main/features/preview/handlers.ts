@@ -7,6 +7,7 @@ type PreviewChannel =
   | "git:commitMessage"
   | "htmlPreview:create"
   | "htmlPreview:release"
+  | "htmlPreview:openExternal"
   | "pdfPreview:create"
   | "pdfPreview:release";
 
@@ -19,6 +20,9 @@ export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcH
     "htmlPreview:create": (worktreeId, filePath, content) =>
       preview.createHtmlPreview(worktreeId, filePath, content),
     "htmlPreview:release": (grantId) => preview.releaseHtmlPreview(grantId),
+    "htmlPreview:openExternal": (url) => {
+      preview.openHtmlPreviewLink(url);
+    },
     "pdfPreview:create": (worktreeId, filePath, scope) =>
       preview.createPdfPreview(worktreeId, filePath, scope),
     "pdfPreview:release": (grantId) => preview.releasePdfPreview(grantId),
