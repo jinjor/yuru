@@ -82,13 +82,13 @@ test("間隔ごとの読み直しは画面が見えている間だけ行い、�
 
   live.subscribe("s1", "errors", []);
   await flush();
-  live.updateWindow({ visible: false }, true);
+  live.updateWindow({ visible: false });
   value = 2;
   vi.advanceTimersByTime(3000);
   await flush();
   assert.deepEqual(sentValues(sent), [["1"]]);
 
-  live.updateWindow({ visible: true }, true);
+  live.updateWindow({ visible: true });
   await flush();
   live.unsubscribeAll();
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
@@ -107,16 +107,40 @@ test("whileFocused なら、フォーカスがある間だけ間隔ごとに読�
 
   live.subscribe("s1", "errors", []);
   await flush();
-  live.updateWindow({ focused: false }, false);
+  live.updateWindow({ focused: false });
   value = 2;
   vi.advanceTimersByTime(3000);
   await flush();
   // すぐに読み直す設定ではないので、フォーカスが戻っても次の予約を待つ。
-  live.updateWindow({ focused: true }, true);
+  live.updateWindow({ focused: true });
   await flush();
   assert.deepEqual(sentValues(sent), [["1"]]);
 
   vi.advanceTimersByTime(3000);
+  await flush();
+  live.unsubscribeAll();
+  assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
+});
+
+test("フォーカスが戻ったらすぐ読み直し、状態が変わらない知らせでは読み直さない", async (t) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let value = 1;
+  const { live, sent } = createLive({
+    errors: { load: () => [String(value)], poll: { intervalMs: 3000 } },
+  });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  value = 2;
+  live.updateWindow({ focused: true, visible: true });
+  await flush();
+  assert.deepEqual(sentValues(sent), [["1"]]);
+
+  live.updateWindow({ focused: false });
+  live.updateWindow({ focused: true });
   await flush();
   live.unsubscribeAll();
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);

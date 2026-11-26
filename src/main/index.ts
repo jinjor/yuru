@@ -395,8 +395,8 @@ function registerIpcHandlers(): void {
 
   registerSendHandlers(
     {
-      "live:windowState": (_event, focused: boolean, visible: boolean, returned: boolean) => {
-        live.updateWindow({ focused, visible }, returned);
+      "window:reportVisibility": (_event, visible: boolean) => {
+        live.updateWindow({ visible });
       },
 
       "errors:reportRenderer": (_event, message: string, detail?: string) => {
@@ -508,15 +508,16 @@ app.whenReady().then(async () => {
   void refreshWorktreeWatcher();
   registerIpcHandlers();
 
-  // iframe にフォーカスがある間に Yuru から離れたり戻ったりしても、renderer には知らせが来ない。
+  // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に
+  // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。
   app.on("browser-window-focus", () => {
-    live.updateWindow({ focused: true }, false);
+    live.updateWindow({ focused: true });
     worktrees.startRefreshing();
     gitHubStatus.start();
     planUsageMonitor.start();
   });
   app.on("browser-window-blur", () => {
-    live.updateWindow({ focused: false }, false);
+    live.updateWindow({ focused: false });
     worktrees.stopRefreshing();
     gitHubStatus.stop();
     planUsageMonitor.stop();
@@ -529,6 +530,7 @@ app.whenReady().then(async () => {
   } else {
     // 非フォーカスで起動した場合、blur イベントは来ないので start() すると
     // 定期取得が止まらなくなる。provider の一覧は必要なので 1 回だけ取る。
+    live.updateWindow({ focused: false });
     void planUsageMonitor.refreshOnce();
   }
 });

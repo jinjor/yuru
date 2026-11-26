@@ -274,12 +274,8 @@ export const sendArgs = {
   "pty:resize": Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
   // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
   "htmlPreview:openExternal": Type.Tuple([Url]),
-  // 画面にフォーカスがあるか、見えているか。returned は、フォーカスが戻ったか見え方が変わったとき。
-  "live:windowState": Type.Tuple([
-    Type.Boolean() /* focused */,
-    Type.Boolean() /* visible */,
-    Type.Boolean() /* returned */,
-  ]),
+  // 画面が見えているか。macOS では、ほかのウィンドウに覆われたときも見えていない。
+  "window:reportVisibility": Type.Tuple([Type.Boolean() /* visible */]),
 };
 
 // main から renderer への通知。

@@ -31,7 +31,9 @@ interface TopicSource<K extends TopicName> {
 
 type TopicSources = { [K in TopicName]: TopicSource<K> };
 
-// renderer の画面の状態。focused は document がフォーカスを持つか (iframe の中を含む)。
+// ウィンドウの状態。focused はウィンドウがフォーカスを持つかで、main が知っている。visible は
+// 画面が見えているかで、renderer しか知らない (macOS では、ほかのウィンドウに覆われたときも
+// 見えていない)。
 interface WindowState {
   focused: boolean;
   visible: boolean;
@@ -144,10 +146,13 @@ export class Live {
     await Promise.all(reloads);
   }
 
-  // 画面の状態が変わった。returned は、フォーカスが戻ったか見え方が変わったという知らせ。
-  // refreshOnReturn なら、そのとき読み直せる購読を次の予約を待たずに読み直す。
-  updateWindow(state: Partial<WindowState>, returned: boolean): void {
-    this.window = { ...this.window, ...state };
+  // ウィンドウの状態が変わった。フォーカスが戻ったか、また見えるようになったとき、
+  // refreshOnReturn なら、読み直せる購読を次の予約を待たずに読み直す。
+  updateWindow(state: Partial<WindowState>): void {
+    const previous = this.window;
+    this.window = { ...previous, ...state };
+    const returned =
+      (!previous.focused && this.window.focused) || (!previous.visible && this.window.visible);
     if (!returned || !this.refreshOnReturn) {
       return;
     }

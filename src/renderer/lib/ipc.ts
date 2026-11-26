@@ -46,7 +46,7 @@ export function watch<K extends TopicName>(
   params: TopicParams<K>,
   listener: (value: TopicValue<K>) => void,
 ): LiveWatch {
-  reportWindowState();
+  reportVisibility();
   const subscriptionId = crypto.randomUUID();
   const stop = subscribe("live:value", (id, value) => {
     if (id === subscriptionId) {
@@ -62,27 +62,17 @@ export function watch<K extends TopicName>(
   };
 }
 
-// main の読み直しは、画面が見えているか・フォーカスがあるかで止まり、戻ったときにすぐ走る。
-// その判断に使う画面の状態を main に知らせる。最初の購読のときに始める。
-let isReportingWindowState = false;
-function reportWindowState(): void {
-  if (isReportingWindowState) {
+// main の読み直しは、画面が見えている間だけ走り、また見えるようになったらすぐ走る。
+// 見えているかは renderer にしか分からないので、main に知らせる。最初の購読のときに始める。
+let isReportingVisibility = false;
+function reportVisibility(): void {
+  if (isReportingVisibility) {
     return;
   }
-  isReportingWindowState = true;
-  const report = (returned: boolean): void => {
-    // iframe にフォーカスが移ったときも document はフォーカスを持ったまま。移り終わってから読む。
-    setTimeout(() => {
-      send(
-        "live:windowState",
-        document.hasFocus(),
-        document.visibilityState === "visible",
-        returned,
-      );
-    }, 0);
+  isReportingVisibility = true;
+  const report = (): void => {
+    send("window:reportVisibility", document.visibilityState === "visible");
   };
-  window.addEventListener("focus", () => report(true));
-  window.addEventListener("blur", () => report(false));
-  document.addEventListener("visibilitychange", () => report(true));
-  report(false);
+  document.addEventListener("visibilitychange", report);
+  report();
 }
