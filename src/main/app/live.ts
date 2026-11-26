@@ -1,6 +1,7 @@
 import { Compile, type Validator } from "typebox/compile";
 import {
   topicParams,
+  type InvokeHandler,
   type TopicName,
   type TopicParams,
   type TopicValue,
@@ -257,4 +258,15 @@ export class Live {
       }
     }
   }
+}
+
+export function liveHandlers(live: Live): {
+  "live:subscribe": InvokeHandler<"live:subscribe">;
+  "live:unsubscribe": InvokeHandler<"live:unsubscribe">;
+} {
+  return {
+    "live:subscribe": (subscriptionId, topic, params) =>
+      live.subscribe(subscriptionId, topic, params),
+    "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
+  };
 }

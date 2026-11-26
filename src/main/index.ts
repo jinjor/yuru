@@ -7,7 +7,7 @@ import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerInvokeHandlers, registerSendHandlers, sendEvent } from "./app/ipc.js";
-import { Live } from "./app/live.js";
+import { Live, liveHandlers } from "./app/live.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
   configureBrowserPermissions,
@@ -387,10 +387,7 @@ function registerIpcHandlers(): void {
       ...errorsHandlers(errors),
       ...yuruUpdateHandlers(yuruUpdater),
       ...externalUrlHandlers(),
-      "live:subscribe": (subscriptionId, topic, params) =>
-        live.subscribe(subscriptionId, topic, params),
-
-      "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
+      ...liveHandlers(live),
     },
     isMainFrameSender,
     errors,
