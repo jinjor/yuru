@@ -29,7 +29,7 @@ import type { EventName, Events, IpcName } from "../shared/ipc.js";
 import { PlanUsageMonitor } from "./features/usage/index.js";
 import { canUpdateYuru, YuruUpdater, yuruUpdateHandlers } from "./features/yuru-update/index.js";
 import { Errors, errorsHandlers, toAppError } from "./features/errors/index.js";
-import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage.js";
+import type { RateLimitStop } from "../shared/usage.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
@@ -77,7 +77,11 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-const errors = new Errors({ noticesChanged: sendErrorNoticesChanged });
+const errors = new Errors({
+  noticesChanged: () => {
+    void live.invalidate("errors");
+  },
+});
 
 const preview = new Preview({ errors });
 
@@ -96,19 +100,35 @@ const worktrees = new Worktrees(
       bookmarks.removeWorktree(worktreePath);
     },
     watchRepo: addWorktreeWatcherRepo,
-    notifyRepoListChanged: sendRepoListChanged,
+    notifyRepoListChanged: () => live.invalidate("repos"),
     pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
   },
   { gitHubStatus, errors },
 );
 
+// 最後に取れた rate limit の停止。購読が始まったときに今の値として配る。
+let latestRateLimitStops: RateLimitStop[] = [];
+
 const sessions = new Sessions(
   {
-    ptyData: sendPtyData,
-    terminalRuntimeExited: sendTerminalRuntimeExited,
-    worktreeDetailChanged: sendWorktreeDetailChanged,
-    repoListChanged: sendRepoListChanged,
-    rateLimitStopsChanged: sendRateLimitStopsChanged,
+    ptyData: (terminalRuntimeId, data) => {
+      sendToRenderer("pty:data", terminalRuntimeId, data);
+    },
+    terminalRuntimeExited: (terminalRuntimeId) => {
+      sendToRenderer("terminalRuntime:exited", terminalRuntimeId);
+    },
+    // 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
+    // どの worktree が変わっても読み直す。
+    worktreeDetailChanged: async (worktreeId) => {
+      await Promise.all([
+        live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId),
+        live.invalidate("worktreeSession:suggested"),
+      ]);
+    },
+    rateLimitStopsChanged: (stops) => {
+      latestRateLimitStops = stops;
+      void live.invalidate("usage:rateLimitStops");
+    },
     refreshPlanUsage: () => {
       void planUsageMonitor.refreshOnce();
     },
@@ -124,7 +144,13 @@ const sessions = new Sessions(
 
 const bookmarks = new Bookmarks(
   {
-    notifyChanged: sendBookmarksChanged,
+    notifyChanged: (worktreePath) => {
+      const worktreePathKey = toWorktreePathKey(worktreePath);
+      void live.invalidate(
+        "bookmarks",
+        (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey,
+      );
+    },
     notifyAllChanged: () => {
       void live.invalidate("bookmarks");
     },
@@ -135,7 +161,12 @@ const bookmarks = new Bookmarks(
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
 // 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
 const planUsageMonitor = new PlanUsageMonitor(
-  { planUsageChanged: sendProviderPlanUsageChanged },
+  {
+    planUsageChanged: (usages) => {
+      void sessions.refreshRateLimitStops(usages);
+      void live.invalidate("usage:planUsages");
+    },
+  },
   { errors },
 );
 
@@ -213,49 +244,6 @@ function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void 
     return;
   }
   sendEvent(mainWindow.webContents, name, ...args);
-}
-
-function sendPtyData(terminalRuntimeId: string, data: string): void {
-  sendToRenderer("pty:data", terminalRuntimeId, data);
-}
-
-function sendTerminalRuntimeExited(terminalRuntimeId: string): void {
-  sendToRenderer("terminalRuntime:exited", terminalRuntimeId);
-}
-
-// 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
-// どの worktree が変わっても読み直す。
-async function sendWorktreeDetailChanged(worktreeId: string): Promise<void> {
-  await Promise.all([
-    live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId),
-    live.invalidate("worktreeSession:suggested"),
-  ]);
-}
-
-function sendBookmarksChanged(worktreePath: string): void {
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  void live.invalidate("bookmarks", (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey);
-}
-
-// 最後に取れた rate limit の停止。購読が始まったときに今の値として配る。
-let latestRateLimitStops: RateLimitStop[] = [];
-
-function sendRateLimitStopsChanged(stops: RateLimitStop[]): void {
-  latestRateLimitStops = stops;
-  void live.invalidate("usage:rateLimitStops");
-}
-
-function sendProviderPlanUsageChanged(usages: ProviderPlanUsage[]): void {
-  void sessions.refreshRateLimitStops(usages);
-  void live.invalidate("usage:planUsages");
-}
-
-function sendRepoListChanged(): Promise<void> {
-  return live.invalidate("repos");
-}
-
-function sendErrorNoticesChanged(): void {
-  void live.invalidate("errors");
 }
 
 function addWorktreeWatcherRepo(repoPath: string): void {
@@ -461,7 +449,7 @@ app.whenReady().then(async () => {
   worktreeWatcher = new WorktreeWatcher();
   worktreeWatcher.onChange(() => {
     void refreshWorktreeWatcher();
-    void sendRepoListChanged();
+    void live.invalidate("repos");
   });
   void refreshWorktreeWatcher();
   registerIpcHandlers(ipcHandlers(), acceptsSender, errors);

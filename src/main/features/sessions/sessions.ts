@@ -116,7 +116,6 @@ interface SessionsEvents {
   rateLimitStopsChanged(stops: RateLimitStop[]): void;
   // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
   refreshPlanUsage(): void;
-  repoListChanged(): void;
   refreshWorktreeWatcher(): Promise<void>;
   addWorktreeWatcherRepo(repoPath: string): void;
 }
