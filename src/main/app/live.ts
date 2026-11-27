@@ -4,30 +4,10 @@ import {
   type IpcHandler,
   type TopicName,
   type TopicParams,
-  type TopicValue,
+  type TopicSource,
 } from "../../shared/ipc.js";
 import { toAppError, type Errors } from "../features/errors/index.js";
 import { invalidArguments } from "./arguments.js";
-
-// 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
-// ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
-interface TopicPolling<K extends TopicName> {
-  intervalMs: number;
-  whileFocused?: boolean;
-  enabled?: (...params: TopicParams<K>) => boolean;
-}
-
-// topic ごとの値の出どころ。load で今の値を読む。値が変わりうるときは、情報源が
-// invalidate を呼ぶか、poll の間隔ごとに読み直す。attach は、その params を誰かが購読して
-// いる間だけ要る準備 (ファイルの監視など) をし、変わったら invalidate を呼ぶ。返す関数は、
-// 購読する人がいなくなったときに呼ぶ。
-interface TopicSource<K extends TopicName> {
-  load(...params: TopicParams<K>): TopicValue<K> | Promise<TopicValue<K>>;
-  poll?: TopicPolling<K>;
-  attach?(params: TopicParams<K>, invalidate: () => void): () => void;
-  // 変わったと知らされて読み直したときの失敗を、Errors にエラーではなく警告として入れる。
-  warnOnChangeFailure?: boolean;
-}
 
 type TopicSources = { [K in TopicName]: TopicSource<K> };
 

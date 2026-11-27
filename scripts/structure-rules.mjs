@@ -269,7 +269,7 @@ export const rules = [
   },
   {
     id: "feature-entry",
-    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
+    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
     reason:
       "機能の中身は自由に変えられるようにする。ほかの機能に使わせる関数と、プロセスの外からの入口を分け、機能同士を IPC の型でつながない。",
     fix: "使いたいものを、その機能の index.ts から export して使う。ほかの機能の入口ではなく、入口が呼んでいる関数を使う。",
@@ -291,7 +291,7 @@ export const rules = [
           if (isUnder(file, "main/app") || file === "main/index.ts") {
             continue;
           }
-          for (const name of names.filter((importName) => /Handlers$/.test(importName))) {
+          for (const name of names.filter((importName) => /(Handlers|Topics)$/.test(importName))) {
             violations.push({ file, detail: `imports ${name} from ${target}` });
           }
         }

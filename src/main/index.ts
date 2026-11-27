@@ -2,7 +2,7 @@ import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
-import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
+import { Sessions, sessionsHandlers, sessionsTopics } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerIpcHandlers, sendEvent, type IpcHandlers } from "./app/ipc.js";
 import { Live, liveHandlers } from "./app/live.js";
@@ -15,25 +15,30 @@ import {
   registerPreviewProtocols,
 } from "./app/preview-protocols.js";
 import { showImageContextMenu } from "./app/context-menu.js";
-import { Bookmarks, bookmarkHandlers } from "./features/bookmarks/index.js";
+import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import { loadGitState, removeFileReviews, reviewHandlers } from "./features/review/index.js";
+import { removeFileReviews, reviewHandlers, reviewTopics } from "./features/review/index.js";
 import { externalUrlHandlers } from "./features/external-url/index.js";
-import { Worktrees, worktreesHandlers } from "./features/worktrees/index.js";
+import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
 import { GitHubStatus, githubHandlers } from "./features/github/index.js";
-import { WorktreeFiles, filesHandlers } from "./features/worktree-files/index.js";
+import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import type { EventName, Events, IpcName } from "../shared/ipc.js";
-import { PlanUsageMonitor } from "./features/usage/index.js";
-import { canUpdateYuru, YuruUpdater, yuruUpdateHandlers } from "./features/yuru-update/index.js";
-import { Errors, errorsHandlers, toAppError } from "./features/errors/index.js";
-import type { RateLimitStop } from "../shared/usage.js";
+import { PlanUsageMonitor, usageTopics } from "./features/usage/index.js";
+import {
+  canUpdateYuru,
+  YuruUpdater,
+  yuruUpdateHandlers,
+  yuruUpdateTopics,
+} from "./features/yuru-update/index.js";
+import { Errors, errorsHandlers, errorsTopics, toAppError } from "./features/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
   PDF_VIEWER_ORIGIN,
   Preview,
   previewHandlers,
+  previewTopics,
 } from "./features/preview/index.js";
 import {
   createApiRequestHandler,
@@ -102,9 +107,6 @@ const worktrees = new Worktrees(
   { gitHubStatus, errors },
 );
 
-// 最後に取れた rate limit の停止。購読が始まったときに今の値として配る。
-let latestRateLimitStops: RateLimitStop[] = [];
-
 const sessions = new Sessions(
   {
     ptyData: (terminalRuntimeId, data) => {
@@ -121,8 +123,7 @@ const sessions = new Sessions(
         live.invalidate("worktreeSession:suggested"),
       ]);
     },
-    rateLimitStopsChanged: (stops) => {
-      latestRateLimitStops = stops;
+    rateLimitStopsChanged: () => {
       void live.invalidate("usage:rateLimitStops");
     },
     refreshPlanUsage: () => {
@@ -185,48 +186,15 @@ const yuruUpdater = new YuruUpdater({
 
 const live = new Live(
   {
-    errors: { load: () => errors.listErrorNotices() },
-    "usage:planUsages": { load: () => planUsageMonitor.getPlanUsages() },
-    "usage:rateLimitStops": { load: () => latestRateLimitStops },
-    repos: { load: () => worktrees.listRepos() },
-    "worktreeFiles:directory": {
-      load: (rootPath, relativePath) => worktreeFiles.listDirectory(rootPath, relativePath),
-      attach: ([rootPath, relativePath], invalidate) =>
-        worktreeFiles.watchDirectory(rootPath, relativePath, invalidate),
-    },
-    "yuruUpdate:state": { load: () => yuruUpdater.getState() },
-    bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
-    "worktree:detail": {
-      load: (worktreeId) => sessions.getWorktreeDetail(worktreeId),
-      warnOnChangeFailure: true,
-    },
-    "worktreeSession:suggested": {
-      load: (worktreeId, primarySessionKeys) =>
-        worktreeId === null ? [] : sessions.suggestedSessions(worktreeId, primarySessionKeys),
-      attach:
-        ([worktreeId, primarySessionKeys]) =>
-        () => {
-          if (worktreeId !== null) {
-            sessions.forgetSuggestedSessions(worktreeId, primarySessionKeys);
-          }
-        },
-    },
-    // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
-    "review:gitState": {
-      load: (worktreeId) => loadGitState(worktreeId, errors),
-      poll: { intervalMs: 3000, whileFocused: saveEnergy },
-    },
-    // 中身が動きうるファイルだけ、表示している間は追いかける。
-    "preview:diffDocument": {
-      load: (worktreeId, filePath, scope) =>
-        preview.diffDocument(worktreeId, filePath, scope ?? undefined),
-      poll: { intervalMs: 3000, enabled: (_worktreeId, _filePath, _scope, follow) => follow },
-    },
-    "preview:mediaDocument": {
-      load: (worktreeId, filePath, scope) =>
-        preview.mediaDocument(worktreeId, filePath, scope ?? undefined),
-      poll: { intervalMs: 3000, enabled: (_worktreeId, _filePath, _scope, follow) => follow },
-    },
+    ...errorsTopics(errors),
+    ...usageTopics(planUsageMonitor),
+    ...worktreesTopics(worktrees),
+    ...filesTopics(worktreeFiles),
+    ...yuruUpdateTopics(yuruUpdater),
+    ...bookmarkTopics(bookmarks),
+    ...sessionsTopics(sessions),
+    ...reviewTopics({ saveEnergy }, { errors }),
+    ...previewTopics(preview),
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
   { refreshOnReturn: saveEnergy },

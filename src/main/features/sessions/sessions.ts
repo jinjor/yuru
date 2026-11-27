@@ -113,7 +113,7 @@ interface SessionsEvents {
   terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの表示状態が変わった。読み直した値を送り終えてから解決する。
   worktreeDetailChanged(worktreeId: string): Promise<void>;
-  rateLimitStopsChanged(stops: RateLimitStop[]): void;
+  rateLimitStopsChanged(): void;
   // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
   refreshPlanUsage(): void;
 }
@@ -259,6 +259,11 @@ export class Sessions {
 
   // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
   // それに primary session の preview だけを読む。
+  // rate limit で止まっている runtime の一覧。
+  getRateLimitStops(): RateLimitStop[] {
+    return [...this.rateLimitStops.values()];
+  }
+
   async getWorktreeDetail(worktreeId: string): Promise<WorktreeDetail> {
     const worktreePath = toWorktreePath(worktreeId);
     if (!worktreePath) {
@@ -771,7 +776,7 @@ export class Sessions {
         this.rateLimitStops.set(stop.terminalRuntimeId, stop);
       }
     }
-    this.events.rateLimitStopsChanged([...this.rateLimitStops.values()]);
+    this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
     await Promise.all(
       reset
@@ -790,7 +795,7 @@ export class Sessions {
       return;
     }
     this.rateLimitStops.set(terminalRuntimeId, { ...stop, continueWhenReset });
-    this.events.rateLimitStopsChanged([...this.rateLimitStops.values()]);
+    this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
   }
 
@@ -822,7 +827,7 @@ export class Sessions {
       this.scheduleRateLimitReset();
       return;
     }
-    this.events.rateLimitStopsChanged([...this.rateLimitStops.values()]);
+    this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
     this.events.refreshPlanUsage();
     await Promise.all(
@@ -1132,7 +1137,7 @@ export class Sessions {
     this.terminalRuntimeLastInputAt.delete(terminalRuntimeId);
     this.sessionMonitorStates.delete(terminalRuntimeId);
     if (this.rateLimitStops.delete(terminalRuntimeId)) {
-      this.events.rateLimitStopsChanged([...this.rateLimitStops.values()]);
+      this.events.rateLimitStopsChanged();
     }
   }
 
@@ -1141,7 +1146,7 @@ export class Sessions {
     this.terminalRuntimeLastInputAt.clear();
     this.sessionMonitorStates.clear();
     this.rateLimitStops.clear();
-    this.events.rateLimitStopsChanged([]);
+    this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
     this.stopSessionMonitor();
   }

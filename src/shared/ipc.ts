@@ -340,6 +340,25 @@ export type EventName = keyof Events;
 export type TopicName = keyof Topics;
 export type TopicParams<K extends TopicName> = Static<(typeof topicParams)[K]>;
 export type TopicValue<K extends TopicName> = Topics[K]["value"];
+// 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
+// ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
+interface TopicPolling<K extends TopicName> {
+  intervalMs: number;
+  whileFocused?: boolean;
+  enabled?: (...params: TopicParams<K>) => boolean;
+}
+
+// topic ごとの値の出どころ。load で今の値を読む。値が変わりうるときは、情報源が
+// invalidate を呼ぶか、poll の間隔ごとに読み直す。attach は、その params を誰かが購読して
+// いる間だけ要る準備 (ファイルの監視など) をし、変わったら invalidate を呼ぶ。返す関数は、
+// 購読する人がいなくなったときに呼ぶ。
+export interface TopicSource<K extends TopicName> {
+  load(...params: TopicParams<K>): TopicValue<K> | Promise<TopicValue<K>>;
+  poll?: TopicPolling<K>;
+  attach?(params: TopicParams<K>, invalidate: () => void): () => void;
+  // 変わったと知らされて読み直したときの失敗を、Errors にエラーではなく警告として入れる。
+  warnOnChangeFailure?: boolean;
+}
 
 // preload が renderer に出す橋。channel ごとの関数は持たない。
 export interface YuruBridge {
