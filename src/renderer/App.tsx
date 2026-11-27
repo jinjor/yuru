@@ -49,7 +49,7 @@ export function App() {
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
   const planUsages = useLive("usage:planUsages").value ?? noPlanUsages;
-  const rateLimitStops = useLive("usage:rateLimitStops").value ?? noRateLimitStops;
+  const rateLimitStops = useLive("sessions:rateLimitStops").value ?? noRateLimitStops;
   const [selection, setSelection] = useState<string | null>(null);
   // 選んだ worktree が一覧から消えていれば、選んでいないものとして扱う。
   const selectedWorktreeId =

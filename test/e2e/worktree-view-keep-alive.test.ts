@@ -75,8 +75,10 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     const ids = await readKeepAliveIds(window);
     await resetRenderCounts(window, [ids.main, ids.idle, ids.active]);
     const marker = "HIDDEN_PUSH_REACHED_SIDEBAR";
-    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [ids.active]);
-    await pushLiveValue(app, "worktree:detail", [ids.active], {
+    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
+      ids.active,
+    ]);
+    await pushLiveValue(app, "sessions:worktreeDetail", [ids.active], {
       ...detail,
       primarySessions: detail.primarySessions.map((session) => ({ ...session, preview: marker })),
     });

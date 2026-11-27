@@ -25,7 +25,7 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
 // この worktree の表示状態を購読する。並び替えは、書き込みの返事が届くまで、ドロップした
 // 並びで描き続ける。返事が届いた時点で、書き込みの結果を反映した値はもう届いている。
 export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
-  const { value: liveDetail } = useLive("worktree:detail", worktreeId);
+  const { value: liveDetail } = useLive("sessions:worktreeDetail", worktreeId);
   const [pendingOrder, setPendingOrder] = useState<{ token: object; keys: string[] } | null>(null);
 
   const reorderPrimarySessions = useCallback(

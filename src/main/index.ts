@@ -119,12 +119,15 @@ const sessions = new Sessions(
     // どの worktree が変わっても読み直す。
     worktreeDetailChanged: async (worktreeId) => {
       await Promise.all([
-        live.invalidate("worktree:detail", (detailWorktreeId) => detailWorktreeId === worktreeId),
-        live.invalidate("worktreeSession:suggested"),
+        live.invalidate(
+          "sessions:worktreeDetail",
+          (detailWorktreeId) => detailWorktreeId === worktreeId,
+        ),
+        live.invalidate("sessions:suggested"),
       ]);
     },
     rateLimitStopsChanged: () => {
-      void live.invalidate("usage:rateLimitStops");
+      void live.invalidate("sessions:rateLimitStops");
     },
     refreshPlanUsage: () => {
       void planUsageMonitor.refreshOnce();

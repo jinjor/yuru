@@ -225,8 +225,10 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
 
     const pullRequestUrl = "http://127.0.0.1:1/pull/74";
     const worktreeId = toWorktreeId(repoId, worktreePath);
-    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
-    await pushLiveValue(app, "worktree:detail", [worktreeId], {
+    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
+      worktreeId,
+    ]);
+    await pushLiveValue(app, "sessions:worktreeDetail", [worktreeId], {
       ...detail,
       githubPullRequest: {
         kind: "pr",

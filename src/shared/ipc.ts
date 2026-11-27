@@ -179,7 +179,7 @@ const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
 export const topicParams = {
   errors: Type.Tuple([]),
   "usage:planUsages": Type.Tuple([]),
-  "usage:rateLimitStops": Type.Tuple([]),
+  "sessions:rateLimitStops": Type.Tuple([]),
   "review:gitState": Type.Tuple([WorktreeId]),
   "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
@@ -187,8 +187,8 @@ export const topicParams = {
   "worktreeFiles:directory": Type.Tuple([AbsolutePath, RelativePath]),
   "yuruUpdate:state": Type.Tuple([]),
   bookmarks: Type.Tuple([WorktreeId]),
-  "worktree:detail": Type.Tuple([WorktreeId]),
-  "worktreeSession:suggested": Type.Tuple([
+  "sessions:worktreeDetail": Type.Tuple([WorktreeId]),
+  "sessions:suggested": Type.Tuple([
     Type.Union([WorktreeId, Type.Null()]),
     Type.String() /* primarySessionKeys */,
   ]),
@@ -294,7 +294,7 @@ interface Topics {
   // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
   "usage:planUsages": { value: ProviderPlanUsage[] };
   // rate limit で止まっている session。
-  "usage:rateLimitStops": { value: RateLimitStop[] };
+  "sessions:rateLimitStops": { value: RateLimitStop[] };
   // worktree の Changes とレビューの表示に要る git の状態。
   "review:gitState": { value: WorktreeGitState };
   // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
@@ -315,12 +315,12 @@ interface Topics {
   // worktree のブックマーク。
   bookmarks: { value: Result<Bookmark[]> };
   // worktree 1 件ぶんの表示状態 (primary session、生きている runtime、PR バッジ)。
-  "worktree:detail": { value: WorktreeDetail };
+  "sessions:worktreeDetail": { value: WorktreeDetail };
   // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
   // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の
   // primary session の key を改行でつないだもの。走査はその顔ぶれが変わったときだけ行う。
   // worktree が null なら何も提案しない。
-  "worktreeSession:suggested": { value: SuggestedSessionListItem[] };
+  "sessions:suggested": { value: SuggestedSessionListItem[] };
 }
 
 export type InvokeName = keyof Invokes;

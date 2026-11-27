@@ -2,17 +2,17 @@ import type { TopicSource } from "../../../shared/ipc.js";
 import type { Sessions } from "./sessions.js";
 
 export function sessionsTopics(sessions: Sessions): {
-  "usage:rateLimitStops": TopicSource<"usage:rateLimitStops">;
-  "worktree:detail": TopicSource<"worktree:detail">;
-  "worktreeSession:suggested": TopicSource<"worktreeSession:suggested">;
+  "sessions:rateLimitStops": TopicSource<"sessions:rateLimitStops">;
+  "sessions:worktreeDetail": TopicSource<"sessions:worktreeDetail">;
+  "sessions:suggested": TopicSource<"sessions:suggested">;
 } {
   return {
-    "usage:rateLimitStops": { load: () => sessions.getRateLimitStops() },
-    "worktree:detail": {
+    "sessions:rateLimitStops": { load: () => sessions.getRateLimitStops() },
+    "sessions:worktreeDetail": {
       load: (worktreeId) => sessions.getWorktreeDetail(worktreeId),
       warnOnChangeFailure: true,
     },
-    "worktreeSession:suggested": {
+    "sessions:suggested": {
       load: (worktreeId, primarySessionKeys) =>
         worktreeId === null ? [] : sessions.suggestedSessions(worktreeId, primarySessionKeys),
       attach:

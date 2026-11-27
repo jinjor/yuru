@@ -52,7 +52,7 @@ export function TerminalHome({
   // 走査し直すのは primary session の顔ぶれが変わった時 (detach で 1 件増え、昇格で 1 件減る) だけ。
   const suggestedSessions =
     useLive(
-      "worktreeSession:suggested",
+      "sessions:suggested",
       isMainWorktree || !primarySessionsLoaded ? null : worktreeId,
       primarySessionKeys.join("\n"),
     ).value ?? noSuggestedSessions;

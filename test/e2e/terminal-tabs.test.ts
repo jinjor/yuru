@@ -215,7 +215,9 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
       throw new Error("No concurrent resume request succeeded");
     }
 
-    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
+    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
+      worktreeId,
+    ]);
     expect(detail.activeTerminalRuntimeIds).toEqual([started.data.terminalRuntimeId]);
   } finally {
     await closeYuru(app);
@@ -290,7 +292,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
               finish(true);
             }
           });
-          void window.yuru.invoke("live:subscribe", subscriptionId, "worktree:detail", [
+          void window.yuru.invoke("live:subscribe", subscriptionId, "sessions:worktreeDetail", [
             targetWorktreeId,
           ]);
         }),
@@ -367,7 +369,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
       timeout: 10_000,
     });
     const readDetail = async (name: string): Promise<WorktreeDetail> =>
-      readLiveValue<WorktreeDetail>(window, "worktree:detail", [
+      readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
         await findTaskWorktreeId(window, name),
       ]);
     const runtimeId = (await readDetail("session-route-a")).primarySessions[0]
@@ -631,7 +633,9 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
       })}\n`,
     );
     const worktreeId = await findTaskWorktreeId(window, "session-tabs");
-    const detail = await readLiveValue<WorktreeDetail>(window, "worktree:detail", [worktreeId]);
+    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
+      worktreeId,
+    ]);
     const firstRuntimeId = detail.primarySessions[0]?.activeTerminalRuntimeId;
     if (!firstRuntimeId) {
       throw new Error("First runtime was not active");
