@@ -95,11 +95,23 @@ export async function launchYuru(
     },
   });
 
+  await app.firstWindow();
+
+  // 隠したウィンドウには OS のフォーカスが来ないので、main はずっとフォーカスがないと思い、
+  // フォーカス中だけの読み直しが止まったままになる。Playwright がページのフォーカスを
+  // 見せかけるのと同じく、ハーネスからウィンドウにフォーカスが来たことにする。main が
+  // フォーカスの知らせを受け取れるようになってから送る。
+  await app.evaluate(async ({ app: electronApp, BrowserWindow }) => {
+    while (electronApp.listenerCount("browser-window-focus") === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    BrowserWindow.getAllWindows()[0]?.emit("focus");
+  });
+
   // Hidden BrowserWindows are throttled by Electron by default. Keep that
   // production behavior, and disable throttling from the test harness only so
   // Playwright can drive the hidden renderer without long timer delays.
   if (options.disableBackgroundThrottlingForE2e !== false) {
-    await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.webContents.setBackgroundThrottling(false);
     });
