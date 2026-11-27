@@ -8,6 +8,7 @@ import {
   upsertTaskWorktree,
 } from "../../repos/metadata.js";
 import { loadRepoList } from "../../repos/repo-list.js";
+import { WorktreeWatcher } from "./watcher.js";
 import { toWorktreeId } from "../../worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
@@ -73,8 +74,6 @@ interface WorktreesDependencies {
   stopTerminalRuntimes(worktreePath: string): Promise<void>;
   // worktree を削除した。その worktree に結びつく監視・検索・記録を片付ける。
   worktreeRemoved(worktreeId: string, worktreePath: string): void;
-  // repo を、worktree の増減の監視に加える。
-  watchRepo(repoPath: string): void;
   // repo と worktree の一覧が変わったことを画面に知らせる。読み直した一覧を送り終えてから
   // 解決する。renderer から頼まれた操作は、これを待ってから返す。
   notifyRepoListChanged(): Promise<void>;
@@ -91,6 +90,8 @@ export class Worktrees {
   // まだ読んでいなければ null。
   private repoList: RepoListItem[] | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  // Yuru の外での worktree の増減の監視。始める前と止めた後は null。
+  private worktreeWatcher: WorktreeWatcher | null = null;
   private refreshing = false;
   private readonly branchPullRequests: GitHubSubscription;
 
@@ -125,6 +126,31 @@ export class Worktrees {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
     }
+  }
+
+  // ターミナルの git worktree add など、Yuru の外で worktree が増減したら画面に知らせる。
+  startWatching(): void {
+    if (this.worktreeWatcher) {
+      return;
+    }
+    this.worktreeWatcher = new WorktreeWatcher();
+    this.worktreeWatcher.onChange(() => {
+      this.watchRepos();
+      void this.dependencies.notifyRepoListChanged();
+    });
+    this.watchRepos();
+  }
+
+  stopWatching(): void {
+    this.worktreeWatcher?.stop();
+    this.worktreeWatcher = null;
+  }
+
+  // 監視する repo を、登録されている repo にそろえる。.git/worktrees は repo で最初の
+  // worktree を作るまでないので、それまでは見張れない。worktree を作った時と一覧を読み直す
+  // 時にそろえ直し、Yuru の外で最初の worktree ができた repo も見張り始める。
+  private watchRepos(): void {
+    this.worktreeWatcher?.setRepos(loadRepos().map((repo) => repo.repoPath));
   }
 
   // worktree の branch の PR。
@@ -162,6 +188,7 @@ export class Worktrees {
     } finally {
       this.refreshing = false;
     }
+    this.watchRepos();
     const previous = this.repoList;
     this.repoList = repoList;
     this.branchPullRequests.setTargets(
@@ -289,7 +316,7 @@ export class Worktrees {
       return this.errors.failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
     }
     upsertTaskWorktree(repo.id, worktreePath);
-    this.dependencies.watchRepo(repoPath);
+    this.watchRepos();
     await this.dependencies.notifyRepoListChanged();
     return ok({ worktreeId: toWorktreeId(repo.id, worktreePath) });
   }

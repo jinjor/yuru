@@ -12,10 +12,6 @@ export class WorktreeWatcher {
     this.callbacks.push(callback);
   }
 
-  addRepo(repoPath: string): void {
-    this.watchRepo(repoPath);
-  }
-
   setRepos(repoPaths: string[]): void {
     const nextRepos = new Set(repoPaths);
 

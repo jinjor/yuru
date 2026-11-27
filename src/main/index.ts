@@ -1,9 +1,7 @@
 import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
-import { loadRepos } from "./repos/metadata.js";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
-import { WorktreeWatcher } from "./repos/watcher.js";
 import { Sessions, sessionsHandlers } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerIpcHandlers, sendEvent, type IpcHandlers } from "./app/ipc.js";
@@ -46,7 +44,6 @@ import {
 import { materializeYuruSkill } from "./api/skill-materializer.js";
 
 let mainWindow: BrowserWindow | null = null;
-let worktreeWatcher: WorktreeWatcher | null = null;
 let apiServer: ApiServer | null = null;
 let servicesStopped = false;
 let servicesStopping: Promise<void> | null = null;
@@ -99,7 +96,6 @@ const worktrees = new Worktrees(
       removeFileReviews(worktreePath);
       bookmarks.removeWorktree(worktreePath);
     },
-    watchRepo: addWorktreeWatcherRepo,
     notifyRepoListChanged: () => live.invalidate("repos"),
     pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
   },
@@ -132,8 +128,6 @@ const sessions = new Sessions(
     refreshPlanUsage: () => {
       void planUsageMonitor.refreshOnce();
     },
-    refreshWorktreeWatcher,
-    addWorktreeWatcherRepo,
   },
   {
     apiSocketPath,
@@ -246,10 +240,6 @@ function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void 
   sendEvent(mainWindow.webContents, name, ...args);
 }
 
-function addWorktreeWatcherRepo(repoPath: string): void {
-  worktreeWatcher?.addRepo(repoPath);
-}
-
 async function createWindow(): Promise<void> {
   const windowTitle = await getWindowTitleForAppPath(app.getAppPath());
   mainWindow = new BrowserWindow({
@@ -335,16 +325,9 @@ function acceptsSender(name: IpcName, event: IpcMainEvent | IpcMainInvokeEvent):
   return frame === mainFrame;
 }
 
-async function refreshWorktreeWatcher(): Promise<void> {
-  if (!worktreeWatcher) {
-    return;
-  }
-  worktreeWatcher.setRepos(loadRepos().map((repo) => repo.repoPath));
-}
-
 async function stopApplicationServices(): Promise<void> {
   await planUsageMonitor.stopForShutdown();
-  worktreeWatcher?.stop();
+  worktrees.stopWatching();
   try {
     await apiServer?.stop();
   } finally {
@@ -446,12 +429,7 @@ app.whenReady().then(async () => {
   installApplicationMenu();
   await createWindow();
 
-  worktreeWatcher = new WorktreeWatcher();
-  worktreeWatcher.onChange(() => {
-    void refreshWorktreeWatcher();
-    void live.invalidate("repos");
-  });
-  void refreshWorktreeWatcher();
+  worktrees.startWatching();
   registerIpcHandlers(ipcHandlers(), acceptsSender, errors);
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に

@@ -116,8 +116,6 @@ interface SessionsEvents {
   rateLimitStopsChanged(stops: RateLimitStop[]): void;
   // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
   refreshPlanUsage(): void;
-  refreshWorktreeWatcher(): Promise<void>;
-  addWorktreeWatcherRepo(repoPath: string): void;
 }
 
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
@@ -928,27 +926,22 @@ export class Sessions {
     launchLabel: string,
     repoPath: string,
   ): PendingSession {
-    const pendingTerminal = this.launchPendingTerminal(
-      {
-        cwd: request.cwd,
-        env: createTerminalEnv(process.env, {
-          ...this.terminalEnv,
-          provider: agent.definition.id,
-          repoPath,
-          worktreePath: request.worktreePath,
-        }),
-        launchLabel,
-        runtimeKind: agent.definition.id,
-        startupCommand: {
-          command: agent.command,
-          args: request.args,
-        },
+    const pendingTerminal = this.launchPendingTerminal({
+      cwd: request.cwd,
+      env: createTerminalEnv(process.env, {
+        ...this.terminalEnv,
+        provider: agent.definition.id,
+        repoPath,
         worktreePath: request.worktreePath,
+      }),
+      launchLabel,
+      runtimeKind: agent.definition.id,
+      startupCommand: {
+        command: agent.command,
+        args: request.args,
       },
-      () => {
-        void this.events.refreshWorktreeWatcher();
-      },
-    );
+      worktreePath: request.worktreePath,
+    });
 
     return Object.assign(pendingTerminal, {
       provider: agent.definition.id,
@@ -959,10 +952,7 @@ export class Sessions {
     });
   }
 
-  private launchPendingTerminal(
-    request: TerminalLaunchRequest,
-    onExit?: (pending: PendingTerminal) => void,
-  ): PendingTerminal {
+  private launchPendingTerminal(request: TerminalLaunchRequest): PendingTerminal {
     const startedAt = Date.now();
     const terminalRuntimeId = createTerminalRuntimeId(request.runtimeKind);
     const launchCommand = createInteractiveShellLaunchCommand(request.env, request.startupCommand);
@@ -1053,7 +1043,6 @@ export class Sessions {
       if (runtime) {
         this.emitWorktreeDetailForRuntime(runtime);
       }
-      onExit?.(pending);
     });
 
     return pending;
@@ -1196,7 +1185,6 @@ export class Sessions {
       });
       this.updateTerminalRuntimeAgentSessionId(terminalRuntimeId, agentSessionId);
       void this.deliverInitialPrompt(agent, pending);
-      await this.events.refreshWorktreeWatcher();
       this.emitWorktreeDetailForPath(pending.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {
