@@ -4,8 +4,8 @@ import path from "path";
 import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
 import { Sessions, sessionsHandlers, sessionsTopics } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import { registerIpcHandlers, sendEvent, type IpcHandlers } from "./app/ipc.js";
-import { Live, liveHandlers } from "./app/live.js";
+import { registerIpcHandlers } from "./infra/ipc.js";
+import { Live } from "./infra/live.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
   configureBrowserPermissions,
@@ -23,7 +23,15 @@ import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktr
 import { GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
-import type { EventName, Events, IpcName } from "../shared/ipc.js";
+import {
+  invokeArgs,
+  sendArgs,
+  topicParams,
+  type EventName,
+  type Events,
+  type IpcHandlers,
+  type TopicTypes,
+} from "../shared/ipc.js";
 import { PlanUsageMonitor, usageTopics } from "./features/usage/index.js";
 import {
   canUpdateYuru,
@@ -187,7 +195,8 @@ const yuruUpdater = new YuruUpdater({
   },
 });
 
-const live = new Live(
+const live = new Live<TopicTypes>(
+  topicParams,
   {
     ...errorsTopics(errors),
     ...usageTopics(planUsageMonitor),
@@ -201,14 +210,17 @@ const live = new Live(
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
   { refreshOnReturn: saveEnergy },
-  { errors },
+  {
+    recordError: (error) => errors.recordAppError(toAppError(error)),
+    recordWarning: (error) => errors.recordAppWarning(toAppError(error)),
+  },
 );
 
 function sendToRenderer<K extends EventName>(name: K, ...args: Events[K]): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     return;
   }
-  sendEvent(mainWindow.webContents, name, ...args);
+  mainWindow.webContents.send(name, ...args);
 }
 
 async function createWindow(): Promise<void> {
@@ -284,7 +296,7 @@ async function createWindow(): Promise<void> {
 
 // IPC を受け付ける送り元。HTML プレビューのリンクは、許可を出した preview iframe から届く。
 // それ以外は renderer のメインフレームからだけ受け付ける。
-function acceptsSender(name: IpcName, event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
     return false;
   }
@@ -331,7 +343,9 @@ function ipcHandlers(): IpcHandlers {
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdater),
     ...externalUrlHandlers(),
-    ...liveHandlers(live),
+    "live:subscribe": (subscriptionId, topic, params) =>
+      live.subscribe(subscriptionId, topic, params),
+    "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
     "window:reportVisibility": (visible) => {
       live.updateWindow({ visible });
     },
@@ -401,7 +415,12 @@ app.whenReady().then(async () => {
   await createWindow();
 
   worktrees.startWatching();
-  registerIpcHandlers(ipcHandlers(), acceptsSender, errors);
+  registerIpcHandlers(
+    { invoke: invokeArgs, send: sendArgs },
+    ipcHandlers(),
+    acceptsSender,
+    (error) => errors.recordAppError(toAppError(error)),
+  );
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に
   // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。

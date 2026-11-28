@@ -1,22 +1,12 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { Live } from "../../../src/main/app/live.ts";
-import { Errors } from "../../../src/main/features/errors/errors.ts";
-import type { TopicName } from "../../../src/shared/ipc.ts";
+import { Live, type TopicSource } from "../../../src/main/infra/live.ts";
+import { topicParams } from "../../../src/shared/ipc.ts";
 
-type LiveSources = ConstructorParameters<typeof Live>[0];
-
-// Live は topic の値の中身を見ないので、テストでは値の型を問わない読み方を渡す。
-interface TestTopicSource {
-  load(...params: unknown[]): unknown;
-  poll?: {
-    intervalMs: number;
-    whileFocused?: boolean;
-    enabled?: (...params: unknown[]) => boolean;
-  };
-  attach?(params: unknown[], invalidate: () => void): () => unknown;
-}
-type TestSources = { [K in TopicName]?: TestTopicSource };
+// Live は topic の値の中身を見ないので、テストでは引数と値の型を問わない topic として扱う。
+// 引数は Yuru の契約で確かめる。
+type TestTopics = Record<string, { params: unknown[]; value: unknown }>;
+type TestSources = Record<string, TopicSource<TestTopics[string]>>;
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -25,11 +15,12 @@ function flush() {
 // テストで購読する topic の分だけ読み方を渡す。購読しない topic は読まれない。
 function createLive(sources: TestSources, { refreshOnReturn = true } = {}) {
   const sent: [string, unknown][] = [];
-  const live = new Live(
-    sources as unknown as LiveSources,
+  const live = new Live<TestTopics>(
+    topicParams,
+    sources,
     (subscriptionId, value) => sent.push([subscriptionId, value]),
     { refreshOnReturn },
-    { errors: new Errors({ noticesChanged: () => {} }) },
+    { recordError: () => {}, recordWarning: () => {} },
   );
   return { live, sent };
 }

@@ -1,10 +1,11 @@
-import type { TopicSource } from "../../../shared/ipc.js";
+import type { TopicTypes } from "../../../shared/ipc.js";
+import type { TopicSource } from "../../infra/live.js";
 import type { Sessions } from "./sessions.js";
 
 export function sessionsTopics(sessions: Sessions): {
-  "sessions:rateLimitStops": TopicSource<"sessions:rateLimitStops">;
-  "sessions:worktreeDetail": TopicSource<"sessions:worktreeDetail">;
-  "sessions:suggested": TopicSource<"sessions:suggested">;
+  "sessions:rateLimitStops": TopicSource<TopicTypes["sessions:rateLimitStops"]>;
+  "sessions:worktreeDetail": TopicSource<TopicTypes["sessions:worktreeDetail"]>;
+  "sessions:suggested": TopicSource<TopicTypes["sessions:suggested"]>;
 } {
   return {
     "sessions:rateLimitStops": { load: () => sessions.getRateLimitStops() },

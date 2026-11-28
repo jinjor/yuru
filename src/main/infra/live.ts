@@ -1,15 +1,41 @@
+import type { TSchema } from "typebox";
 import { Compile, type Validator } from "typebox/compile";
-import {
-  topicParams,
-  type IpcHandler,
-  type TopicName,
-  type TopicParams,
-  type TopicSource,
-} from "../../shared/ipc.js";
-import { toAppError, type Errors } from "../features/errors/index.js";
 import { invalidArguments } from "./arguments.js";
 
-type TopicSources = { [K in TopicName]: TopicSource<K> };
+// topic 1 つの、購読の引数と値の型。
+interface TopicType {
+  params: unknown[];
+  value: unknown;
+}
+
+// 決まった間隔での読み直し。画面が見えている間だけ読み直し、whileFocused ならフォーカスも
+// ある間だけにする。enabled が false を返す params は、購読を始めたときだけ読む。
+interface TopicPolling<T extends TopicType> {
+  intervalMs: number;
+  whileFocused?: boolean;
+  enabled?: (...params: T["params"]) => boolean;
+}
+
+// topic ごとの値の出どころ。load で今の値を読む。値が変わりうるときは、情報源が
+// invalidate を呼ぶか、poll の間隔ごとに読み直す。attach は、その params を誰かが購読して
+// いる間だけ要る準備 (ファイルの監視など) をし、変わったら invalidate を呼ぶ。返す関数は、
+// 購読する人がいなくなったときに呼ぶ。
+export interface TopicSource<T extends TopicType> {
+  load(...params: T["params"]): T["value"] | Promise<T["value"]>;
+  poll?: TopicPolling<T>;
+  attach?(params: T["params"], invalidate: () => void): () => void;
+  // 変わったと知らされて読み直したときの失敗を、エラーではなく警告として記録する。
+  warnOnChangeFailure?: boolean;
+}
+
+// 中では topic を名前の文字列で扱うので、引数と値の型を問わない形で持つ。
+type AnyTopicSource = TopicSource<TopicType>;
+
+// 読み直しの失敗の記録先。
+interface LiveFailures {
+  recordError(error: unknown): void;
+  recordWarning(error: unknown): void;
+}
 
 // ウィンドウの状態。focused はウィンドウがフォーカスを持つかで、main が知っている。visible は
 // 画面が見えているかで、renderer しか知らない (macOS では、ほかのウィンドウに覆われたときも
@@ -22,7 +48,8 @@ interface WindowState {
 // 同じ topic・params の購読をまとめたもの。読み直しは 1 回で、全員に送る。
 interface Channel {
   key: string;
-  topic: TopicName;
+  topic: string;
+  source: AnyTopicSource;
   params: unknown[];
   // 購読の ID と、それぞれに最後に送った値。同じ値は送り直さない。
   subscribers: Map<string, string | undefined>;
@@ -36,46 +63,50 @@ interface Channel {
   detach: (() => void) | null;
 }
 
-// renderer の購読を受け、値が変わったときだけ送る。何をいつ取り直すかは、ここと TopicSources
-// だけが決める。
-export class Live {
-  private readonly sources: TopicSources;
+// renderer の購読を受け、値が変わったときだけ送る。何をいつ取り直すかは、ここと topic ごとの
+// 読み方 (TopicSource) だけが決める。どんな topic があるかは知らず、作る側から契約 (topic ごとの
+// 購読の引数のスキーマ) と読み方を受け取る。
+export class Live<T extends Record<string, TopicType>> {
+  private readonly sources: Map<string, AnyTopicSource>;
   private readonly send: (subscriptionId: string, value: unknown) => void;
   // フォーカスが戻ったときと見え方が変わったときに、次の予約を待たずに読み直すか。
   private readonly refreshOnReturn: boolean;
-  private readonly errors: Errors;
+  private readonly failures: LiveFailures;
   private readonly channels = new Map<string, Channel>();
   private readonly channelBySubscription = new Map<string, Channel>();
-  private readonly validators = new Map<TopicName, Validator>();
+  private readonly validators: Map<string, Validator>;
   private window: WindowState = { focused: true, visible: true };
 
   constructor(
-    sources: TopicSources,
+    contract: { readonly [K in keyof T]: TSchema },
+    sources: { readonly [K in keyof T]: TopicSource<T[K]> },
     send: (subscriptionId: string, value: unknown) => void,
     options: { refreshOnReturn: boolean },
-    features: { errors: Errors },
+    failures: LiveFailures,
   ) {
-    this.sources = sources;
+    this.sources = new Map(Object.entries(sources) as [string, AnyTopicSource][]);
+    this.validators = new Map(
+      Object.entries(contract).map(([topic, schema]) => [topic, Compile(schema)]),
+    );
     this.send = send;
     this.refreshOnReturn = options.refreshOnReturn;
-    this.errors = features.errors;
-    for (const topic of Object.keys(topicParams) as TopicName[]) {
-      this.validators.set(topic, Compile(topicParams[topic]));
-    }
+    this.failures = failures;
   }
 
-  // 購読を始めると、今の値を読んで送る。
-  subscribe(subscriptionId: string, topic: TopicName, params: unknown[]): void {
+  // 購読を始めると、今の値を読んで送る。topic と params は renderer から届くので、契約で確かめる。
+  subscribe(subscriptionId: string, topic: string, params: unknown[]): void {
     const validator = this.validators.get(topic);
-    if (!validator?.Check(params)) {
-      throw validator
-        ? invalidArguments(topic, validator, params)
-        : new Error(`Unknown topic ${topic}.`);
+    const source = this.sources.get(topic);
+    if (!validator || !source) {
+      throw new Error(`Unknown topic ${topic}.`);
+    }
+    if (!validator.Check(params)) {
+      throw invalidArguments(topic, validator, params);
     }
     this.unsubscribe(subscriptionId);
     const key = JSON.stringify([topic, params]);
     const existing = this.channels.get(key);
-    const channel = existing ?? this.openChannel(key, topic, params);
+    const channel = existing ?? this.openChannel(key, topic, source, params);
     channel.subscribers.set(subscriptionId, undefined);
     this.channelBySubscription.set(subscriptionId, channel);
     if (!existing && channel.intervalMs !== null) {
@@ -113,13 +144,13 @@ export class Live {
   // 購読だけを読み直す。読み直した値を送り終えてから解決する。renderer の操作は、これを
   // 待ってから返事をする。値と返事は同じ通り道を順に流れるので、返事を受けた renderer の
   // 手元には、もう操作の結果を反映した値が届いている。
-  async invalidate<K extends TopicName>(
+  async invalidate<K extends keyof T & string>(
     topic: K,
-    matches?: (...params: TopicParams<K>) => boolean,
+    matches?: (...params: T[K]["params"]) => boolean,
   ): Promise<void> {
     const reloads: Promise<void>[] = [];
     for (const channel of this.channels.values()) {
-      if (channel.topic === topic && (!matches || matches(...(channel.params as TopicParams<K>)))) {
+      if (channel.topic === topic && (!matches || matches(...(channel.params as T[K]["params"])))) {
         reloads.push(this.settle(channel, this.reload(channel, "change")));
       }
     }
@@ -151,13 +182,17 @@ export class Live {
     }
   }
 
-  private openChannel(key: string, topic: TopicName, params: unknown[]): Channel {
-    const source = this.sources[topic] as TopicSource<TopicName>;
-    const typedParams = params as TopicParams<TopicName>;
-    const polls = source.poll !== undefined && (source.poll.enabled?.(...typedParams) ?? true);
+  private openChannel(
+    key: string,
+    topic: string,
+    source: AnyTopicSource,
+    params: unknown[],
+  ): Channel {
+    const polls = source.poll !== undefined && (source.poll.enabled?.(...params) ?? true);
     const channel: Channel = {
       key,
       topic,
+      source,
       params,
       subscribers: new Map(),
       loadSequence: 0,
@@ -168,7 +203,7 @@ export class Live {
     };
     this.channels.set(key, channel);
     channel.detach =
-      source.attach?.(typedParams, () => {
+      source.attach?.(params, () => {
         if (this.channels.get(key) === channel) {
           void this.reload(channel, "change");
         }
@@ -177,7 +212,7 @@ export class Live {
   }
 
   private shouldPoll(channel: Channel): boolean {
-    const poll = this.sources[channel.topic].poll;
+    const poll = channel.source.poll;
     return this.window.visible && (!poll?.whileFocused || this.window.focused);
   }
 
@@ -211,15 +246,15 @@ export class Live {
     }
   }
 
-  // 読み直して、前に送った値と違う購読にだけ送る。失敗は Errors に入れる。cause は、変わったと
+  // 読み直して、前に送った値と違う購読にだけ送る。失敗は記録する。cause は、変わったと
   // 知らされての読み直し ("change") か、それ以外か。
   private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
-    const warns = cause === "change" && this.sources[channel.topic].warnOnChangeFailure;
+    const warns = cause === "change" && channel.source.warnOnChangeFailure;
     const load = this.load(channel).catch((error: unknown) => {
       if (warns) {
-        this.errors.recordAppWarning(toAppError(error));
+        this.failures.recordWarning(error);
       } else {
-        this.errors.recordAppError(toAppError(error));
+        this.failures.recordError(error);
       }
     });
     channel.latestLoad = load;
@@ -227,10 +262,9 @@ export class Live {
   }
 
   private async load(channel: Channel): Promise<void> {
-    const source = this.sources[channel.topic] as TopicSource<TopicName>;
     channel.loadSequence += 1;
     const sequence = channel.loadSequence;
-    const value = await source.load(...(channel.params as TopicParams<TopicName>));
+    const value = await channel.source.load(...channel.params);
     // 読んでいる間に購読がなくなったか、後から始めた読み直しがあれば送らない。
     if (this.channels.get(channel.key) !== channel || channel.loadSequence !== sequence) {
       return;
@@ -243,15 +277,4 @@ export class Live {
       }
     }
   }
-}
-
-export function liveHandlers(live: Live): {
-  "live:subscribe": IpcHandler<"live:subscribe">;
-  "live:unsubscribe": IpcHandler<"live:unsubscribe">;
-} {
-  return {
-    "live:subscribe": (subscriptionId, topic, params) =>
-      live.subscribe(subscriptionId, topic, params),
-    "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
-  };
 }

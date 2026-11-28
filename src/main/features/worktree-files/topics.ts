@@ -1,8 +1,9 @@
-import type { TopicSource } from "../../../shared/ipc.js";
+import type { TopicTypes } from "../../../shared/ipc.js";
+import type { TopicSource } from "../../infra/live.js";
 import type { WorktreeFiles } from "./worktree-files.js";
 
 export function filesTopics(worktreeFiles: WorktreeFiles): {
-  "worktreeFiles:directory": TopicSource<"worktreeFiles:directory">;
+  "worktreeFiles:directory": TopicSource<TopicTypes["worktreeFiles:directory"]>;
 } {
   return {
     "worktreeFiles:directory": {

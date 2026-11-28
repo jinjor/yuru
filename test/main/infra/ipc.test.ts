@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test, vi, type TestContext } from "vitest";
-import { registerIpcHandlers, type IpcHandlers } from "../../../src/main/app/ipc.ts";
+import { registerIpcHandlers } from "../../../src/main/infra/ipc.ts";
+import { toAppError } from "../../../src/main/features/errors/app-error.ts";
 import { Errors } from "../../../src/main/features/errors/errors.ts";
+import { invokeArgs, sendArgs, type IpcHandlers } from "../../../src/shared/ipc.ts";
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -19,7 +21,7 @@ vi.mock("electron", () => ({
 const accepted = { accepted: true };
 const rejected = { accepted: false };
 
-// 契約のすべての名前に処理が要るので、テストで呼ばない名前には何もしない処理を返す。
+// テストで使う channel の処理だけを、Yuru の契約で登録する。
 function register(t: TestContext, handlers: Partial<IpcHandlers>) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   t.onTestFinished(() => {
@@ -27,13 +29,11 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
     ipcMain.listened.clear();
   });
   const errors = new Errors({ noticesChanged: () => {} });
-  const table = new Proxy(handlers, {
-    get: (target, name: string) => target[name as keyof IpcHandlers] ?? (() => undefined),
-  });
   registerIpcHandlers(
-    table as IpcHandlers,
+    { invoke: invokeArgs, send: sendArgs },
+    handlers,
     (_name, event) => (event as unknown) === accepted,
-    errors,
+    (error) => errors.recordAppError(toAppError(error)),
   );
   return errors;
 }
@@ -79,4 +79,17 @@ test("invoke は認めない送り元からだと処理せずに投げる", asyn
   await listener?.(accepted);
 
   assert.equal(cleared, true);
+});
+
+test("契約にない名前の処理は、組み立ての誤りとして登録の時に投げる", () => {
+  assert.throws(
+    () =>
+      registerIpcHandlers(
+        { invoke: {}, send: {} },
+        { "pty:resize": () => {} },
+        () => true,
+        () => {},
+      ),
+    /pty:resize is not in the IPC contract/,
+  );
 });

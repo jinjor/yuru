@@ -1,10 +1,11 @@
-import type { TopicSource } from "../../../shared/ipc.js";
+import type { TopicTypes } from "../../../shared/ipc.js";
+import type { TopicSource } from "../../infra/live.js";
 import type { Preview } from "./preview.js";
 
 // 中身が動きうるファイルだけ、表示している間は追いかける。
 export function previewTopics(preview: Preview): {
-  "preview:diffDocument": TopicSource<"preview:diffDocument">;
-  "preview:mediaDocument": TopicSource<"preview:mediaDocument">;
+  "preview:diffDocument": TopicSource<TopicTypes["preview:diffDocument"]>;
+  "preview:mediaDocument": TopicSource<TopicTypes["preview:mediaDocument"]>;
 } {
   return {
     "preview:diffDocument": {

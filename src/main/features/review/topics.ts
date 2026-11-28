@@ -1,11 +1,12 @@
-import type { TopicSource } from "../../../shared/ipc.js";
+import type { TopicTypes } from "../../../shared/ipc.js";
+import type { TopicSource } from "../../infra/live.js";
 import type { Errors } from "../errors/index.js";
 import { loadGitState } from "./review.js";
 
 export function reviewTopics(
   options: { saveEnergy: boolean },
   features: { errors: Errors },
-): { "review:gitState": TopicSource<"review:gitState"> } {
+): { "review:gitState": TopicSource<TopicTypes["review:gitState"]> } {
   return {
     // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
     "review:gitState": {
