@@ -1,23 +1,11 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
-import type { Errors } from "../errors/index.js";
-import { setFileReviewed } from "./review.js";
+import type { Review } from "./review.js";
 
-interface ReviewHandlersDependencies {
-  // Reviewed の記録が変わったことを、表示している側に知らせる。
-  reviewChanged(): void;
-}
-
-export function reviewHandlers(
-  dependencies: ReviewHandlersDependencies,
-  features: { errors: Errors },
-): {
+export function reviewHandlers(review: Review): {
   "git:setFileReviewed": IpcHandler<"git:setFileReviewed">;
 } {
   return {
-    "git:setFileReviewed": async (worktreeId, filePath, scope, reviewed) => {
-      const result = await setFileReviewed(worktreeId, filePath, scope, reviewed, features.errors);
-      dependencies.reviewChanged();
-      return result;
-    },
+    "git:setFileReviewed": (worktreeId, filePath, scope, reviewed) =>
+      review.setFileReviewed(worktreeId, filePath, scope, reviewed),
   };
 }

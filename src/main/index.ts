@@ -17,10 +17,15 @@ import {
 import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import { removeFileReviews, reviewHandlers, reviewTopics } from "./features/review/index.js";
+import {
+  removeFileReviews,
+  Review,
+  reviewHandlers,
+  reviewTopics,
+} from "./features/review/index.js";
 import { externalUrlHandlers } from "./features/external-url/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
-import { GitHubStatus, githubHandlers } from "./features/github/index.js";
+import { GitHub, GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
 import {
@@ -95,9 +100,19 @@ const errors = new Errors({
 
 const preview = new Preview({ errors });
 
+const review = new Review(
+  {
+    reviewChanged: () => {
+      void live.invalidate("review:gitState");
+    },
+  },
+  { errors },
+);
+
 const worktreeFiles = new WorktreeFiles({ errors });
 const codeSearch = new CodeSearch();
 
+const gitHub = new GitHub({ errors });
 const gitHubStatus = new GitHubStatus({ errors });
 
 const worktrees = new Worktrees(
@@ -205,7 +220,7 @@ const live = new Live<TopicTypes>(
     ...yuruUpdateTopics(yuruUpdater),
     ...bookmarkTopics(bookmarks),
     ...sessionsTopics(sessions),
-    ...reviewTopics({ saveEnergy }, { errors }),
+    ...reviewTopics(review, { saveEnergy }),
     ...previewTopics(preview),
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
@@ -328,18 +343,11 @@ function ipcHandlers(): IpcHandlers {
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
     ...bookmarkHandlers(bookmarks),
-    ...reviewHandlers(
-      {
-        reviewChanged: () => {
-          void live.invalidate("review:gitState");
-        },
-      },
-      { errors },
-    ),
+    ...reviewHandlers(review),
     ...filesHandlers(worktreeFiles),
     ...searchHandlers(codeSearch),
     ...previewHandlers(preview),
-    ...githubHandlers({ errors }),
+    ...githubHandlers(gitHub),
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdater),
     ...externalUrlHandlers(),

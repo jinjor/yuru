@@ -1,12 +1,11 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
-import type { Errors } from "../errors/index.js";
-import { findPullRequestsContainingCommit } from "./api.js";
+import type { GitHub } from "./github.js";
 
-export function githubHandlers(features: { errors: Errors }): {
+export function githubHandlers(gitHub: GitHub): {
   "github:findPullRequestsContainingCommit": IpcHandler<"github:findPullRequestsContainingCommit">;
 } {
   return {
     "github:findPullRequestsContainingCommit": (worktreeId, oid) =>
-      findPullRequestsContainingCommit(worktreeId, oid, features.errors),
+      gitHub.findPullRequestsContainingCommit(worktreeId, oid),
   };
 }

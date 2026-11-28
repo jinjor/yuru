@@ -9,52 +9,75 @@ import {
 } from "./review-state.js";
 import { ok, toAppError, type Errors } from "../errors/index.js";
 
-async function getReviewState(
-  worktreeId: string,
-  errors: Errors,
-): Promise<Result<GitReviewState | null>> {
-  const worktreePath = await resolveWorktreeRoot(worktreeId);
-  if (!worktreePath) {
-    return ok(null);
-  }
-  try {
-    return ok(await loadReviewState(worktreePath));
-  } catch (error) {
-    return errors.failAndReport(toAppError(error, { command: "git" }));
-  }
+interface ReviewDependencies {
+  // Reviewed の記録が変わったことを、表示している側に知らせる。
+  reviewChanged(): void;
 }
 
-export async function setFileReviewed(
-  worktreeId: string,
-  filePath: string,
-  scope: GitDiffScope | undefined,
-  reviewed: boolean,
-  errors: Errors,
-): Promise<Result<void>> {
-  const worktreePath = await resolveWorktreeRoot(worktreeId);
-  if (!worktreePath) {
-    return errors.failAndReport({
-      code: "invalid_path",
-      message: "Selected worktree is no longer available.",
-    });
-  }
-  try {
-    return ok(await saveFileReviewed(worktreePath, filePath, scope, reviewed));
-  } catch (error) {
-    return errors.failAndReport(toAppError(error, { command: "git" }));
-  }
-}
+// Changes とレビューの表示に要る git の状態と、ファイルごとの Reviewed の記録。
+export class Review {
+  private readonly dependencies: ReviewDependencies;
+  private readonly errors: Errors;
 
-// Changes とレビューの表示に要る状態をまとめて読む。読めなかった部分は空として返す。
-export async function loadGitState(worktreeId: string, errors: Errors): Promise<WorktreeGitState> {
-  const [pathStates, reviewState, headSha] = await Promise.all([
-    getPathStates(worktreeId, errors),
-    getReviewState(worktreeId, errors),
-    getHeadSha(worktreeId),
-  ]);
-  return {
-    pathStates: pathStates.ok ? pathStates.data : [],
-    reviewState: reviewState.ok ? reviewState.data : null,
-    headSha: headSha.ok ? headSha.data : null,
-  };
+  constructor(dependencies: ReviewDependencies, features: { errors: Errors }) {
+    this.dependencies = dependencies;
+    this.errors = features.errors;
+  }
+
+  async setFileReviewed(
+    worktreeId: string,
+    filePath: string,
+    scope: GitDiffScope | undefined,
+    reviewed: boolean,
+  ): Promise<Result<void>> {
+    const result = await this.saveFileReviewed(worktreeId, filePath, scope, reviewed);
+    this.dependencies.reviewChanged();
+    return result;
+  }
+
+  // Changes とレビューの表示に要る状態をまとめて読む。読めなかった部分は空として返す。
+  async loadGitState(worktreeId: string): Promise<WorktreeGitState> {
+    const [pathStates, reviewState, headSha] = await Promise.all([
+      getPathStates(worktreeId, this.errors),
+      this.getReviewState(worktreeId),
+      getHeadSha(worktreeId),
+    ]);
+    return {
+      pathStates: pathStates.ok ? pathStates.data : [],
+      reviewState: reviewState.ok ? reviewState.data : null,
+      headSha: headSha.ok ? headSha.data : null,
+    };
+  }
+
+  private async saveFileReviewed(
+    worktreeId: string,
+    filePath: string,
+    scope: GitDiffScope | undefined,
+    reviewed: boolean,
+  ): Promise<Result<void>> {
+    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    if (!worktreePath) {
+      return this.errors.failAndReport({
+        code: "invalid_path",
+        message: "Selected worktree is no longer available.",
+      });
+    }
+    try {
+      return ok(await saveFileReviewed(worktreePath, filePath, scope, reviewed));
+    } catch (error) {
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+    }
+  }
+
+  private async getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
+    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    if (!worktreePath) {
+      return ok(null);
+    }
+    try {
+      return ok(await loadReviewState(worktreePath));
+    } catch (error) {
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+    }
+  }
 }
