@@ -31,12 +31,12 @@ import {
   type Agent,
   type WorktreeContext,
 } from "../../agents/index.js";
+import type { PendingTerminal } from "../../terminal/runtime.js";
 import type {
-  PendingTerminal,
   TerminalLaunchRequest,
   TerminalRuntimeKind,
   TerminalRuntimeInfo,
-} from "../../terminal/runtime.js";
+} from "./terminal/runtime.js";
 import type {
   SuggestedSessionListItem,
   WorktreeSessionSelection,

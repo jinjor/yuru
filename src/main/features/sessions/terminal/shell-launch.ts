@@ -1,5 +1,5 @@
 import os from "os";
-import type { TerminalStartupCommand } from "../../../terminal/runtime.js";
+import type { TerminalStartupCommand } from "./runtime.js";
 
 interface ShellLaunchCommand {
   command: string;

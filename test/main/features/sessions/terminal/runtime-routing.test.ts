@@ -9,7 +9,7 @@ const {
   resolveTerminalRuntimeTaskWorktreePath,
 } = await import("../../../../../src/main/features/sessions/terminal/runtime-routing.ts");
 
-import type { TerminalRuntimeInfo } from "../../../../../src/main/terminal/runtime.ts";
+import type { TerminalRuntimeInfo } from "../../../../../src/main/features/sessions/terminal/runtime.ts";
 
 const taskA = path.resolve("/repo/.yuru/worktrees/task-a");
 const taskB = path.resolve("/repo/.yuru/worktrees/task-b");
