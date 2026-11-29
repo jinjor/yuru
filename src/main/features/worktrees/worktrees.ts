@@ -17,10 +17,7 @@ import {
   removeWorktreeForce as removeGitWorktreeForce,
   unlockWorktree as unlockGitWorktree,
 } from "../../infra/git/worktree.js";
-import {
-  hasLiveProcessInWorktree,
-  listLiveProcessesInWorktree,
-} from "../../repos/process-check.js";
+import { hasLiveProcessInWorktree, listLiveProcessesInWorktree } from "./process-check.js";
 import {
   getGitHubRepoSlug,
   type GitHubStatus,

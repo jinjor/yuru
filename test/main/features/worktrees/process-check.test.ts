@@ -9,8 +9,8 @@ import { test, type TestContext } from "vitest";
 import {
   hasLiveProcessInWorktree,
   listLiveProcessesInWorktree,
-} from "../../../src/main/repos/process-check.ts";
-import { isPathWithin } from "../../../src/main/worktree-identity.ts";
+} from "../../../../src/main/features/worktrees/process-check.ts";
+import { isPathWithin } from "../../../../src/main/worktree-identity.ts";
 
 // repo と、その中の worktree (task-a) と、名前が前方一致するだけの別の worktree (task-ab)。
 // lsof は実際のパスを返すので、一時ディレクトリも実際のパスにそろえる (macOS の /var は symlink)。
