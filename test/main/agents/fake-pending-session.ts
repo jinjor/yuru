@@ -1,14 +1,32 @@
 import type { PendingSession } from "../../../src/main/agents/agent.ts";
 
-// 起動中の agent の session。agent の初期化が端末について使うのは、書き込みと画面の読み取り
-// だけなので、本物の pty と画面の代わりに、その 2 つだけを持つものを渡す。
+// agent の初期化が端末について使うのは、終了したか、書き込み、画面の読み取りだけなので、
+// 本物の端末の代わりに、その 3 つだけを持つものを渡す。テストは exited を書き換えて終了させる。
+export interface FakePtyTerminal {
+  exited: boolean;
+  hasExited(): boolean;
+  write(data: string): void;
+  serializeScreen(): Promise<string>;
+}
+
+export function fakePtyTerminal(
+  fields: Partial<Omit<FakePtyTerminal, "hasExited">> = {},
+): FakePtyTerminal {
+  const fake: FakePtyTerminal = {
+    exited: false,
+    write() {},
+    serializeScreen: async () => "",
+    ...fields,
+    hasExited: () => fake.exited,
+  };
+  return fake;
+}
+
+// 起動中の agent の session。
 export function fakePendingSession(
-  fields: Partial<Omit<PendingSession, "proc" | "terminalScreen">> & {
-    proc?: { write(data: string): void };
-    terminalScreen?: { serialize(): Promise<string> };
-  },
+  fields: Partial<Omit<PendingSession, "ptyTerminal">> & { ptyTerminal?: FakePtyTerminal },
 ): PendingSession {
-  const { proc = { write() {} }, terminalScreen = { serialize: async () => "" }, ...rest } = fields;
+  const { ptyTerminal = fakePtyTerminal(), ...rest } = fields;
   return {
     provider: "kimi",
     agentSessionId: null,
@@ -22,11 +40,9 @@ export function fakePendingSession(
     worktreePath: "/",
     terminalRuntimeId: "runtime",
     startedAt: Date.now(),
-    exited: false,
     startupSettled: false,
     startupFailureReported: false,
     ...rest,
-    proc: proc as unknown as PendingSession["proc"],
-    terminalScreen: terminalScreen as unknown as PendingSession["terminalScreen"],
+    ptyTerminal: ptyTerminal as unknown as PendingSession["ptyTerminal"],
   };
 }

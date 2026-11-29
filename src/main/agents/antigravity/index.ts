@@ -226,7 +226,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
         return candidate.agentSessionId;
       }
     }
-    if (pending.exited) {
+    if (pending.ptyTerminal.hasExited()) {
       throw new Error("Antigravity exited before creating a session");
     }
     await setTimeout(SESSION_POLL_INTERVAL_MS);

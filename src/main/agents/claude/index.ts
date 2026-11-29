@@ -231,7 +231,7 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
 }
 
 async function waitForSessionId(pending: PendingSession): Promise<string> {
-  const sessionFile = pidFilePath(pending.proc.pid);
+  const sessionFile = pidFilePath(pending.ptyTerminal.getPid());
   for (let attempt = 0; attempt < 150; attempt++) {
     if (fs.existsSync(sessionFile)) {
       try {
@@ -243,7 +243,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
         // Ignore partial writes while Claude is still initializing the session file.
       }
     }
-    if (pending.exited) {
+    if (pending.ptyTerminal.hasExited()) {
       throw new Error("Claude exited before creating a session");
     }
     await setTimeout(200);

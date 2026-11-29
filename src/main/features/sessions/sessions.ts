@@ -1,7 +1,6 @@
 import { randomUUID } from "crypto";
 import path from "path";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
-import * as pty from "node-pty";
 import {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
@@ -53,7 +52,7 @@ import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import { submitTerminalInput } from "../../terminal/terminal-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
-import { TerminalScreen } from "../../terminal/screen.js";
+import { PtyTerminal } from "../../terminal/pty-terminal.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
 import { findRepoByWorktreePath } from "../../repos/find-repo.js";
 import {
@@ -204,24 +203,23 @@ function startupFailureMessage(
 // Resolves once node-pty has reaped the child and emitted "exit". SIGHUP first,
 // then SIGKILL if the child outlives the grace period, so shutdown can wait for
 // node-pty's native cleanup without ever hanging on a SIGHUP-ignoring child.
-function killPtyAndWait(proc: pty.IPty): Promise<void> {
+function killPtyAndWait(ptyTerminal: PtyTerminal): Promise<void> {
   return new Promise<void>((resolve) => {
     const killTimer = setTimeout(() => {
-      proc.kill("SIGKILL");
+      ptyTerminal.kill("SIGKILL");
     }, PTY_SHUTDOWN_GRACE_MS);
-    const disposable = proc.onExit(() => {
+    const disposable = ptyTerminal.onExit(() => {
       clearTimeout(killTimer);
       disposable.dispose();
       resolve();
     });
-    proc.kill();
+    ptyTerminal.kill();
   });
 }
 
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
 export class Sessions {
-  private readonly ptyProcesses = new Map<string, pty.IPty>();
-  private readonly terminalScreens = new Map<string, TerminalScreen>();
+  private readonly ptyTerminals = new Map<string, PtyTerminal>();
   private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
   private readonly terminalRuntimeLastOutputAt = new Map<string, number>();
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
@@ -230,7 +228,7 @@ export class Sessions {
   private readonly terminalRuntimeLastInputAt = new Map<string, number>();
   private readonly sessionMonitorStates = new Map<string, SessionMonitorState>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly pendingProcesses = new Set<pty.IPty>();
+  private readonly pendingPtyTerminals = new Set<PtyTerminal>();
   private readonly terminalRuntimeMap = new Map<string, TerminalRuntimeInfo>();
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
@@ -456,11 +454,11 @@ export class Sessions {
       ready: false,
       pendingChunks: [],
     });
-    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
-    if (!terminalScreen) {
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+    if (!ptyTerminal) {
       return "";
     }
-    return terminalScreen.serialize();
+    return ptyTerminal.serializeScreen();
   }
 
   // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
@@ -532,7 +530,7 @@ export class Sessions {
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId && this.ptyProcesses.has(activeTerminalRuntimeId)) {
+    if (activeTerminalRuntimeId && this.ptyTerminals.has(activeTerminalRuntimeId)) {
       return this.features.errors.failAndReport<void>({
         code: "unknown",
         message: "This session is still running. Exit it in the terminal before detaching.",
@@ -595,8 +593,8 @@ export class Sessions {
       pending.startupSettled = true;
       return ok({ worktreeId, terminalRuntimeId });
     } catch (error) {
-      if (pending && !pending.exited) {
-        pending.proc.kill();
+      if (pending && !pending.ptyTerminal.hasExited()) {
+        pending.ptyTerminal.kill();
       }
       const appError = toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
@@ -686,8 +684,8 @@ export class Sessions {
       pending.startupSettled = true;
       return ok({ worktreeId, terminalRuntimeId: pending.terminalRuntimeId });
     } catch (error) {
-      if (pending && !pending.exited) {
-        pending.proc.kill();
+      if (pending && !pending.ptyTerminal.hasExited()) {
+        pending.ptyTerminal.kill();
       }
       const appError = toAppError(error, { command: pending?.command });
       return pending?.startupFailureReported
@@ -697,17 +695,17 @@ export class Sessions {
   }
 
   async killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
-    const proc = this.ptyProcesses.get(terminalRuntimeId);
-    if (!proc) {
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+    if (!ptyTerminal) {
       return;
     }
-    await killPtyAndWait(proc);
+    await killPtyAndWait(ptyTerminal);
   }
 
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
-    const proc = this.ptyProcesses.get(terminalRuntimeId);
-    if (proc) {
-      proc.write(Buffer.from(data));
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+    if (ptyTerminal) {
+      ptyTerminal.write(Buffer.from(data));
       // xterm の onData はキー入力だけでなく、TUI からの問い合わせに対する端末応答も
       // 流す。後者まで入力扱いすると、その直後の agent 出力を再描画として除外してしまう。
       if (!isCursorPositionReport(data)) {
@@ -749,7 +747,7 @@ export class Sessions {
         if (
           resetIds.has(terminalRuntimeId) ||
           (previous === undefined && !resetsAtByProvider.has(runtime.provider)) ||
-          !this.ptyProcesses.has(terminalRuntimeId)
+          !this.ptyTerminals.has(terminalRuntimeId)
         ) {
           return;
         }
@@ -857,9 +855,9 @@ export class Sessions {
   // いた文字に続きが繋がらないよう Ctrl+U で消してから入力する。
   private async sendRateLimitResumeInput(stop: RateLimitStop): Promise<void> {
     const terminalRuntimeId = stop.terminalRuntimeId;
-    const proc = this.ptyProcesses.get(terminalRuntimeId);
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
     const agentSessionId = this.terminalRuntimeMap.get(terminalRuntimeId)?.agentSessionId;
-    if (!proc || !agentSessionId) {
+    if (!ptyTerminal || !agentSessionId) {
       return;
     }
     // 止まっていることが分かったのは最後に記録を読んだ時点なので、その後に人が自分で
@@ -871,8 +869,8 @@ export class Sessions {
     // 送った直後に PTY が死ぬこともあるので、書き込みのたびに生死を見る。
     const writer = {
       write: (data: string) => {
-        if (this.ptyProcesses.has(terminalRuntimeId)) {
-          proc.write(data);
+        if (this.ptyTerminals.has(terminalRuntimeId)) {
+          ptyTerminal.write(data);
         }
       },
     };
@@ -885,11 +883,9 @@ export class Sessions {
   }
 
   ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
-    const proc = this.ptyProcesses.get(terminalRuntimeId);
-    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
-    if (proc && terminalScreen) {
-      proc.resize(cols, rows);
-      terminalScreen.resize(cols, rows);
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+    if (ptyTerminal) {
+      ptyTerminal.resize(cols, rows);
       this.markTerminalRuntimeInput(terminalRuntimeId);
     }
   }
@@ -964,27 +960,22 @@ export class Sessions {
     const startedAt = Date.now();
     const terminalRuntimeId = createTerminalRuntimeId(request.runtimeKind);
     const launchCommand = createInteractiveShellLaunchCommand(request.env, request.startupCommand);
-    const initialCols = 80;
-    const initialRows = 24;
-    const proc = pty.spawn(launchCommand.command, launchCommand.args, {
-      name: "xterm-256color",
-      cols: initialCols,
-      rows: initialRows,
+    const ptyTerminal = new PtyTerminal(launchCommand.command, launchCommand.args, {
       cwd: request.cwd,
       env: request.env,
+      cols: 80,
+      rows: 24,
     });
-    this.pendingProcesses.add(proc);
+    this.pendingPtyTerminals.add(ptyTerminal);
     const pending: PendingTerminal = {
-      proc,
+      ptyTerminal,
       command: request.startupCommand?.command ?? launchCommand.command,
       launchCwd: request.cwd,
       launchLabel: request.launchLabel,
-      terminalScreen: new TerminalScreen(initialCols, initialRows),
       startupOutput: "",
       worktreePath: request.worktreePath,
       terminalRuntimeId,
       startedAt,
-      exited: false,
       startupSettled: false,
       startupFailureReported: false,
     };
@@ -993,12 +984,11 @@ export class Sessions {
       pending.startupSettled = true;
     }, 1500);
 
-    proc.onData((data: string) => {
-      pending.terminalScreen.write(data);
+    ptyTerminal.onData((data: string) => {
       if (!pending.startupSettled) {
         pending.startupOutput = appendStartupOutput(pending.startupOutput, data);
       }
-      if (!this.ptyProcesses.has(pending.terminalRuntimeId)) {
+      if (!this.ptyTerminals.has(pending.terminalRuntimeId)) {
         return;
       }
       if (
@@ -1018,10 +1008,7 @@ export class Sessions {
       this.events.ptyData(pending.terminalRuntimeId, data);
     });
 
-    proc.onExit(({ exitCode, signal }) => {
-      pending.exited = true;
-      pending.exitCode = exitCode;
-      pending.signal = signal;
+    ptyTerminal.onExit(({ exitCode, signal }) => {
       console.info("[Yuru] terminal process exited", {
         terminalRuntimeId: pending.terminalRuntimeId,
         command: pending.command,
@@ -1031,18 +1018,16 @@ export class Sessions {
         signal,
         startupSettled: pending.startupSettled,
       });
-      this.pendingProcesses.delete(proc);
-      pending.terminalScreen.dispose();
+      this.pendingPtyTerminals.delete(ptyTerminal);
       if (!pending.startupSettled && !pending.startupFailureReported) {
         pending.startupFailureReported = true;
         this.features.errors.recordAppError(startupFailureMessage(pending, exitCode, signal));
       }
-      if (!this.ptyProcesses.has(pending.terminalRuntimeId)) {
+      if (!this.ptyTerminals.has(pending.terminalRuntimeId)) {
         return;
       }
       this.clearTerminalRuntimeState(pending.terminalRuntimeId);
-      this.ptyProcesses.delete(pending.terminalRuntimeId);
-      this.terminalScreens.delete(pending.terminalRuntimeId);
+      this.ptyTerminals.delete(pending.terminalRuntimeId);
       this.ptyAttachments.delete(pending.terminalRuntimeId);
       const runtime = this.terminalRuntimeMap.get(pending.terminalRuntimeId);
       this.terminalRuntimeMap.delete(pending.terminalRuntimeId);
@@ -1058,9 +1043,8 @@ export class Sessions {
 
   private registerTerminalRuntime(pending: PendingSession, agentSessionId: string | null): void {
     pending.agentSessionId = agentSessionId;
-    this.pendingProcesses.delete(pending.proc);
-    this.ptyProcesses.set(pending.terminalRuntimeId, pending.proc);
-    this.terminalScreens.set(pending.terminalRuntimeId, pending.terminalScreen);
+    this.pendingPtyTerminals.delete(pending.ptyTerminal);
+    this.ptyTerminals.set(pending.terminalRuntimeId, pending.ptyTerminal);
     const runtime: TerminalRuntimeInfo = {
       provider: pending.provider,
       agentSessionId,
@@ -1073,9 +1057,8 @@ export class Sessions {
   }
 
   private registerStandaloneTerminalRuntime(pending: PendingTerminal): void {
-    this.pendingProcesses.delete(pending.proc);
-    this.ptyProcesses.set(pending.terminalRuntimeId, pending.proc);
-    this.terminalScreens.set(pending.terminalRuntimeId, pending.terminalScreen);
+    this.pendingPtyTerminals.delete(pending.ptyTerminal);
+    this.ptyTerminals.set(pending.terminalRuntimeId, pending.ptyTerminal);
     const runtime: TerminalRuntimeInfo = {
       provider: null,
       agentSessionId: null,
@@ -1093,7 +1076,7 @@ export class Sessions {
     const worktreePathKey = path.resolve(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
-    const procs: pty.IPty[] = [];
+    const ptyTerminals: PtyTerminal[] = [];
     for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
       if (
         resolveTerminalRuntimeTaskWorktreePath(info, primaryWorktreePathsBySessionKey) !==
@@ -1101,12 +1084,12 @@ export class Sessions {
       ) {
         continue;
       }
-      const proc = this.ptyProcesses.get(terminalRuntimeId);
-      if (proc) {
-        procs.push(proc);
+      const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+      if (ptyTerminal) {
+        ptyTerminals.push(ptyTerminal);
       }
     }
-    await Promise.all(procs.map((proc) => killPtyAndWait(proc)));
+    await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
   }
 
   private findStandaloneTerminalRuntimeId(worktreePath: string): string | null {
@@ -1115,7 +1098,7 @@ export class Sessions {
       if (info.provider || path.resolve(info.launchWorktreePath) !== worktreePathKey) {
         continue;
       }
-      if (this.ptyProcesses.has(terminalRuntimeId)) {
+      if (this.ptyTerminals.has(terminalRuntimeId)) {
         return terminalRuntimeId;
       }
     }
@@ -1165,14 +1148,14 @@ export class Sessions {
     } catch (error) {
       // Exiting cancels initialization. A live process that fails to initialize
       // must report the failure and release its runtime, just like eager startup.
-      if (!pending.exited) {
+      if (!pending.ptyTerminal.hasExited()) {
         pending.startupFailureReported = true;
         this.features.errors.recordAppError(toAppError(error, { command: agent.command }));
-        pending.proc.kill();
+        pending.ptyTerminal.kill();
       }
       return;
     }
-    if (pending.exited) {
+    if (pending.ptyTerminal.hasExited()) {
       return;
     }
     pending.agentSessionId = agentSessionId;
@@ -1205,14 +1188,12 @@ export class Sessions {
   }
 
   private async killAllPty(): Promise<void> {
-    const procs = [...this.ptyProcesses.values(), ...this.pendingProcesses.values()];
-    this.ptyProcesses.clear();
+    const ptyTerminals = [...this.ptyTerminals.values(), ...this.pendingPtyTerminals.values()];
+    this.ptyTerminals.clear();
     this.ptyAttachments.clear();
-    this.pendingProcesses.clear();
-    // screen の dispose は各 PTY の onExit で行われる。
-    this.terminalScreens.clear();
+    this.pendingPtyTerminals.clear();
     this.clearTerminalRuntimeStates();
-    await Promise.all(procs.map((proc) => killPtyAndWait(proc)));
+    await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
   }
 
   // Recent terminal output normally means the agent is working. A provider can
@@ -1233,11 +1214,11 @@ export class Sessions {
     if (!runtime?.provider) {
       return "waiting";
     }
-    const terminalScreen = this.terminalScreens.get(terminalRuntimeId);
+    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
     const detectedActivityState =
       getAgent(runtime.provider).detectActivityState?.(
-        terminalScreen?.getTitle() ?? "",
-        () => terminalScreen?.getVisibleText() ?? "",
+        ptyTerminal?.getTitle() ?? "",
+        () => ptyTerminal?.getVisibleText() ?? "",
       ) ?? null;
     if (detectedActivityState !== null) {
       return detectedActivityState;
@@ -1485,8 +1466,8 @@ export class Sessions {
       this.registerTerminalRuntime(pending, target.agentSessionId);
       return ok(pending.terminalRuntimeId);
     } catch (error) {
-      if (pending && !pending.exited) {
-        pending.proc.kill();
+      if (pending && !pending.ptyTerminal.hasExited()) {
+        pending.ptyTerminal.kill();
       }
       const appError = isAppError(error) ? error : toAppError(error, { command: agent.command });
       return pending?.startupFailureReported
@@ -1510,7 +1491,7 @@ export class Sessions {
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId && this.ptyProcesses.has(activeTerminalRuntimeId)) {
+    if (activeTerminalRuntimeId && this.ptyTerminals.has(activeTerminalRuntimeId)) {
       return ok({ worktreeId, terminalRuntimeId: activeTerminalRuntimeId });
     }
 
@@ -1550,7 +1531,7 @@ export class Sessions {
 
   private async deliverInitialPrompt(agent: Agent, pending: PendingSession): Promise<void> {
     const initialPrompt = pending.initialPrompt;
-    if (pending.exited || initialPrompt === null) {
+    if (pending.ptyTerminal.hasExited() || initialPrompt === null) {
       return;
     }
     const agentSessionId = pending.agentSessionId;
@@ -1562,8 +1543,8 @@ export class Sessions {
     // node-pty throws when writing to an exited process; guard each write.
     const writer = {
       write: (data: string) => {
-        if (!pending.exited) {
-          pending.proc.write(data);
+        if (!pending.ptyTerminal.hasExited()) {
+          pending.ptyTerminal.write(data);
         }
       },
     };

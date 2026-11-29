@@ -18,7 +18,7 @@ process.env.CHISEL_SESSION_DB = path.join(tempDir, "devin-sessions.db");
 process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravity-cli");
 
 const { agent: kimiAgent } = await import("../../../../src/main/agents/kimi/index.ts");
-const { fakePendingSession } = await import("../fake-pending-session.ts");
+const { fakePendingSession, fakePtyTerminal } = await import("../fake-pending-session.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
 
@@ -120,23 +120,21 @@ test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち
   const workDir = path.join(tempDir, "trust-prompt");
   fs.mkdirSync(workDir);
   const writes: string[] = [];
+  const ptyTerminal = fakePtyTerminal({
+    write(data: string) {
+      writes.push(data);
+    },
+    async serializeScreen() {
+      return "Trust this folder?";
+    },
+  });
   const pending = fakePendingSession({
     agentSessionId: null,
     launchCwd: workDir,
     existingAgentSessionIds: new Set(),
     initialInput: "startup context",
     initialPrompt: null,
-    exited: false,
-    proc: {
-      write(data: string) {
-        writes.push(data);
-      },
-    },
-    terminalScreen: {
-      async serialize() {
-        return "Trust this folder?";
-      },
-    },
+    ptyTerminal,
   });
 
   const settled = await Promise.race([
@@ -150,7 +148,7 @@ test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち
   assert.equal(settled, "still waiting");
   assert.deepEqual(writes, []);
   // 待ちを終わらせるのは process の終了だけ。
-  pending.exited = true;
+  ptyTerminal.exited = true;
 });
 
 test("Kimi 初期化は入力準備後に context を一度送り、その記録を確認して ID を返す", async () => {
@@ -168,8 +166,7 @@ test("Kimi 初期化は入力準備後に context を一度送り、その記録
       existingAgentSessionIds: new Set(),
       initialInput,
       initialPrompt: "Requested task sent by the runtime after initialization",
-      exited: false,
-      proc: {
+      ptyTerminal: fakePtyTerminal({
         write(data: string) {
           assert.equal(reads, 2, "trust prompt 中には書き込まない");
           writes.push(data);
@@ -179,12 +176,10 @@ test("Kimi 初期化は入力準備後に context を一度送り、その記録
             setTimeout(100).then(() => appendKimiUserMessage("session_startup", initialInput));
           }
         },
-      },
-      terminalScreen: {
-        async serialize() {
+        async serializeScreen() {
           return screens[Math.min(reads++, screens.length - 1)];
         },
-      },
+      }),
     }),
   );
 
@@ -222,20 +217,17 @@ test("Kimi 初期化は同じ workDir に他の新規 session があっても自
       existingAgentSessionIds: new Set(),
       initialInput,
       initialPrompt: null,
-      exited: false,
-      proc: {
+      ptyTerminal: fakePtyTerminal({
         write(data: string) {
           if (data === "\r") {
             writeKimiSession({ sessionId: "session_mine", workDir, wireMessages: [] });
             appendKimiUserMessage("session_mine", initialInput);
           }
         },
-      },
-      terminalScreen: {
-        async serialize() {
+        async serializeScreen() {
           return "No session yet";
         },
-      },
+      }),
     }),
   );
 
@@ -255,20 +247,17 @@ test("context が記録されなければ Kimi 初期化は失敗する", { time
         existingAgentSessionIds: new Set(),
         initialInput: "startup context that never gets recorded",
         initialPrompt: null,
-        exited: false,
-        terminalScreen: {
-          async serialize() {
+        ptyTerminal: fakePtyTerminal({
+          async serializeScreen() {
             return "No session yet";
           },
-        },
-        proc: {
           write(data: string) {
             writes.push(data);
             if (data === "\r") {
               writeKimiSession({ sessionId: "session_no_context", workDir, wireMessages: [] });
             }
           },
-        },
+        }),
       }),
     ),
     { message: "Kimi did not record the worktree context sent as its first message" },
