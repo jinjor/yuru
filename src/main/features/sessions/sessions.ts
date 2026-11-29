@@ -19,6 +19,7 @@ import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./sugge
 import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
+import type { PlanUsageMonitor } from "../usage/index.js";
 import {
   getAgent,
   exhaustedUntil,
@@ -46,7 +47,7 @@ import type { WorktreeDetail } from "../../../shared/worktrees.js";
 import type { YuruMetadata } from "../../repos/metadata.js";
 import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
-import type { RateLimitStop, ProviderPlanUsage } from "../../../shared/usage.js";
+import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import { deliverInitialInput } from "../../terminal/initial-input.js";
@@ -238,12 +239,16 @@ export class Sessions {
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
-  private readonly features: { worktrees: Worktrees; errors: Errors };
+  private readonly features: {
+    worktrees: Worktrees;
+    planUsageMonitor: PlanUsageMonitor;
+    errors: Errors;
+  };
 
   constructor(
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
-    features: { worktrees: Worktrees; errors: Errors },
+    features: { worktrees: Worktrees; planUsageMonitor: PlanUsageMonitor; errors: Errors },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
@@ -711,9 +716,10 @@ export class Sessions {
     }
   }
 
-  // どの session が rate limit で止まっているかを取り直す。停止を一度見つけた後は、
-  // 利用率が下がっても解除とは見なさず、記録したリセット時刻まで待つ。
-  async refreshRateLimitStops(usages: readonly ProviderPlanUsage[]): Promise<void> {
+  // どの session が rate limit で止まっているかを、最後に取れた利用状況で取り直す。停止を
+  // 一度見つけた後は、利用率が下がっても解除とは見なさず、記録したリセット時刻まで待つ。
+  private async refreshRateLimitStops(): Promise<void> {
+    const usages = this.features.planUsageMonitor.getPlanUsages();
     const now = Date.now();
     const reset = this.takeRateLimitStopsPastReset(now);
     const resetIds = new Set(reset.map((stop) => stop.terminalRuntimeId));
@@ -1261,7 +1267,7 @@ export class Sessions {
 
   // 動作中セッションの活動状態とプレビューを確認する。変化を見つけたら、その session が
   // 出ている worktree の表示状態を push する。renderer が取りに来るのは初期表示だけで、
-  // 以降の更新はこの push で届く。
+  // 以降の更新はこの push で届く。rate limit で止まっている session も取り直す。
   private handleSessionMonitorTick(): void {
     let hasAgentRuntime = false;
     for (const [terminalRuntimeId, runtime] of this.terminalRuntimeMap) {
@@ -1289,7 +1295,9 @@ export class Sessions {
     }
     if (!hasAgentRuntime) {
       this.stopSessionMonitor();
+      return;
     }
+    void this.refreshRateLimitStops();
   }
 
   private getSessionMonitorState(terminalRuntimeId: string): SessionMonitorState {

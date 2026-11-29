@@ -130,6 +130,17 @@ const worktrees = new Worktrees(
   { gitHubStatus, errors },
 );
 
+// プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
+// 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
+const planUsageMonitor = new PlanUsageMonitor(
+  {
+    planUsageChanged: () => {
+      void live.invalidate("usage:planUsages");
+    },
+  },
+  { errors },
+);
+
 const sessions = new Sessions(
   {
     ptyData: (terminalRuntimeId, data) => {
@@ -157,7 +168,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { worktrees, errors },
+  { worktrees, planUsageMonitor, errors },
 );
 
 const bookmarks = new Bookmarks(
@@ -174,18 +185,6 @@ const bookmarks = new Bookmarks(
     },
   },
   { gitHubStatus, errors },
-);
-
-// プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
-// 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsageMonitor = new PlanUsageMonitor(
-  {
-    planUsageChanged: (usages) => {
-      void sessions.refreshRateLimitStops(usages);
-      void live.invalidate("usage:planUsages");
-    },
-  },
-  { errors },
 );
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
