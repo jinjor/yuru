@@ -20,8 +20,9 @@ export interface SessionPreview {
 // 起動直後の初期化で agent が使う、端末の面。
 interface AgentTerminal {
   hasExited(): boolean;
-  write(data: string): void;
   serializeScreen(): Promise<string>;
+  // 入力を送信する。verify を渡すと、それが true を返すまで待ち、受け取られたかを返す。
+  submitInput(input: string, options?: { verify?: () => Promise<boolean> }): Promise<boolean>;
 }
 
 // 起動した agent の CLI。agent はこれを使って、自分の session ID を見つける。

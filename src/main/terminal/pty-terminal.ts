@@ -1,5 +1,6 @@
 import * as pty from "node-pty";
 import { TerminalScreen } from "./screen.js";
+import { submitTerminalInput, type SubmitTerminalInputOptions } from "./terminal-input.js";
 
 interface TerminalSpawnOptions {
   cwd: string;
@@ -52,6 +53,22 @@ export class PtyTerminal {
 
   write(data: string | Buffer): void {
     this.proc.write(data);
+  }
+
+  // 入力を送信する。node-pty は終了したプロセスへの書き込みで例外を投げるので、終了した
+  // あとの書き込みは捨てる。
+  submitInput(input: string, options?: SubmitTerminalInputOptions): Promise<boolean> {
+    return submitTerminalInput(
+      {
+        write: (data) => {
+          if (!this.exited) {
+            this.proc.write(data);
+          }
+        },
+      },
+      input,
+      options,
+    );
   }
 
   resize(cols: number, rows: number): void {

@@ -11,7 +11,7 @@ interface TerminalInputWriter {
   write(data: string): void;
 }
 
-interface SubmitTerminalInputOptions {
+export interface SubmitTerminalInputOptions {
   // Confirms the input was received. Resolves true without verification when omitted.
   verify?: () => Promise<boolean>;
 }

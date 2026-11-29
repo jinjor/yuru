@@ -51,7 +51,7 @@ import type { AppError } from "../../../shared/errors.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
-import { submitTerminalInput } from "../../terminal/terminal-input.js";
+import { hasTerminalControlCharacter, submitTerminalInput } from "../../terminal/terminal-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
 import { PtyTerminal } from "../../terminal/pty-terminal.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
@@ -944,6 +944,13 @@ export class Sessions {
     launchLabel: string,
     repoPath: string,
   ): PendingProviderTerminal {
+    // 起動要求に入っている作業内容は、起動後にここで端末に打ち込む。打ち込めない文字を
+    // 含むなら、起動する前に断る。
+    if (request.initialPrompt !== undefined && hasTerminalControlCharacter(request.initialPrompt)) {
+      throw new Error(
+        "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
+      );
+    }
     const pendingTerminal = this.launchPendingTerminal({
       cwd: request.cwd,
       env: createTerminalEnv(process.env, {
@@ -1560,17 +1567,9 @@ export class Sessions {
       hasRecordedInitialInput && agentSessionId
         ? () => hasRecordedInitialInput(agentSessionId, initialPrompt)
         : undefined;
-    // node-pty throws when writing to an exited process; guard each write.
-    const writer = {
-      write: (data: string) => {
-        if (!pending.ptyTerminal.hasExited()) {
-          pending.ptyTerminal.write(data);
-        }
-      },
-    };
     this.markTerminalRuntimeInput(pending.terminalRuntimeId);
     try {
-      const verified = await submitTerminalInput(writer, initialPrompt, { verify });
+      const verified = await pending.ptyTerminal.submitInput(initialPrompt, { verify });
       if (verified) {
         return;
       }

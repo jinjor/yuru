@@ -485,27 +485,6 @@ test("provider worktree launch は制御入力に見える prompt もユーザ�
   }
 });
 
-test("Kimi worktree launch は prompt の端末制御文字を起動前に拒否する", async () => {
-  const repoPath = path.join(tempDir, "launch-with-terminal-control-repo");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-control");
-  const baseContext = {
-    repoPath,
-    worktreePath,
-    worktreeName: "task-control",
-    branchName: "feature/task-control",
-  };
-
-  for (const controlCharacter of ["\r", "\u001b", "\u0003", "\u007f", "\u0085"]) {
-    await assert.rejects(
-      kimiAgent.createWorktreeLaunch({
-        ...baseContext,
-        initialPrompt: `before${controlCharacter}after`,
-      }),
-      /no other terminal control characters/,
-    );
-  }
-});
-
 test("loadSuggestedWorktreeSessions は suggested session を worktree ごとに dedup して並べる", async () => {
   const projectsDir = path.join(claudeDir, "projects", "repo");
   fs.mkdirSync(projectsDir, { recursive: true });

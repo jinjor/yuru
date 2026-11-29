@@ -12,7 +12,6 @@ import {
   USER_REQUEST_PREFIX,
   WORKTREE_CONTEXT_PROMPT_MARKER,
 } from "../worktree-context-prompt.js";
-import { hasTerminalControlCharacter, submitTerminalInput } from "../../terminal/terminal-input.js";
 import {
   kimiSessionIndexPath,
   kimiSessionStatePath,
@@ -47,11 +46,6 @@ const KIMI_TUI_READY_MARKER = "No session yet";
 const TUI_READY_POLL_INTERVAL_MS = 300;
 
 function toKimiUserMessage(initialPrompt: string): string {
-  if (hasTerminalControlCharacter(initialPrompt)) {
-    throw new Error(
-      "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
-    );
-  }
   return `${USER_REQUEST_PREFIX}${initialPrompt}`;
 }
 
@@ -257,26 +251,15 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
   // as done only once that context is recorded, which also lets the runtime
   // send the requested task afterwards without resending the context.
   let createdAgentSessionId: string | null = null;
-  const delivered = await submitTerminalInput(
-    {
-      write(data) {
-        if (pending.terminal.hasExited()) {
-          throw new Error("Kimi exited before creating a session");
-        }
-        pending.terminal.write(data);
-      },
+  const delivered = await pending.terminal.submitInput(initialInput, {
+    verify: async () => {
+      if (pending.terminal.hasExited()) {
+        throw new Error("Kimi exited before creating a session");
+      }
+      createdAgentSessionId = await findSessionRecordingInput(pending, initialInput);
+      return createdAgentSessionId !== null;
     },
-    initialInput,
-    {
-      verify: async () => {
-        if (pending.terminal.hasExited()) {
-          throw new Error("Kimi exited before creating a session");
-        }
-        createdAgentSessionId = await findSessionRecordingInput(pending, initialInput);
-        return createdAgentSessionId !== null;
-      },
-    },
-  );
+  });
   if (!delivered || createdAgentSessionId === null) {
     throw new Error("Kimi did not record the worktree context sent as its first message");
   }
