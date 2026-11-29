@@ -37,7 +37,7 @@ import type {
 } from "../../../shared/worktrees.js";
 import type { Result } from "../../../shared/ipc.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { saveTaskWorktreeOrder } from "../../repos/worktree-order.js";
+import { saveTaskWorktreeOrder } from "./worktree-order.js";
 import { fail, ok, toAppError, type Errors } from "../errors/index.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;

@@ -38,7 +38,8 @@ const {
 const { loadRepoList } = await import("../../../src/main/repos/repo-list.ts");
 const { cleanupBrokenRepos, cleanupStaleTaskWorktrees } =
   await import("../../../src/main/repos/maintenance.ts");
-const { saveTaskWorktreeOrder } = await import("../../../src/main/repos/worktree-order.ts");
+const { saveTaskWorktreeOrder } =
+  await import("../../../src/main/features/worktrees/worktree-order.ts");
 const { toWorktreeId } = await import("../../../src/main/worktree-identity.ts");
 const { toSessionKey } = await import("../../../src/main/session-identity.ts");
 

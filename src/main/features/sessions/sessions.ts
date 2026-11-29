@@ -15,7 +15,7 @@ import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
   type SessionDisplaySource,
-} from "../../repos/worktree-sessions.js";
+} from "./worktree-sessions.js";
 import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";

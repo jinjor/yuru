@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 const { toPrimarySessionListItems, toSuggestedSessionListItems } =
-  await import("../../../src/main/repos/worktree-sessions.ts");
-const { toSessionKey } = await import("../../../src/main/session-identity.ts");
-import type { SessionDisplaySource } from "../../../src/main/repos/worktree-sessions.ts";
-import type { AgentActivityState } from "../../../src/shared/sessions.ts";
+  await import("../../../../src/main/features/sessions/worktree-sessions.ts");
+const { toSessionKey } = await import("../../../../src/main/session-identity.ts");
+import type { SessionDisplaySource } from "../../../../src/main/features/sessions/worktree-sessions.ts";
+import type { AgentActivityState } from "../../../../src/shared/sessions.ts";
 
 function source({
   runtimeIdsBySessionKey = [],
