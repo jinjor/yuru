@@ -114,8 +114,6 @@ interface SessionsEvents {
   // worktree 1 件ぶんの表示状態が変わった。読み直した値を送り終えてから解決する。
   worktreeDetailChanged(worktreeId: string): Promise<void>;
   rateLimitStopsChanged(): void;
-  // 解除時刻になった後、サイドバーに出す利用状況も取り直す。
-  refreshPlanUsage(): void;
 }
 
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
@@ -829,7 +827,6 @@ export class Sessions {
     }
     this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
-    this.events.refreshPlanUsage();
     await Promise.all(
       reset
         .filter((stop) => stop.continueWhenReset)

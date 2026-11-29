@@ -152,9 +152,6 @@ const sessions = new Sessions(
     rateLimitStopsChanged: () => {
       void live.invalidate("sessions:rateLimitStops");
     },
-    refreshPlanUsage: () => {
-      void planUsageMonitor.refreshOnce();
-    },
   },
   {
     apiSocketPath,
