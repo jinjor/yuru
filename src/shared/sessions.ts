@@ -42,6 +42,17 @@ export interface SuggestedSessionListItem {
   timestamp: number;
 }
 
+// worktree 1 件ぶんの session の表示状態。カードと WorktreeView がそれぞれ worktreeId で
+// 取得・購読する。worktree の一覧と違い、session の開始・終了や最新メッセージの更新で頻繁に変わる。
+export interface WorktreeDetail {
+  worktreeId: string;
+  primarySessions: PrimarySessionListItem[];
+  // この worktree に現在結びつく全 terminal runtime。provider session は primary link、
+  // ID 未確定 runtime と standalone terminal は launch target から導出する。renderer 側で
+  // 「表示中の runtime がまだ生きているか」を判定するために使う。
+  activeTerminalRuntimeIds: string[];
+}
+
 export interface WorktreeSessionSelection {
   worktreeId: string;
   terminalRuntimeId: TerminalRuntimeId;

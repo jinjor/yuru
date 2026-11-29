@@ -95,11 +95,9 @@ test("provider を選ばず worktree を作成でき、Terminal に session の�
     // session がなくても右ペイン (Files / Changes) は選択中 worktree に対して使える。
     await expect(window.locator(".changes-panel").filter({ visible: true })).toBeVisible();
 
+    // worktree を作っただけでは、session との結びつきは何も書かない。
     const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees.map((entry) => entry.worktreePath)).toEqual([
-      path.join(repoDir, ".yuru", "worktrees", "feature-f43-create"),
-    ]);
-    expect(metadata.taskWorktrees[0].primarySessions).toEqual([]);
+    expect(metadata.taskWorktrees).toEqual([]);
   } finally {
     await closeYuru(app);
     await context.cleanup();

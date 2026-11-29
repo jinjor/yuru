@@ -102,7 +102,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     worktreeViewColumnRef,
   });
   const currentBranch = worktree.branch;
-  const currentGitHub = detail.githubPullRequest;
+  const currentGitHub = useLive("worktrees:pullRequest", worktreeId).value ?? null;
   const resetPreviewState = useCallback((): void => {
     setPreviewSelection(null);
   }, []);

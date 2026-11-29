@@ -19,6 +19,7 @@ import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useWorktreeDetail } from "./useWorktreeDetail";
+import { useLive } from "../lib/useLive";
 
 interface RepoListProps {
   repos: RepoListItem[];
@@ -203,6 +204,7 @@ function WorktreeCard({
 }: WorktreeCardProps) {
   // カードが受け取るのは worktree の骨組みだけで、session と PR は自分で取得・購読する。
   const { detail } = useWorktreeDetail(worktree.worktreeId);
+  const pullRequest = useLive("worktrees:pullRequest", worktree.worktreeId).value ?? null;
   const primarySession = detail.primarySessions[0];
   const isSelected = selectedWorktreeId === worktree.worktreeId;
   const isPrimarySessionActive = primarySession?.state === "active";
@@ -285,7 +287,7 @@ function WorktreeCard({
               {formatHeadCommittedAt(worktree.headCommittedAt)}
             </time>
           )}
-          {detail.githubPullRequest && <GitHubBadge item={detail.githubPullRequest} />}
+          {pullRequest && <GitHubBadge item={pullRequest} />}
         </span>
         {isRemoving ? (
           <span className="task-worktree-removing">

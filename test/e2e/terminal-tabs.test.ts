@@ -17,7 +17,7 @@ import {
   findTaskWorktreeId,
   readLiveValue,
 } from "./helpers";
-import type { WorktreeDetail } from "../../src/shared/worktrees";
+import type { WorktreeDetail } from "../../src/shared/sessions";
 
 const execFileAsync = promisify(execFile);
 const FIRST_SESSION_ID = "019e5862-8776-7723-8de9-3460e9600119";

@@ -12,13 +12,11 @@ import {
   launchWindow,
   openMainTerminal,
   pushLiveValue,
-  readLiveValue,
   recordLiveSubscriptions,
   registerRepo,
   visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
-import type { WorktreeDetail } from "../../src/shared/worktrees";
 import { toWorktreeId } from "../../src/main/worktree-identity";
 
 // 実ブラウザを開かないよう shell.openExternal を記録用スタブに差し替える。
@@ -225,23 +223,19 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
 
     const pullRequestUrl = "http://127.0.0.1:1/pull/74";
     const worktreeId = toWorktreeId(repoId, worktreePath);
-    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
-      worktreeId,
-    ]);
-    await pushLiveValue(app, "sessions:worktreeDetail", [worktreeId], {
-      ...detail,
-      githubPullRequest: {
+    const sessionView = visibleWorktreeView(window);
+    const pullRequestBadge = sessionView.locator(".github-badge", { hasText: "Open #74" });
+    // 開いた WorktreeView が PR を購読し始めるまでは、送っても届かない。届くまで送り直す。
+    await expect(async () => {
+      await pushLiveValue(app!, "worktrees:pullRequest", [worktreeId], {
         kind: "pr",
         number: 74,
         state: "open",
         isApproved: false,
         url: pullRequestUrl,
-      },
-    });
-
-    const sessionView = visibleWorktreeView(window);
-    const pullRequestBadge = sessionView.locator(".github-badge", { hasText: "Open #74" });
-    await expect(pullRequestBadge).toBeVisible();
+      });
+      await expect(pullRequestBadge).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await pullRequestBadge.click();
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual([pullRequestUrl]);

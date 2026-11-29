@@ -3,7 +3,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { GitDiffScope } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
 import type { FileTreeNode, PathTarget } from "./worktree-files.js";
-import type { PullRequestSummary } from "./github.js";
+import type { GitHubPullRequest, PullRequestSummary } from "./github.js";
 import type {
   GitBlame,
   GitDiffDocument,
@@ -17,6 +17,7 @@ import {
   SessionProvider,
   TerminalRuntimeId,
   type SuggestedSessionListItem,
+  type WorktreeDetail,
   type WorktreeSessionSelection,
 } from "./sessions.js";
 import type { YuruUpdateState } from "./yuru-update.js";
@@ -26,7 +27,6 @@ import {
   WorktreeProcessRef,
   type CreatedTaskWorktree,
   type RepoListItem,
-  type WorktreeDetail,
   type WorktreeRemovalPreparationOutcome,
 } from "./worktrees.js";
 
@@ -184,6 +184,7 @@ export const topicParams = {
   "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   repos: Type.Tuple([]),
+  "worktrees:pullRequest": Type.Tuple([WorktreeId]),
   "worktreeFiles:directory": Type.Tuple([AbsolutePath, RelativePath]),
   "yuruUpdate:state": Type.Tuple([]),
   bookmarks: Type.Tuple([WorktreeId]),
@@ -306,6 +307,9 @@ interface Topics {
   "preview:mediaDocument": { value: Result<PreviewDiffDocument | null> };
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
   repos: { value: RepoListItem[] };
+  // worktree の branch の PR。null は「この branch に PR が無い」ことと「まだ GitHub から
+  // 取れていない」ことの両方。どちらもバッジを出さないので区別しない。
+  "worktrees:pullRequest": { value: GitHubPullRequest | null };
   // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
   // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
   // 起こる)。
@@ -314,7 +318,7 @@ interface Topics {
   "yuruUpdate:state": { value: YuruUpdateState };
   // worktree のブックマーク。
   bookmarks: { value: Result<Bookmark[]> };
-  // worktree 1 件ぶんの表示状態 (primary session、生きている runtime、PR バッジ)。
+  // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
   "sessions:worktreeDetail": { value: WorktreeDetail };
   // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
   // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の

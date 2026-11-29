@@ -1,12 +1,6 @@
 import fs from "fs";
 import path from "path";
-import {
-  saveRepoOrder,
-  findRepoByPath,
-  loadRepos,
-  removeTaskWorktreeByPath,
-  upsertTaskWorktree,
-} from "../../repos/metadata.js";
+import { saveRepoOrder, findRepoByPath, loadRepos } from "../../repos/metadata.js";
 import { loadRepoList } from "../../repos/repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
 import { toWorktreeId } from "../../worktree-identity.js";
@@ -315,7 +309,6 @@ export class Worktrees {
     } catch (error) {
       return this.errors.failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
     }
-    upsertTaskWorktree(repo.id, worktreePath);
     this.watchRepos();
     await this.dependencies.notifyRepoListChanged();
     return ok({ worktreeId: toWorktreeId(repo.id, worktreePath) });
@@ -454,7 +447,6 @@ export class Worktrees {
       return this.errors.failAndReport<void>(toAppError(error, { command: "git" }));
     }
 
-    removeTaskWorktreeByPath(worktree.worktreePath);
     // worktree ディレクトリが消えた以上、そこに紐づく監視・検索・記録はもう無効。
     // 消えたパスを指したまま残さないよう片付けてもらう。
     this.dependencies.worktreeRemoved(worktreeId, worktree.worktreePath);

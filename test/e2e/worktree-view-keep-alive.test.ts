@@ -3,7 +3,8 @@ import { execFile } from "node:child_process";
 import { readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import path from "node:path";
-import type { RepoListItem, WorktreeDetail } from "../../src/shared/worktrees";
+import type { WorktreeDetail } from "../../src/shared/sessions";
+import type { RepoListItem } from "../../src/shared/worktrees";
 import {
   closeYuru,
   createCommittedRepo,

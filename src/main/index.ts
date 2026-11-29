@@ -123,9 +123,15 @@ const worktrees = new Worktrees(
       worktreeFiles.stopWatchingRoot(worktreePath);
       removeFileReviews(worktreePath);
       bookmarks.removeWorktree(worktreePath);
+      sessions.removeWorktree(worktreePath);
     },
     notifyRepoListChanged: () => live.invalidate("repos"),
-    pullRequestChanged: (worktreeId) => sessions.refreshWorktreeDetail(worktreeId),
+    pullRequestChanged: (worktreeId) => {
+      void live.invalidate(
+        "worktrees:pullRequest",
+        (pullRequestWorktreeId) => pullRequestWorktreeId === worktreeId,
+      );
+    },
   },
   { gitHubStatus, errors },
 );

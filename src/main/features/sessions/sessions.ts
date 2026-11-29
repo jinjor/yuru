@@ -8,6 +8,7 @@ import {
   savePrimarySessionOrder,
   loadMetadata,
   loadTaskWorktrees,
+  removeTaskWorktreeByPath,
   upsertTaskWorktree,
 } from "../../repos/metadata.js";
 import {
@@ -42,8 +43,8 @@ import type {
   AgentActivityState,
   SessionProvider,
   SuggestedWorktreeSession,
+  WorktreeDetail,
 } from "../../../shared/sessions.js";
-import type { WorktreeDetail } from "../../../shared/worktrees.js";
 import type { YuruMetadata } from "../../repos/metadata.js";
 import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
@@ -105,7 +106,6 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
     worktreeId,
     primarySessions: [],
     activeTerminalRuntimeIds: [],
-    githubPullRequest: null,
   };
 }
 
@@ -255,11 +255,6 @@ export class Sessions {
     this.features = features;
   }
 
-  // worktree の表示状態を組み立て直して知らせる。PR バッジが変わったときに使う。
-  refreshWorktreeDetail(worktreeId: string): void {
-    void this.emitWorktreeDetail(worktreeId);
-  }
-
   // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
   // それに primary session の preview だけを読む。
   // rate limit で止まっている runtime の一覧。
@@ -292,7 +287,6 @@ export class Sessions {
         source,
       ),
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
-      githubPullRequest: this.features.worktrees.getPullRequest(worktreeId),
     };
   }
 
@@ -551,6 +545,12 @@ export class Sessions {
     });
     await this.emitWorktreeDetail(worktreeId);
     return ok(undefined);
+  }
+
+  // worktree が消えた。その worktree との primary session の結びつきを消す。同じ path に
+  // 後から作った worktree に、前の session が出てこないようにする。
+  removeWorktree(worktreePath: string): void {
+    removeTaskWorktreeByPath(worktreePath);
   }
 
   async createSessionForWorktree(

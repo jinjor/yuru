@@ -4,8 +4,8 @@ import type { WorktreeProcessInfo, WorktreeListItem } from "../../shared/worktre
 import { worktreeLabelText } from "./worktreeLabel";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
-import { useWorktreeDetail } from "./useWorktreeDetail";
 import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface WorktreeRemovalDialogProps {
   worktree: WorktreeListItem;
@@ -24,7 +24,7 @@ export function WorktreeRemovalDialog({
   onReady,
 }: WorktreeRemovalDialogProps) {
   // open PR の警告を出すかはこの worktree の PR バッジで決まるので、カードと同じ経路で取る。
-  const { detail } = useWorktreeDetail(worktree.worktreeId);
+  const pullRequest = useLive("worktrees:pullRequest", worktree.worktreeId).value ?? null;
   const [forceReason, setForceReason] = useState<"dirty" | "submodule" | null>(null);
   const [blockingProcesses, setBlockingProcesses] = useState<WorktreeProcessInfo[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,8 +65,7 @@ export function WorktreeRemovalDialog({
   };
 
   const isForce = forceReason !== null;
-  const hasOpenPullRequest =
-    detail.githubPullRequest?.state === "open" || detail.githubPullRequest?.state === "draft";
+  const hasOpenPullRequest = pullRequest?.state === "open" || pullRequest?.state === "draft";
 
   return (
     <Modal onClose={() => !busy && onClose()} topOffset={topOffset}>

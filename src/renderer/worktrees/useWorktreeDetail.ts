@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import type { PrimarySessionListItem } from "../../shared/sessions";
-import type { WorktreeDetail } from "../../shared/worktrees";
+import type { PrimarySessionListItem, WorktreeDetail } from "../../shared/sessions";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 
@@ -18,7 +17,6 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
     worktreeId,
     primarySessions: [],
     activeTerminalRuntimeIds: [],
-    githubPullRequest: null,
   };
 }
 

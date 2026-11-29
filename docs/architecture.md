@@ -185,18 +185,21 @@ metadata にない Git worktree も task worktree として表示する。
 HEAD までである (P22)。session や PR のように頻繁に変わる表示状態は一覧に載せない。
 
 worktree 1 件ぶんの表示状態は、左ペインのカードと右ペイン (WorktreeView) が `worktreeId`
-だけを受け取り、それぞれその worktree の表示状態 (`sessions:worktreeDetail`) を購読する。中身は次の 3 つで、
-どれも Git には行かず main のメモリと agent store から組み立てる。
+だけを受け取り、それぞれ worktree ごとに購読する。session の表示状態 (`sessions:worktreeDetail`) は
+`Sessions` が持ち、中身は次の 2 つで、どれも Git には行かず main のメモリと agent store から組み立てる。
 
 - metadata の `primarySessions` を、対応する terminal runtime の有無で active / inactive に、
   agent store の保存済み最新メッセージで preview にする
 - その worktree に現在結びついている terminal runtime の一覧
-- その branch の PR バッジ (`Worktrees` が最後に読んだ一覧と、GitHub の巡回が最後に取った値から決める)
+
+その branch の PR バッジ (`worktrees:pullRequest`) は `Worktrees` が持ち、最後に読んだ一覧と、
+GitHub の巡回が最後に取った値から決める。`Worktrees` は git とファイルだけを扱い、session の
+情報を持たない。
 
 main は、動作中セッションの活動状態や最新メッセージが変わった時、runtime が増減した時、
-primary link が変わった時、PR バッジが変わった時に、その worktree 1 件ぶんの表示状態を
-読み直して送る。届くのはその worktree を購読しているところだけなので、1 つの session の
-更新が無関係な worktree の再描画に波及しない。
+primary link が変わった時に session の表示状態を、PR バッジが変わった時に PR バッジを、
+その worktree の分だけ読み直して送る。届くのはその worktree を購読しているところだけなので、
+1 つの session の更新が無関係な worktree の再描画に波及しない。
 
 suggested session (Yuru の外で作られ、その worktree に紐づいていると推測される session) は
 この表示状態に含めない。推測には agent store 全体を走査する必要があり、worktree 1 件に
