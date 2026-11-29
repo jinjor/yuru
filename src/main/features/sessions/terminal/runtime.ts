@@ -1,5 +1,5 @@
 import type { SessionProvider } from "../../../../shared/sessions.js";
-import type { PtyTerminal } from "../../../terminal/pty-terminal.js";
+import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 
 export type TerminalRuntimeKind = SessionProvider | "standalone";
 

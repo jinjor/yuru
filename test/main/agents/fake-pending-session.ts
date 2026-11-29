@@ -1,5 +1,5 @@
 import type { PendingSession } from "../../../src/main/agents/agent.ts";
-import { submitTerminalInput } from "../../../src/main/terminal/terminal-input.ts";
+import { submitTerminalInput } from "../../../src/main/infra/terminal/terminal-input.ts";
 
 // 本物の端末の代わり。入力の送信は本物と同じく submitTerminalInput で書き込み、書き込みは
 // write で見る。テストは exited を書き換えて終了させる。

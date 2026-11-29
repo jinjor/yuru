@@ -51,9 +51,12 @@ import type { AppError } from "../../../shared/errors.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
-import { hasTerminalControlCharacter, submitTerminalInput } from "../../terminal/terminal-input.js";
+import {
+  hasTerminalControlCharacter,
+  submitTerminalInput,
+} from "../../infra/terminal/terminal-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
-import { PtyTerminal } from "../../terminal/pty-terminal.js";
+import { PtyTerminal } from "../../infra/terminal/pty-terminal.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
 import { findRepoByWorktreePath } from "../../repos/find-repo.js";
 import {

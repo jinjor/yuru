@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-const { TerminalScreen } = await import("../../../src/main/terminal/screen.ts");
+const { TerminalScreen } = await import("../../../../src/main/infra/terminal/screen.ts");
 const { Terminal } = (await import("@xterm/headless")).default;
 
 const COLS = 40;

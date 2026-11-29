@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { submitTerminalInput } from "../../../src/main/terminal/terminal-input.ts";
+import { submitTerminalInput } from "../../../../src/main/infra/terminal/terminal-input.ts";
 
 // Enter の前と verify の間の待ちは、偽の時計で進める。
 beforeEach(() => {
