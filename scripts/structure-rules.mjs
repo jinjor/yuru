@@ -300,6 +300,35 @@ export const rules = [
     },
   },
   {
+    id: "entry-own-feature",
+    rule: "機能の handlers.ts と topics.ts は、その機能の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの機能、main のほかの場所、モジュールは不可。",
+    reason:
+      "handler と topic は、IPC の名前を、その機能のインスタンスの操作に読み替えるだけにする。ほかの機能を使うことは、機能の中で決める。",
+    fix: "要るものはその機能のインスタンスに持たせ（ほかの機能ならコンストラクタで受け取る）、handler と topic はインスタンスを呼ぶだけにする。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        const entry = /^(main\/features\/[^/]+)\/(handlers|topics)\.ts$/.exec(file);
+        if (!entry) {
+          continue;
+        }
+        const featureDirectory = entry[1];
+        for (const { specifier, target } of imports) {
+          if (
+            target &&
+            (isUnder(target, featureDirectory) ||
+              isUnder(target, "shared") ||
+              target === "main/infra/live.ts")
+          ) {
+            continue;
+          }
+          violations.push({ file, detail: `imports ${target ?? specifier}` });
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "agent-encapsulation",
     rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
     reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",

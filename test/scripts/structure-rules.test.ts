@@ -112,6 +112,39 @@ test("機能の外からは index.ts だけを、その入口 (Handlers) は mai
   ]);
 });
 
+test("機能の handlers.ts と topics.ts は、その機能の中と shared と購読の型だけを import できる", (t) => {
+  const root = createSourceTree(t, {
+    "shared/ipc.ts": "export type IpcHandler = () => void;\n",
+    "main/infra/live.ts": "export type TopicSource = { load(): void };\n",
+    "main/infra/exec.ts": "export const exec = 1;\n",
+    "main/features/errors/index.ts": "export const errors = 1;\n",
+    "main/features/review/review.ts": "export const review = 1;\n",
+    "main/features/review/handlers.ts": [
+      'import type { IpcHandler } from "../../../shared/ipc.js";',
+      'import { review } from "./review.js";',
+      'import { errors } from "../errors/index.js";',
+      'import { exec } from "../../infra/exec.js";',
+      'import { shell } from "electron";',
+      "export const reviewHandlers = [review, errors, exec, shell] as unknown as IpcHandler;",
+      "",
+    ].join("\n"),
+    "main/features/review/topics.ts": [
+      'import type { TopicSource } from "../../infra/live.js";',
+      'import { review } from "./review.js";',
+      "export const reviewTopics = review as unknown as TopicSource;",
+      "",
+    ].join("\n"),
+    "main/features/review/store.ts":
+      'import { errors } from "../errors/index.js";\nexport const s = errors;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "entry-own-feature"), [
+    "main/features/review/handlers.ts: imports electron",
+    "main/features/review/handlers.ts: imports main/features/errors/index.ts",
+    "main/features/review/handlers.ts: imports main/infra/exec.ts",
+  ]);
+});
+
 test("agents の外からは agents/index.ts だけを import でき、agent 同士は import できない", (t) => {
   const root = createSourceTree(t, {
     "main/agents/index.ts": 'export { r } from "./registry.js";\n',
