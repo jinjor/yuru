@@ -190,22 +190,22 @@ const planUsageMonitor = new PlanUsageMonitor(
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
 // Yuru.app 自身のときだけ (開発版は unavailable になる)。
-const yuruUpdater = new YuruUpdater({
-  canUpdate: canUpdateYuru({
-    platform: process.platform,
-    packaged: app.isPackaged,
-    appPath: app.getAppPath(),
-  }),
-  stateChanged: () => {
-    void live.invalidate("yuruUpdate:state");
+const yuruUpdater = new YuruUpdater(
+  {
+    canUpdate: canUpdateYuru({
+      platform: process.platform,
+      packaged: app.isPackaged,
+      appPath: app.getAppPath(),
+    }),
+    stateChanged: () => {
+      void live.invalidate("yuruUpdate:state");
+    },
+    quit: () => {
+      app.quit();
+    },
   },
-  recordError: (error) => {
-    errors.recordAppError(error);
-  },
-  quit: () => {
-    app.quit();
-  },
-});
+  { errors },
+);
 
 const live = new Live<TopicTypes>(
   topicParams,

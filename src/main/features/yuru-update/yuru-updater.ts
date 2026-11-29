@@ -1,13 +1,11 @@
-import type { AppError } from "../../../shared/errors.js";
 import type { YuruUpdateState } from "../../../shared/yuru-update.js";
 import type { CanUpdateYuru } from "./can-update.js";
 import { createYuruUpdateRunner, type YuruUpdateRunner } from "./runner.js";
+import type { Errors } from "../errors/index.js";
 
 interface YuruUpdaterDeps {
   canUpdate: CanUpdateYuru;
   stateChanged(state: YuruUpdateState): void;
-  // 更新は画面に出力を出さないので、失敗はここから error center へ渡す。
-  recordError(error: AppError): void;
   quit(): void;
 }
 
@@ -15,12 +13,15 @@ interface YuruUpdaterDeps {
 // 前半が終わった `ready` の状態で止まる。いつ再起動するかはユーザーが決める。
 export class YuruUpdater {
   private readonly deps: YuruUpdaterDeps;
+  // 更新は画面に出力を出さないので、失敗はここから error center へ渡す。
+  private readonly errors: Errors;
   private readonly runner: YuruUpdateRunner = createYuruUpdateRunner();
   private state: YuruUpdateState;
   private restarting = false;
 
-  constructor(deps: YuruUpdaterDeps) {
+  constructor(deps: YuruUpdaterDeps, features: { errors: Errors }) {
     this.deps = deps;
+    this.errors = features.errors;
     this.state = deps.canUpdate.ok
       ? { phase: "idle" }
       : { phase: "unavailable", reason: deps.canUpdate.reason };
@@ -42,7 +43,7 @@ export class YuruUpdater {
     if (!result.ok) {
       // pull だけ済んで build が失敗した checkout を差し替えさせないよう、ready には戻さない。
       this.setState({ phase: "idle" });
-      this.deps.recordError(result.error);
+      this.errors.recordAppError(result.error);
       return;
     }
     this.setState({ phase: "ready" });
@@ -58,7 +59,7 @@ export class YuruUpdater {
     if (!result.ok) {
       // build 済みの checkout はそのままなので、ready に留めて押し直せるようにする。
       this.restarting = false;
-      this.deps.recordError(result.error);
+      this.errors.recordAppError(result.error);
       return;
     }
     this.deps.quit();

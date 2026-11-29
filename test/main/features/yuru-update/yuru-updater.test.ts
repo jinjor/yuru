@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
 import { YuruUpdater } from "../../../../src/main/features/yuru-update/yuru-updater.ts";
+import { Errors } from "../../../../src/main/features/errors/index.ts";
 import {
   createYuruUpdateRunner,
   type YuruUpdateRunner,
@@ -20,7 +21,7 @@ function createUpdater(
   overrides: { runner?: Partial<YuruUpdateRunner>; canUpdate?: CanUpdateYuru } = {},
 ) {
   const pushed: YuruUpdateState[] = [];
-  const recorded: AppError[] = [];
+  const errors = new Errors({ noticesChanged: () => {} });
   const quits: boolean[] = [];
   const runner: YuruUpdateRunner = {
     updateCheckout: async () => ({ ok: true, data: undefined }),
@@ -28,12 +29,19 @@ function createUpdater(
     ...(overrides.runner ?? {}),
   };
   vi.mocked(createYuruUpdateRunner).mockReturnValue(runner);
-  const yuruUpdater = new YuruUpdater({
-    canUpdate: overrides.canUpdate ?? { ok: true },
-    stateChanged: (state) => pushed.push(state),
-    recordError: (error) => recorded.push(error),
-    quit: () => quits.push(true),
-  });
+  const yuruUpdater = new YuruUpdater(
+    {
+      canUpdate: overrides.canUpdate ?? { ok: true },
+      stateChanged: (state) => pushed.push(state),
+      quit: () => quits.push(true),
+    },
+    { errors },
+  );
+  // error center に残った記録。
+  const recorded = () =>
+    errors
+      .listErrorNotices()
+      .map(({ severity, message, detail }) => ({ severity, message, detail }));
   return { yuruUpdater, pushed, recorded, quits };
 }
 
@@ -102,7 +110,9 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
   await yuruUpdater.start();
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "idle" }]);
-  assert.deepEqual(recorded, [error]);
+  assert.deepEqual(recorded(), [
+    { severity: "error", message: "Updating Yuru failed.", detail: "npm ci" },
+  ]);
 });
 
 test("ready からの再実行が失敗した時も ready には戻さない", async () => {
@@ -150,12 +160,14 @@ test("再起動は後半を起動してから終了する", async () => {
       return { ok: true, data: undefined };
     },
   });
-  const yuruUpdater = new YuruUpdater({
-    canUpdate: { ok: true },
-    stateChanged: () => {},
-    recordError: () => {},
-    quit: () => order.push("quit"),
-  });
+  const yuruUpdater = new YuruUpdater(
+    {
+      canUpdate: { ok: true },
+      stateChanged: () => {},
+      quit: () => order.push("quit"),
+    },
+    { errors: new Errors({ noticesChanged: () => {} }) },
+  );
 
   await yuruUpdater.start();
   await yuruUpdater.restart();
@@ -181,7 +193,9 @@ test("後半を起動できなければ終了せず、ready のまま押し直�
   await yuruUpdater.restart();
 
   assert.deepEqual(quits, []);
-  assert.deepEqual(recorded, [error]);
+  assert.deepEqual(recorded(), [
+    { severity: "error", message: "Yuru could not start the update.", detail: undefined },
+  ]);
   assert.deepEqual(yuruUpdater.getState(), { phase: "ready" });
 
   await yuruUpdater.restart();
