@@ -284,6 +284,33 @@ test("コメントの中の backlog の ID を違反にする", (t) => {
   assert.deepEqual(violationsOf(root, "no-backlog-id-in-comment"), ["main/a.ts: mentions F42"]);
 });
 
+test("getter を違反にし、メソッドは許す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts":
+      "export class A {\n  get exited(): boolean {\n    return false;\n  }\n  hasExited(): boolean {\n    return false;\n  }\n}\nexport const b = {\n  get size() {\n    return 0;\n  },\n};\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "no-getters"), [
+    "main/a.ts: defines getter exited",
+    "main/a.ts: defines getter size",
+  ]);
+});
+
+test("private でないフィールドを違反にし、React のクラスコンポーネントの state は許す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts":
+      "export class A {\n  readonly id = 1;\n  static count = 0;\n  private hidden = 2;\n  #secret = 3;\n  constructor(readonly name: string, private other: string) {}\n}\n",
+    "renderer/Boundary.tsx":
+      'import { Component } from "react";\nexport class Boundary extends Component {\n  state = { error: null };\n}\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "no-public-fields"), [
+    "main/a.ts: makes A.count a public field",
+    "main/a.ts: makes A.id a public field",
+    "main/a.ts: makes A.name a public field",
+  ]);
+});
+
 test("renderer/lib の外での setInterval を違反にする", (t) => {
   const root = createSourceTree(t, {
     "renderer/lib/useNow.ts": "export const start = () => setInterval(() => {}, 1000);\n",

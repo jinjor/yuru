@@ -27,11 +27,19 @@ const worktreeUnavailable = {
 export class Preview {
   private readonly errors: Errors;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
-  readonly htmlPreviewGrants = new HtmlPreviewGrants();
-  readonly pdfPreviewGrants = new PdfPreviewGrants();
+  private readonly htmlPreviewGrants = new HtmlPreviewGrants();
+  private readonly pdfPreviewGrants = new PdfPreviewGrants();
 
   constructor(features: { errors: Errors }) {
     this.errors = features.errors;
+  }
+
+  getHtmlPreviewGrants(): HtmlPreviewGrants {
+    return this.htmlPreviewGrants;
+  }
+
+  getPdfPreviewGrants(): PdfPreviewGrants {
+    return this.pdfPreviewGrants;
   }
 
   async diffDocument(

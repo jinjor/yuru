@@ -99,6 +99,8 @@ const errors = new Errors({
 });
 
 const preview = new Preview({ errors });
+const htmlPreviewGrants = preview.getHtmlPreviewGrants();
+const pdfPreviewGrants = preview.getPdfPreviewGrants();
 
 const review = new Review(
   {
@@ -265,7 +267,7 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("will-frame-navigate", (event) => {
     // Chromium は内蔵ビューアの子フレームへ PDF の stream URL を読み込む。
     const pdfNavigation =
-      preview.pdfPreviewGrants.isActive(event.url) ||
+      pdfPreviewGrants.isActive(event.url) ||
       (event.frame?.parent?.url === `${PDF_VIEWER_ORIGIN}/index.html` &&
         event.url.startsWith(`${PDF_VIEWER_ORIGIN}/`));
     if (
@@ -279,8 +281,8 @@ async function createWindow(): Promise<void> {
   // 画面を読み込み直すと、それまでの grant を release する側 (renderer) がいなくなる。
   // Files のツリーの監視も、止める側がいなくなるのでここで止める。
   mainWindow.webContents.on("did-navigate", () => {
-    preview.htmlPreviewGrants.clear();
-    preview.pdfPreviewGrants.clear();
+    htmlPreviewGrants.clear();
+    pdfPreviewGrants.clear();
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
   });
@@ -298,8 +300,8 @@ async function createWindow(): Promise<void> {
   // 画面が急に消える・固まる系の後追い調査用。error center は main 側なので、
   // renderer が死んでもリロード後にエラーログから確認できる。
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
-    preview.htmlPreviewGrants.clear();
-    preview.pdfPreviewGrants.clear();
+    htmlPreviewGrants.clear();
+    pdfPreviewGrants.clear();
     worktreeFiles.stopWatching();
     live.unsubscribeAll();
     errors.recordRendererGone(details.reason, details.exitCode);
@@ -320,7 +322,7 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
   const frame = event.senderFrame;
   const { mainFrame } = mainWindow.webContents;
   if (name === "htmlPreview:openExternal") {
-    return !!frame && frame.parent === mainFrame && preview.htmlPreviewGrants.isActive(frame.url);
+    return !!frame && frame.parent === mainFrame && htmlPreviewGrants.isActive(frame.url);
   }
   return frame === mainFrame;
 }
@@ -372,8 +374,8 @@ app.whenReady().then(async () => {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
   });
-  registerPreviewProtocols(preview.htmlPreviewGrants, preview.pdfPreviewGrants, errors);
-  configureBrowserRequests(preview.pdfPreviewGrants);
+  registerPreviewProtocols(htmlPreviewGrants, pdfPreviewGrants, errors);
+  configureBrowserRequests(pdfPreviewGrants);
   configureBrowserPermissions();
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });

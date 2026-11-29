@@ -813,6 +813,81 @@ export const rules = [
     },
   },
   {
+    id: "no-getters",
+    rule: "getter（get x() { ... }）を書かない。",
+    reason:
+      "getter はただのプロパティの読み取りに見えるのに、読むたびに処理が走る。読む人は、持っている値なのか、その場で計算した値なのかを見分けられない。",
+    fix: "メソッドにして、呼ぶ側で () を付ける。値が変わらないものも同じ書き方にそろえる。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          if (
+            (node.type === "MethodDefinition" || node.type === "Property") &&
+            node.kind === "get"
+          ) {
+            const name = node.key.type === "Identifier" ? node.key.name : "(computed)";
+            violations.push({ file, detail: `defines getter ${name}` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "no-public-fields",
+    rule: "クラスのフィールドは private にする。外に見せるものはメソッドで返す。",
+    reason:
+      "外に見せる書き方がフィールドとメソッドの 2 通りあると、読む人は使うたびにどちらかを確かめることになる。公開したフィールドは、外から書き換えられもする。",
+    fix: "private にし、外から読むものはメソッドで返す。React のクラスコンポーネントの state のように、基底クラスが形を決めているものは対象外。",
+    check(project) {
+      const violations = [];
+      const reactBaseClasses = new Set(["Component", "PureComponent"]);
+      for (const { file, parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          if (node.type !== "ClassDeclaration" && node.type !== "ClassExpression") {
+            return;
+          }
+          const superClass = node.superClass;
+          const superName =
+            superClass?.type === "Identifier"
+              ? superClass.name
+              : superClass?.type === "MemberExpression"
+                ? superClass.property.name
+                : null;
+          if (reactBaseClasses.has(superName)) {
+            return;
+          }
+          const className = node.id?.name ?? "(anonymous)";
+          for (const member of node.body.body) {
+            const fields =
+              member.type === "PropertyDefinition" || member.type === "AccessorProperty"
+                ? [{ accessibility: member.accessibility, key: member.key }]
+                : member.type === "MethodDefinition" && member.kind === "constructor"
+                  ? member.value.params
+                      .filter((param) => param.type === "TSParameterProperty")
+                      .map((param) => ({
+                        accessibility: param.accessibility,
+                        key:
+                          param.parameter.type === "AssignmentPattern"
+                            ? param.parameter.left
+                            : param.parameter,
+                      }))
+                  : [];
+            for (const { accessibility, key } of fields) {
+              if (accessibility === "private" || key.type === "PrivateIdentifier") {
+                continue;
+              }
+              const name = key.type === "Identifier" ? key.name : "(computed)";
+              violations.push({ file, detail: `makes ${className}.${name} a public field` });
+            }
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "no-backlog-id-in-comment",
     rule: "コードのコメントに backlog の ID（F43 など）を書かない。",
     reason:
