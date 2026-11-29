@@ -30,8 +30,9 @@ import {
   type Agent,
   type WorktreeContext,
 } from "../../agents/index.js";
-import type { PendingTerminal } from "../../terminal/runtime.js";
 import type {
+  PendingProviderTerminal,
+  PendingTerminal,
   TerminalLaunchRequest,
   TerminalRuntimeKind,
   TerminalRuntimeInfo,
@@ -215,6 +216,19 @@ function killPtyAndWait(ptyTerminal: PtyTerminal): Promise<void> {
     });
     ptyTerminal.kill();
   });
+}
+
+// agent に渡すのは、自分の session ID を見つけるのに要る分だけ。
+function toPendingSession(pending: PendingProviderTerminal): PendingSession {
+  return {
+    terminal: pending.ptyTerminal,
+    pid: pending.ptyTerminal.getPid(),
+    launchCwd: pending.launchCwd,
+    worktreePath: pending.worktreePath,
+    startedAt: pending.startedAt,
+    existingAgentSessionIds: pending.existingAgentSessionIds,
+    initialInput: pending.initialInput,
+  };
 }
 
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
@@ -578,10 +592,10 @@ export class Sessions {
     }
 
     const agent = getAgent(provider);
-    let pending: PendingSession | null = null;
+    let pending: PendingProviderTerminal | null = null;
     try {
       upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
-      pending = this.launchPendingSession(
+      pending = this.launchPendingProviderTerminal(
         agent,
         await agent.createWorktreeLaunch(
           this.createContextForExistingWorktree(worktree, initialPrompt, model),
@@ -924,12 +938,12 @@ export class Sessions {
     return terminalRuntimesByWorktreePath;
   }
 
-  private launchPendingSession(
+  private launchPendingProviderTerminal(
     agent: Agent,
     request: LaunchRequest,
     launchLabel: string,
     repoPath: string,
-  ): PendingSession {
+  ): PendingProviderTerminal {
     const pendingTerminal = this.launchPendingTerminal({
       cwd: request.cwd,
       env: createTerminalEnv(process.env, {
@@ -1041,7 +1055,10 @@ export class Sessions {
     return pending;
   }
 
-  private registerTerminalRuntime(pending: PendingSession, agentSessionId: string | null): void {
+  private registerTerminalRuntime(
+    pending: PendingProviderTerminal,
+    agentSessionId: string | null,
+  ): void {
     pending.agentSessionId = agentSessionId;
     this.pendingPtyTerminals.delete(pending.ptyTerminal);
     this.ptyTerminals.set(pending.terminalRuntimeId, pending.ptyTerminal);
@@ -1139,12 +1156,12 @@ export class Sessions {
 
   private async resolveLazySessionId(
     agent: Agent,
-    pending: PendingSession,
+    pending: PendingProviderTerminal,
     terminalRuntimeId: string,
   ): Promise<void> {
     let agentSessionId: string;
     try {
-      agentSessionId = await agent.waitForSessionId(pending);
+      agentSessionId = await agent.waitForSessionId(toPendingSession(pending));
     } catch (error) {
       // Exiting cancels initialization. A live process that fails to initialize
       // must report the failure and release its runtime, just like eager startup.
@@ -1440,7 +1457,7 @@ export class Sessions {
 
     this.activatingSessionKeys.add(agentSessionKey);
     const agent = getAgent(target.provider);
-    let pending: PendingSession | null = null;
+    let pending: PendingProviderTerminal | null = null;
     try {
       if (!(await agent.hasStoredSession(target.agentSessionId))) {
         if (options.detachMissingPrimary) {
@@ -1457,7 +1474,7 @@ export class Sessions {
         });
       }
 
-      pending = this.launchPendingSession(
+      pending = this.launchPendingProviderTerminal(
         agent,
         await agent.createResumeLaunch(target),
         "Failed to resume session",
@@ -1529,7 +1546,10 @@ export class Sessions {
     return this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
   }
 
-  private async deliverInitialPrompt(agent: Agent, pending: PendingSession): Promise<void> {
+  private async deliverInitialPrompt(
+    agent: Agent,
+    pending: PendingProviderTerminal,
+  ): Promise<void> {
     const initialPrompt = pending.initialPrompt;
     if (pending.ptyTerminal.hasExited() || initialPrompt === null) {
       return;
@@ -1574,7 +1594,7 @@ export class Sessions {
     }
   }
 
-  private async startSession(agent: Agent, pending: PendingSession): Promise<string> {
+  private async startSession(agent: Agent, pending: PendingProviderTerminal): Promise<string> {
     const terminalRuntimeId = pending.terminalRuntimeId;
 
     if (agent.resolvesSessionIdLazily) {
@@ -1583,7 +1603,7 @@ export class Sessions {
       return terminalRuntimeId;
     }
 
-    const agentSessionId = await agent.waitForSessionId(pending);
+    const agentSessionId = await agent.waitForSessionId(toPendingSession(pending));
     // runtime を既知 session として公開する前に primary を attach する。
     attachPrimarySessionByPath(pending.worktreePath, {
       provider: pending.provider,

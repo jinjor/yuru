@@ -16,7 +16,7 @@ process.env.CHISEL_SESSION_DB = dbPath;
 process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravity-cli");
 
 const { agent: devinAgent } = await import("../../../../src/main/agents/devin/index.ts");
-const { fakePendingSession, fakePtyTerminal } = await import("../fake-pending-session.ts");
+const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
 
@@ -135,7 +135,6 @@ function appendDevinUserMessage(id: string, content: string): void {
 
 function fakePending(fields: Parameters<typeof fakePendingSession>[0]) {
   return fakePendingSession({
-    provider: "devin",
     launchCwd: tempDir,
     worktreePath: tempDir,
     ...fields,
@@ -459,14 +458,14 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
 });
 
 test("waitForSessionId は process が終了すると失敗する", async () => {
-  const ptyTerminal = fakePtyTerminal();
+  const terminal = fakeAgentTerminal();
   const pending = fakePending({
     launchCwd: path.join(tempDir, "launch-c"),
     worktreePath: "/wt/c",
-    ptyTerminal,
+    terminal,
   });
   setTimeout(200).then(() => {
-    ptyTerminal.exited = true;
+    terminal.exited = true;
   });
 
   await assert.rejects(devinAgent.waitForSessionId(pending), {

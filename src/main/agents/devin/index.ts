@@ -165,7 +165,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
     if (found !== null) {
       return found;
     }
-    if (pending.ptyTerminal.hasExited()) {
+    if (pending.terminal.hasExited()) {
       throw new Error("Devin exited before creating a session");
     }
     await setTimeout(SESSION_POLL_INTERVAL_MS);

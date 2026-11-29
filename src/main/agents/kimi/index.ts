@@ -260,16 +260,16 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
   const delivered = await submitTerminalInput(
     {
       write(data) {
-        if (pending.ptyTerminal.hasExited()) {
+        if (pending.terminal.hasExited()) {
           throw new Error("Kimi exited before creating a session");
         }
-        pending.ptyTerminal.write(data);
+        pending.terminal.write(data);
       },
     },
     initialInput,
     {
       verify: async () => {
-        if (pending.ptyTerminal.hasExited()) {
+        if (pending.terminal.hasExited()) {
           throw new Error("Kimi exited before creating a session");
         }
         createdAgentSessionId = await findSessionRecordingInput(pending, initialInput);
@@ -313,10 +313,10 @@ async function findSessionRecordingInput(
 // context out of those screens.
 async function waitForInitialInputReady(pending: PendingSession): Promise<void> {
   for (;;) {
-    if (pending.ptyTerminal.hasExited()) {
+    if (pending.terminal.hasExited()) {
       throw new Error("Kimi exited before accepting initial input");
     }
-    const screen = await pending.ptyTerminal.serializeScreen();
+    const screen = await pending.terminal.serializeScreen();
     if (screen.includes(KIMI_TUI_READY_MARKER)) {
       return;
     }

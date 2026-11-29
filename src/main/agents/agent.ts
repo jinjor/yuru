@@ -1,7 +1,6 @@
 import type { AgentActivityState, SessionProvider } from "../../shared/sessions.js";
 import type { PlanUsageWindow } from "../../shared/usage.js";
 import type { AgentDefinition } from "./definition.js";
-import type { PendingTerminal } from "../terminal/runtime.js";
 import type { ResolvedAgentCommand } from "./command.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 
@@ -18,12 +17,23 @@ export interface SessionPreview {
   timestamp: number;
 }
 
-export interface PendingSession extends PendingTerminal {
-  provider: SessionProvider;
-  agentSessionId: string | null;
+// 起動直後の初期化で agent が使う、端末の面。
+interface AgentTerminal {
+  hasExited(): boolean;
+  write(data: string): void;
+  serializeScreen(): Promise<string>;
+}
+
+// 起動した agent の CLI。agent はこれを使って、自分の session ID を見つける。
+export interface PendingSession {
+  terminal: AgentTerminal;
+  // 端末で起動したプロセスの ID。
+  pid: number;
+  launchCwd: string;
+  worktreePath: string;
+  startedAt: number;
   existingAgentSessionIds: ReadonlySet<string>;
   initialInput: string | null;
-  initialPrompt: string | null;
 }
 
 export interface LaunchRequest {

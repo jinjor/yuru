@@ -1,4 +1,5 @@
 import type { SessionProvider } from "../../../../shared/sessions.js";
+import type { PtyTerminal } from "../../../terminal/pty-terminal.js";
 
 export type TerminalRuntimeKind = SessionProvider | "standalone";
 
@@ -24,4 +25,27 @@ export interface TerminalLaunchRequest {
   runtimeKind: TerminalRuntimeKind;
   startupCommand?: TerminalStartupCommand;
   worktreePath: string;
+}
+
+// 起動したが、まだ terminal runtime として登録していない端末。
+export interface PendingTerminal {
+  ptyTerminal: PtyTerminal;
+  command: string;
+  launchCwd: string;
+  launchLabel: string;
+  startupOutput: string;
+  worktreePath: string;
+  terminalRuntimeId: string;
+  startedAt: number;
+  startupSettled: boolean;
+  startupFailureReported: boolean;
+}
+
+// 起動したが、まだ agent の session ID が決まっていない agent の端末。
+export interface PendingProviderTerminal extends PendingTerminal {
+  provider: SessionProvider;
+  agentSessionId: string | null;
+  existingAgentSessionIds: ReadonlySet<string>;
+  initialInput: string | null;
+  initialPrompt: string | null;
 }

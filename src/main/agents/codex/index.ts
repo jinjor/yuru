@@ -353,7 +353,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
     if (launched) {
       return launched;
     }
-    if (pending.ptyTerminal.hasExited()) {
+    if (pending.terminal.hasExited()) {
       throw new Error("Codex exited before creating a session");
     }
     await setTimeout(1000);
