@@ -5,7 +5,7 @@ import {
   stopPlanUsageProcesses,
   type Agent,
   type ResolvedAgentCommand,
-} from "../../agents/index.js";
+} from "../agents/index.js";
 import { toAppError, type Errors } from "../errors/index.js";
 
 // ウィンドウがフォーカスされている間だけ動くプラン利用状況のポーリング。

@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
-import { resolveCommandPaths } from "../../agents/index.js";
+import { resolveCommandPaths } from "../agents/index.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
 
 // scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。

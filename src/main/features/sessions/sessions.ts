@@ -29,7 +29,7 @@ import {
   type PendingSession,
   type Agent,
   type WorktreeContext,
-} from "../../agents/index.js";
+} from "../agents/index.js";
 import type {
   PendingProviderTerminal,
   PendingTerminal,

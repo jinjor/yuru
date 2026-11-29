@@ -330,30 +330,22 @@ export const rules = [
   },
   {
     id: "agent-encapsulation",
-    rule: "main/agents の外からは main/agents/index.ts だけを import する。個別の agent のフォルダ（main/agents/claude など）は、ほかの agent のフォルダから import しない。",
-    reason: "agent CLI ごとの知識は main/agents の中に閉じ込める。直す場所を 1 つにするため。",
-    fix: "agents の外で要るものは main/agents/index.ts から export し、そこから import する。",
+    rule: "個別の agent のフォルダ（main/features/agents/claude など）は、ほかの agent のフォルダから import しない。",
+    reason:
+      "agent CLI ごとの知識は、その agent のフォルダに閉じ込める。直す場所を 1 つにするため。",
+    fix: "agent どうしで共有するものは main/features/agents の直下に置く。",
     check(project) {
       const violations = [];
+      // main/features/agents/<agent>/... の <agent>。直下のファイルなら null。
+      const agentFolder = (file) => {
+        const parts = file.split("/");
+        return isUnder(file, "main/features/agents") && parts.length >= 5 ? parts[3] : null;
+      };
       for (const { file, imports } of project.files) {
+        const fromAgent = agentFolder(file);
         for (const { target } of imports) {
-          if (!target || !isUnder(target, "main/agents")) {
-            continue;
-          }
-          if (!isUnder(file, "main/agents")) {
-            if (target !== "main/agents/index.ts") {
-              violations.push({ file, detail: `imports ${target}` });
-            }
-            continue;
-          }
-          const targetParts = target.split("/");
-          const fileParts = file.split("/");
-          const isAgentFolder = (parts) => parts.length >= 4;
-          if (
-            isAgentFolder(targetParts) &&
-            isAgentFolder(fileParts) &&
-            targetParts[2] !== fileParts[2]
-          ) {
+          const toAgent = target ? agentFolder(target) : null;
+          if (fromAgent !== null && toAgent !== null && fromAgent !== toAgent) {
             violations.push({ file, detail: `imports ${target}` });
           }
         }
@@ -489,14 +481,14 @@ export const rules = [
   },
   {
     id: "agent-name-branching",
-    rule: 'agent の名前（"claude" など）で分岐するのは main/agents の中だけ。',
+    rule: 'agent の名前（"claude" など）で分岐するのは main/features/agents の中だけ。',
     reason:
       "agent ごとの違いが agents の外に漏れると、agent を足したり直したりするときに探す場所が増える。",
     fix: "agent ごとに違うものは Agent の定義に持たせ、agents の外ではそれを使う。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {
-        if (isUnder(file, "main/agents")) {
+        if (isUnder(file, "main/features/agents")) {
           continue;
         }
         const names = new Set();

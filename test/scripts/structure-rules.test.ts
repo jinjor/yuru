@@ -145,23 +145,20 @@ test("機能の handlers.ts と topics.ts は、その機能の中と shared と
   ]);
 });
 
-test("agents の外からは agents/index.ts だけを import でき、agent 同士は import できない", (t) => {
+test("agent のフォルダは、ほかの agent のフォルダを import できない", (t) => {
   const root = createSourceTree(t, {
-    "main/agents/index.ts": 'export { r } from "./registry.js";\n',
-    "main/agents/claude/index.ts": "export const claude = 1;\n",
-    "main/agents/claude/paths.ts":
+    "main/features/agents/index.ts": 'export { r } from "./registry.js";\n',
+    "main/features/agents/claude/index.ts": "export const claude = 1;\n",
+    "main/features/agents/claude/paths.ts":
       'import { claude } from "./index.js";\nexport const p = claude;\n',
-    "main/agents/registry.ts":
+    "main/features/agents/registry.ts":
       'import { claude } from "./claude/index.js";\nexport const r = claude;\n',
-    "main/agents/codex/index.ts":
+    "main/features/agents/codex/index.ts":
       'import { claude } from "../claude/index.js";\nexport const c = claude;\n',
-    "main/service.ts":
-      'import { r } from "./agents/index.js";\nimport { claude } from "./agents/registry.js";\nexport const s = [r, claude];\n',
   });
 
   assert.deepEqual(violationsOf(root, "agent-encapsulation"), [
-    "main/agents/codex/index.ts: imports main/agents/claude/index.ts",
-    "main/service.ts: imports main/agents/registry.ts",
+    "main/features/agents/codex/index.ts: imports main/features/agents/claude/index.ts",
   ]);
 });
 
@@ -209,7 +206,8 @@ test("electron と child_process を決まった場所の外で import すると
 
 test("agents の外で agent の名前を比べると違反にする", (t) => {
   const root = createSourceTree(t, {
-    "main/agents/claude/index.ts": 'export const isClaude = (id: string) => id === "claude";\n',
+    "main/features/agents/claude/index.ts":
+      'export const isClaude = (id: string) => id === "claude";\n',
     "renderer/label.ts":
       'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "kimi" ? "Kimi" : id;\n}\n',
   });

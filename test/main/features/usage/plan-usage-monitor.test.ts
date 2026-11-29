@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 
-import { agents, resolveCommandPaths } from "../../../../src/main/agents/index.ts";
+import { agents, resolveCommandPaths } from "../../../../src/main/features/agents/index.ts";
 import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";
-import type { PlanUsage } from "../../../../src/main/agents/agent.ts";
+import type { PlanUsage } from "../../../../src/main/features/agents/agent.ts";
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../../../src/shared/sessions.ts";
 import type { ProviderPlanUsage } from "../../../../src/shared/usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
 // 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
-vi.mock("../../../../src/main/agents/index.ts", async (importOriginal) => ({
+vi.mock("../../../../src/main/features/agents/index.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   resolveCommandPaths: vi.fn(),
 }));

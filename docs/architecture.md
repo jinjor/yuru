@@ -67,7 +67,7 @@ Git や agent store が持っている状態を丸ごとコピーせず、Yuru �
 branch、diff、agent session の本文、terminal runtime は metadata に保存しない。
 
 Claude / Codex / Antigravity の会話ログは、共有の `SessionLogWatcher`
-(`src/main/agents/session-log-watcher.ts`) が物理ファイルごとに 1 つの
+(`src/main/features/agents/session-log-watcher.ts`) が物理ファイルごとに 1 つの
 `IncrementalJsonlReader` で増分読み取りする。初回とファイル置換/truncate 後は JSONL の
 末尾から最新の assistant message までを読み、以後はその位置から追記された record だけを読む。
 preview に不要な過去の tool result などを走査しないため、ログ全体のサイズは初回表示の
@@ -222,7 +222,7 @@ worktree の外部 rename は自動追跡しない。
 ## Agent sessions
 
 対応 provider は Claude と Codex と Kimi と Devin と Antigravity である。
-provider ごとの session store や resume command の違いは agent の実装 (`src/main/agents/`) に閉じ込める。
+provider ごとの session store や resume command の違いは agent の実装 (`src/main/features/agents/`) に閉じ込める。
 
 Claude / Codex / Antigravity の session preview は、初回に JSONL の末尾から最新の assistant message までを
 読み、以後はその位置から追記された record だけを読む。preview に不要な過去の tool result などを
@@ -596,11 +596,10 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 
 - `src/shared`: main と renderer の間で渡す値の型・定数・スキーマ。関数は置かない。ファイルは機能の名前で分ける
 - `src/shared/ipc.ts`: main と renderer の間の IPC の契約。invoke（返事を待つ要求）・send（返事を待たない通知）・event（main からの通知）を channel 名で並べる。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/lib/ipc.ts` から呼ぶ。引数は TypeBox のスキーマとして書き、型はスキーマから作る。main の IPC と購読の配管（`src/main/infra/ipc.ts`・`src/main/infra/live.ts`）は契約を知らず、組み立て役の `src/main/index.ts` が契約と処理を渡す。配管は渡された処理だけを登録し、受け取った引数を契約のスキーマで検証してから処理に渡す。組み立て役は、契約から型を作った表（`IpcHandlers`）で処理の漏れを確かめる。invoke と send は同じ表に並べ、どちらで登録するかは契約で決まる。処理は引数だけを受け取り、送り元は登録する側が確かめる。HTML プレビューのリンクを開く send 以外は、メインフレームからしか受け付けない。入力の規則（branch 名に使える文字など）もスキーマとして契約に書き、renderer は入力中の表示に同じスキーマを使う
-- `src/main/agents`: agent CLI ごとの知識。agents の外からは `index.ts` だけを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り、IPC と購読の配管）
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
 - `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の機能の名前とそろえる必要はない。main の値は `useLive` で購読する
-- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
+- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・agents・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。agents は agent CLI ごとの知識を持つ。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 
