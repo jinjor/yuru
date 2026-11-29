@@ -7,13 +7,12 @@ const VERIFY_TIMEOUT_MS = 10_000;
 const BRACKETED_PASTE_START = "\u001b[200~";
 const BRACKETED_PASTE_END = "\u001b[201~";
 
-interface InitialInputWriter {
+interface TerminalInputWriter {
   write(data: string): void;
 }
 
-interface DeliverInitialInputOptions {
-  // Confirms the agent recorded the message into its session store.
-  // Delivery resolves true without verification when omitted.
+interface SubmitTerminalInputOptions {
+  // Confirms the input was received. Resolves true without verification when omitted.
   verify?: () => Promise<boolean>;
 }
 
@@ -24,8 +23,10 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-export function assertValidTerminalInput(input: string): void {
-  const hasTerminalControlCharacter = Array.from(input).some((character) => {
+// タブと改行以外の端末制御文字を含むか。制御文字は文字として届かず、端末の操作として
+// 解釈される (ESC なら貼り付けの終わりの合図も偽装できる)。
+export function hasTerminalControlCharacter(input: string): boolean {
+  return Array.from(input).some((character) => {
     const codePoint = character.codePointAt(0)!;
     return (
       codePoint <= 0x08 ||
@@ -33,20 +34,19 @@ export function assertValidTerminalInput(input: string): void {
       (codePoint >= 0x7f && codePoint <= 0x9f)
     );
   });
-  if (hasTerminalControlCharacter) {
-    throw new Error(
-      "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
-    );
-  }
 }
 
-export async function deliverInitialInput(
-  writer: InitialInputWriter,
-  initialInput: string,
-  options: DeliverInitialInputOptions = {},
+export async function submitTerminalInput(
+  writer: TerminalInputWriter,
+  input: string,
+  options: SubmitTerminalInputOptions = {},
 ): Promise<boolean> {
-  assertValidTerminalInput(initialInput);
-  writer.write(`${BRACKETED_PASTE_START}${initialInput}${BRACKETED_PASTE_END}`);
+  if (hasTerminalControlCharacter(input)) {
+    throw new Error(
+      "Text written to a terminal may contain tabs and line feeds, but no other terminal control characters.",
+    );
+  }
+  writer.write(`${BRACKETED_PASTE_START}${input}${BRACKETED_PASTE_END}`);
   await sleep(ENTER_DELAY_MS);
   writer.write("\r");
 

@@ -51,7 +51,7 @@ import type { AppError } from "../../../shared/errors.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
-import { deliverInitialInput } from "../../terminal/initial-input.js";
+import { submitTerminalInput } from "../../terminal/terminal-input.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
 import { TerminalScreen } from "../../terminal/screen.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
@@ -881,7 +881,7 @@ export class Sessions {
     await setTimeoutPromise(RESUME_KEY_SETTLE_MS);
     writer.write(CLEAR_LINE);
     await setTimeoutPromise(RESUME_KEY_SETTLE_MS);
-    await deliverInitialInput(writer, RATE_LIMIT_RESUME_INPUT);
+    await submitTerminalInput(writer, RATE_LIMIT_RESUME_INPUT);
   }
 
   ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
@@ -1569,7 +1569,7 @@ export class Sessions {
     };
     this.markTerminalRuntimeInput(pending.terminalRuntimeId);
     try {
-      const verified = await deliverInitialInput(writer, initialPrompt, { verify });
+      const verified = await submitTerminalInput(writer, initialPrompt, { verify });
       if (verified) {
         return;
       }
