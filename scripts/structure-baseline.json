@@ -11,12 +11,7 @@
     "renderer/worktrees/usePaneLayout.ts: defines usePaneLayout",
     "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
   ],
-  "runtime-modules": [
-    "main/features/agents/command.ts: imports child_process",
-    "main/features/code-search/ripgrep.ts: imports child_process",
-    "main/features/yuru-update/runner.ts: imports child_process",
-    "main/index.ts: imports electron"
-  ],
+  "runtime-modules": ["main/index.ts: imports electron"],
   "agent-name-branching": [
     "main/features/sessions/terminal/env.ts: branches on \"codex\"",
     "main/features/sessions/terminal/env.ts: branches on \"devin\"",

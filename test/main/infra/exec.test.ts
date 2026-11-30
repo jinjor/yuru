@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "vitest";
 
@@ -7,6 +10,8 @@ import {
   exec,
   execAllowingFailure,
   execBuffer,
+  spawnChildProcess,
+  spawnDetachedProcess,
   stopChildProcesses,
   withChildProcess,
 } from "../../../src/main/infra/exec.ts";
@@ -116,6 +121,20 @@ function isAlive(pid: number): boolean {
 }
 
 // 応答を返さない CLI。時間切れは付けない。
+// 子が書く pid のファイルを読む。まだ書かれていなければ undefined。
+async function readPidFile(file: string): Promise<number | undefined> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+  return text === "" ? undefined : Number(text);
+}
+
 function startSilentCommand(onChild: (child: ChildProcessWithoutNullStreams) => void) {
   return withChildProcess("/bin/sh", ["-c", "while :; do sleep 1; done"], cwd, {}, (child) => {
     onChild(child);
@@ -232,4 +251,49 @@ test("終了済みの子と起動できなかった子の後片付けは待ち�
     code: "ENOENT",
   });
   await stopChildProcesses();
+});
+
+test("spawnChildProcess で起動した子も stopChildProcesses で止まる", async () => {
+  const child = spawnChildProcess("/bin/sh", ["-c", "while :; do sleep 1; done"], {
+    stdio: "ignore",
+  });
+  assert.ok(child.pid !== undefined);
+
+  await stopChildProcesses();
+
+  assert.equal(isAlive(child.pid), false);
+});
+
+test("spawnDetachedProcess で起動した子は stopChildProcesses でも止めない", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "yuru-exec-"));
+  const pidFile = path.join(dir, "pid");
+  let pid: number | undefined;
+  t.onTestFinished(async () => {
+    if (pid !== undefined && isAlive(pid)) {
+      process.kill(pid, "SIGKILL");
+    }
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  await spawnDetachedProcess(
+    process.execPath,
+    [
+      "-e",
+      `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 60000);`,
+    ],
+    { stdio: "ignore" },
+  );
+  while (pid === undefined) {
+    pid = await readPidFile(pidFile);
+    await sleep(20);
+  }
+  await stopChildProcesses();
+
+  assert.equal(isAlive(pid), true);
+});
+
+test("spawnDetachedProcess は起動できなかった理由を返す", async () => {
+  await assert.rejects(spawnDetachedProcess("/nonexistent-yuru-cli", [], { stdio: "ignore" }), {
+    code: "ENOENT",
+  });
 });

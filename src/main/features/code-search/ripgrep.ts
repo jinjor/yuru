@@ -1,10 +1,10 @@
-import { spawn } from "child_process";
 import type {
   CodeSearchFileResult,
   CodeSearchMatch,
   CodeSearchRange,
   CodeSearchResult,
 } from "../../../shared/code-search.js";
+import { spawnChildProcess } from "../../infra/exec.js";
 import { getRipgrepPath } from "../../infra/ripgrep.js";
 
 export const CODE_SEARCH_RESULT_LIMIT = 500;
@@ -55,7 +55,7 @@ export async function searchCode(
   const rgPath = await getRipgrepPath();
 
   return new Promise((resolve, reject) => {
-    const child = spawn(
+    const child = spawnChildProcess(
       rgPath,
       ["--json", "--no-config", "--case-sensitive", "--fixed-strings", "--", query],
       {

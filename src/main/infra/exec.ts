@@ -1,4 +1,9 @@
-import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "child_process";
+import {
+  spawn,
+  type ChildProcess,
+  type ChildProcessWithoutNullStreams,
+  type SpawnOptions,
+} from "child_process";
 import fs from "fs";
 import { pipeline } from "stream/promises";
 
@@ -59,7 +64,7 @@ export async function execToFile(
   cwd: string,
   destPath: string,
 ): Promise<void> {
-  const child = track(spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] }));
+  const child = spawnChildProcess(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
   const stderrChunks: Buffer[] = [];
   let spawnError: NodeJS.ErrnoException | null = null;
   child.stderr.on("data", (chunk: Buffer) => {
@@ -123,7 +128,11 @@ export async function withChildProcess<T>(
   options: ChildProcessOptions,
   talk: (child: ChildProcessWithoutNullStreams) => Promise<T>,
 ): Promise<T> {
-  const child = track(spawn(cmd, args, { cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"] }));
+  const child = spawnChildProcess(cmd, args, {
+    cwd,
+    env: options.env,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -169,7 +178,14 @@ export async function stopChildProcesses(): Promise<void> {
   await Promise.all(Array.from(runningChildProcesses, killAndWait));
 }
 
-function track<T extends ChildProcess>(child: T): T {
+// node の spawn と同じ使い方で子プロセスを起動する。違いは、起動した子を一覧に控えて、
+// アプリの終了時に止めること。引数と戻り値の型も spawn のものをそのまま使う。
+export const spawnChildProcess = ((
+  cmd: string,
+  args: readonly string[],
+  options: SpawnOptions,
+): ChildProcess => {
+  const child = spawn(cmd, args, options);
   runningChildProcesses.add(child);
   const forget = () => {
     runningChildProcesses.delete(child);
@@ -177,6 +193,21 @@ function track<T extends ChildProcess>(child: T): T {
   child.once("exit", forget);
   child.once("error", forget);
   return child;
+}) as typeof spawn;
+
+// Yuru が終了しても走り続ける子プロセスを起動する。一覧には控えないので、終了時にも止めない。
+// 起動できた時点で返り、終了は待たない。
+export async function spawnDetachedProcess(
+  cmd: string,
+  args: readonly string[],
+  options: SpawnOptions,
+): Promise<void> {
+  const child = spawn(cmd, args, { ...options, detached: true });
+  await new Promise<void>((resolve, reject) => {
+    child.once("spawn", () => resolve());
+    child.once("error", reject);
+  });
+  child.unref();
 }
 
 // SIGTERM を送り、猶予のうちに終わらなければ SIGKILL を送って、終わるまで待つ。
@@ -205,9 +236,11 @@ function killAndWait(child: ChildProcess): Promise<void> {
 
 function run(cmd: string, args: string[], cwd: string, options: ExecOptions): Promise<RunResult> {
   return new Promise((resolve) => {
-    const child = track(
-      spawn(cmd, args, { cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"] }),
-    );
+    const child = spawnChildProcess(cmd, args, {
+      cwd,
+      env: options.env,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
     let spawnError: NodeJS.ErrnoException | null = null;

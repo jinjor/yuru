@@ -1,5 +1,5 @@
-import { spawn } from "child_process";
 import readline from "readline";
+import { spawnChildProcess } from "./exec.js";
 
 interface RipgrepLineMatch {
   text: string;
@@ -19,7 +19,7 @@ export async function streamRipgrepLineMatches(
   cwd: string,
   onFileMatches: (filePath: string, lines: RipgrepLineMatch[]) => void | Promise<void>,
 ): Promise<void> {
-  const child = spawn(await getRipgrepPath(), ["--json", ...args], {
+  const child = spawnChildProcess(await getRipgrepPath(), ["--json", ...args], {
     cwd,
     stdio: ["ignore", "pipe", "pipe"],
   });

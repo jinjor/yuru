@@ -1,5 +1,5 @@
-import { spawn } from "child_process";
 import os from "os";
+import { spawnChildProcess } from "../../infra/exec.js";
 
 const RESOLVE_TIMEOUT_MS = 10_000;
 // 解決スクリプトが最後まで走ったことを示す目印。1 つも見つからなかった正常な場合と、
@@ -71,7 +71,9 @@ function runLoginShell(script: string): Promise<string> {
   return new Promise((resolve, reject) => {
     // ログインシェルにするのは、ユーザーの PATH 設定が rc / profile にあるため。
     // 起動と同じ条件で解決しないと、起動できる CLI を見落とす。
-    const child = spawn(shell, ["-i", "-l", "-c", script], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawnChildProcess(shell, ["-i", "-l", "-c", script], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     const chunks: Buffer[] = [];
     const timer = setTimeout(() => {
       child.kill();

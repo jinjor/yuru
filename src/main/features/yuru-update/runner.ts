@@ -1,8 +1,8 @@
-import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import type { Result } from "../../../shared/ipc.js";
 import type { AppError } from "../../../shared/errors.js";
+import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../agents/index.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
 
@@ -78,25 +78,19 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
     return failure(options, error instanceof Error ? error.message : String(error));
   }
 
+  const env = { ...process.env, PATH: node.pathEnv };
+  const stdio: ["ignore", number, number] = ["ignore", logFd, logFd];
   try {
-    const child = spawn(node.path, options.cliArgs, {
-      detached: options.detached,
-      env: { ...process.env, PATH: node.pathEnv },
-      stdio: ["ignore", logFd, logFd],
-    });
-
     if (options.detached) {
-      const started = await new Promise<Error | null>((resolve) => {
-        child.once("spawn", () => resolve(null));
-        child.once("error", (error: Error) => resolve(error));
-      });
-      if (started) {
-        return failure(options, started.message);
+      try {
+        await spawnDetachedProcess(node.path, options.cliArgs, { env, stdio });
+      } catch (error) {
+        return failure(options, error instanceof Error ? error.message : String(error));
       }
-      child.unref();
       return { ok: true, data: undefined };
     }
 
+    const child = spawnChildProcess(node.path, options.cliArgs, { env, stdio });
     const exit = await new Promise<{ code: number | null; error: Error | null }>((resolve) => {
       let spawnError: Error | null = null;
       child.once("error", (error: Error) => {

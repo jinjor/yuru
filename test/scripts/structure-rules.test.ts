@@ -193,12 +193,14 @@ test("main/infra から main のほかのディレクトリへの import を違�
 test("electron と child_process を決まった場所の外で import すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',
+    "main/infra/ripgrep.ts": 'import { spawn } from "child_process";\nexport const r = spawn;\n',
     "main/app/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
     "main/service.ts":
       'import { app } from "electron";\nimport { spawn } from "child_process";\nexport const s = [app, spawn];\n',
   });
 
   assert.deepEqual(violationsOf(root, "runtime-modules"), [
+    "main/infra/ripgrep.ts: imports child_process",
     "main/service.ts: imports child_process",
     "main/service.ts: imports electron",
   ]);
