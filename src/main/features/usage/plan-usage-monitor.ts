@@ -2,7 +2,6 @@ import type { ProviderPlanUsage } from "../../../shared/usage.js";
 import {
   agents,
   resolveCommandPaths,
-  stopPlanUsageProcesses,
   type Agent,
   type ResolvedAgentCommand,
 } from "../agents/index.js";
@@ -58,12 +57,11 @@ export class PlanUsageMonitor {
     }
   }
 
-  // アプリ終了時に呼ぶ。取得中の CLI が終わるまで待ってから返るので、これを待ってから
-  // 終了すれば CLI は残らない。特に kimi はサーバとして起動するため、残ると常駐し続ける。
-  async stopForShutdown(): Promise<void> {
+  // アプリ終了時に呼ぶ。以後は取得を始めない。取得の途中の CLI は、終了処理が infra で
+  // まとめて止める。
+  stopForShutdown(): void {
     this.stop();
     this.shuttingDown = true;
-    await stopPlanUsageProcesses();
   }
 
   private async tick(): Promise<void> {

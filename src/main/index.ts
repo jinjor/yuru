@@ -6,6 +6,7 @@ import { Sessions, sessionsHandlers, sessionsTopics } from "./features/sessions/
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerIpcHandlers } from "./infra/ipc.js";
 import { Live } from "./infra/live.js";
+import { stopChildProcesses } from "./infra/exec.js";
 import { installApplicationMenu } from "./app/menu.js";
 import {
   configureBrowserPermissions,
@@ -328,7 +329,10 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
 }
 
 async function stopApplicationServices(): Promise<void> {
-  await planUsageMonitor.stopForShutdown();
+  // 使用量の取得を止めてから、実行や取得の途中で残った子プロセスを止める。特に kimi は
+  // サーバとして起動するため、残ると常駐し続ける。
+  planUsageMonitor.stopForShutdown();
+  await stopChildProcesses();
   worktrees.stopWatching();
   try {
     await apiServer?.stop();

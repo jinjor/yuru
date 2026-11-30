@@ -1,6 +1,7 @@
 import type { PlanUsage } from "../agent.js";
-import type { ResolvedAgentCommand } from "../command.js";
-import { runPlanUsageCommand } from "../plan-usage-io.js";
+import os from "os";
+import { exec } from "../../../infra/exec.js";
+import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
 
 const TIMEOUT_MS = 10_000;
 
@@ -10,7 +11,10 @@ const TIMEOUT_MS = 10_000;
 // Quotas exist (daily/weekly), they are just not readable — that is
 // "unavailable", not "no-plan-limits".
 export async function loadDevinPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
-  const output = await runPlanUsageCommand(command, ["auth", "status"], TIMEOUT_MS);
+  const output = await exec(command.path, ["auth", "status"], os.tmpdir(), {
+    env: createCommandEnv(command),
+    timeoutMs: TIMEOUT_MS,
+  });
   if (/not logged in/i.test(output)) {
     return { state: "logged-out" };
   }

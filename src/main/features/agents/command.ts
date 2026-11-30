@@ -6,6 +6,11 @@ const RESOLVE_TIMEOUT_MS = 10_000;
 // シェルが起動できずに何も出力しなかった場合を、出力の空さだけでは区別できないため。
 const SENTINEL = "yuru-resolved";
 
+// 解決したコマンドを起動するときの環境変数。ログインシェルの PATH に差し替える。
+export function createCommandEnv(command: ResolvedAgentCommand): NodeJS.ProcessEnv {
+  return { ...process.env, PATH: command.pathEnv };
+}
+
 export interface ResolvedAgentCommand {
   // ログインシェルで解決した CLI の絶対パス。
   path: string;

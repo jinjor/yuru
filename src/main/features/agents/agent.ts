@@ -89,7 +89,9 @@ export interface Agent {
   loadWorktreeSessionHints(worktreePaths: readonly string[]): Promise<WorktreeSessionHint[]>;
   hasStoredSession(agentSessionId: string): Promise<boolean>;
   // command はログインシェルで解決した CLI の絶対パスと PATH。Yuru は認証情報を
-  // 自分では扱わず、CLI に自分のログインを使わせる。
+  // 自分では扱わず、CLI に自分のログインを使わせる。agent の CLI は cwd を見て挙動を
+  // 変える (Claude の CLAUDE.md 探索、kimi の workspace 判定) が、利用状況はアカウント
+  // 全体の話で worktree とは無関係なので、どの worktree にも紐づかない一時ディレクトリで起動する。
   loadPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<LaunchRequest>;
   createWorktreeLaunch(context: WorktreeContext): Promise<LaunchRequest>;

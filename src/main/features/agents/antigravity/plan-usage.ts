@@ -1,7 +1,8 @@
 import type { PlanUsageWindow } from "../../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
-import type { ResolvedAgentCommand } from "../command.js";
-import { runPlanUsageCommand } from "../plan-usage-io.js";
+import os from "os";
+import { exec } from "../../../infra/exec.js";
+import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
 
 const TIMEOUT_MS = 15_000;
 const GEMINI_BUCKET_IDS = new Set(["gemini-5h", "gemini-weekly"]);
@@ -15,10 +16,14 @@ const GEMINI_GROUP_NAME = "Gemini Models";
 // models, Gemini 4 Argon). Yuru currently displays one 5h/7d pair per
 // provider, so we pick the primary Gemini Models group here.
 export async function loadAntigravityPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
-  const raw = await runPlanUsageCommand(
-    command,
+  const raw = await exec(
+    command.path,
     ["--print", "/usage", "--output-format", "json"],
-    TIMEOUT_MS,
+    os.tmpdir(),
+    {
+      env: createCommandEnv(command),
+      timeoutMs: TIMEOUT_MS,
+    },
   );
   let payload: unknown;
   try {

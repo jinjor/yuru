@@ -1,7 +1,9 @@
 import type { PlanUsageWindow } from "../../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
-import { readJsonLines, runPlanUsageCommand, withPlanUsageProcess } from "../plan-usage-io.js";
-import type { ResolvedAgentCommand } from "../command.js";
+import os from "os";
+import { execAllowingFailure, isExitCode, withChildProcess } from "../../../infra/exec.js";
+import { readJsonLines } from "../../../infra/json-lines.js";
+import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
 
 const REQUEST_ID = "yuru-plan-usage";
 const TIMEOUT_MS = 10_000;
@@ -37,8 +39,8 @@ export async function loadClaudePlanUsage(command: ResolvedAgentCommand): Promis
 }
 
 async function requestUsage(command: ResolvedAgentCommand): Promise<unknown> {
-  return withPlanUsageProcess(
-    command,
+  return withChildProcess(
+    command.path,
     [
       "--print",
       "--safe-mode",
@@ -48,7 +50,8 @@ async function requestUsage(command: ResolvedAgentCommand): Promise<unknown> {
       "stream-json",
       "--verbose",
     ],
-    TIMEOUT_MS,
+    os.tmpdir(),
+    { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS },
     (child) =>
       new Promise<unknown>((resolve, reject) => {
         readJsonLines(
@@ -83,9 +86,16 @@ async function requestUsage(command: ResolvedAgentCommand): Promise<unknown> {
 async function isLoggedIn(command: ResolvedAgentCommand): Promise<boolean> {
   // Claude Code は未ログイン時も判定可能な JSON を stdout に返すが、終了コードは 1 にする。
   // それ以外の非 0 終了は実行失敗として扱う。
-  const status: unknown = JSON.parse(
-    await runPlanUsageCommand(command, ["auth", "status", "--json"], TIMEOUT_MS, [0, 1]),
+  const { stdout, error } = await execAllowingFailure(
+    command.path,
+    ["auth", "status", "--json"],
+    os.tmpdir(),
+    { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS },
   );
+  if (error && !isExitCode(error, 1)) {
+    throw error;
+  }
+  const status: unknown = JSON.parse(stdout);
   if (!isRecord(status) || typeof status.loggedIn !== "boolean") {
     throw new Error("claude auth status did not report loggedIn");
   }

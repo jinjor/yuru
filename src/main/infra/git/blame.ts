@@ -99,7 +99,9 @@ export async function getGitBlame(
   }
 
   const [output, shallowOids] = await Promise.all([
-    exec("git", ["blame", "--porcelain", "--contents", "-", "--", filePath], cwd, content),
+    exec("git", ["blame", "--porcelain", "--contents", "-", "--", filePath], cwd, {
+      input: content,
+    }),
     readShallowOids(cwd),
   ]);
   const { lines, commits } = parseBlamePorcelain(output);

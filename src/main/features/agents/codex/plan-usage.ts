@@ -1,8 +1,10 @@
 import type { Readable, Writable } from "stream";
 import type { PlanUsageWindow } from "../../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
-import { readJsonLines, withPlanUsageProcess } from "../plan-usage-io.js";
-import type { ResolvedAgentCommand } from "../command.js";
+import os from "os";
+import { withChildProcess } from "../../../infra/exec.js";
+import { readJsonLines } from "../../../infra/json-lines.js";
+import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
 
 const TIMEOUT_MS = 10_000;
 const FIVE_HOUR_WINDOW_MINS = 300;
@@ -12,7 +14,8 @@ const WEEKLY_WINDOW_MINS = 10080;
 // スレッドを作らないのでモデルは動かず、rollout ファイルも session_index も増えない。
 // app-server は Codex 側で experimental 扱い。
 export async function loadCodexPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
-  return withPlanUsageProcess(command, ["app-server"], TIMEOUT_MS, async (child) => {
+  const options = { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS };
+  return withChildProcess(command.path, ["app-server"], os.tmpdir(), options, async (child) => {
     const appServerConnection = new AppServerConnection(child.stdin, child.stdout);
     await appServerConnection.request("initialize", {
       clientInfo: { name: "yuru", version: "0" },

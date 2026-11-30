@@ -1,7 +1,8 @@
 import type { PlanUsageWindow } from "../../../../shared/usage.js";
 import type { PlanUsage } from "../agent.js";
-import { withPlanUsageProcess } from "../plan-usage-io.js";
-import type { ResolvedAgentCommand } from "../command.js";
+import os from "os";
+import { withChildProcess } from "../../../infra/exec.js";
+import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
 
 const TIMEOUT_MS = 15_000;
 // 起動時に標準出力へ出る URL。--port 0 を渡すと実際に割り当てられたポートがここに出る。
@@ -12,10 +13,11 @@ const SERVER_URL_PATTERN = /http:\/\/127\.0\.0\.1:(\d+)\/#token=([A-Za-z0-9_-]+)
 // REST の /oauth/usage)。その先は kimi 自身が OAuth トークンを付けて upstream を引く。
 // モデルは動かず、セッションも作られない。
 export async function loadKimiPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
-  return withPlanUsageProcess(
-    command,
+  return withChildProcess(
+    command.path,
     ["web", "--no-open", "--port", "0", "--log-level", "error"],
-    TIMEOUT_MS,
+    os.tmpdir(),
+    { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS },
     async (child) => {
       const server = await readServerUrl(child.stdout);
       if (!(await isLoggedIn(server))) {
