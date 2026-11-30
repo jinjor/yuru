@@ -19,11 +19,11 @@ import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import {
+  Changes,
+  changesHandlers,
+  changesTopics,
   removeFileReviews,
-  Review,
-  reviewHandlers,
-  reviewTopics,
-} from "./features/review/index.js";
+} from "./features/changes/index.js";
 import { externalUrlHandlers } from "./features/external-url/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
 import { GitHub, GitHubStatus, githubHandlers } from "./features/github/index.js";
@@ -103,10 +103,10 @@ const preview = new Preview({ errors });
 const htmlPreviewGrants = preview.getHtmlPreviewGrants();
 const pdfPreviewGrants = preview.getPdfPreviewGrants();
 
-const review = new Review(
+const changes = new Changes(
   {
     reviewChanged: () => {
-      void live.invalidate("review:gitState");
+      void live.invalidate("changes:gitState");
     },
   },
   { errors },
@@ -225,7 +225,7 @@ const live = new Live<TopicTypes>(
     ...yuruUpdateTopics(yuruUpdater),
     ...bookmarkTopics(bookmarks),
     ...sessionsTopics(sessions),
-    ...reviewTopics(review, { saveEnergy }),
+    ...changesTopics(changes, { saveEnergy }),
     ...previewTopics(preview),
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
@@ -351,7 +351,7 @@ function ipcHandlers(): IpcHandlers {
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
     ...bookmarkHandlers(bookmarks),
-    ...reviewHandlers(review),
+    ...changesHandlers(changes),
     ...filesHandlers(worktreeFiles),
     ...searchHandlers(codeSearch),
     ...previewHandlers(preview),

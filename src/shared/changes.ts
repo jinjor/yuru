@@ -34,3 +34,25 @@ export interface GitPathState {
   // staged と unstaged の両方に変更がある場合の HEAD ↔ 作業ツリーの行数。
   combinedLineStat?: GitLineStat;
 }
+
+export interface GitWorkingReviewCheck {
+  path: string;
+  unstagedReviewed: boolean;
+  stagedReviewed: boolean;
+}
+
+export type GitReviewState =
+  | { kind: "no-base" }
+  | {
+      kind: "ready";
+      baseBranch: string;
+      committedFiles: GitFileStatus[];
+      workingChecks: GitWorkingReviewCheck[];
+    };
+
+// worktree の Changes とレビューの表示に要る git の状態。
+export interface WorktreeGitState {
+  pathStates: GitPathState[];
+  reviewState: GitReviewState | null;
+  headSha: string | null;
+}

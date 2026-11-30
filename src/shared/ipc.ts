@@ -1,6 +1,6 @@
 import type { Bookmark } from "./bookmarks.js";
 import Type, { type Static, type TSchema } from "typebox";
-import { GitDiffScope } from "./changes.js";
+import { GitDiffScope, type WorktreeGitState } from "./changes.js";
 import type { AppError, AppErrorNotice } from "./errors.js";
 import type { FileTreeNode, PathTarget } from "./worktree-files.js";
 import type { GitHubPullRequest, PullRequestSummary } from "./github.js";
@@ -11,7 +11,6 @@ import type {
   PdfPreviewOutcome,
   PreviewDiffDocument,
 } from "./preview.js";
-import type { WorktreeGitState } from "./review.js";
 import type { CodeSearchResult } from "./code-search.js";
 import {
   SessionProvider,
@@ -180,7 +179,7 @@ export const topicParams = {
   errors: Type.Tuple([]),
   "usage:planUsages": Type.Tuple([]),
   "sessions:rateLimitStops": Type.Tuple([]),
-  "review:gitState": Type.Tuple([WorktreeId]),
+  "changes:gitState": Type.Tuple([WorktreeId]),
   "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
   repos: Type.Tuple([]),
@@ -297,7 +296,7 @@ interface Topics {
   // rate limit で止まっている session。
   "sessions:rateLimitStops": { value: RateLimitStop[] };
   // worktree の Changes とレビューの表示に要る git の状態。
-  "review:gitState": { value: WorktreeGitState };
+  "changes:gitState": { value: WorktreeGitState };
   // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
   // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
   // 中身の変化を追いかける。

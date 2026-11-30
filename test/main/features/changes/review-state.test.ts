@@ -9,9 +9,9 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 const yuruHome = path.join(testRoot, "yuru-home");
 process.env.YURU_HOME = yuruHome;
 
-const { removeFileReviews } = await import("../../../../src/main/features/review/store.ts");
+const { removeFileReviews } = await import("../../../../src/main/features/changes/store.ts");
 const { getReviewState, setFileReviewed } =
-  await import("../../../../src/main/features/review/review-state.ts");
+  await import("../../../../src/main/features/changes/review-state.ts");
 
 function cleanGitEnv() {
   const env = { ...process.env };

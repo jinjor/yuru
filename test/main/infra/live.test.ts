@@ -271,8 +271,8 @@ test("invalidate は、待っている間に始まった読み直しの値を送
 });
 
 test("契約に合わない params での購読は受け付けない", () => {
-  const { live, sent } = createLive({ "review:gitState": { load: () => ({}) } });
+  const { live, sent } = createLive({ "changes:gitState": { load: () => ({}) } });
 
-  assert.throws(() => live.subscribe("s1", "review:gitState", [1]), /Invalid arguments/);
+  assert.throws(() => live.subscribe("s1", "changes:gitState", [1]), /Invalid arguments/);
   assert.deepEqual(sent, []);
 });

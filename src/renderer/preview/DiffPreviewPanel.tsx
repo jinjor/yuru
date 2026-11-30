@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import type { GitDiffScope, GitPathState } from "../../shared/changes";
-import type { GitReviewState } from "../../shared/review";
+import type { GitDiffScope, GitPathState, GitReviewState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { buildIgnoredPathSet, isIgnoredPath } from "../lib/gitStatus";
 import { isExternalPath } from "./previewSelection";

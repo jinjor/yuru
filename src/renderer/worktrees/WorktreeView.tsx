@@ -92,7 +92,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     rateLimitStops.find((stop) => stop.terminalRuntimeId === displayedTerminalRuntimeId) ?? null;
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
-  const gitState = useLive("review:gitState", worktreeId).value;
+  const gitState = useLive("changes:gitState", worktreeId).value;
   const gitPathStates = gitState?.pathStates ?? noGitPathStates;
   const reviewState = gitState?.reviewState ?? null;
   const headSha = gitState?.headSha ?? null;

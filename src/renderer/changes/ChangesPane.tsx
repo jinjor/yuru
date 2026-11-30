@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import type { GitFileStatus } from "../../shared/changes";
-import type { GitReviewState } from "../../shared/review";
+import type { GitFileStatus, GitReviewState } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { statusColor, statusLabel } from "../lib/gitStatus";
