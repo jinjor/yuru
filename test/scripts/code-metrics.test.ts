@@ -306,3 +306,37 @@ test("関数の数と複雑度の合計を出す", (t) => {
   assert.equal(summary.cognitiveTotal, 2);
   assert.equal(summary.cyclomaticTotal, 4);
 });
+
+test("React のルールを止めるコメントを数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.tsx": [
+      "export function f() {",
+      "  // oxlint-disable-next-line react/set-state-in-effect",
+      "  g();",
+      "  // eslint-disable-next-line no-console, react/immutability -- 計測のため",
+      "  g();",
+      "  // oxlint-disable-next-line no-console",
+      "  g();",
+      "  // react/set-state-in-effect を止めない、ただの説明",
+      "  g();",
+      "}",
+      "function g() {}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.equal(summarize(measure(root)).reactLintExceptions, 2);
+});
+
+test("構造ルールの baseline に載っている例外を数え、baseline が無ければ 0 とする", (t) => {
+  const withBaseline = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+    "scripts/structure-baseline.json": JSON.stringify({ first: ["x", "y"], second: ["z"] }),
+  });
+  const withoutBaseline = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+  });
+
+  assert.equal(summarize(measure(path.join(withBaseline, "src"))).structureExceptions, 3);
+  assert.equal(summarize(measure(path.join(withoutBaseline, "src"))).structureExceptions, 0);
+});

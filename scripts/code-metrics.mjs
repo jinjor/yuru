@@ -37,6 +37,31 @@ const REACT_HOOKS = [
   "useCallback",
 ];
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
+// lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
+const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
+
+// React のルールを止めているコメントの数。
+function reactLintExceptions(comments) {
+  return comments.filter((comment) => {
+    const match = LINT_DISABLE_PATTERN.exec(comment.value);
+    if (!match) {
+      return false;
+    }
+    const rules = (match[1] ?? "").split("--")[0].split(",");
+    return rules.some((rule) => rule.trim().startsWith("react/"));
+  }).length;
+}
+
+// 構造ルールの例外として baseline に載っている違反の数。測る src の隣の scripts にある。
+// baseline が無い commit は、例外を認めていないので 0。
+function structureExceptions(root) {
+  const baselinePath = path.join(path.dirname(root), "scripts", "structure-baseline.json");
+  if (!fs.existsSync(baselinePath)) {
+    return 0;
+  }
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  return sum(Object.values(baseline).map((violations) => violations.length));
+}
 
 function isNode(value) {
   return value !== null && typeof value === "object" && typeof value.type === "string";
@@ -841,6 +866,7 @@ export function measure(rootDirectory, importerDirectories = []) {
       ),
       hooks,
       looseness,
+      reactLintExceptions: reactLintExceptions(parseResult.comments),
       // ほかのファイルから import される数。全ファイルを見終えてから数える。
       fanIn: 0,
     });
@@ -854,6 +880,7 @@ export function measure(rootDirectory, importerDirectories = []) {
     areaEdges: [...areaEdges.values()],
     directoryModularity: directoryModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
+    structureExceptions: structureExceptions(root),
   };
 }
 
@@ -926,6 +953,8 @@ export function summarize(metrics) {
         sum(files.map((file) => file.looseness[name])),
       ]),
     ),
+    reactLintExceptions: sum(files.map((file) => file.reactLintExceptions)),
+    structureExceptions: metrics.structureExceptions,
   };
 }
 
@@ -965,6 +994,7 @@ function printReport(metrics) {
     `型のゆるさ: ${Object.entries(summary.looseness)
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
+    `例外: React のルールを止めるコメント ${summary.reactLintExceptions} / 構造ルールの baseline ${summary.structureExceptions}`,
   ]);
   section(
     "長いファイル",
@@ -1073,6 +1103,7 @@ if (invokedUrl === import.meta.url) {
       path: path.join(prefix, file.path),
       otherDirectory: path.join(prefix, file.otherDirectory),
     })),
+    structureExceptions: measured.structureExceptions,
   };
   if (jsonPath) {
     fs.writeFileSync(
