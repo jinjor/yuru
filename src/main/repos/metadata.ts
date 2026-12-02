@@ -2,11 +2,10 @@ import fs from "fs";
 import path from "path";
 
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
-import { toSessionKey } from "../session-identity.js";
-import { toWorktreePathKey } from "../worktree-identity.js";
 import { getYuruHome } from "../yuru-paths.js";
 
-// metadata.json の中身の形。
+// metadata.json の中身の形と、ファイル全体の読み書き。関心ごとの読み書きは repo-metadata.ts・
+// worktree-order-metadata.ts・primary-session-metadata.ts が持つ。
 export interface RepoMetadata {
   id: string;
   repoPath: string;
@@ -30,7 +29,7 @@ export interface TaskWorktreeMetadata {
   primarySessions: PrimarySessionMetadata[];
 }
 
-export interface YuruMetadata {
+interface YuruMetadata {
   repos: RepoMetadata[];
   taskWorktrees: TaskWorktreeMetadata[];
 }
@@ -41,164 +40,6 @@ export function loadMetadata(): YuruMetadata {
     return { repos: [], taskWorktrees: [] };
   }
   return parseMetadata(JSON.parse(fs.readFileSync(metadataPath, "utf8")));
-}
-
-export function loadRepos(): RepoMetadata[] {
-  return loadMetadata().repos;
-}
-
-export function loadTaskWorktrees(): TaskWorktreeMetadata[] {
-  return loadMetadata().taskWorktrees;
-}
-
-export function findRepoByPath(repoPath: string): RepoMetadata | null {
-  return loadRepos().find((repo) => repo.repoPath === repoPath) ?? null;
-}
-
-// 送られた ID の順をそのまま repo の並びとして書く。送られなかった repo (一覧を取ってから
-// 並び替えるまでの間に壊れた・追加されたもの) は末尾にそのまま残す。壊れた repo の掃除は
-// 起動時の cleanupBrokenRepos の仕事で、並び替えは何も消さない。
-export function saveRepoOrder(repoIds: readonly string[]): void {
-  const metadata = loadMetadata();
-  const sentRepoIds = new Set(repoIds);
-
-  metadata.repos = [
-    ...repoIds
-      .map((repoId) => metadata.repos.find((repo) => repo.id === repoId))
-      .filter((repo) => repo !== undefined),
-    ...metadata.repos.filter((repo) => !sentRepoIds.has(repo.id)),
-  ];
-  saveMetadata(metadata);
-}
-
-// 送られた path の順をその repo の task worktree の表示順として書く。ここは並びだけを
-// 持ち、worktree の実体は Git 側が持つ。実在しない path は読み出し時 (repo-list) に
-// 捨てられるので、worktree を消した後の掃除は要らない。
-export function saveWorktreeOrder(repoId: string, worktreePaths: readonly string[]): void {
-  const metadata = loadMetadata();
-  const repo = metadata.repos.find((entry) => entry.id === repoId);
-  if (!repo) {
-    throw new Error(`Yuru metadata has no repo with id "${repoId}".`);
-  }
-  repo.worktreeOrder = [...worktreePaths];
-  saveMetadata(metadata);
-}
-
-export function upsertTaskWorktree(repoId: string, worktreePath: string): void {
-  const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const existing = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
-  if (existing) {
-    existing.repoId = repoId;
-    existing.worktreePath = worktreePath;
-  } else {
-    metadata.taskWorktrees.push({ repoId, worktreePath, primarySessions: [] });
-  }
-  saveMetadata(metadata);
-}
-
-export function attachPrimarySessionByPath(
-  worktreePath: string,
-  primary: PrimarySessionMetadata,
-): void {
-  const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
-  if (!target) {
-    return;
-  }
-  for (const entry of metadata.taskWorktrees) {
-    if (entry !== target) {
-      entry.primarySessions = entry.primarySessions.filter(
-        (session) => !samePrimarySession(session, primary),
-      );
-    }
-  }
-  if (!target.primarySessions.some((session) => samePrimarySession(session, primary))) {
-    target.primarySessions.push(primary);
-  }
-  saveMetadata(metadata);
-}
-
-export function detachPrimarySessionByPath(
-  worktreePath: string,
-  primary: PrimarySessionMetadata,
-): void {
-  const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
-  if (!target) {
-    return;
-  }
-
-  const primarySessions = target.primarySessions.filter(
-    (session) => !samePrimarySession(session, primary),
-  );
-  if (primarySessions.length === target.primarySessions.length) {
-    return;
-  }
-  target.primarySessions = primarySessions;
-  saveMetadata(metadata);
-}
-
-// 送られた key の順をその worktree の primary session の並びとして書く。今ある session と
-// 顔ぶれが同じ時だけ書き、違うなら、ドラッグ中に session が増減した古い一覧から来た並びで、
-// 他の変更を巻き込んで上書きしてしまうため、何も書かずに false を返す。
-export function savePrimarySessionOrder(
-  worktreePath: string,
-  agentSessionKeys: readonly string[],
-): boolean {
-  const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
-  if (!target) {
-    return false;
-  }
-  const sessionsByKey = new Map(
-    target.primarySessions.map((session) => [
-      toSessionKey(session.provider, session.agentSessionId),
-      session,
-    ]),
-  );
-  const nextPrimarySessions = agentSessionKeys
-    .map((agentSessionKey) => sessionsByKey.get(agentSessionKey))
-    .filter((session) => session !== undefined);
-  // 今ある session に無い key が混ざっていれば 1 つ目で、数が足りない・重複していれば
-  // 2 つ目で落ちる。両方を通るのは顔ぶれが同じ時だけ。
-  if (
-    nextPrimarySessions.length !== agentSessionKeys.length ||
-    new Set(agentSessionKeys).size !== sessionsByKey.size
-  ) {
-    return false;
-  }
-  target.primarySessions = nextPrimarySessions;
-  saveMetadata(metadata);
-  return true;
-}
-
-function samePrimarySession(a: PrimarySessionMetadata, b: PrimarySessionMetadata): boolean {
-  return a.provider === b.provider && a.agentSessionId === b.agentSessionId;
-}
-
-export function removeTaskWorktreeByPath(worktreePath: string): void {
-  const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const next = metadata.taskWorktrees.filter(
-    (entry) => toWorktreePathKey(entry.worktreePath) !== worktreePathKey,
-  );
-  if (next.length === metadata.taskWorktrees.length) {
-    return;
-  }
-  metadata.taskWorktrees = next;
-  saveMetadata(metadata);
 }
 
 function parseMetadata(value: unknown): YuruMetadata {

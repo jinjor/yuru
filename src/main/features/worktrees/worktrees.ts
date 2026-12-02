@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { saveRepoOrder, findRepoByPath, loadRepos } from "../../repos/metadata.js";
+import { saveRepoOrder, findRepoByPath, loadRepos } from "../../repos/repo-metadata.js";
 import { loadRepoList } from "../../repos/repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
 import { toWorktreeId } from "../../worktree-identity.js";

@@ -1,7 +1,7 @@
 import type { RepoMetadata } from "./metadata.js";
 import { isSupportedGitRepo } from "../infra/git/repo.js";
 import { listWorktrees } from "../infra/git/worktree.js";
-import { loadRepos } from "./metadata.js";
+import { loadRepos } from "./repo-metadata.js";
 import { toRepoId, toWorktreePathKey } from "../worktree-identity.js";
 
 export async function findRepoByWorktreePath(

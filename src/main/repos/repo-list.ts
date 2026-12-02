@@ -8,7 +8,8 @@ import {
   isSupportedGitRepo,
 } from "../infra/git/repo.js";
 import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
-import { loadMetadata } from "./metadata.js";
+import { loadRepos } from "./repo-metadata.js";
+import { loadWorktreeOrders } from "./worktree-order-metadata.js";
 import { toWorktreeId, toWorktreePathKey } from "../worktree-identity.js";
 
 type GetGitHubRepoSlug = (repoPath: string) => Promise<string | null>;
@@ -30,10 +31,10 @@ interface RepoListSource {
 // 一覧は repo と worktree の顔ぶれ・並び・Git の位置だけを組み立てる。session や PR の
 // ような worktree ごとの表示状態は、カードと WorktreeView が worktreeId で個別に取る。
 export async function loadRepoList(getGitHubRepoSlug: GetGitHubRepoSlug): Promise<RepoListItem[]> {
-  const metadata = loadMetadata();
+  const worktreeOrders = loadWorktreeOrders();
   const repoEntries = (
     await Promise.all(
-      metadata.repos.map(async (repo): Promise<RepoListSource | null> => {
+      loadRepos().map(async (repo): Promise<RepoListSource | null> => {
         if (!(await isSupportedGitRepo(repo.repoPath))) {
           return null;
         }
@@ -54,8 +55,8 @@ export async function loadRepoList(getGitHubRepoSlug: GetGitHubRepoSlug): Promis
       repoPath: repo.repoPath,
       ...(githubRepoSlug ? { githubRepoSlug } : {}),
       mainWorktree: toWorktreeListItem(repo.id, mainWorktree, true),
-      taskWorktrees: sortWorktreesByOrder(gitWorktrees, repo.worktreeOrder).map((gitWorktree) =>
-        toWorktreeListItem(repo.id, gitWorktree),
+      taskWorktrees: sortWorktreesByOrder(gitWorktrees, worktreeOrders.get(repo.id)).map(
+        (gitWorktree) => toWorktreeListItem(repo.id, gitWorktree),
       ),
     };
   });

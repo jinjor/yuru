@@ -24,17 +24,16 @@ const metadataPath = path.join(tempDir, "metadata.json");
 process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = tempDir;
 
+const { loadMetadata } = await import("../../../src/main/repos/metadata.ts");
+const { findRepoByPath, saveRepoOrder } = await import("../../../src/main/repos/repo-metadata.ts");
+const { saveWorktreeOrder } = await import("../../../src/main/repos/worktree-order-metadata.ts");
 const {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
-  findRepoByPath,
-  loadMetadata,
   removeTaskWorktreeByPath,
   savePrimarySessionOrder,
-  saveRepoOrder,
-  saveWorktreeOrder,
   upsertTaskWorktree,
-} = await import("../../../src/main/repos/metadata.ts");
+} = await import("../../../src/main/repos/primary-session-metadata.ts");
 const { loadRepoList } = await import("../../../src/main/repos/repo-list.ts");
 const { cleanupBrokenRepos, cleanupStaleTaskWorktrees } =
   await import("../../../src/main/repos/maintenance.ts");

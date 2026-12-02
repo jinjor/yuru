@@ -5,11 +5,11 @@ import {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
   savePrimarySessionOrder,
-  loadMetadata,
   loadTaskWorktrees,
   removeTaskWorktreeByPath,
   upsertTaskWorktree,
-} from "../../repos/metadata.js";
+} from "../../repos/primary-session-metadata.js";
+import { loadRepos } from "../../repos/repo-metadata.js";
 import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
@@ -42,7 +42,6 @@ import type {
   SuggestedWorktreeSession,
   WorktreeDetail,
 } from "../../../shared/sessions.js";
-import type { YuruMetadata } from "../../repos/metadata.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
@@ -279,16 +278,16 @@ export class Sessions {
       return emptyWorktreeDetail(worktreeId);
     }
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    const metadata = loadMetadata();
+    const taskWorktrees = loadTaskWorktrees();
     const primarySessions =
-      metadata.taskWorktrees.find(
+      taskWorktrees.find(
         (taskWorktree) => toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
     const source = await this.loadSessionDisplaySource(primarySessions);
     const activeTerminalRuntimeIds =
       indexTerminalRuntimeIdsByTaskWorktreePath(
         this.terminalRuntimeMap,
-        indexPrimaryWorktreePathsBySessionKey(metadata.taskWorktrees),
+        indexPrimaryWorktreePathsBySessionKey(taskWorktrees),
       ).get(worktreePathKey) ?? [];
     return {
       worktreeId,
@@ -348,7 +347,7 @@ export class Sessions {
     const suggestedSessionKeys = new Set(
       suggestedSessions.map((session) => session.agentSessionKey),
     );
-    const primaryWorktreeIds = loadMetadata().taskWorktrees.flatMap((taskWorktree) =>
+    const primaryWorktreeIds = loadTaskWorktrees().flatMap((taskWorktree) =>
       taskWorktree.primarySessions.some((session) =>
         suggestedSessionKeys.has(toSessionKey(session.provider, session.agentSessionId)),
       )
@@ -416,21 +415,17 @@ export class Sessions {
   // runtime の状態が変わった時の push 先。primary link を持つ runtime はその primary の
   // worktree、持たない runtime は起動対象の worktree に出ている。
   private emitWorktreeDetailForRuntime(runtime: TerminalRuntimeInfo): void {
-    const metadata = loadMetadata();
     const worktreePath = resolveTerminalRuntimeTaskWorktreePath(
       runtime,
-      indexPrimaryWorktreePathsBySessionKey(metadata.taskWorktrees),
+      indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees()),
     );
     if (worktreePath) {
-      this.emitWorktreeDetailForPath(worktreePath, metadata);
+      this.emitWorktreeDetailForPath(worktreePath);
     }
   }
 
-  private emitWorktreeDetailForPath(
-    worktreePath: string,
-    metadata: YuruMetadata = loadMetadata(),
-  ): void {
-    void this.findWorktreeIdForPath(worktreePath, metadata)
+  private emitWorktreeDetailForPath(worktreePath: string): void {
+    void this.findWorktreeIdForPath(worktreePath)
       .then((worktreeId) => {
         if (worktreeId) {
           void this.emitWorktreeDetail(worktreeId);
@@ -445,24 +440,20 @@ export class Sessions {
   // worktree で足りない時 (Yuru が知らない Git worktree で standalone terminal を開いた時)
   // だけ Git に聞く。provider session のある worktree は必ず metadata に載っているので、
   // 動作中セッションの更新でこの fallback には入らない。
-  private async findWorktreeIdForPath(
-    worktreePath: string,
-    metadata: YuruMetadata,
-  ): Promise<string | null> {
+  private async findWorktreeIdForPath(worktreePath: string): Promise<string | null> {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    const repo = metadata.repos.find(
-      (entry) => toWorktreePathKey(entry.repoPath) === worktreePathKey,
-    );
+    const repos = loadRepos();
+    const repo = repos.find((entry) => toWorktreePathKey(entry.repoPath) === worktreePathKey);
     if (repo) {
       return toWorktreeId(repo.id, worktreePathKey);
     }
-    const taskWorktree = metadata.taskWorktrees.find(
+    const taskWorktree = loadTaskWorktrees().find(
       (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
     );
     if (taskWorktree) {
       return toWorktreeId(taskWorktree.repoId, worktreePathKey);
     }
-    const owningRepo = await findRepoByWorktreePath(worktreePathKey, metadata.repos);
+    const owningRepo = await findRepoByWorktreePath(worktreePathKey, repos);
     return owningRepo ? toWorktreeId(owningRepo.id, worktreePathKey) : null;
   }
 

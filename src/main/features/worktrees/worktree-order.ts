@@ -1,6 +1,7 @@
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
 import { toWorktreePathKey } from "../../worktree-identity.js";
-import { loadRepos, saveWorktreeOrder } from "../../repos/metadata.js";
+import { loadRepos } from "../../repos/repo-metadata.js";
+import { saveWorktreeOrder } from "../../repos/worktree-order-metadata.js";
 
 // 並び替え後の、その repo の全 task worktree path を受け取り、今ある worktree と顔ぶれが
 // 同じ時だけ並びを書く。違うなら、ドラッグ中に worktree が増減した古い一覧から来た並びで、
