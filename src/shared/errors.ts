@@ -1,15 +1,3 @@
-export interface AppError {
-  code:
-    | "command_not_found"
-    | "command_failed"
-    | "git_failed"
-    | "filesystem_failed"
-    | "invalid_path"
-    | "unknown";
-  message: string;
-  detail?: string;
-}
-
 // error = ユーザー操作の失敗やルール外の例外。warning = バックグラウンド処理の失敗。
 export type AppErrorSeverity = "error" | "warning";
 

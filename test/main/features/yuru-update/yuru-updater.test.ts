@@ -8,7 +8,7 @@ import {
   type YuruUpdateRunner,
 } from "../../../../src/main/features/yuru-update/runner.ts";
 import type { CanUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
-import type { AppError } from "../../../../src/shared/errors.ts";
+import type { AppError } from "../../../../src/main/features/errors/app-error.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
 
 // 更新の実行は偽物にする。本物は Yuru の checkout を更新し、Yuru.app を差し替える。

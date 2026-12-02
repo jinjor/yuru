@@ -1,4 +1,5 @@
-import type { AppError, AppErrorNotice, AppErrorSeverity } from "../../../shared/errors.js";
+import type { AppErrorNotice, AppErrorSeverity } from "../../../shared/errors.js";
+import type { AppError } from "./app-error.js";
 import type { Result } from "../../../shared/result.js";
 import { fail } from "../../result.js";
 

@@ -1,5 +1,17 @@
-import type { AppError } from "../../../shared/errors.js";
 import { isErrnoException } from "../../infra/errno.js";
+
+// エラーログに記録する 1 件。
+export interface AppError {
+  code:
+    | "command_not_found"
+    | "command_failed"
+    | "git_failed"
+    | "filesystem_failed"
+    | "invalid_path"
+    | "unknown";
+  message: string;
+  detail?: string;
+}
 
 function errorDetail(error: unknown): string | undefined {
   if (error instanceof Error) {

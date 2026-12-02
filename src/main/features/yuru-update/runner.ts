@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { Result } from "../../../shared/result.js";
-import type { AppError } from "../../../shared/errors.js";
+import type { AppError } from "../errors/index.js";
 import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../agents/index.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";

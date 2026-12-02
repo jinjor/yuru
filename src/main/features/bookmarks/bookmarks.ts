@@ -1,5 +1,5 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
-import type { AppError } from "../../../shared/errors.js";
+import type { AppError } from "../errors/index.js";
 import type { Result } from "../../../shared/result.js";
 import { isExternalUrlProtocol } from "../external-url/index.js";
 import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";

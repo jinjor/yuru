@@ -47,7 +47,7 @@ import type {
 } from "../../../shared/sessions.js";
 import type { YuruMetadata } from "../../repos/metadata.js";
 import type { Result } from "../../../shared/result.js";
-import type { AppError } from "../../../shared/errors.js";
+import type { AppError } from "../errors/index.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";

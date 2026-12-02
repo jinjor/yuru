@@ -32,7 +32,7 @@ import type {
   WorktreeProcessRef,
   WorktreeRemovalPreparationOutcome,
 } from "../../../shared/worktrees.js";
-import type { AppError } from "../../../shared/errors.js";
+import type { AppError } from "../errors/index.js";
 import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { saveTaskWorktreeOrder } from "./worktree-order.js";
