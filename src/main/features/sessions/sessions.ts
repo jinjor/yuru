@@ -130,14 +130,6 @@ interface SessionMonitorState {
   checkingPreview: boolean;
 }
 
-function isAppError(error: unknown): error is AppError {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const maybeError = error as { code?: unknown; message?: unknown };
-  return typeof maybeError.code === "string" && typeof maybeError.message === "string";
-}
-
 function appendStartupOutput(existing: string, chunk: string): string {
   const combined = `${existing}${chunk}`;
   if (combined.length <= STARTUP_OUTPUT_LIMIT) {
@@ -1510,7 +1502,7 @@ export class Sessions {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
-      const appError = isAppError(error) ? error : toAppError(error, { command: agent.command });
+      const appError = toAppError(error, { command: agent.command });
       if (!pending?.startupFailureReported) {
         this.features.errors.recordAppError(appError);
       }
