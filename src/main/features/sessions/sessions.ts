@@ -21,10 +21,7 @@ import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-
 import type { Worktrees } from "../worktrees/index.js";
 import type { PlanUsageMonitor } from "../usage/index.js";
 import {
-  getAgent,
-  exhaustedUntil,
-  isRateLimitResetDue,
-  nextResetDelayMs,
+  type Agents,
   type LaunchRequest,
   type PendingSession,
   type Agent,
@@ -65,8 +62,8 @@ import {
   isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
 } from "./terminal/runtime-routing.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { fail, ok } from "../../result.js";
+import type { Errors } from "../errors/index.js";
 
 const STARTUP_OUTPUT_LIMIT = 4000;
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
@@ -250,13 +247,19 @@ export class Sessions {
   private readonly features: {
     worktrees: Worktrees;
     planUsageMonitor: PlanUsageMonitor;
+    agents: Agents;
     errors: Errors;
   };
 
   constructor(
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
-    features: { worktrees: Worktrees; planUsageMonitor: PlanUsageMonitor; errors: Errors },
+    features: {
+      worktrees: Worktrees;
+      planUsageMonitor: PlanUsageMonitor;
+      agents: Agents;
+      errors: Errors;
+    },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
@@ -311,7 +314,9 @@ export class Sessions {
         (taskWorktree) => toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
     const suggestedSessions =
-      (await loadSuggestedWorktreeSessions([worktreePath])).get(worktreePath) ?? [];
+      (await loadSuggestedWorktreeSessions(this.features.agents, [worktreePath])).get(
+        worktreePath,
+      ) ?? [];
     const source = await this.loadSessionDisplaySource(suggestedSessions);
     return toSuggestedSessionListItems(
       suggestedSessions,
@@ -334,7 +339,7 @@ export class Sessions {
     if (!scan) {
       // 走査の失敗は Errors に入れ、提案は無いものとして扱う。走査し直すのは顔ぶれが変わったときだけ。
       scan = this.getSuggestedSessions(worktreeId).catch((error: unknown) => {
-        this.features.errors.recordAppError(toAppError(error));
+        this.features.errors.recordAppError(this.features.errors.toAppError(error));
         return [];
       });
       this.suggestedSessionScans.set(key, scan);
@@ -382,7 +387,11 @@ export class Sessions {
   ): Promise<SessionDisplaySource> {
     const previews = await Promise.all(
       sessions.map(async (session) => {
-        const preview = await loadStoredSessionPreview(session.provider, session.agentSessionId);
+        const preview = await loadStoredSessionPreview(
+          this.features.agents,
+          session.provider,
+          session.agentSessionId,
+        );
         return [toSessionKey(session.provider, session.agentSessionId), preview ?? ""] as const;
       }),
     );
@@ -428,7 +437,7 @@ export class Sessions {
         }
       })
       .catch((error: unknown) => {
-        this.features.errors.recordAppWarning(toAppError(error));
+        this.features.errors.recordAppWarning(this.features.errors.toAppError(error));
       });
   }
 
@@ -586,7 +595,7 @@ export class Sessions {
       return fail(appError);
     }
 
-    const agent = getAgent(provider);
+    const agent = this.features.agents.get(provider);
     let pending: PendingProviderTerminal | null = null;
     try {
       upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
@@ -605,7 +614,7 @@ export class Sessions {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
-      const appError = toAppError(error, { command: agent.command });
+      const appError = this.features.errors.toAppError(error, { command: agent.command });
       if (!pending?.startupFailureReported) {
         this.features.errors.recordAppError(appError);
       }
@@ -632,7 +641,7 @@ export class Sessions {
     try {
       repo = await findRepoByWorktreePath(worktreePath);
     } catch (error) {
-      const appError = toAppError(error, { command: "git" });
+      const appError = this.features.errors.toAppError(error, { command: "git" });
       this.features.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -707,7 +716,7 @@ export class Sessions {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
-      const appError = toAppError(error, { command: pending?.command });
+      const appError = this.features.errors.toAppError(error, { command: pending?.command });
       if (!pending?.startupFailureReported) {
         this.features.errors.recordAppError(appError);
       }
@@ -747,10 +756,10 @@ export class Sessions {
       if (usage.state !== "ok") {
         continue;
       }
-      const until = exhaustedUntil(usage);
+      const until = this.features.agents.exhaustedUntil(usage);
       // 過ぎたリセット時刻と 100% の組み合わせは、provider 側の表示が遅れている状態。
       // 古い停止を作り直さず、未来のリセットか時刻不明の停止だけを新規検出に使う。
-      if (until !== undefined && !isRateLimitResetDue(until, now)) {
+      if (until !== undefined && !this.features.agents.isRateLimitResetDue(until, now)) {
         resetsAtByProvider.set(usage.provider, until);
       }
     }
@@ -772,7 +781,7 @@ export class Sessions {
         ) {
           return;
         }
-        const agent = getAgent(runtime.provider);
+        const agent = this.features.agents.get(runtime.provider);
         if (!(await agent.isStoppedByRateLimit?.(runtime.agentSessionId))) {
           return;
         }
@@ -829,7 +838,7 @@ export class Sessions {
       clearTimeout(this.rateLimitResetTimer);
       this.rateLimitResetTimer = null;
     }
-    const delay = nextResetDelayMs(
+    const delay = this.features.agents.nextResetDelayMs(
       [...this.rateLimitStops.values()]
         .filter((stop) => stop.continueWhenReset)
         .map((stop) => stop.resetsAt),
@@ -863,7 +872,7 @@ export class Sessions {
   // 何度も送らず、指定していなかった session の古い表示も残さないため。
   private takeRateLimitStopsPastReset(now: number): RateLimitStop[] {
     const reset = [...this.rateLimitStops.values()].filter((stop) =>
-      isRateLimitResetDue(stop.resetsAt, now),
+      this.features.agents.isRateLimitResetDue(stop.resetsAt, now),
     );
     for (const stop of reset) {
       this.rateLimitStops.delete(stop.terminalRuntimeId);
@@ -884,7 +893,7 @@ export class Sessions {
     // 止まっていることが分かったのは最後に記録を読んだ時点なので、その後に人が自分で
     // 続きを始めていることがある。動いているターンに Esc を送ると中断させてしまうため、
     // 送る直前に読み直して、まだ止まったままの時だけ送る。
-    if (!(await getAgent(stop.provider).isStoppedByRateLimit?.(agentSessionId))) {
+    if (!(await this.features.agents.get(stop.provider).isStoppedByRateLimit?.(agentSessionId))) {
       return;
     }
     // 送った直後に PTY が死ぬこともあるので、書き込みのたびに生死を見る。
@@ -1181,7 +1190,9 @@ export class Sessions {
       // must report the failure and release its runtime, just like eager startup.
       if (!pending.ptyTerminal.hasExited()) {
         pending.startupFailureReported = true;
-        this.features.errors.recordAppError(toAppError(error, { command: agent.command }));
+        this.features.errors.recordAppError(
+          this.features.errors.toAppError(error, { command: agent.command }),
+        );
         pending.ptyTerminal.kill();
       }
       return;
@@ -1247,10 +1258,12 @@ export class Sessions {
     }
     const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
     const detectedActivityState =
-      getAgent(runtime.provider).detectActivityState?.(
-        ptyTerminal?.getTitle() ?? "",
-        () => ptyTerminal?.getVisibleText() ?? "",
-      ) ?? null;
+      this.features.agents
+        .get(runtime.provider)
+        .detectActivityState?.(
+          ptyTerminal?.getTitle() ?? "",
+          () => ptyTerminal?.getVisibleText() ?? "",
+        ) ?? null;
     if (detectedActivityState !== null) {
       return detectedActivityState;
     }
@@ -1337,7 +1350,8 @@ export class Sessions {
     }
     state.checkingPreview = true;
     try {
-      const preview = (await loadStoredSessionPreview(provider, agentSessionId)) ?? "";
+      const preview =
+        (await loadStoredSessionPreview(this.features.agents, provider, agentSessionId)) ?? "";
       if (preview === state.preview) {
         return;
       }
@@ -1402,7 +1416,9 @@ export class Sessions {
     worktreePath: string,
     agentSessionKey: string,
   ): Promise<SuggestedWorktreeSession | null> {
-    const suggestedSessions = await loadSuggestedWorktreeSessions([worktreePath]);
+    const suggestedSessions = await loadSuggestedWorktreeSessions(this.features.agents, [
+      worktreePath,
+    ]);
     return (
       (suggestedSessions.get(worktreePath) ?? []).find(
         (session) => toSessionKey(session.provider, session.agentSessionId) === agentSessionKey,
@@ -1470,7 +1486,7 @@ export class Sessions {
     }
 
     this.activatingSessionKeys.add(agentSessionKey);
-    const agent = getAgent(target.provider);
+    const agent = this.features.agents.get(target.provider);
     let pending: PendingProviderTerminal | null = null;
     try {
       if (!(await agent.hasStoredSession(target.agentSessionId))) {
@@ -1502,7 +1518,7 @@ export class Sessions {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
-      const appError = toAppError(error, { command: agent.command });
+      const appError = this.features.errors.toAppError(error, { command: agent.command });
       if (!pending?.startupFailureReported) {
         this.features.errors.recordAppError(appError);
       }

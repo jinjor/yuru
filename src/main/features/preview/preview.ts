@@ -10,24 +10,35 @@ import type {
 } from "../../../shared/preview.js";
 import { getGitBlame, getGitCommitMessage } from "../../infra/git/blame.js";
 import { getFileDocument, getGitDiffDocument } from "../../infra/git/diff.js";
-import { openExternalUrl } from "../external-url/index.js";
-import { resolveHtmlPreviewEntry } from "../worktree-files/index.js";
-import { resolveWorktreeRoot } from "../worktrees/index.js";
+import type { ExternalUrl } from "../external-url/index.js";
+import type { WorktreeFiles } from "../worktree-files/index.js";
+import type { Worktrees } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import { HtmlPreviewGrants } from "./html-preview.js";
 import { PdfPreviewGrants } from "./pdf-preview.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { fail, ok } from "../../result.js";
+import type { Errors } from "../errors/index.js";
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
   private readonly errors: Errors;
+  private readonly externalUrl: ExternalUrl;
+  private readonly worktrees: Worktrees;
+  private readonly worktreeFiles: WorktreeFiles;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
 
-  constructor(features: { errors: Errors }) {
+  constructor(features: {
+    errors: Errors;
+    externalUrl: ExternalUrl;
+    worktrees: Worktrees;
+    worktreeFiles: WorktreeFiles;
+  }) {
     this.errors = features.errors;
+    this.externalUrl = features.externalUrl;
+    this.worktrees = features.worktrees;
+    this.worktreeFiles = features.worktreeFiles;
   }
 
   getHtmlPreviewGrants(): HtmlPreviewGrants {
@@ -43,7 +54,7 @@ export class Preview {
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<GitDiffDocument | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok(null);
     }
@@ -58,7 +69,7 @@ export class Preview {
       // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
       // Result の失敗として返し、renderer の表示を Loading のままにしない。
       return this.errors.failAndReport(
-        toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
+        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
   }
@@ -68,7 +79,7 @@ export class Preview {
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<GitBlame | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
     if (!worktreePath || path.isAbsolute(filePath)) {
       return ok(null);
@@ -76,19 +87,19 @@ export class Preview {
     try {
       return ok(await getGitBlame(worktreePath, filePath, scope));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
   }
 
   async commitMessage(worktreeId: string, oid: string): Promise<Result<string | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok(null);
     }
     try {
       return ok(await getGitCommitMessage(worktreePath, oid));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
   }
 
@@ -98,7 +109,7 @@ export class Preview {
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<PreviewDiffDocument | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok(null);
     }
@@ -109,7 +120,7 @@ export class Preview {
       return ok(await getPreviewDiffDocument(worktreePath, filePath, scope));
     } catch (error) {
       return this.errors.failAndReport(
-        toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
+        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
   }
@@ -119,11 +130,11 @@ export class Preview {
     filePath: string,
     content: string,
   ): Promise<Result<HtmlPreviewGrant>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return fail(null);
     }
-    const entry = await resolveHtmlPreviewEntry(worktreePath, filePath);
+    const entry = await this.worktreeFiles.resolveHtmlPreviewEntry(worktreePath, filePath);
     if (!entry) {
       return fail(null);
     }
@@ -141,8 +152,8 @@ export class Preview {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return;
     }
-    void openExternalUrl(parsed.href).catch((error: unknown) => {
-      this.errors.recordAppError(toAppError(error));
+    void this.externalUrl.open(parsed.href).catch((error: unknown) => {
+      this.errors.recordAppError(this.errors.toAppError(error));
     });
   }
 

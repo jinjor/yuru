@@ -21,6 +21,8 @@ const { agent: kimiAgent } = await import("../../../../../src/main/features/agen
 const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/features/sessions/suggested.ts");
+const { Agents } = await import("../../../../../src/main/features/agents/agents.ts");
+const agents = new Agents();
 
 afterAll(() => {
   if (previousHome === undefined) {
@@ -107,7 +109,7 @@ test("kimi store が無くても空を返し他 provider の一覧を壊さな�
   assert.equal(await kimiAgent.hasStoredSession("missing"), false);
   assert.deepEqual(await kimiAgent.loadWorktreeSessionHints(["/nowhere"]), []);
 
-  const suggestions = await loadSuggestedWorktreeSessions(["/nowhere"]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, ["/nowhere"]);
   assert.equal(suggestions.size, 0);
 });
 
@@ -273,7 +275,7 @@ test("workDir が一致する session をその worktree の suggested として
     },
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions([repoPath, worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -314,7 +316,7 @@ test("Yuru 起動セッション (workDir = repo root) は wire.jsonl の言及�
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions([repoPath, worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
   const expected = [
     {
       provider: "kimi",

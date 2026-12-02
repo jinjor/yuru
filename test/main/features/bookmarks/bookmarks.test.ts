@@ -27,6 +27,9 @@ fs.mkdirSync(path.join(worktreePath, ".git"), { recursive: true });
 const worktreeId = toWorktreeId("repo", worktreePath);
 
 const { GitHubStatus } = await import("../../../../src/main/features/github/github-status.ts");
+const { GitHub } = await import("../../../../src/main/features/github/github.ts");
+const { ExternalUrl } = await import("../../../../src/main/features/external-url/external-url.ts");
+const { Worktrees } = await import("../../../../src/main/features/worktrees/worktrees.ts");
 
 const pullRequest75: FetchedGitHubItem = {
   status: {
@@ -64,12 +67,22 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
       ),
   );
   const errors = new Errors({ noticesChanged: () => {} });
+  const gitHub = new GitHub({ errors });
   const gitHubStatus = new GitHubStatus({ errors });
   gitHubStatus.start();
   t.onTestFinished(() => gitHubStatus.stop());
+  const worktrees = new Worktrees(
+    {
+      stopTerminalRuntimes: async () => {},
+      worktreeRemoved: () => {},
+      notifyRepoListChanged: async () => {},
+      pullRequestChanged: () => {},
+    },
+    { gitHub, gitHubStatus, errors },
+  );
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },
-    { gitHubStatus, errors },
+    { gitHub, gitHubStatus, errors, externalUrl: new ExternalUrl(), worktrees },
   );
 
   // 一覧を出すと、GitHub の対象を取りに行く。取れるまでは URL を出す。

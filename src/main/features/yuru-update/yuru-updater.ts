@@ -1,10 +1,12 @@
 import type { YuruUpdateState } from "../../../shared/yuru-update.js";
-import type { CanUpdateYuru } from "./can-update.js";
+import type { Agents } from "../agents/index.js";
+import { canUpdateYuru, type RunningAppContext } from "./can-update.js";
 import { createYuruUpdateRunner, type YuruUpdateRunner } from "./runner.js";
 import type { Errors } from "../errors/index.js";
 
 interface YuruUpdaterDeps {
-  canUpdate: CanUpdateYuru;
+  // いま動いている Yuru。差し替え対象の Yuru.app 自身のときだけ更新できる。
+  runningApp: RunningAppContext;
   stateChanged(state: YuruUpdateState): void;
   quit(): void;
 }
@@ -15,16 +17,18 @@ export class YuruUpdater {
   private readonly deps: YuruUpdaterDeps;
   // 更新は画面に出力を出さないので、失敗はここから error center へ渡す。
   private readonly errors: Errors;
-  private readonly runner: YuruUpdateRunner = createYuruUpdateRunner();
+  private readonly runner: YuruUpdateRunner;
   private state: YuruUpdateState;
   private restarting = false;
 
-  constructor(deps: YuruUpdaterDeps, features: { errors: Errors }) {
+  constructor(deps: YuruUpdaterDeps, features: { errors: Errors; agents: Agents }) {
     this.deps = deps;
     this.errors = features.errors;
-    this.state = deps.canUpdate.ok
+    this.runner = createYuruUpdateRunner(features.agents);
+    const canUpdate = canUpdateYuru(deps.runningApp);
+    this.state = canUpdate.ok
       ? { phase: "idle" }
-      : { phase: "unavailable", reason: deps.canUpdate.reason };
+      : { phase: "unavailable", reason: canUpdate.reason };
   }
 
   getState(): YuruUpdateState {

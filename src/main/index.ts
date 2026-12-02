@@ -18,13 +18,9 @@ import {
 import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./features/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import {
-  Changes,
-  changesHandlers,
-  changesTopics,
-  removeFileReviews,
-} from "./features/changes/index.js";
-import { externalUrlHandlers } from "./features/external-url/index.js";
+import { Changes, changesHandlers, changesTopics } from "./features/changes/index.js";
+import { Agents } from "./features/agents/index.js";
+import { ExternalUrl, externalUrlHandlers } from "./features/external-url/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
 import { GitHub, GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
@@ -39,13 +35,8 @@ import {
   type TopicTypes,
 } from "../shared/ipc.js";
 import { PlanUsageMonitor, usageTopics } from "./features/usage/index.js";
-import {
-  canUpdateYuru,
-  YuruUpdater,
-  yuruUpdateHandlers,
-  yuruUpdateTopics,
-} from "./features/yuru-update/index.js";
-import { Errors, errorsHandlers, errorsTopics, toAppError } from "./features/errors/index.js";
+import { YuruUpdater, yuruUpdateHandlers, yuruUpdateTopics } from "./features/yuru-update/index.js";
+import { Errors, errorsHandlers, errorsTopics } from "./features/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
@@ -99,21 +90,8 @@ const errors = new Errors({
   },
 });
 
-const preview = new Preview({ errors });
-const htmlPreviewGrants = preview.getHtmlPreviewGrants();
-const pdfPreviewGrants = preview.getPdfPreviewGrants();
-
-const changes = new Changes(
-  {
-    reviewChanged: () => {
-      void live.invalidate("changes:gitState");
-    },
-  },
-  { errors },
-);
-
-const worktreeFiles = new WorktreeFiles({ errors });
-const codeSearch = new CodeSearch();
+const externalUrl = new ExternalUrl();
+const agents = new Agents();
 
 const gitHub = new GitHub({ errors });
 const gitHubStatus = new GitHubStatus({ errors });
@@ -124,7 +102,7 @@ const worktrees = new Worktrees(
     worktreeRemoved: (worktreeId, worktreePath) => {
       codeSearch.cancel(worktreeId);
       worktreeFiles.stopWatchingRoot(worktreePath);
-      removeFileReviews(worktreePath);
+      changes.removeFileReviews(worktreePath);
       bookmarks.removeWorktree(worktreePath);
       sessions.removeWorktree(worktreePath);
     },
@@ -136,7 +114,23 @@ const worktrees = new Worktrees(
       );
     },
   },
-  { gitHubStatus, errors },
+  { gitHub, gitHubStatus, errors },
+);
+
+const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+const codeSearch = new CodeSearch({ errors, worktrees });
+
+const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles });
+const htmlPreviewGrants = preview.getHtmlPreviewGrants();
+const pdfPreviewGrants = preview.getPdfPreviewGrants();
+
+const changes = new Changes(
+  {
+    reviewChanged: () => {
+      void live.invalidate("changes:gitState");
+    },
+  },
+  { errors, worktrees },
 );
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
@@ -147,7 +141,7 @@ const planUsageMonitor = new PlanUsageMonitor(
       void live.invalidate("usage:planUsages");
     },
   },
-  { errors },
+  { errors, agents },
 );
 
 const sessions = new Sessions(
@@ -177,7 +171,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { worktrees, planUsageMonitor, errors },
+  { worktrees, planUsageMonitor, agents, errors },
 );
 
 const bookmarks = new Bookmarks(
@@ -193,18 +187,18 @@ const bookmarks = new Bookmarks(
       void live.invalidate("bookmarks");
     },
   },
-  { gitHubStatus, errors },
+  { gitHub, gitHubStatus, errors, externalUrl, worktrees },
 );
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
 // Yuru.app 自身のときだけ (開発版は unavailable になる)。
 const yuruUpdater = new YuruUpdater(
   {
-    canUpdate: canUpdateYuru({
+    runningApp: {
       platform: process.platform,
       packaged: app.isPackaged,
       appPath: app.getAppPath(),
-    }),
+    },
     stateChanged: () => {
       void live.invalidate("yuruUpdate:state");
     },
@@ -212,7 +206,7 @@ const yuruUpdater = new YuruUpdater(
       app.quit();
     },
   },
-  { errors },
+  { errors, agents },
 );
 
 const live = new Live<TopicTypes>(
@@ -231,8 +225,8 @@ const live = new Live<TopicTypes>(
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
   { refreshOnReturn: saveEnergy },
   {
-    recordError: (error) => errors.recordAppError(toAppError(error)),
-    recordWarning: (error) => errors.recordAppWarning(toAppError(error)),
+    recordError: (error) => errors.recordAppError(errors.toAppError(error)),
+    recordWarning: (error) => errors.recordAppWarning(errors.toAppError(error)),
   },
 );
 
@@ -358,7 +352,7 @@ function ipcHandlers(): IpcHandlers {
     ...githubHandlers(gitHub),
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdater),
-    ...externalUrlHandlers(),
+    ...externalUrlHandlers(externalUrl),
     "live:subscribe": (subscriptionId, topic, params) =>
       live.subscribe(subscriptionId, topic, params),
     "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
@@ -384,7 +378,7 @@ app.whenReady().then(async () => {
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
   } catch (error) {
-    const appError = toAppError(error);
+    const appError = errors.toAppError(error);
     errors.recordAppWarning({
       ...appError,
       message: "Yuru skill could not be installed.",
@@ -401,7 +395,7 @@ app.whenReady().then(async () => {
   }
   const cleanupResult = await cleanupStaleTaskWorktrees();
   for (const skippedRepo of cleanupResult.skippedRepos) {
-    const appError = toAppError(skippedRepo.error);
+    const appError = errors.toAppError(skippedRepo.error);
     errors.recordAppWarning({
       ...appError,
       message: `Skipped stale task worktree cleanup for ${skippedRepo.repoPath}.`,
@@ -417,10 +411,10 @@ app.whenReady().then(async () => {
         createSessionForWorktreePath: (worktreePath, provider, initialPrompt, model) =>
           sessions.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
       }),
-      onError: (error) => errors.recordAppError(toAppError(error)),
+      onError: (error) => errors.recordAppError(errors.toAppError(error)),
     });
   } catch (error) {
-    const appError = toAppError(error);
+    const appError = errors.toAppError(error);
     errors.recordAppWarning({
       ...appError,
       message: "Yuru API could not start.",
@@ -435,7 +429,7 @@ app.whenReady().then(async () => {
     { invoke: invokeArgs, send: sendArgs },
     ipcHandlers(),
     acceptsSender,
-    (error) => errors.recordAppError(toAppError(error)),
+    (error) => errors.recordAppError(errors.toAppError(error)),
   );
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に

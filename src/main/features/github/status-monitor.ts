@@ -1,6 +1,6 @@
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { fetchGitHubItems, gitHubTargetKey } from "./api.js";
-import { toAppError, type Errors } from "../errors/index.js";
+import type { Errors } from "../errors/index.js";
 
 // 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
 const DEFAULT_TICK_INTERVAL_MS = 10_000;
@@ -135,7 +135,7 @@ export class GitHubStatusMonitor {
       this.options.tickCompleted(fetched ? this.store(fetched) : new Set());
     } catch (error) {
       // 対象の収集 (git 呼び出しなど) の失敗。次の tick でやり直す。
-      this.options.errors.recordAppWarning(toAppError(error));
+      this.options.errors.recordAppWarning(this.options.errors.toAppError(error));
     } finally {
       this.ticking = false;
       const rerun = this.refreshRequested && this.timer === timer;

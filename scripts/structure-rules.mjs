@@ -271,8 +271,8 @@ export const rules = [
     id: "feature-entry",
     rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
     reason:
-      "機能の中身は自由に変えられるようにする。ほかの機能に使わせる関数と、プロセスの外からの入口を分け、機能同士を IPC の型でつながない。",
-    fix: "使いたいものを、その機能の index.ts から export して使う。ほかの機能の入口ではなく、入口が呼んでいる関数を使う。",
+      "機能の中身は自由に変えられるようにする。ほかの機能に使わせるクラスと、プロセスの外からの入口を分け、機能同士を IPC の型でつながない。",
+    fix: "使いたいものを、その機能の index.ts から export して使う。ほかの機能の入口ではなく、入口が呼んでいるクラスのメソッドを使う。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
@@ -293,6 +293,75 @@ export const rules = [
           }
           for (const name of names.filter((importName) => /(Handlers|Topics)$/.test(importName))) {
             violations.push({ file, detail: `imports ${name} from ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "feature-exports",
+    rule: "main/features/<機能>/index.ts が export する値は、クラスと定数、プロセスの外からの入口（名前が Handlers か Topics で終わる関数）だけ。型は自由。",
+    reason:
+      "ほかの機能を使うには、そのクラスのインスタンスをコンストラクタで受け取るしかなくなる。コンストラクタを見れば、その機能が依存する機能が全部わかる。",
+    fix: "公開していた関数は、その機能のクラスのメソッドにする（中身は今の関数を呼ぶだけでよい）。使う側はインスタンスをコンストラクタで受け取る。",
+    check(project) {
+      const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
+      const exportedKind = (parseResult, name) => {
+        for (const statement of parseResult.program.body) {
+          const declaration =
+            statement.type === "ExportNamedDeclaration" ? statement.declaration : null;
+          if (!declaration) {
+            continue;
+          }
+          if (declaration.type === "ClassDeclaration" && declaration.id?.name === name) {
+            return "class";
+          }
+          if (declaration.type === "FunctionDeclaration" && declaration.id?.name === name) {
+            return "function";
+          }
+          if (declaration.type === "VariableDeclaration") {
+            const declarator = declaration.declarations.find(
+              (candidate) => candidate.id.type === "Identifier" && candidate.id.name === name,
+            );
+            if (declarator) {
+              const isFunction =
+                declarator.init?.type === "ArrowFunctionExpression" ||
+                declarator.init?.type === "FunctionExpression";
+              return declaration.kind === "const" && !isFunction ? "constant" : "function";
+            }
+          }
+        }
+        return null;
+      };
+      const violations = [];
+      for (const { file, parseResult, imports } of project.files) {
+        if (!/^main\/features\/[^/]+\/index\.ts$/.test(file)) {
+          continue;
+        }
+        for (const declaration of parseResult.module.staticExports) {
+          for (const entry of declaration.entries) {
+            if (entry.isType || entry.exportName.kind !== "Name") {
+              continue;
+            }
+            const name = entry.exportName.name;
+            const sourceName = entry.importName.kind === "Name" ? entry.importName.name : name;
+            const target = entry.moduleRequest
+              ? imports.find(({ specifier }) => specifier === entry.moduleRequest.value)?.target
+              : file;
+            const source = target ? filesByPath.get(target) : undefined;
+            const kind = source ? exportedKind(source.parseResult, sourceName) : null;
+            if (
+              kind === "class" ||
+              kind === "constant" ||
+              (kind === "function" && /(Handlers|Topics)$/.test(name))
+            ) {
+              continue;
+            }
+            violations.push({
+              file,
+              detail: `exports ${name}, which is not a class or a constant`,
+            });
           }
         }
       }

@@ -1,5 +1,5 @@
 import { protocol, session } from "electron";
-import { toAppError, type Errors } from "../features/errors/index.js";
+import type { Errors } from "../features/errors/index.js";
 import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
@@ -46,7 +46,7 @@ export function registerPreviewProtocols(
         status: response.status,
       });
     } catch (error) {
-      errors.recordAppError(toAppError(error));
+      errors.recordAppError(errors.toAppError(error));
       return new Response("HTML preview failed", {
         headers: {
           "Content-Security-Policy": HTML_PREVIEW_CSP,

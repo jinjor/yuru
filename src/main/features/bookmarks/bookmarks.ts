@@ -1,9 +1,8 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
-import type { AppError } from "../errors/index.js";
 import type { Result } from "../../../shared/result.js";
-import { isExternalUrlProtocol } from "../external-url/index.js";
-import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";
-import { resolveWorktreeRoot } from "../worktrees/index.js";
+import type { ExternalUrl } from "../external-url/index.js";
+import type { GitHub, GitHubStatus, GitHubSubscription } from "../github/index.js";
+import type { Worktrees } from "../worktrees/index.js";
 import {
   bookmarkImagePath,
   deleteBookmarkImage,
@@ -20,8 +19,8 @@ import {
   updateBookmarkTitle,
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { fail, ok } from "../../result.js";
+import type { AppError, Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
   // その worktree のブックマークが変わったことを画面に知らせる。
@@ -41,17 +40,29 @@ const worktreeUnavailable = {
 // worktree ごとのブックマーク。
 export class Bookmarks {
   private readonly dependencies: BookmarksDependencies;
+  private readonly gitHub: GitHub;
   private readonly gitHubStatus: GitHubStatus;
   private readonly errors: Errors;
+  private readonly externalUrl: ExternalUrl;
+  private readonly worktrees: Worktrees;
   private readonly gitHubItems: GitHubSubscription;
 
   constructor(
     dependencies: BookmarksDependencies,
-    features: { gitHubStatus: GitHubStatus; errors: Errors },
+    features: {
+      gitHub: GitHub;
+      gitHubStatus: GitHubStatus;
+      errors: Errors;
+      externalUrl: ExternalUrl;
+      worktrees: Worktrees;
+    },
   ) {
     this.dependencies = dependencies;
     this.errors = features.errors;
+    this.gitHub = features.gitHub;
     this.gitHubStatus = features.gitHubStatus;
+    this.externalUrl = features.externalUrl;
+    this.worktrees = features.worktrees;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
     this.gitHubItems = this.gitHubStatus.subscribe(GITHUB_REFRESH_INTERVAL_MS, () => {
       this.dependencies.notifyAllChanged();
@@ -60,14 +71,14 @@ export class Bookmarks {
   }
 
   async list(worktreeId: string): Promise<Result<Bookmark[]>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok([]);
     }
     try {
       return ok(loadBookmarks(worktreePath).map((bookmark) => this.toView(bookmark)));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
@@ -77,7 +88,7 @@ export class Bookmarks {
     url: string,
   ): Promise<Result<void, { message: string; detail?: string }>> {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
-    if (!parsedUrl || !isExternalUrlProtocol(parsedUrl.protocol)) {
+    if (!parsedUrl || !this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)) {
       const appError: AppError = {
         code: "invalid_path",
         message: "Only http/https/chrome URLs can be bookmarked.",
@@ -86,7 +97,7 @@ export class Bookmarks {
       this.errors.recordAppError(appError);
       return fail(appError);
     }
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       this.errors.recordAppError(worktreeUnavailable);
       return fail(worktreeUnavailable);
@@ -95,7 +106,7 @@ export class Bookmarks {
     try {
       added = addBookmarks(worktreePath, [url]);
     } catch (error) {
-      const appError = toAppError(error);
+      const appError = this.errors.toAppError(error);
       this.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -113,7 +124,7 @@ export class Bookmarks {
     worktreeId: string,
     dataUrl: string,
   ): Promise<Result<void, { message: string; detail?: string }>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       this.errors.recordAppError(worktreeUnavailable);
       return fail(worktreeUnavailable);
@@ -122,7 +133,7 @@ export class Bookmarks {
     try {
       url = saveBookmarkImage(dataUrl);
     } catch (error) {
-      const appError = toAppError(error);
+      const appError = this.errors.toAppError(error);
       this.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -136,7 +147,7 @@ export class Bookmarks {
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
       deleteBookmarkImage(url, this.errors);
-      const appError = toAppError(error);
+      const appError = this.errors.toAppError(error);
       this.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -145,7 +156,7 @@ export class Bookmarks {
   }
 
   async remove(worktreeId: string, url: string): Promise<Result<void>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return this.errors.failAndReport(worktreeUnavailable);
     }
@@ -153,7 +164,7 @@ export class Bookmarks {
       const removed = removeBookmark(worktreePath, url);
       deleteImages(removed ? [removed] : [], this.errors);
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
     this.dependencies.notifyChanged(worktreePath);
     this.watchGitHubItems();
@@ -174,7 +185,7 @@ export class Bookmarks {
       this.errors.recordAppError(appError);
       return fail(appError);
     }
-    if (parseGitHubItemUrl(url)) {
+    if (this.gitHub.parseItemUrl(url)) {
       const appError: AppError = {
         code: "invalid_path",
         message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
@@ -183,7 +194,7 @@ export class Bookmarks {
       this.errors.recordAppError(appError);
       return fail(appError);
     }
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       this.errors.recordAppError(worktreeUnavailable);
       return fail(worktreeUnavailable);
@@ -192,7 +203,7 @@ export class Bookmarks {
     try {
       changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
     } catch (error) {
-      const appError = toAppError(error);
+      const appError = this.errors.toAppError(error);
       this.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -214,13 +225,13 @@ export class Bookmarks {
     try {
       bookmarksByWorktreePath = loadAllBookmarks();
     } catch (error) {
-      this.errors.recordAppWarning(toAppError(error));
+      this.errors.recordAppWarning(this.errors.toAppError(error));
       return;
     }
     this.gitHubItems.setTargets(
       [...bookmarksByWorktreePath.values()]
         .flat()
-        .flatMap((bookmark) => parseGitHubItemUrl(bookmark.url) ?? []),
+        .flatMap((bookmark) => this.gitHub.parseItemUrl(bookmark.url) ?? []),
     );
   }
 
@@ -228,7 +239,7 @@ export class Bookmarks {
   // 可否、画像の実体パス) を載せて renderer に渡す形にする。GitHub の Issue / PR のタイトルは
   // 保存せず、まだ取れていなければ URL を出す。
   private toView(bookmark: Bookmark): Bookmark {
-    const target = parseGitHubItemUrl(bookmark.url);
+    const target = this.gitHub.parseItemUrl(bookmark.url);
     const fetched = target ? this.gitHubStatus.get(target) : null;
     const imagePath = bookmark.kind === "image" ? bookmarkImagePath(bookmark.url) : null;
     return {
@@ -244,7 +255,7 @@ export class Bookmarks {
     void Promise.all(
       added
         // GitHub の Issue / PR のタイトルは保存しない。一覧を出すときに GitHub の値を載せる。
-        .filter((bookmark) => !parseGitHubItemUrl(bookmark.url))
+        .filter((bookmark) => !this.gitHub.parseItemUrl(bookmark.url))
         .map(async (bookmark) => {
           const title = await resolveUrlTitle(bookmark.url);
           if (!title) {
@@ -255,7 +266,7 @@ export class Bookmarks {
               this.dependencies.notifyChanged(worktreePath);
             }
           } catch (error) {
-            this.errors.recordAppWarning(toAppError(error));
+            this.errors.recordAppWarning(this.errors.toAppError(error));
           }
         }),
     );

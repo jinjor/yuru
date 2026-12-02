@@ -1,10 +1,10 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
-import { openExternalUrl } from "./external-url.js";
+import type { ExternalUrl } from "./external-url.js";
 
-export function externalUrlHandlers(): {
+export function externalUrlHandlers(externalUrl: ExternalUrl): {
   "externalUrl:open": IpcHandler<"externalUrl:open">;
 } {
   return {
-    "externalUrl:open": (url) => openExternalUrl(url),
+    "externalUrl:open": (url) => externalUrl.open(url),
   };
 }

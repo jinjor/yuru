@@ -1,5 +1,5 @@
 import path from "path";
-import { agents, type WorktreeSessionHint } from "../agents/index.js";
+import type { Agents, WorktreeSessionHint } from "../agents/index.js";
 import type { SessionProvider, SuggestedWorktreeSession } from "../../../shared/sessions.js";
 import { toSessionKey } from "../../session-identity.js";
 
@@ -12,20 +12,20 @@ interface WorktreeSessionScore {
   timestamp: number;
 }
 
-async function loadStoredSessionSnapshots() {
-  return (
-    await Promise.all(Object.values(agents).map((agent) => agent.loadStoredSessions()))
-  ).flat();
+async function loadStoredSessionSnapshots(agents: Agents) {
+  return (await Promise.all(agents.list().map((agent) => agent.loadStoredSessions()))).flat();
 }
 
 export async function loadStoredSessionPreview(
+  agents: Agents,
   provider: SessionProvider,
   agentSessionId: string,
 ): Promise<string | null> {
-  return (await agents[provider].loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
+  return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
 }
 
 export async function loadSuggestedWorktreeSessions(
+  agents: Agents,
   worktreePaths: readonly string[],
 ): Promise<Map<string, SuggestedWorktreeSession[]>> {
   const worktreePathByKey = new Map(
@@ -33,15 +33,13 @@ export async function loadSuggestedWorktreeSessions(
   );
   const suggestionsByWorktreePath = new Map<string, SuggestedWorktreeSession[]>();
   const snapshotsBySessionKey = new Map(
-    (await loadStoredSessionSnapshots()).map((snapshot) => [
+    (await loadStoredSessionSnapshots(agents)).map((snapshot) => [
       toSessionKey(snapshot.provider, snapshot.agentSessionId),
       { timestamp: snapshot.timestamp, cwd: snapshot.project },
     ]),
   );
   const hints = (
-    await Promise.all(
-      Object.values(agents).map((agent) => agent.loadWorktreeSessionHints(worktreePaths)),
-    )
+    await Promise.all(agents.list().map((agent) => agent.loadWorktreeSessionHints(worktreePaths)))
   )
     .flat()
     .flatMap((hint) => {

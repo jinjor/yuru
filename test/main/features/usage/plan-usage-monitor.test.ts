@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 
-import { agents, resolveCommandPaths } from "../../../../src/main/features/agents/index.ts";
+import { Agents } from "../../../../src/main/features/agents/index.ts";
+import { resolveCommandPaths } from "../../../../src/main/features/agents/command.ts";
 import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import { PlanUsageMonitor } from "../../../../src/main/features/usage/plan-usage-monitor.ts";
 import type { PlanUsage } from "../../../../src/main/features/agents/agent.ts";
@@ -10,14 +11,16 @@ import type { ProviderPlanUsage } from "../../../../src/shared/usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
 // 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
-vi.mock("../../../../src/main/features/agents/index.ts", async (importOriginal) => ({
+vi.mock("../../../../src/main/features/agents/command.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   resolveCommandPaths: vi.fn(),
 }));
 
+const agents = new Agents();
+
 // providers の CLI だけが、ログインシェルで見つかる。
 function installOnly(...providers: SessionProvider[]) {
-  const installed = providers.map((provider) => agents[provider].command);
+  const installed = providers.map((provider) => agents.get(provider).command);
   vi.mocked(resolveCommandPaths).mockImplementation(
     async (commands) =>
       new Map(
@@ -30,7 +33,7 @@ function installOnly(...providers: SessionProvider[]) {
 
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
 function answerPlanUsage(load: (provider: SessionProvider) => Promise<PlanUsage>) {
-  for (const agent of Object.values(agents)) {
+  for (const agent of agents.list()) {
     vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.definition.id));
   }
 }
@@ -45,7 +48,7 @@ function createMonitor() {
   const pushed: ProviderPlanUsage[][] = [];
   const planUsageMonitor = new PlanUsageMonitor(
     { planUsageChanged: (usages) => pushed.push(usages) },
-    { errors },
+    { errors, agents },
   );
   return { planUsageMonitor, pushed };
 }

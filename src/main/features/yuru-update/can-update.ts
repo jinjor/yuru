@@ -2,9 +2,9 @@ import fs from "fs";
 import path from "path";
 import { getApplicationsDir, getManagedRepoDir } from "../../yuru-paths.js";
 
-export type CanUpdateYuru = { ok: true } | { ok: false; reason: string };
+type CanUpdateYuru = { ok: true } | { ok: false; reason: string };
 
-interface RunningAppContext {
+export interface RunningAppContext {
   platform: string;
   packaged: boolean;
   // Electron の app.getAppPath()。packaged では <Yuru.app>/Contents/Resources/app を指す。

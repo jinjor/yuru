@@ -39,6 +39,8 @@ fs.writeFileSync(
 
 const { loadStoredSessionPreview, loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/features/sessions/suggested.ts");
+const { Agents } = await import("../../../../src/main/features/agents/agents.ts");
+const agents = new Agents();
 const { agent: codexAgent } = await import("../../../../src/main/features/agents/codex/index.ts");
 const { agent: claudeAgent } = await import("../../../../src/main/features/agents/claude/index.ts");
 const { agent: kimiAgent } = await import("../../../../src/main/features/agents/kimi/index.ts");
@@ -207,17 +209,17 @@ test("loadStoredSessionPreview は指定 session の preview だけを返す", a
   );
 
   assert.equal(
-    await loadStoredSessionPreview("claude", "claude-1"),
+    await loadStoredSessionPreview(agents, "claude", "claude-1"),
     "new claude assistant message",
   );
-  assert.equal(await loadStoredSessionPreview("claude", missingClaudeSessionId), null);
+  assert.equal(await loadStoredSessionPreview(agents, "claude", missingClaudeSessionId), null);
   assert.equal(
-    await loadStoredSessionPreview("codex", codexSessionId),
+    await loadStoredSessionPreview(agents, "codex", codexSessionId),
     "new codex assistant message",
   );
-  assert.equal(await loadStoredSessionPreview("codex", "missing"), null);
-  assert.equal(await loadStoredSessionPreview("kimi", kimiSessionId), "kimi last prompt");
-  assert.equal(await loadStoredSessionPreview("kimi", "missing"), null);
+  assert.equal(await loadStoredSessionPreview(agents, "codex", "missing"), null);
+  assert.equal(await loadStoredSessionPreview(agents, "kimi", kimiSessionId), "kimi last prompt");
+  assert.equal(await loadStoredSessionPreview(agents, "kimi", "missing"), null);
 });
 
 test("Codex は Action Required の terminal title を識別する", () => {
@@ -295,11 +297,11 @@ test("loadStoredSessionPreview は Claude/Codex session への追記を反映す
   );
 
   assert.equal(
-    await loadStoredSessionPreview("claude", "claude-1"),
+    await loadStoredSessionPreview(agents, "claude", "claude-1"),
     "appended claude assistant message",
   );
   assert.equal(
-    await loadStoredSessionPreview("codex", codexSessionId),
+    await loadStoredSessionPreview(agents, "codex", codexSessionId),
     "appended codex assistant message",
   );
 });
@@ -554,7 +556,7 @@ test("loadSuggestedWorktreeSessions は suggested session を worktree ごとに
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions([worktreeB, worktreeA]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreeB, worktreeA]);
 
   assert.deepEqual(suggestions.get(worktreeA), [
     { provider: "claude", agentSessionId: "claude-a", cwd: worktreeA, timestamp: 0 },
@@ -597,7 +599,7 @@ test("loadSuggestedWorktreeSessions は 10MB を超える検索結果でも sess
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions([worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -618,7 +620,7 @@ test("loadSuggestedWorktreeSessions は PATH に rg が無くても失敗しな�
 
   process.env.PATH = emptyBinDir;
   try {
-    await assert.doesNotReject(() => loadSuggestedWorktreeSessions([worktreePath]));
+    await assert.doesNotReject(() => loadSuggestedWorktreeSessions(agents, [worktreePath]));
   } finally {
     if (previousPath === undefined) {
       delete process.env.PATH;
@@ -704,7 +706,7 @@ test("loadSuggestedWorktreeSessions は同じ worktreeRank なら session id で
     }),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions([worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     { provider: "codex", agentSessionId: "codex-meta", cwd: worktreePath, timestamp: 0 },
@@ -750,7 +752,7 @@ test("loadSuggestedWorktreeSessions は短い worktree 名でも Codex ログの
     })}\n${`${noiseLine}\n`.repeat(3000)}`,
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions([worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
 
   assert.equal(suggestions.get(worktreePath), undefined);
 });
@@ -814,7 +816,7 @@ test("loadSuggestedWorktreeSessions は session 内で対象 worktree の順位�
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions([targetWorktree, sideWorktree]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [targetWorktree, sideWorktree]);
 
   assert.deepEqual(
     suggestions.get(targetWorktree)?.map((session) => session.agentSessionId),

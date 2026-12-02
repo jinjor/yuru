@@ -7,7 +7,8 @@ import {
   createYuruUpdateRunner,
   type YuruUpdateRunner,
 } from "../../../../src/main/features/yuru-update/runner.ts";
-import type { CanUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
+import { canUpdateYuru } from "../../../../src/main/features/yuru-update/can-update.ts";
+import { Agents } from "../../../../src/main/features/agents/index.ts";
 import type { AppError } from "../../../../src/main/features/errors/app-error.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
 
@@ -16,6 +17,21 @@ vi.mock("../../../../src/main/features/yuru-update/runner.ts", async (importOrig
   ...(await importOriginal()),
   createYuruUpdateRunner: vi.fn(),
 }));
+
+// 更新できるかどうかは、いま動いている Yuru と ~/Applications の Yuru.app を見て決まる。
+// テストではその答えを直接決める。
+vi.mock("../../../../src/main/features/yuru-update/can-update.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  canUpdateYuru: vi.fn(),
+}));
+
+const runningApp = {
+  platform: "darwin",
+  packaged: true,
+  appPath: "/Yuru.app/Contents/Resources/app",
+};
+
+type CanUpdateYuru = ReturnType<typeof canUpdateYuru>;
 
 function createUpdater(
   overrides: { runner?: Partial<YuruUpdateRunner>; canUpdate?: CanUpdateYuru } = {},
@@ -29,13 +45,14 @@ function createUpdater(
     ...(overrides.runner ?? {}),
   };
   vi.mocked(createYuruUpdateRunner).mockReturnValue(runner);
+  vi.mocked(canUpdateYuru).mockReturnValue(overrides.canUpdate ?? { ok: true });
   const yuruUpdater = new YuruUpdater(
     {
-      canUpdate: overrides.canUpdate ?? { ok: true },
+      runningApp,
       stateChanged: (state) => pushed.push(state),
       quit: () => quits.push(true),
     },
-    { errors },
+    { errors, agents: new Agents() },
   );
   // error center に残った記録。
   const recorded = () =>
@@ -160,13 +177,14 @@ test("再起動は後半を起動してから終了する", async () => {
       return { ok: true, data: undefined };
     },
   });
+  vi.mocked(canUpdateYuru).mockReturnValue({ ok: true });
   const yuruUpdater = new YuruUpdater(
     {
-      canUpdate: { ok: true },
+      runningApp,
       stateChanged: () => {},
       quit: () => order.push("quit"),
     },
-    { errors: new Errors({ noticesChanged: () => {} }) },
+    { errors: new Errors({ noticesChanged: () => {} }), agents: new Agents() },
   );
 
   await yuruUpdater.start();

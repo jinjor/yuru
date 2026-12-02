@@ -18,12 +18,8 @@ import {
   unlockWorktree as unlockGitWorktree,
 } from "../../infra/git/worktree.js";
 import { hasLiveProcessInWorktree, listLiveProcessesInWorktree } from "./process-check.js";
-import {
-  getGitHubRepoSlug,
-  type GitHubStatus,
-  type GitHubSubscription,
-  type GitHubTarget,
-} from "../github/index.js";
+import { resolveWorktreeRoot } from "./root.js";
+import type { GitHub, GitHubStatus, GitHubSubscription, GitHubTarget } from "../github/index.js";
 import type { GitHubPullRequest } from "../../../shared/github.js";
 import type {
   CreatedTaskWorktree,
@@ -32,12 +28,11 @@ import type {
   WorktreeProcessRef,
   WorktreeRemovalPreparationOutcome,
 } from "../../../shared/worktrees.js";
-import type { AppError } from "../errors/index.js";
 import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { saveTaskWorktreeOrder } from "./worktree-order.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { fail, ok } from "../../result.js";
+import type { AppError, Errors } from "../errors/index.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
@@ -78,6 +73,7 @@ interface WorktreesDependencies {
 export class Worktrees {
   private readonly dependencies: WorktreesDependencies;
   private readonly gitHubStatus: GitHubStatus;
+  private readonly gitHub: GitHub;
   private readonly errors: Errors;
   // 最後に読み直した一覧。GitHub に頼む branch と、その branch の今の head をここから引く。
   // まだ読んでいなければ null。
@@ -90,10 +86,11 @@ export class Worktrees {
 
   constructor(
     dependencies: WorktreesDependencies,
-    features: { gitHubStatus: GitHubStatus; errors: Errors },
+    features: { gitHub: GitHub; gitHubStatus: GitHubStatus; errors: Errors },
   ) {
     this.dependencies = dependencies;
     this.errors = features.errors;
+    this.gitHub = features.gitHub;
     this.gitHubStatus = features.gitHubStatus;
     this.branchPullRequests = this.gitHubStatus.subscribe(
       REPO_LIST_REFRESH_INTERVAL_MS,
@@ -104,6 +101,11 @@ export class Worktrees {
   }
 
   // 一覧を決まった間隔で読み直す。画面が使われている間だけ動かす。
+  // worktree の作業ツリーのルート。worktree が既に無ければ null。
+  resolveRoot(worktreeId: string): Promise<string | null> {
+    return resolveWorktreeRoot(worktreeId);
+  }
+
   startRefreshing(): void {
     if (this.refreshTimer) {
       return;
@@ -161,7 +163,7 @@ export class Worktrees {
   }
 
   async listRepos() {
-    return loadRepoList(getGitHubRepoSlug);
+    return loadRepoList((repoPath) => this.gitHub.getRepoSlug(repoPath));
   }
 
   // 一覧を読み直し、GitHub に頼む branch をそろえる。前に読んだ一覧と違えば画面に知らせ、
@@ -176,7 +178,7 @@ export class Worktrees {
       repoList = await this.listRepos();
     } catch (error) {
       // ある回の読み直しに失敗しても、次の回でやり直す。
-      this.errors.recordAppWarning(toAppError(error, { command: "git" }));
+      this.errors.recordAppWarning(this.errors.toAppError(error, { command: "git" }));
       return;
     } finally {
       this.refreshing = false;
@@ -314,7 +316,7 @@ export class Worktrees {
     try {
       await runGitCreate(worktreePath);
     } catch (error) {
-      const appError = toAppError(error, { command: "git" });
+      const appError = this.errors.toAppError(error, { command: "git" });
       this.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -399,7 +401,7 @@ export class Worktrees {
 
       return ok({ status: "ready" });
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
@@ -431,7 +433,7 @@ export class Worktrees {
         });
       }
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
 
     try {
@@ -453,7 +455,7 @@ export class Worktrees {
           detail: "It has uncommitted changes. Try removing it again.",
         });
       }
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
 
     // worktree ディレクトリが消えた以上、そこに紐づく監視・検索・記録はもう無効。

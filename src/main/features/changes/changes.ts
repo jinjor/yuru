@@ -7,13 +7,14 @@ import type {
 import type { Result } from "../../../shared/result.js";
 import { getHeadSha } from "../../infra/git/repo.js";
 import { getGitPathStates } from "../../infra/git/status.js";
-import { resolveWorktreeRoot } from "../worktrees/index.js";
+import type { Worktrees } from "../worktrees/index.js";
 import {
   getReviewState as loadReviewState,
   setFileReviewed as saveFileReviewed,
 } from "./review-state.js";
-import { toAppError, type Errors } from "../errors/index.js";
+import { removeFileReviews } from "./store.js";
 import { ok } from "../../result.js";
+import type { Errors } from "../errors/index.js";
 
 interface ChangesDependencies {
   // Reviewed の記録が変わったことを、表示している側に知らせる。
@@ -24,10 +25,20 @@ interface ChangesDependencies {
 export class Changes {
   private readonly dependencies: ChangesDependencies;
   private readonly errors: Errors;
+  private readonly worktrees: Worktrees;
 
-  constructor(dependencies: ChangesDependencies, features: { errors: Errors }) {
+  constructor(
+    dependencies: ChangesDependencies,
+    features: { errors: Errors; worktrees: Worktrees },
+  ) {
     this.dependencies = dependencies;
     this.errors = features.errors;
+    this.worktrees = features.worktrees;
+  }
+
+  // worktree が消えたときに、その worktree の Reviewed の記録を消す。
+  removeFileReviews(worktreePath: string): void {
+    removeFileReviews(worktreePath);
   }
 
   async setFileReviewed(
@@ -61,7 +72,7 @@ export class Changes {
     scope: GitDiffScope | undefined,
     reviewed: boolean,
   ): Promise<Result<void>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return this.errors.failAndReport({
         code: "invalid_path",
@@ -71,24 +82,24 @@ export class Changes {
     try {
       return ok(await saveFileReviewed(worktreePath, filePath, scope, reviewed));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
   }
 
   private async getReviewState(worktreeId: string): Promise<Result<GitReviewState | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok(null);
     }
     try {
       return ok(await loadReviewState(worktreePath));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
   }
 
   private async getPathStates(worktreeId: string): Promise<Result<GitPathState[]>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok([]);
     }
@@ -96,13 +107,13 @@ export class Changes {
       return ok(await getGitPathStates(worktreePath));
     } catch (error) {
       // 3 秒ポーリングで呼ばれるため、失敗は警告として記録しつつ Changes は空表示にする。
-      this.errors.recordAppWarning(toAppError(error, { command: "git" }));
+      this.errors.recordAppWarning(this.errors.toAppError(error, { command: "git" }));
       return ok([]);
     }
   }
 
   private async getHeadSha(worktreeId: string): Promise<Result<string | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok(null);
     }

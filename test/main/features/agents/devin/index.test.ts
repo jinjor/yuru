@@ -20,6 +20,8 @@ const { agent: devinAgent } =
 const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/features/sessions/suggested.ts");
+const { Agents } = await import("../../../../../src/main/features/agents/agents.ts");
+const agents = new Agents();
 
 afterAll(() => {
   if (previousHome === undefined) {
@@ -150,7 +152,7 @@ test("devin store が無くても空を返し他 provider の一覧を壊さな�
   assert.equal(await devinAgent.hasStoredSession("missing"), false);
   assert.deepEqual(await devinAgent.loadWorktreeSessionHints(["/nowhere"]), []);
 
-  const suggestions = await loadSuggestedWorktreeSessions(["/nowhere"]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, ["/nowhere"]);
   assert.equal(suggestions.size, 0);
 });
 
@@ -325,7 +327,7 @@ test("working_directory が worktree 内の session をその worktree の sugge
     lastActivityAt: 1_790_000_800_000,
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions([repoPath, worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -359,7 +361,7 @@ test("Yuru 起動セッション (working_directory = repo root) は注入文の
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions([repoPath, worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
   const expected = [
     {
       provider: "devin",
@@ -393,7 +395,7 @@ test("hidden session は注入文の言及があっても suggested に出ない
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions([repoPath, worktreePath]);
+  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
 
   assert.equal(suggestions.get(worktreePath), undefined);
   assert.equal(suggestions.get(repoPath), undefined);

@@ -4,8 +4,8 @@ import type { Result } from "../../../shared/result.js";
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { ok } from "../../result.js";
+import type { Errors } from "../errors/index.js";
 
 interface TimedValue<T> {
   expiresAt: number;
@@ -296,7 +296,7 @@ export async function fetchGitHubItems(
   }
   if (error) {
     // 一部の repository だけが解決できなかった。取れた分は使い、理由は記録に残す。
-    errors.recordAppWarning(toAppError(error, { command: "gh" }));
+    errors.recordAppWarning(errors.toAppError(error, { command: "gh" }));
   }
   return result;
 }
@@ -405,7 +405,7 @@ async function fetchPullRequestsContainingCommit(
 function recordGraphqlFailure(error: Error | null, errors: Errors): void {
   errors.recordAppWarning(
     error
-      ? toAppError(error, { command: "gh" })
+      ? errors.toAppError(error, { command: "gh" })
       : {
           code: "command_failed",
           message: "Could not read the GitHub response.",

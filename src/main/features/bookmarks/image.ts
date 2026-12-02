@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { getYuruHome } from "../../yuru-paths.js";
-import { toAppError, type Errors } from "../errors/index.js";
+import type { Errors } from "../errors/index.js";
 
 // 貼り付けた画像の実体を置く場所。bookmarks.json と同じ ~/.yuru の下。
 function imagesDirectory(): string {
@@ -64,6 +64,6 @@ export function deleteBookmarkImage(url: string, errors: Errors): void {
   try {
     fs.rmSync(filePath, { force: true });
   } catch (error) {
-    errors.recordAppWarning(toAppError(error));
+    errors.recordAppWarning(errors.toAppError(error));
   }
 }

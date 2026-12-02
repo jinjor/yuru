@@ -112,6 +112,30 @@ test("機能の外からは index.ts だけを、その入口 (Handlers) は mai
   ]);
 });
 
+test("機能の index.ts が出す値は、クラスと定数と入口 (Handlers・Topics) だけ", (t) => {
+  const root = createSourceTree(t, {
+    "main/features/a/a.ts": [
+      "export class A {}",
+      "export const LIMIT = 1;",
+      "export const helper = () => 1;",
+      "export function parse() {}",
+      "export type Item = { id: string };",
+    ].join("\n"),
+    "main/features/a/handlers.ts": "export function aHandlers() {}\n",
+    "main/features/a/index.ts": [
+      'export { A, LIMIT, helper, parse, type Item } from "./a.js";',
+      'export { aHandlers } from "./handlers.js";',
+      "export function local() {}",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "feature-exports"), [
+    "main/features/a/index.ts: exports helper, which is not a class or a constant",
+    "main/features/a/index.ts: exports local, which is not a class or a constant",
+    "main/features/a/index.ts: exports parse, which is not a class or a constant",
+  ]);
+});
+
 test("機能の handlers.ts と topics.ts は、その機能の中と shared と購読の型だけを import できる", (t) => {
   const root = createSourceTree(t, {
     "shared/ipc.ts": "export type IpcHandler = () => void;\n",

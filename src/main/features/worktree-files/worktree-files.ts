@@ -4,11 +4,12 @@ import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/menu.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
-import { resolveWorktreeRoot } from "../worktrees/index.js";
+import type { Worktrees } from "../worktrees/index.js";
 import {
   listAllFiles,
   listDirectory,
   readWorktreeFile,
+  resolveHtmlPreviewEntry,
   resolvePathTarget,
   writeFile,
 } from "./file-io.js";
@@ -16,8 +17,8 @@ import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { FileTreeWatcher } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
-import { toAppError, type Errors } from "../errors/index.js";
 import { fail, ok } from "../../result.js";
+import type { Errors } from "../errors/index.js";
 
 // Files のツリーの根は renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
 function assertAbsoluteTreeRoot(rootPath: string): void {
@@ -29,10 +30,20 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
   private readonly errors: Errors;
+  private readonly worktrees: Worktrees;
   private readonly fileTreeWatcher = new FileTreeWatcher();
 
-  constructor(features: { errors: Errors }) {
+  constructor(features: { errors: Errors; worktrees: Worktrees }) {
     this.errors = features.errors;
+    this.worktrees = features.worktrees;
+  }
+
+  // HTML のプレビューで配信する root と、その中の入口のファイル。ファイルでなければ null。
+  resolveHtmlPreviewEntry(
+    workingRoot: string,
+    filePath: string,
+  ): Promise<{ root: string; path: string } | null> {
+    return resolveHtmlPreviewEntry(workingRoot, filePath);
   }
 
   async listDirectory(
@@ -43,19 +54,19 @@ export class WorktreeFiles {
       assertAbsoluteTreeRoot(rootPath);
       return ok(await listDirectory(rootPath, relativePath));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
   async listAll(worktreeId: string): Promise<Result<string[]>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return ok([]);
     }
     try {
       return ok(await listAllFiles(worktreePath));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
   }
 
@@ -67,7 +78,7 @@ export class WorktreeFiles {
     try {
       return ok(loadRecentFiles(repo.repoPath));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
@@ -85,19 +96,19 @@ export class WorktreeFiles {
   }
 
   async read(worktreeId: string, filePath: string): Promise<Result<string | null>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return fail(null);
     }
     try {
       return ok(await readWorktreeFile(worktreePath, filePath));
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
   async write(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return fail(null);
     }
@@ -109,12 +120,12 @@ export class WorktreeFiles {
       if (isErrnoException(error) && error.code === "ENOENT") {
         return fail(null);
       }
-      return this.errors.failAndReport(toAppError(error));
+      return this.errors.failAndReport(this.errors.toAppError(error));
     }
   }
 
   async resolvePathTarget(worktreeId: string, targetPath: string): Promise<PathTarget | null> {
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return null;
     }
@@ -140,7 +151,7 @@ export class WorktreeFiles {
     if (path.isAbsolute(filePath)) {
       return { absolutePath: filePath, relativePath: null };
     }
-    const worktreePath = await resolveWorktreeRoot(worktreeId);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return null;
     }
