@@ -63,6 +63,239 @@ function structureExceptions(root) {
   return sum(Object.values(baseline).map((violations) => violations.length));
 }
 
+// 区切りとして読む 1〜3 文字の記号 (":"、"://" など)。
+const SEPARATOR_PATTERN = /^[^\sA-Za-z0-9]{1,3}$/;
+// 区切りの文字列を渡して文字列を読むメソッド。
+const SEPARATOR_METHODS = new Set([
+  "split",
+  "indexOf",
+  "lastIndexOf",
+  "includes",
+  "replace",
+  "replaceAll",
+]);
+// 接頭辞・接尾辞で文字列を読むメソッド。
+const AFFIX_METHODS = new Set(["startsWith", "endsWith"]);
+// 正規表現を渡して文字列を読むメソッドと、正規表現で文字列を読むメソッド。
+const REGEX_ARGUMENT_METHODS = new Set([
+  "split",
+  "replace",
+  "replaceAll",
+  "match",
+  "matchAll",
+  "search",
+]);
+const REGEX_RECEIVER_METHODS = new Set(["test", "exec"]);
+// 正規表現の箇所は、区切りの記号の代わりにこの名前でまとめる。
+const REGEX_GROUP = "正規表現";
+
+function isStringLiteral(node) {
+  return node.type === "Literal" && typeof node.value === "string";
+}
+
+function hasWhitespace(text) {
+  return /\s/.test(text);
+}
+
+// 文字列の中の最初の記号 (英数字以外)。
+function firstSymbol(text) {
+  return /[^A-Za-z0-9]/.exec(text)?.[0] ?? null;
+}
+
+// 一覧に出すときに、制御文字が見えるようにする。
+function visible(text) {
+  return JSON.stringify(text).slice(1, -1);
+}
+
+function isRegexLiteral(node) {
+  return node.type === "Literal" && node.regex !== undefined;
+}
+
+// 同じファイルの const に置いた正規表現。名前から中身を引けるようにする。
+function regexConstants(program) {
+  const constants = new Map();
+  function visit(node) {
+    if (
+      node.type === "VariableDeclarator" &&
+      node.id.type === "Identifier" &&
+      node.init &&
+      isRegexLiteral(node.init)
+    ) {
+      constants.set(node.id.name, node.init);
+    }
+    for (const [, child] of childEntries(node)) {
+      visit(child);
+    }
+  }
+  visit(program);
+  return constants;
+}
+
+function regexText(node, constants) {
+  if (!node) {
+    return null;
+  }
+  const literal = node.type === "Identifier" ? constants.get(node.name) : node;
+  if (literal && isRegexLiteral(literal)) {
+    return `/${literal.regex.pattern}/${literal.regex.flags}`;
+  }
+  if (
+    node.type === "NewExpression" &&
+    node.callee.type === "Identifier" &&
+    node.callee.name === "RegExp"
+  ) {
+    return "new RegExp(…)";
+  }
+  return null;
+}
+
+function isStringRaw(tag) {
+  return (
+    tag.type === "MemberExpression" &&
+    !tag.computed &&
+    tag.object.type === "Identifier" &&
+    tag.object.name === "String" &&
+    tag.property.name === "raw"
+  );
+}
+
+function plusOperands(node) {
+  if (node.type === "BinaryExpression" && node.operator === "+") {
+    return [...plusOperands(node.left), ...plusOperands(node.right)];
+  }
+  return [node];
+}
+
+// 値を区切りでつないで文字列を組み立てる箇所と、区切りで文字列を読む箇所。同じ形の知識が
+// どれだけ散っているかを見るための一覧。区切りに空白を含むもの (文や行) は数えない。
+function stringFormats(program, starts) {
+  const formats = [];
+  const constants = regexConstants(program);
+  const add = (kind, node, separator, form) => {
+    formats.push({ kind, separator, form, line: lineOf(starts, node.start) });
+  };
+
+  function visitTemplate(node) {
+    const texts = node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw);
+    // 値と値の間にある記号を区切りとみなす。数字に単位を付けるだけのもの ({}h{}m) は数えない。
+    const separator = firstSymbol(texts.slice(1, -1).join(""));
+    if (node.expressions.length >= 2 && !texts.some(hasWhitespace) && separator !== null) {
+      add("組み立て", node, separator, texts.map(visible).join("{}"));
+    }
+  }
+
+  function visitCall(node) {
+    const name = calleeName(node.callee);
+    const [argument] = node.arguments;
+    const literal = argument && isStringLiteral(argument) ? argument.value : null;
+    const regex = regexText(argument, constants);
+    if (name === "join" && literal && !hasWhitespace(literal)) {
+      add("組み立て", node, literal, `join(${JSON.stringify(literal)})`);
+    } else if (name === "concat" && node.callee.type === "MemberExpression") {
+      const literals = node.arguments.filter(isStringLiteral).map((arg) => arg.value);
+      const separator = firstSymbol(literals.join(""));
+      if (separator !== null && !literals.some(hasWhitespace)) {
+        add(
+          "組み立て",
+          node,
+          separator,
+          `concat(${node.arguments.map((arg) => (isStringLiteral(arg) ? JSON.stringify(arg.value) : "{}")).join(", ")})`,
+        );
+      }
+    } else if (SEPARATOR_METHODS.has(name) && literal !== null && SEPARATOR_PATTERN.test(literal)) {
+      add("分解", node, literal, `${name}(${JSON.stringify(literal)})`);
+    } else if (REGEX_ARGUMENT_METHODS.has(name) && regex !== null) {
+      add("分解", node, REGEX_GROUP, `${name}(${regex})`);
+    } else if (
+      AFFIX_METHODS.has(name) &&
+      literal !== null &&
+      literal.length >= 2 &&
+      !hasWhitespace(literal) &&
+      firstSymbol(literal) !== null
+    ) {
+      // 接頭辞は最後の記号、接尾辞は最初の記号が、残りの部分との区切り。
+      const symbols = literal.match(/[^A-Za-z0-9]/g);
+      const separator = name === "startsWith" ? symbols[symbols.length - 1] : symbols[0];
+      add("分解", node, separator, `${name}(${JSON.stringify(literal)})`);
+    } else if (REGEX_RECEIVER_METHODS.has(name) && node.callee.type === "MemberExpression") {
+      const receiver = regexText(node.callee.object, constants);
+      if (receiver !== null) {
+        add("分解", node, REGEX_GROUP, `${receiver}.${name}()`);
+      }
+    }
+  }
+
+  function visit(node) {
+    if (node.type === "TaggedTemplateExpression") {
+      // タグ付きテンプレートはタグが意味を決める。String.raw だけは普通の組み立てと同じ。
+      if (isStringRaw(node.tag)) {
+        visitTemplate(node.quasi);
+      }
+      visit(node.tag);
+      for (const expression of node.quasi.expressions) {
+        visit(expression);
+      }
+      return;
+    }
+    if (node.type === "TemplateLiteral") {
+      visitTemplate(node);
+    } else if (node.type === "BinaryExpression" && node.operator === "+") {
+      const operands = plusOperands(node);
+      const literals = operands.filter(isStringLiteral);
+      const firstValue = operands.findIndex((operand) => !isStringLiteral(operand));
+      const lastValue = operands.findLastIndex((operand) => !isStringLiteral(operand));
+      const separator = firstSymbol(
+        operands
+          .slice(firstValue + 1, lastValue)
+          .filter(isStringLiteral)
+          .map((literal) => literal.value)
+          .join(""),
+      );
+      if (
+        operands.length - literals.length >= 2 &&
+        !literals.some((literal) => hasWhitespace(literal.value)) &&
+        separator !== null
+      ) {
+        add(
+          "組み立て",
+          node,
+          separator,
+          operands
+            .map((operand) => (isStringLiteral(operand) ? visible(operand.value) : "{}"))
+            .join(""),
+        );
+      }
+      for (const operand of operands) {
+        visit(operand);
+      }
+      return;
+    } else if (
+      node.type === "AssignmentExpression" &&
+      node.operator === "+=" &&
+      isStringLiteral(node.right) &&
+      !hasWhitespace(node.right.value) &&
+      firstSymbol(node.right.value) !== null
+    ) {
+      add(
+        "組み立て",
+        node,
+        firstSymbol(node.right.value),
+        `+= ${JSON.stringify(node.right.value)}`,
+      );
+    } else if (node.type === "CallExpression") {
+      visitCall(node);
+    } else if (node.type === "NewExpression" && regexText(node, constants) !== null) {
+      add("分解", node, REGEX_GROUP, "new RegExp(…)");
+    }
+    for (const [, child] of childEntries(node)) {
+      visit(child);
+    }
+  }
+
+  visit(program);
+  return formats;
+}
+
 function isNode(value) {
   return value !== null && typeof value === "object" && typeof value.type === "string";
 }
@@ -867,6 +1100,7 @@ export function measure(rootDirectory, importerDirectories = []) {
       hooks,
       looseness,
       reactLintExceptions: reactLintExceptions(parseResult.comments),
+      stringFormats: stringFormats(parseResult.program, starts),
       // ほかのファイルから import される数。全ファイルを見終えてから数える。
       fanIn: 0,
     });
@@ -955,6 +1189,20 @@ export function summarize(metrics) {
     ),
     reactLintExceptions: sum(files.map((file) => file.reactLintExceptions)),
     structureExceptions: metrics.structureExceptions,
+    stringFormats: stringFormatCounts(files),
+  };
+}
+
+// 区切りで文字列を組み立てる・読む箇所の数と、それがあるファイルの数。
+function stringFormatCounts(files) {
+  const formats = files.flatMap((file) => file.stringFormats);
+  const parses = formats.filter((format) => format.kind === "分解");
+  const regexParses = parses.filter((format) => format.separator === REGEX_GROUP);
+  return {
+    builds: formats.length - parses.length,
+    separatorParses: parses.length - regexParses.length,
+    regexParses: regexParses.length,
+    files: files.filter((file) => file.stringFormats.length > 0).length,
   };
 }
 
@@ -995,6 +1243,7 @@ function printReport(metrics) {
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
     `例外: React のルールを止めるコメント ${summary.reactLintExceptions} / 構造ルールの baseline ${summary.structureExceptions}`,
+    `文字列: 区切りで組み立てる ${summary.stringFormats.builds} / 区切りで読む ${summary.stringFormats.separatorParses} / 正規表現で読む ${summary.stringFormats.regexParses} / それがあるファイル ${summary.stringFormats.files}`,
   ]);
   section(
     "長いファイル",
@@ -1072,6 +1321,27 @@ function printReport(metrics) {
       .map(
         (file) =>
           `${file.publicMethodsUsedInClass.length}\t${file.path}: ${file.publicMethodsUsedInClass.join(", ")}`,
+      ),
+  );
+  section(
+    "区切りで組み立てる・読む文字列（区切りの記号ごと）",
+    metrics.files
+      .flatMap((file) =>
+        file.stringFormats.map((format) => ({
+          ...format,
+          path: file.path,
+        })),
+      )
+      .sort(
+        (a, b) =>
+          a.separator.localeCompare(b.separator) ||
+          a.kind.localeCompare(b.kind) ||
+          a.form.localeCompare(b.form) ||
+          a.path.localeCompare(b.path),
+      )
+      .map(
+        (format) =>
+          `${JSON.stringify(format.separator)}\t${format.kind}\t${format.form}\t${format.path}:${format.line}`,
       ),
   );
   console.log(lines.join("\n").trimStart());

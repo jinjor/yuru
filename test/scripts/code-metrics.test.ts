@@ -340,3 +340,92 @@ test("構造ルールの baseline に載っている例外を数え、baseline �
   assert.equal(summarize(measure(path.join(withBaseline, "src"))).structureExceptions, 3);
   assert.equal(summarize(measure(path.join(withoutBaseline, "src"))).structureExceptions, 0);
 });
+
+test("区切りや正規表現で文字列を組み立てる箇所と読む箇所を、書き方ごとに集める", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "declare const a: string;",
+      "declare const b: string;",
+      "declare const s: string;",
+      "declare function tag(strings: TemplateStringsArray, ...values: string[]): string;",
+      "const SEPARATOR = /:/;",
+      "export const t1 = `worktree:${a}:${b}`;",
+      "export const t2 = String.raw`${a}/${b}`;",
+      'export const t3 = a + "." + b;',
+      "let t4 = a;",
+      't4 += "|";',
+      'export const t5 = a.concat("@", b);',
+      'export const t6 = [a, b].join("/");',
+      's.split(":");',
+      's.indexOf("#");',
+      's.lastIndexOf(".");',
+      's.includes("://");',
+      's.replace("-", "_");',
+      's.replaceAll("\\0", "");',
+      's.startsWith("worktree:");',
+      's.endsWith(".md");',
+      "s.split(/,/);",
+      's.replace(/a/g, "");',
+      's.replaceAll(SEPARATOR, "");',
+      "s.match(SEPARATOR);",
+      "s.matchAll(/b/g);",
+      "s.search(/c/);",
+      "SEPARATOR.test(s);",
+      "/d/.exec(s);",
+      "new RegExp(a);",
+      // 数えないもの: 単位を付けるだけ、文、タグ付きテンプレート、空白の区切り、記号でない文字列。
+      "export const u1 = `${a}h${b}m`;",
+      "export const u2 = `${a} and ${b}`;",
+      "export const u3 = tag`${a}:${b}`;",
+      's.split("\\n");',
+      's.indexOf("abc");',
+      "",
+    ].join("\n"),
+  });
+
+  const [file] = measure(root).files;
+
+  assert.deepEqual(
+    file.stringFormats.map(({ kind, separator, form }) => [kind, separator, form]),
+    [
+      ["組み立て", ":", "worktree:{}:{}"],
+      ["組み立て", "/", "{}/{}"],
+      ["組み立て", ".", "{}.{}"],
+      ["組み立て", "|", '+= "|"'],
+      ["組み立て", "@", 'concat("@", {})'],
+      ["組み立て", "/", 'join("/")'],
+      ["分解", ":", 'split(":")'],
+      ["分解", "#", 'indexOf("#")'],
+      ["分解", ".", 'lastIndexOf(".")'],
+      ["分解", "://", 'includes("://")'],
+      ["分解", "-", 'replace("-")'],
+      ["分解", "\0", 'replaceAll("\\u0000")'],
+      ["分解", ":", 'startsWith("worktree:")'],
+      ["分解", ".", 'endsWith(".md")'],
+      ["分解", "正規表現", "split(/,/)"],
+      ["分解", "正規表現", "replace(/a/g)"],
+      ["分解", "正規表現", "replaceAll(/:/)"],
+      ["分解", "正規表現", "match(/:/)"],
+      ["分解", "正規表現", "matchAll(/b/g)"],
+      ["分解", "正規表現", "search(/c/)"],
+      ["分解", "正規表現", "/:/.test()"],
+      ["分解", "正規表現", "/d/.exec()"],
+      ["分解", "正規表現", "new RegExp(…)"],
+    ],
+  );
+});
+
+test("区切りで組み立てる・読む箇所と、それがあるファイルを数える", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": 'export const f = (a: string, b: string) => `${a}:${b}`.split(":");\n',
+    "b.ts": "export const g = (s: string) => /x/.test(s);\n",
+    "c.ts": "export const h = 1;\n",
+  });
+
+  assert.deepEqual(summarize(measure(root)).stringFormats, {
+    builds: 1,
+    separatorParses: 1,
+    regexParses: 1,
+    files: 2,
+  });
+});
