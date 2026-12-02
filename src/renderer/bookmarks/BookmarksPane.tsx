@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import type { AppErrorToastProps } from "../errors/AppErrorToast";
+import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { Bookmark } from "../../shared/bookmarks";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { EmptyState } from "../lib/EmptyState";
@@ -12,7 +12,7 @@ import { invoke } from "../lib/ipc";
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
   bookmarks: readonly Bookmark[];
-  onError: (error: AppErrorToastProps["error"]) => void;
+  onError: (error: ErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   worktreeId: string;
 }

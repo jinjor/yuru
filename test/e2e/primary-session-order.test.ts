@@ -55,7 +55,7 @@ test("ホームの session 行をドラッグすると並びが変わり metadat
     await expect(rowMeta).toHaveText(["Codex · inactive", "Claude · inactive"]);
     // 並び替えは session を選ばない。resume が走っていればホームから離れるか toast が出る。
     await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    await expect(window.locator(".app-error-toast")).toHaveCount(0);
+    await expect(window.locator(".error-toast")).toHaveCount(0);
     await expect
       .poll(async () =>
         (await readMetadata(context)).taskWorktrees[0].primarySessions.map(

@@ -3292,7 +3292,7 @@ button.github-badge {
 }
 
 /* その場で失敗を伝える一時通知。詳細は error center にも残る。 */
-.app-error-toast {
+.error-toast {
   position: fixed;
   right: 16px;
   bottom: 16px;
@@ -3312,13 +3312,13 @@ button.github-badge {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
-.app-error-toast-icon {
+.error-toast-icon {
   flex-shrink: 0;
   margin-top: 2px;
   color: var(--danger);
 }
 
-.app-error-toast-body {
+.error-toast-body {
   min-width: 0;
   flex: 1;
   display: flex;
@@ -3326,11 +3326,11 @@ button.github-badge {
   gap: 3px;
 }
 
-.app-error-toast-message {
+.error-toast-message {
   overflow-wrap: anywhere;
 }
 
-.app-error-toast-detail {
+.error-toast-detail {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 11px;

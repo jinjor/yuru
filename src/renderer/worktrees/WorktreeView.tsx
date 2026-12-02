@@ -7,14 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Result } from "../../shared/result";
-import type { AppErrorToastProps } from "../errors/AppErrorToast";
+import type { InvokeResult } from "../../shared/ipc";
+import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
-import type {
-  WorktreeSessionSelection,
-  SessionProvider,
-  TerminalRuntimeId,
-} from "../../shared/sessions";
+import type { SessionProvider, TerminalRuntimeId } from "../../shared/sessions";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import type { RateLimitStop } from "../../shared/usage";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
@@ -32,7 +28,7 @@ import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
-  onError: (error: AppErrorToastProps["error"]) => void;
+  onError: (error: ErrorToastProps["error"]) => void;
   providers: SessionProvider[];
   rateLimitStops: RateLimitStop[];
   repo: RepoListItem;
@@ -114,7 +110,14 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const isStartingRef = useRef(false);
   const startTerminalRuntime = useCallback(
     async (
-      start: () => Promise<Result<WorktreeSessionSelection, AppErrorToastProps["error"]>>,
+      start: () => Promise<
+        InvokeResult<
+          | "worktreeSession:create"
+          | "worktreeSession:resumePrimary"
+          | "worktreeSession:resumeSuggested"
+          | "worktreeTerminal:open"
+        >
+      >,
     ): Promise<void> => {
       if (isStartingRef.current) {
         return;

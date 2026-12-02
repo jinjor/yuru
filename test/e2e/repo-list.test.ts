@@ -281,7 +281,7 @@ test("provider store から消えた primary session は通知して detach さ�
       .locator(".resume-primary-action")
       .click();
 
-    const toast = window.locator(".app-error-toast");
+    const toast = window.locator(".error-toast");
     await expect(toast).toContainText("This session no longer exists.");
     await expect(toast).toContainText(
       "claude session missing-claude-session was not found in saved conversations.",

@@ -11,7 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import type { AppErrorNotice } from "../shared/errors";
 import type { RepoListItem } from "../shared/worktrees";
 import type { ProviderPlanUsage, RateLimitStop } from "../shared/usage";
-import { AppErrorToast, type AppErrorToastProps } from "./errors/AppErrorToast";
+import { ErrorToast, type ErrorToastProps } from "./lib/ErrorToast";
 import { CreateWorktreeModal, type CreateWorktreeMode } from "./worktrees/CreateWorktreeModal";
 import { ErrorLogModal } from "./errors/ErrorLogModal";
 import { ProviderPlanUsageRows } from "./usage/ProviderPlanUsageRows";
@@ -66,7 +66,7 @@ export function App() {
   const [sidebarWidth, setSidebarWidth] = useState(390);
   const errorNotices = useLive("errors").value ?? noErrorNotices;
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
-  const [toastError, setToastError] = useState<AppErrorToastProps["error"] | null>(null);
+  const [toastError, setToastError] = useState<ErrorToastProps["error"] | null>(null);
   const removalTarget = findWorktree(repos, removalTargetId);
   // インストールされている provider だけが利用状況に現れる。
   const availableProviders = useMemo(() => planUsages.map((usage) => usage.provider), [planUsages]);
@@ -284,7 +284,7 @@ export function App() {
       {isErrorLogOpen && (
         <ErrorLogModal notices={errorNotices} onClose={() => setIsErrorLogOpen(false)} />
       )}
-      {toastError && <AppErrorToast error={toastError} onDismiss={dismissToast} />}
+      {toastError && <ErrorToast error={toastError} onDismiss={dismissToast} />}
     </div>
   );
 }
