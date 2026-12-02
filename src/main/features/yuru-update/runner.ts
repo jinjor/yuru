@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../../../shared/errors.js";
 import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../agents/index.js";
@@ -18,10 +18,10 @@ const ERROR_DETAIL_LINE_COUNT = 20;
 
 export interface YuruUpdateRunner {
   // 更新の前半 (fetch / pull / audit / npm ci / build)。完了まで待つ。
-  updateCheckout(): Promise<Result<void>>;
+  updateCheckout(): Promise<Result<void, AppError>>;
   // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
   // 起動できたかどうかだけを返し、完了は待たない。
-  startAppReplacement(): Promise<Result<void>>;
+  startAppReplacement(): Promise<Result<void, AppError>>;
 }
 
 export function createYuruUpdateRunner(): YuruUpdateRunner {
@@ -57,7 +57,7 @@ interface UpdateCommandOptions {
   failureMessage: string;
 }
 
-async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<void>> {
+async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<void, AppError>> {
   // Finder から起動した Electron の PATH には node も npm も git も無い。agent の起動と
   // 同じように、ログインシェルに解決させたパスと PATH で起動する。
   let node;
@@ -110,7 +110,10 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
   }
 }
 
-function failure(options: UpdateCommandOptions, detail: string | undefined): Result<void> {
+function failure(
+  options: UpdateCommandOptions,
+  detail: string | undefined,
+): Result<void, AppError> {
   const error: AppError = {
     code: "command_failed",
     message: options.failureMessage,

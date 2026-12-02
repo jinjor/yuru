@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { Result } from "../../shared/ipc.js";
+import type { Result } from "../../shared/result.js";
 import type { AppError } from "../../shared/errors.js";
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
 import { isErrnoException } from "../infra/errno.js";
@@ -12,7 +12,9 @@ interface ApiRequest {
   args: Record<string, unknown>;
 }
 
-type ApiRequestHandler = (request: ApiRequest) => Result<unknown> | Promise<Result<unknown>>;
+type ApiRequestHandler = (
+  request: ApiRequest,
+) => Result<unknown, AppError> | Promise<Result<unknown, AppError>>;
 
 export interface ApiServer {
   socketPath: string;
@@ -23,18 +25,21 @@ interface ApiService {
   createTaskWorktreeForRepoPath(
     repoPath: string,
     branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }>>;
+  ): Promise<Result<{ worktreePath: string; branchName: string }, AppError>>;
   createSessionForWorktreePath(
     worktreePath: string,
     provider: SessionProvider,
     initialPrompt?: string,
     model?: string,
   ): Promise<
-    Result<{
-      worktreePath: string;
-      provider: SessionProvider;
-      agentSessionId: string | null;
-    }>
+    Result<
+      {
+        worktreePath: string;
+        provider: SessionProvider;
+        agentSessionId: string | null;
+      },
+      AppError
+    >
   >;
 }
 
@@ -45,14 +50,14 @@ interface StartApiServerOptions {
   onError?: (error: unknown) => void;
 }
 
-function fail(error: AppError): Result<never> {
+function fail(error: AppError): Result<never, AppError> {
   return {
     ok: false,
     error,
   };
 }
 
-function invalidRequest(message: string): Result<never> {
+function invalidRequest(message: string): Result<never, AppError> {
   return fail({
     code: "unknown",
     message,
@@ -63,7 +68,7 @@ function isSessionProvider(value: unknown): value is SessionProvider {
   return SESSION_PROVIDER_IDS.some((provider) => provider === value);
 }
 
-function parseRequest(line: string): ApiRequest | Result<never> {
+function parseRequest(line: string): ApiRequest | Result<never, AppError> {
   let value: unknown;
   try {
     value = JSON.parse(line);
@@ -89,7 +94,7 @@ function parseRequest(line: string): ApiRequest | Result<never> {
   };
 }
 
-function isFailure(value: ApiRequest | Result<never>): value is Result<never> {
+function isFailure(value: ApiRequest | Result<never, AppError>): value is Result<never, AppError> {
   return "ok" in value;
 }
 
@@ -130,7 +135,7 @@ async function cleanupStaleApiSockets(runDir: string): Promise<void> {
   }
 }
 
-function handleApiRequest(request: ApiRequest): Result<unknown> {
+function handleApiRequest(request: ApiRequest): Result<unknown, AppError> {
   if (request.command === "ping") {
     return {
       ok: true,

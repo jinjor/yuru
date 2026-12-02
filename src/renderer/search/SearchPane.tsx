@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AppError } from "../../shared/errors";
 import type {
   CodeSearchFileResult,
   CodeSearchMatch,
@@ -50,7 +49,7 @@ export function SearchPane({
     truncated: boolean;
     limit: number;
   } | null>(null);
-  const [error, setError] = useState<AppError | null>(null);
+  const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const requestIdRef = useRef(0);
@@ -123,7 +122,6 @@ export function SearchPane({
           setSelectedIndex(0);
           setResult(null);
           setError({
-            code: "unknown",
             message: searchError instanceof Error ? searchError.message : "Code search failed.",
           });
         });
@@ -243,7 +241,7 @@ function SearchStatus({
   truncated,
   limit,
 }: {
-  error: AppError | null;
+  error: { message: string; detail?: string } | null;
   isSearching: boolean;
   matchCount: number;
   query: string;

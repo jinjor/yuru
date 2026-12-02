@@ -1,6 +1,6 @@
 import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/menu.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
@@ -16,12 +16,8 @@ import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { FileTreeWatcher } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
-import { fail, ok, toAppError, type Errors } from "../errors/index.js";
-
-const worktreeUnavailable = {
-  code: "invalid_path",
-  message: "Selected worktree is no longer available.",
-} as const;
+import { toAppError, type Errors } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 // Files のツリーの根は renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
 function assertAbsoluteTreeRoot(rootPath: string): void {
@@ -91,7 +87,7 @@ export class WorktreeFiles {
   async read(worktreeId: string, filePath: string): Promise<Result<string | null>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return fail(worktreeUnavailable);
+      return fail(null);
     }
     try {
       return ok(await readWorktreeFile(worktreePath, filePath));
@@ -103,7 +99,7 @@ export class WorktreeFiles {
   async write(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return fail(worktreeUnavailable);
+      return fail(null);
     }
     try {
       await writeFile(worktreePath, filePath, content);
@@ -111,7 +107,7 @@ export class WorktreeFiles {
     } catch (error) {
       // 編集中に削除された等で対象が無いのは想定内の競合。error center に出さず静かに失敗。
       if (isErrnoException(error) && error.code === "ENOENT") {
-        return fail({ code: "filesystem_failed", message: "File no longer exists." });
+        return fail(null);
       }
       return this.errors.failAndReport(toAppError(error));
     }

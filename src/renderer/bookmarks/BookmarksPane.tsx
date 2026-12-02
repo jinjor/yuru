@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import type { AppError } from "../../shared/errors";
+import type { AppErrorToastProps } from "../errors/AppErrorToast";
 import type { Bookmark } from "../../shared/bookmarks";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { EmptyState } from "../lib/EmptyState";
@@ -12,7 +12,7 @@ import { invoke } from "../lib/ipc";
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
   bookmarks: readonly Bookmark[];
-  onError: (error: AppError) => void;
+  onError: (error: AppErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   worktreeId: string;
 }
@@ -109,7 +109,6 @@ export function BookmarksPane({
     }
     void invoke("externalUrl:open", bookmark.url).catch((error: unknown) => {
       onError({
-        code: "unknown",
         message: "Failed to open bookmark.",
         detail: `${bookmark.url}\n${error instanceof Error ? error.message : String(error)}`,
       });

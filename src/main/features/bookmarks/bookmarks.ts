@@ -1,5 +1,6 @@
 import type { Bookmark } from "../../../shared/bookmarks.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { AppError } from "../../../shared/errors.js";
+import type { Result } from "../../../shared/result.js";
 import { isExternalUrlProtocol } from "../external-url/index.js";
 import { parseGitHubItemUrl, type GitHubStatus, type GitHubSubscription } from "../github/index.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
@@ -19,7 +20,8 @@ import {
   updateBookmarkTitle,
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
-import { ok, toAppError, type Errors } from "../errors/index.js";
+import { toAppError, type Errors } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 interface BookmarksDependencies {
   // その worktree のブックマークが変わったことを画面に知らせる。
@@ -70,24 +72,32 @@ export class Bookmarks {
   }
 
   // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。
-  async add(worktreeId: string, url: string): Promise<Result<void>> {
+  async add(
+    worktreeId: string,
+    url: string,
+  ): Promise<Result<void, { message: string; detail?: string }>> {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
     if (!parsedUrl || !isExternalUrlProtocol(parsedUrl.protocol)) {
-      return this.errors.failAndReport({
+      const appError: AppError = {
         code: "invalid_path",
         message: "Only http/https/chrome URLs can be bookmarked.",
         detail: url,
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return this.errors.failAndReport(worktreeUnavailable);
+      this.errors.recordAppError(worktreeUnavailable);
+      return fail(worktreeUnavailable);
     }
     let added: Bookmark[];
     try {
       added = addBookmarks(worktreePath, [url]);
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      const appError = toAppError(error);
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (added.length === 0) {
       return ok(undefined);
@@ -99,26 +109,36 @@ export class Bookmarks {
   }
 
   // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
-  async addImage(worktreeId: string, dataUrl: string): Promise<Result<void>> {
+  async addImage(
+    worktreeId: string,
+    dataUrl: string,
+  ): Promise<Result<void, { message: string; detail?: string }>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return this.errors.failAndReport(worktreeUnavailable);
+      this.errors.recordAppError(worktreeUnavailable);
+      return fail(worktreeUnavailable);
     }
     let url: string | null;
     try {
       url = saveBookmarkImage(dataUrl);
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      const appError = toAppError(error);
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (!url) {
-      return this.errors.failAndReport({ code: "invalid_path", message: unsupportedImageMessage });
+      const appError: AppError = { code: "invalid_path", message: unsupportedImageMessage };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     try {
       addImageBookmark(worktreePath, url, "Pasted image");
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
       deleteBookmarkImage(url, this.errors);
-      return this.errors.failAndReport(toAppError(error));
+      const appError = toAppError(error);
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     this.dependencies.notifyChanged(worktreePath);
     return ok(undefined);
@@ -140,30 +160,41 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  async rename(worktreeId: string, url: string, title: string): Promise<Result<void>> {
+  async rename(
+    worktreeId: string,
+    url: string,
+    title: string,
+  ): Promise<Result<void, { message: string; detail?: string }>> {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      return this.errors.failAndReport({
+      const appError: AppError = {
         code: "invalid_path",
         message: "Bookmark title can't be empty.",
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (parseGitHubItemUrl(url)) {
-      return this.errors.failAndReport({
+      const appError: AppError = {
         code: "invalid_path",
         message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
         detail: url,
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return this.errors.failAndReport(worktreeUnavailable);
+      this.errors.recordAppError(worktreeUnavailable);
+      return fail(worktreeUnavailable);
     }
     let changed: boolean;
     try {
       changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
     } catch (error) {
-      return this.errors.failAndReport(toAppError(error));
+      const appError = toAppError(error);
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (changed) {
       this.dependencies.notifyChanged(worktreePath);

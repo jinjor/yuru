@@ -1,5 +1,5 @@
-import type { Result } from "../../shared/ipc";
+import type { Result } from "../../shared/result";
 
-export function resultDataOrNull<T>(result: Result<T>): T | null {
+export function resultDataOrNull<T>(result: Result<T, unknown>): T | null {
   return result.ok ? result.data : null;
 }

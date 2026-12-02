@@ -4,7 +4,7 @@ import type {
   GitReviewState,
   WorktreeGitState,
 } from "../../../shared/changes.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import { getHeadSha } from "../../infra/git/repo.js";
 import { getGitPathStates } from "../../infra/git/status.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
@@ -12,7 +12,8 @@ import {
   getReviewState as loadReviewState,
   setFileReviewed as saveFileReviewed,
 } from "./review-state.js";
-import { ok, toAppError, type Errors } from "../errors/index.js";
+import { toAppError, type Errors } from "../errors/index.js";
+import { ok } from "../../result.js";
 
 interface ChangesDependencies {
   // Reviewed の記録が変わったことを、表示している側に知らせる。

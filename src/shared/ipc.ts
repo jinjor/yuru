@@ -1,7 +1,8 @@
 import type { Bookmark } from "./bookmarks.js";
 import Type, { type Static, type TSchema } from "typebox";
 import { GitDiffScope, type WorktreeGitState } from "./changes.js";
-import type { AppError, AppErrorNotice } from "./errors.js";
+import type { AppErrorNotice } from "./errors.js";
+import type { Result } from "./result.js";
 import type { FileTreeNode, PathTarget } from "./worktree-files.js";
 import type { GitHubPullRequest, PullRequestSummary } from "./github.js";
 import type {
@@ -46,16 +47,6 @@ const FilePath = Type.String();
 // pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
 const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 
-export type Result<T> =
-  | {
-      ok: true;
-      data: T;
-    }
-  | {
-      ok: false;
-      error: AppError;
-    };
-
 // main と renderer の間の IPC の契約。キーが channel 名。
 // invoke は renderer から main への要求で、main の返事を待つ。ここには返事の型を書き、
 // 引数は invokeArgs にスキーマとして書く。
@@ -86,24 +77,26 @@ interface Invokes {
   "live:unsubscribe": { result: void };
   "errors:clear": { result: void };
   "worktreeSession:resumePrimary": {
-    result: Result<WorktreeSessionSelection>;
+    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
   "worktreeSession:resumeSuggested": {
-    result: Result<WorktreeSessionSelection>;
+    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
   "worktreeSession:detachPrimary": {
     result: Result<void>;
   };
   "worktreeSession:create": {
-    result: Result<WorktreeSessionSelection>;
+    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
-  "worktreeTerminal:open": { result: Result<WorktreeSessionSelection> };
+  "worktreeTerminal:open": {
+    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
+  };
   "terminalRuntime:kill": { result: void };
   "worktree:create": {
-    result: Result<CreatedTaskWorktree>;
+    result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
   };
   "worktree:createFromRemoteBranch": {
-    result: Result<CreatedTaskWorktree>;
+    result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
   };
   "worktree:prepareRemoval": {
     result: Result<WorktreeRemovalPreparationOutcome>;
@@ -157,14 +150,14 @@ interface Invokes {
   "worktreeFiles:write": {
     result: Result<void>;
   };
-  "codeSearch:search": { result: Result<CodeSearchResult> };
+  "codeSearch:search": { result: Result<CodeSearchResult, { message: string; detail?: string }> };
   "codeSearch:cancel": { result: void };
-  "bookmarks:add": { result: Result<void> };
+  "bookmarks:add": { result: Result<void, { message: string; detail?: string }> };
   // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
-  "bookmarks:addImage": { result: Result<void> };
+  "bookmarks:addImage": { result: Result<void, { message: string; detail?: string }> };
   "bookmarks:remove": { result: Result<void> };
   "bookmarks:rename": {
-    result: Result<void>;
+    result: Result<void, { message: string; detail?: string }>;
   };
   "pty:attach": { result: string };
   "pty:ready": { result: void };

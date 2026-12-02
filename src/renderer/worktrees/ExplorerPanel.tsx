@@ -10,7 +10,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Bookmark, FileDiff, Folder, Search } from "lucide-react";
-import type { AppError } from "../../shared/errors";
+import type { AppErrorToastProps } from "../errors/AppErrorToast";
 import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
 import type { GitPathState, GitReviewState } from "../../shared/changes";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
@@ -96,7 +96,7 @@ export interface ExplorerPanelHandle {
 
 interface ExplorerPanelProps {
   gitPathStates: readonly GitPathState[];
-  onError: (error: AppError) => void;
+  onError: (error: AppErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;

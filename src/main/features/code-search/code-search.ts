@@ -1,4 +1,4 @@
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import type { CodeSearchResult } from "../../../shared/code-search.js";
 import { resolveWorktreeRoot } from "../worktrees/index.js";
 import {
@@ -7,13 +7,17 @@ import {
   isCodeSearchCancelledError,
   searchCode,
 } from "./ripgrep.js";
-import { fail, ok, toAppError } from "../errors/index.js";
+import { toAppError } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 // worktree の中の全文検索。worktree ごとに、走っている検索は 1 つだけにする。
 export class CodeSearch {
   private readonly activeSearches = new Map<string, AbortController>();
 
-  async search(worktreeId: string, query: string): Promise<Result<CodeSearchResult>> {
+  async search(
+    worktreeId: string,
+    query: string,
+  ): Promise<Result<CodeSearchResult, { message: string; detail?: string }>> {
     this.cancel(worktreeId);
 
     const worktreePath = await resolveWorktreeRoot(worktreeId);

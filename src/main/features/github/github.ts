@@ -1,5 +1,5 @@
 import type { PullRequestSummary } from "../../../shared/github.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import { findPullRequestsContainingCommit } from "./api.js";
 import type { Errors } from "../errors/index.js";
 

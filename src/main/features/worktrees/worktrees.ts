@@ -32,10 +32,12 @@ import type {
   WorktreeProcessRef,
   WorktreeRemovalPreparationOutcome,
 } from "../../../shared/worktrees.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { AppError } from "../../../shared/errors.js";
+import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { saveTaskWorktreeOrder } from "./worktree-order.js";
-import { fail, ok, toAppError, type Errors } from "../errors/index.js";
+import { toAppError, type Errors } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
@@ -231,16 +233,16 @@ export class Worktrees {
   // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
   async reorderTaskWorktrees(repoId: string, worktreePaths: string[]): Promise<Result<void>> {
     if (!(await saveTaskWorktreeOrder(repoId, worktreePaths))) {
-      return fail({
-        code: "unknown",
-        message: "Worktrees changed while reordering. The new order was not saved.",
-      });
+      return fail(null);
     }
     await this.dependencies.notifyRepoListChanged();
     return ok(undefined);
   }
 
-  async create(repoPath: string, branchName: string): Promise<Result<CreatedTaskWorktree>> {
+  async create(
+    repoPath: string,
+    branchName: string,
+  ): Promise<Result<CreatedTaskWorktree, { message: string; detail?: string }>> {
     return this.createWithGit(repoPath, branchName, (worktreePath) =>
       createWorktree(repoPath, worktreePath, branchName),
     );
@@ -249,8 +251,10 @@ export class Worktrees {
   async createForRepoPath(
     repoPath: string,
     branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }>> {
-    const result = await this.create(repoPath, branchName);
+  ): Promise<Result<{ worktreePath: string; branchName: string }, AppError>> {
+    const result = await this.createWithGit(repoPath, branchName, (worktreePath) =>
+      createWorktree(repoPath, worktreePath, branchName),
+    );
     if (!result.ok) {
       return result;
     }
@@ -264,7 +268,7 @@ export class Worktrees {
   async createFromRemoteBranch(
     repoPath: string,
     branchName: string,
-  ): Promise<Result<CreatedTaskWorktree>> {
+  ): Promise<Result<CreatedTaskWorktree, { message: string; detail?: string }>> {
     return this.createWithGit(repoPath, branchName, async (worktreePath) => {
       await fetchOriginBranch(repoPath, branchName);
       await createWorktreeFromOriginBranch(repoPath, worktreePath, branchName);
@@ -276,35 +280,43 @@ export class Worktrees {
     repoPath: string,
     branchName: string,
     runGitCreate: (worktreePath: string) => Promise<void>,
-  ): Promise<Result<CreatedTaskWorktree>> {
+  ): Promise<Result<CreatedTaskWorktree, AppError>> {
     const worktreeName = branchName.replace(/\//g, "-");
     const worktreePath = resolveTaskWorktreePath(repoPath, branchName);
 
     const repo = findRepoByPath(repoPath);
     if (!repo) {
-      return this.errors.failAndReport<CreatedTaskWorktree>({
+      const appError: AppError = {
         code: "unknown",
         message: `Repository "${repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`,
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     if (fs.existsSync(worktreePath)) {
-      return this.errors.failAndReport<CreatedTaskWorktree>({
+      const appError: AppError = {
         code: "filesystem_failed",
         message: `Worktree "${worktreeName}" already exists`,
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (await branchExists(repoPath, branchName)) {
-      return this.errors.failAndReport<CreatedTaskWorktree>({
+      const appError: AppError = {
         code: "git_failed",
         message: `Branch "${branchName}" already exists`,
-      });
+      };
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     try {
       await runGitCreate(worktreePath);
     } catch (error) {
-      return this.errors.failAndReport<CreatedTaskWorktree>(toAppError(error, { command: "git" }));
+      const appError = toAppError(error, { command: "git" });
+      this.errors.recordAppError(appError);
+      return fail(appError);
     }
     this.watchRepos();
     await this.dependencies.notifyRepoListChanged();
@@ -322,7 +334,7 @@ export class Worktrees {
   ): Promise<Result<WorktreeRemovalPreparationOutcome>> {
     const worktree = await this.find(worktreeId);
     if (!worktree) {
-      return this.errors.failAndReport<WorktreeRemovalPreparationOutcome>({
+      return this.errors.failAndReport({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -387,7 +399,7 @@ export class Worktrees {
 
       return ok({ status: "ready" });
     } catch (error) {
-      return this.errors.failAndReport<WorktreeRemovalPreparationOutcome>(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
   }
 
@@ -397,7 +409,7 @@ export class Worktrees {
   async executeRemoval(worktreeId: string, force: boolean): Promise<Result<void>> {
     const worktree = await this.find(worktreeId);
     if (!worktree) {
-      return this.errors.failAndReport<void>({
+      return this.errors.failAndReport({
         code: "unknown",
         message: "This worktree no longer exists.",
       });
@@ -410,7 +422,7 @@ export class Worktrees {
         worktree.repoPath,
       );
       if (liveProcesses.length > 0) {
-        return this.errors.failAndWarn<void>({
+        return this.errors.failAndWarn({
           code: "unknown",
           message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
           detail: `${liveProcesses.length} process${
@@ -419,7 +431,7 @@ export class Worktrees {
         });
       }
     } catch (error) {
-      return this.errors.failAndReport<void>(toAppError(error));
+      return this.errors.failAndReport(toAppError(error));
     }
 
     try {
@@ -435,13 +447,13 @@ export class Worktrees {
       }
     } catch (error) {
       if (!force && (await isWorktreeDirty(worktree.worktreePath))) {
-        return this.errors.failAndWarn<void>({
+        return this.errors.failAndWarn({
           code: "git_failed",
           message: `Could not remove worktree "${path.basename(worktree.worktreePath)}".`,
           detail: "It has uncommitted changes. Try removing it again.",
         });
       }
-      return this.errors.failAndReport<void>(toAppError(error, { command: "git" }));
+      return this.errors.failAndReport(toAppError(error, { command: "git" }));
     }
 
     // worktree ディレクトリが消えた以上、そこに紐づく監視・検索・記録はもう無効。

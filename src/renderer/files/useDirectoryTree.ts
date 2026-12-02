@@ -11,7 +11,7 @@ import {
   ROOT_DIRECTORY_PATH,
   type VisibleTreeRow,
 } from "./fileTree";
-import type { Result } from "../../shared/ipc";
+import type { Result } from "../../shared/result";
 import { invoke, watch, type LiveWatch } from "../lib/ipc";
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。

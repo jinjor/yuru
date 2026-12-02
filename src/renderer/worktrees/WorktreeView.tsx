@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Result } from "../../shared/ipc";
-import type { AppError } from "../../shared/errors";
+import type { Result } from "../../shared/result";
+import type { AppErrorToastProps } from "../errors/AppErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import type {
   WorktreeSessionSelection,
@@ -32,7 +32,7 @@ import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
-  onError: (error: AppError) => void;
+  onError: (error: AppErrorToastProps["error"]) => void;
   providers: SessionProvider[];
   rateLimitStops: RateLimitStop[];
   repo: RepoListItem;
@@ -113,7 +113,9 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   // 結果も自分自身にしか届かず、別の worktree の表示を引き戻さない。
   const isStartingRef = useRef(false);
   const startTerminalRuntime = useCallback(
-    async (start: () => Promise<Result<WorktreeSessionSelection>>): Promise<void> => {
+    async (
+      start: () => Promise<Result<WorktreeSessionSelection, AppErrorToastProps["error"]>>,
+    ): Promise<void> => {
       if (isStartingRef.current) {
         return;
       }

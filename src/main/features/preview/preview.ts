@@ -1,6 +1,6 @@
 import path from "path";
 import type { GitDiffScope } from "../../../shared/changes.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import type {
   GitBlame,
   GitDiffDocument,
@@ -16,12 +16,8 @@ import { resolveWorktreeRoot } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import { HtmlPreviewGrants } from "./html-preview.js";
 import { PdfPreviewGrants } from "./pdf-preview.js";
-import { fail, ok, toAppError, type Errors } from "../errors/index.js";
-
-const worktreeUnavailable = {
-  code: "invalid_path",
-  message: "Selected worktree is no longer available.",
-} as const;
+import { toAppError, type Errors } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
@@ -125,14 +121,11 @@ export class Preview {
   ): Promise<Result<HtmlPreviewGrant>> {
     const worktreePath = await resolveWorktreeRoot(worktreeId);
     if (!worktreePath) {
-      return fail(worktreeUnavailable);
+      return fail(null);
     }
     const entry = await resolveHtmlPreviewEntry(worktreePath, filePath);
     if (!entry) {
-      return fail({
-        code: "invalid_path",
-        message: "HTML preview file is no longer available.",
-      });
+      return fail(null);
     }
     return ok(await this.htmlPreviewGrants.create(entry.root, entry.path, content));
   }

@@ -46,7 +46,7 @@ import type {
   WorktreeDetail,
 } from "../../../shared/sessions.js";
 import type { YuruMetadata } from "../../repos/metadata.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../../../shared/errors.js";
 import type { RateLimitStop } from "../../../shared/usage.js";
 import { toSessionKey } from "../../session-identity.js";
@@ -65,7 +65,8 @@ import {
   isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
 } from "./terminal/runtime-routing.js";
-import { fail, ok, toAppError, type Errors } from "../errors/index.js";
+import { toAppError, type Errors } from "../errors/index.js";
+import { fail, ok } from "../../result.js";
 
 const STARTUP_OUTPUT_LIMIT = 4000;
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
@@ -500,7 +501,7 @@ export class Sessions {
   async resumePrimarySession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
     return this.afterDetailSent(
       worktreeId,
       await this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey),
@@ -515,10 +516,7 @@ export class Sessions {
   ): Promise<Result<void>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
-      return fail({
-        code: "unknown",
-        message: "Sessions changed while reordering. The new order was not saved.",
-      });
+      return fail(null);
     }
     await this.emitWorktreeDetail(worktreeId);
     return ok(undefined);
@@ -527,7 +525,7 @@ export class Sessions {
   async resumeSuggestedSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
     return this.afterDetailSent(
       worktreeId,
       await this.resumeSuggestedWorktreeSession(worktreeId, agentSessionKey),
@@ -540,7 +538,7 @@ export class Sessions {
   async detachPrimarySession(worktreeId: string, agentSessionKey: string): Promise<Result<void>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return this.features.errors.failAndReport<void>({
+      return this.features.errors.failAndReport({
         code: "unknown",
         message: "This primary session no longer exists.",
       });
@@ -548,7 +546,7 @@ export class Sessions {
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
     if (activeTerminalRuntimeId && this.ptyTerminals.has(activeTerminalRuntimeId)) {
-      return this.features.errors.failAndReport<void>({
+      return this.features.errors.failAndReport({
         code: "unknown",
         message: "This session is still running. Exit it in the terminal before detaching.",
       });
@@ -573,7 +571,7 @@ export class Sessions {
     provider: SessionProvider,
     initialPrompt?: string,
     model?: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
     return this.afterDetailSent(
       worktreeId,
       await this.createWorktreeSession(worktreeId, provider, initialPrompt, model),
@@ -585,13 +583,15 @@ export class Sessions {
     provider: SessionProvider,
     initialPrompt?: string,
     model?: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, AppError>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return this.features.errors.failAndReport<WorktreeSessionSelection>({
+      const appError: AppError = {
         code: "unknown",
         message: "This worktree no longer exists.",
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     const agent = getAgent(provider);
@@ -614,9 +614,10 @@ export class Sessions {
         pending.ptyTerminal.kill();
       }
       const appError = toAppError(error, { command: agent.command });
-      return pending?.startupFailureReported
-        ? fail<WorktreeSessionSelection>(appError)
-        : this.features.errors.failAndReport<WorktreeSessionSelection>(appError);
+      if (!pending?.startupFailureReported) {
+        this.features.errors.recordAppError(appError);
+      }
+      return fail(appError);
     }
   }
 
@@ -626,31 +627,37 @@ export class Sessions {
     initialPrompt?: string,
     model?: string,
   ): Promise<
-    Result<{
-      worktreePath: string;
-      provider: SessionProvider;
-      agentSessionId: string | null;
-    }>
+    Result<
+      {
+        worktreePath: string;
+        provider: SessionProvider;
+        agentSessionId: string | null;
+      },
+      AppError
+    >
   > {
     let repo;
     try {
       repo = await findRepoByWorktreePath(worktreePath);
     } catch (error) {
-      return this.features.errors.failAndReport(toAppError(error, { command: "git" }));
+      const appError = toAppError(error, { command: "git" });
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
     if (!repo) {
-      return this.features.errors.failAndReport({
+      const appError: AppError = {
         code: "unknown",
         message: `Worktree "${worktreePath}" does not belong to a repository registered in Yuru.`,
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     const resolvedWorktreePath = path.resolve(worktreePath);
-    const result = await this.createSessionForWorktree(
-      toWorktreeId(repo.id, resolvedWorktreePath),
-      provider,
-      initialPrompt,
-      model,
+    const worktreeId = toWorktreeId(repo.id, resolvedWorktreePath);
+    const result = await this.afterDetailSent(
+      worktreeId,
+      await this.createWorktreeSession(worktreeId, provider, initialPrompt, model),
     );
     if (!result.ok) {
       return result;
@@ -664,19 +671,23 @@ export class Sessions {
     });
   }
 
-  async openWorktreeTerminal(worktreeId: string): Promise<Result<WorktreeSessionSelection>> {
+  async openWorktreeTerminal(
+    worktreeId: string,
+  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
     return this.afterDetailSent(worktreeId, await this.openStandaloneTerminal(worktreeId));
   }
 
   private async openStandaloneTerminal(
     worktreeId: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, AppError>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return this.features.errors.failAndReport<WorktreeSessionSelection>({
+      const appError: AppError = {
         code: "unknown",
         message: "This worktree no longer exists.",
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     const activeTerminalRuntimeId = this.findStandaloneTerminalRuntimeId(worktree.worktreePath);
@@ -705,9 +716,10 @@ export class Sessions {
         pending.ptyTerminal.kill();
       }
       const appError = toAppError(error, { command: pending?.command });
-      return pending?.startupFailureReported
-        ? fail<WorktreeSessionSelection>(appError)
-        : this.features.errors.failAndReport<WorktreeSessionSelection>(appError);
+      if (!pending?.startupFailureReported) {
+        this.features.errors.recordAppError(appError);
+      }
+      return fail(appError);
     }
   }
 
@@ -1456,7 +1468,7 @@ export class Sessions {
   private async activateWorktreeSession(
     target: WorktreeSessionResumeTarget,
     options: { detachMissingPrimary: boolean },
-  ): Promise<Result<string>> {
+  ): Promise<Result<string, AppError>> {
     const agentSessionKey = toSessionKey(target.provider, target.agentSessionId);
     if (this.activatingSessionKeys.has(agentSessionKey)) {
       return fail({
@@ -1477,11 +1489,13 @@ export class Sessions {
           });
           void this.emitWorktreeDetail(target.worktreeId);
         }
-        return this.features.errors.failAndReport<string>({
+        const appError: AppError = {
           code: "command_failed",
           message: "This session no longer exists.",
           detail: `${target.provider} session ${target.agentSessionId} was not found in saved conversations.`,
-        });
+        };
+        this.features.errors.recordAppError(appError);
+        return fail(appError);
       }
 
       pending = this.launchPendingProviderTerminal(
@@ -1497,9 +1511,10 @@ export class Sessions {
         pending.ptyTerminal.kill();
       }
       const appError = isAppError(error) ? error : toAppError(error, { command: agent.command });
-      return pending?.startupFailureReported
-        ? fail<string>(appError)
-        : this.features.errors.failAndReport<string>(appError);
+      if (!pending?.startupFailureReported) {
+        this.features.errors.recordAppError(appError);
+      }
+      return fail(appError);
     } finally {
       this.activatingSessionKeys.delete(agentSessionKey);
     }
@@ -1508,13 +1523,15 @@ export class Sessions {
   private async resumePrimaryWorktreeSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, AppError>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return this.features.errors.failAndReport<WorktreeSessionSelection>({
+      const appError: AppError = {
         code: "unknown",
         message: "This primary session no longer exists.",
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
@@ -1532,13 +1549,15 @@ export class Sessions {
   private async resumeSuggestedWorktreeSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection>> {
+  ): Promise<Result<WorktreeSessionSelection, AppError>> {
     const worktree = await this.features.worktrees.find(worktreeId);
     if (!worktree) {
-      return this.features.errors.failAndReport<WorktreeSessionSelection>({
+      const appError: AppError = {
         code: "unknown",
         message: "This worktree no longer exists.",
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     const suggestedSession = await this.findSuggestedSession(
@@ -1546,10 +1565,12 @@ export class Sessions {
       agentSessionKey,
     );
     if (!suggestedSession) {
-      return this.features.errors.failAndReport<WorktreeSessionSelection>({
+      const appError: AppError = {
         code: "unknown",
         message: "This suggested session no longer exists.",
-      });
+      };
+      this.features.errors.recordAppError(appError);
+      return fail(appError);
     }
 
     this.promotePrimarySession(worktree, suggestedSession);

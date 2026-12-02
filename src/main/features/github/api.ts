@@ -1,10 +1,11 @@
 import os from "os";
 import type { PullRequestSummary, GitHubPullRequest } from "../../../shared/github.js";
-import type { Result } from "../../../shared/ipc.js";
+import type { Result } from "../../../shared/result.js";
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
-import { ok, toAppError, type Errors } from "../errors/index.js";
+import { toAppError, type Errors } from "../errors/index.js";
+import { ok } from "../../result.js";
 
 interface TimedValue<T> {
   expiresAt: number;
