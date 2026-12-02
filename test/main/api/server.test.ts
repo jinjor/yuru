@@ -144,7 +144,6 @@ test("createApiRequestHandler は worktree.create の不正な引数を拒否す
   assert.deepEqual(await handler({ command: "worktree.create", args: { branchName: 42 } }), {
     ok: false,
     error: {
-      code: "unknown",
       message:
         "worktree.create requires an absolute string repoPath and a string branchName argument.",
     },
@@ -157,7 +156,6 @@ test("createApiRequestHandler は worktree.create の不正な引数を拒否す
     {
       ok: false,
       error: {
-        code: "unknown",
         message:
           "worktree.create requires an absolute string repoPath and a string branchName argument.",
       },
@@ -223,7 +221,6 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
   const expected = {
     ok: false,
     error: {
-      code: "unknown",
       message:
         "session.create requires an absolute string worktreePath, a supported provider, an optional string prompt, and an optional non-empty string model.",
     },
@@ -279,14 +276,12 @@ test("API server は 0600 の Unix socket で NDJSON を往復し、停止時に
   assert.deepEqual(await request(socketPath, "{"), {
     ok: false,
     error: {
-      code: "unknown",
       message: "Invalid JSON request.",
     },
   });
   assert.deepEqual(await request(socketPath, JSON.stringify({ command: "missing", args: {} })), {
     ok: false,
     error: {
-      code: "unknown",
       message: "Unknown command: missing",
     },
   });
@@ -314,7 +309,7 @@ test("ハンドラが投げた例外は、生のまま知らせ、クライア�
 
   assert.deepEqual(await request(socketPath, JSON.stringify({ command: "ping", args: {} })), {
     ok: false,
-    error: { code: "unknown", message: "boom" },
+    error: { message: "boom" },
   });
   assert.deepEqual(reported, [thrown]);
 });

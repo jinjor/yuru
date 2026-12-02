@@ -30,7 +30,6 @@ export function parseApiResponse(line) {
     value.error &&
     typeof value.error === "object" &&
     !Array.isArray(value.error) &&
-    typeof value.error.code === "string" &&
     typeof value.error.message === "string"
   ) {
     return value;

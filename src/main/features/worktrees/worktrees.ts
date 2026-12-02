@@ -251,7 +251,7 @@ export class Worktrees {
   async createForRepoPath(
     repoPath: string,
     branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }, AppError>> {
+  ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>> {
     const result = await this.createWithGit(repoPath, branchName, (worktreePath) =>
       createWorktree(repoPath, worktreePath, branchName),
     );

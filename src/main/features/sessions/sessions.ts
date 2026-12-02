@@ -633,7 +633,7 @@ export class Sessions {
         provider: SessionProvider;
         agentSessionId: string | null;
       },
-      AppError
+      { message: string }
     >
   > {
     let repo;

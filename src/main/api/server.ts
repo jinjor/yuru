@@ -2,7 +2,6 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { Result } from "../../shared/result.js";
-import type { AppError } from "../../shared/errors.js";
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
@@ -14,7 +13,7 @@ interface ApiRequest {
 
 type ApiRequestHandler = (
   request: ApiRequest,
-) => Result<unknown, AppError> | Promise<Result<unknown, AppError>>;
+) => Result<unknown, { message: string }> | Promise<Result<unknown, { message: string }>>;
 
 export interface ApiServer {
   socketPath: string;
@@ -25,7 +24,7 @@ interface ApiService {
   createTaskWorktreeForRepoPath(
     repoPath: string,
     branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }, AppError>>;
+  ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>>;
   createSessionForWorktreePath(
     worktreePath: string,
     provider: SessionProvider,
@@ -38,7 +37,7 @@ interface ApiService {
         provider: SessionProvider;
         agentSessionId: string | null;
       },
-      AppError
+      { message: string }
     >
   >;
 }
@@ -50,42 +49,36 @@ interface StartApiServerOptions {
   onError?: (error: unknown) => void;
 }
 
-function fail(error: AppError): Result<never, AppError> {
+// CLI は失敗のメッセージを表示するだけなので、メッセージだけを返す。
+function fail(message: string): Result<never, { message: string }> {
   return {
     ok: false,
-    error,
+    error: { message },
   };
-}
-
-function invalidRequest(message: string): Result<never, AppError> {
-  return fail({
-    code: "unknown",
-    message,
-  });
 }
 
 function isSessionProvider(value: unknown): value is SessionProvider {
   return SESSION_PROVIDER_IDS.some((provider) => provider === value);
 }
 
-function parseRequest(line: string): ApiRequest | Result<never, AppError> {
+function parseRequest(line: string): ApiRequest | Result<never, { message: string }> {
   let value: unknown;
   try {
     value = JSON.parse(line);
   } catch {
-    return invalidRequest("Invalid JSON request.");
+    return fail("Invalid JSON request.");
   }
 
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return invalidRequest("Request must be a JSON object.");
+    return fail("Request must be a JSON object.");
   }
 
   const request = value as { command?: unknown; args?: unknown };
   if (typeof request.command !== "string") {
-    return invalidRequest("Request command must be a string.");
+    return fail("Request command must be a string.");
   }
   if (!request.args || typeof request.args !== "object" || Array.isArray(request.args)) {
-    return invalidRequest("Request args must be a JSON object.");
+    return fail("Request args must be a JSON object.");
   }
 
   return {
@@ -94,7 +87,9 @@ function parseRequest(line: string): ApiRequest | Result<never, AppError> {
   };
 }
 
-function isFailure(value: ApiRequest | Result<never, AppError>): value is Result<never, AppError> {
+function isFailure(
+  value: ApiRequest | Result<never, { message: string }>,
+): value is Result<never, { message: string }> {
   return "ok" in value;
 }
 
@@ -135,7 +130,7 @@ async function cleanupStaleApiSockets(runDir: string): Promise<void> {
   }
 }
 
-function handleApiRequest(request: ApiRequest): Result<unknown, AppError> {
+function handleApiRequest(request: ApiRequest): Result<unknown, { message: string }> {
   if (request.command === "ping") {
     return {
       ok: true,
@@ -143,10 +138,7 @@ function handleApiRequest(request: ApiRequest): Result<unknown, AppError> {
     };
   }
 
-  return fail({
-    code: "unknown",
-    message: `Unknown command: ${request.command}`,
-  });
+  return fail(`Unknown command: ${request.command}`);
 }
 
 export function createApiRequestHandler(service: ApiService): ApiRequestHandler {
@@ -158,7 +150,7 @@ export function createApiRequestHandler(service: ApiService): ApiRequestHandler 
         !path.isAbsolute(repoPath) ||
         typeof branchName !== "string"
       ) {
-        return invalidRequest(
+        return fail(
           "worktree.create requires an absolute string repoPath and a string branchName argument.",
         );
       }
@@ -174,7 +166,7 @@ export function createApiRequestHandler(service: ApiService): ApiRequestHandler 
         (prompt !== undefined && typeof prompt !== "string") ||
         (model !== undefined && (typeof model !== "string" || model.length === 0))
       ) {
-        return invalidRequest(
+        return fail(
           "session.create requires an absolute string worktreePath, a supported provider, an optional string prompt, and an optional non-empty string model.",
         );
       }
@@ -242,11 +234,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
         .then(() => handleRequest(request))
         .catch((error: unknown) => {
           options.onError?.(error);
-          // CLI はメッセージを表示するだけなので、失敗の分類はせずにメッセージだけ返す。
-          return fail({
-            code: "unknown",
-            message: error instanceof Error ? error.message : String(error),
-          });
+          return fail(error instanceof Error ? error.message : String(error));
         })
         .then((response) => {
           socket.end(`${JSON.stringify(response)}\n`);
