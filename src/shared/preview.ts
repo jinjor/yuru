@@ -1,3 +1,8 @@
+import Type, { type TSchema } from "typebox";
+import { FilePath, Oid, Url, WorktreeId } from "./arg-names.js";
+import { GitDiffScope } from "./changes.js";
+import type { Result } from "./result.js";
+
 export interface GitDiffDocument {
   path: string;
   // null は元側にファイルが無いこと (例: 新規追加されたファイル)。
@@ -58,3 +63,49 @@ export type PdfPreviewOutcome =
   | { kind: "ready"; grant: PdfPreviewGrant }
   | { kind: "too-large"; maxBytes: number }
   | { kind: "unavailable" };
+
+const GrantId = Type.String();
+// プレビューの購読の scope。null は HEAD ↔ 作業ツリーの合算。
+const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
+const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
+
+export interface PreviewInvokes {
+  "git:diffDocument": { result: Result<GitDiffDocument | null> };
+  // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
+  "git:blame": { result: Result<GitBlame | null> };
+  "git:commitMessage": { result: Result<string | null> };
+  "htmlPreview:create": { result: Result<HtmlPreviewGrant> };
+  "htmlPreview:release": { result: void };
+  "pdfPreview:create": { result: Result<PdfPreviewOutcome> };
+  "pdfPreview:release": { result: void };
+}
+
+export const previewInvokeArgs = {
+  "git:diffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "git:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "git:commitMessage": Type.Tuple([WorktreeId, Oid]),
+  "htmlPreview:create": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+  "htmlPreview:release": Type.Tuple([GrantId]),
+  "pdfPreview:create": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "pdfPreview:release": Type.Tuple([GrantId]),
+} satisfies { [K in keyof PreviewInvokes]: TSchema };
+
+export const previewSendArgs = {
+  // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
+  "htmlPreview:openExternal": Type.Tuple([Url]),
+};
+
+export interface PreviewTopics {
+  // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
+  // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
+  // 中身の変化を追いかける。
+  "preview:diffDocument": { value: Result<GitDiffDocument | null> };
+  // 画像・音声・動画・PDF のプレビュー。params はテキストの差分と同じ。開けない path は null。
+  // 中身は含まない。
+  "preview:mediaDocument": { value: Result<PreviewDiffDocument | null> };
+}
+
+export const previewTopicParams = {
+  "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+  "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+} satisfies { [K in keyof PreviewTopics]: TSchema };

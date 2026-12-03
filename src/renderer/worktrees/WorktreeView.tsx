@@ -12,7 +12,7 @@ import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import type { SessionProvider, TerminalRuntimeId } from "../../shared/sessions";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
-import type { RateLimitStop } from "../../shared/usage";
+import type { RateLimitStop } from "../../shared/sessions";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";

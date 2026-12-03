@@ -1,4 +1,5 @@
-import type { SessionProvider, TerminalRuntimeId } from "./sessions.js";
+import Type, { type TSchema } from "typebox";
+import type { SessionProvider } from "./sessions.js";
 
 // プランのリミット 1 枠ぶんの使用状況。セッションが消費したトークン量ではなく、
 // provider 自身が「この枠を何 % 使ったか」として返してくる値。
@@ -30,13 +31,11 @@ export type ProviderPlanUsage = { provider: SessionProvider } & (
   | { state: "failed" }
 );
 
-// rate limit で断られた所で止まっている session。解除されるまでの間だけ存在し、
-// 端末の上部にその表示と「解除されたら続きを実行する」指定を出す。
-export interface RateLimitStop {
-  terminalRuntimeId: TerminalRuntimeId;
-  provider: SessionProvider;
-  // 使い切っている枠が最後にリセットされる時刻 (epoch ms)。
-  // provider がリセット時刻を返さない場合だけ null。
-  resetsAt: number | null;
-  continueWhenReset: boolean;
+export interface UsageTopics {
+  // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
+  "usage:planUsages": { value: ProviderPlanUsage[] };
 }
+
+export const usageTopicParams = {
+  "usage:planUsages": Type.Tuple([]),
+} satisfies { [K in keyof UsageTopics]: TSchema };

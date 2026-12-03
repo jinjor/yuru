@@ -1,4 +1,6 @@
-import Type, { type Static } from "typebox";
+import Type, { type Static, type TSchema } from "typebox";
+import { FilePath, WorktreeId } from "./arg-names.js";
+import type { Result } from "./result.js";
 
 export interface GitLineStat {
   added: number;
@@ -56,3 +58,25 @@ export interface WorktreeGitState {
   reviewState: GitReviewState | null;
   headSha: string | null;
 }
+
+export interface ChangesInvokes {
+  "git:setFileReviewed": { result: Result<void> };
+}
+
+export const changesInvokeArgs = {
+  "git:setFileReviewed": Type.Tuple([
+    WorktreeId,
+    FilePath,
+    Type.Union([GitDiffScope, Type.Undefined()]),
+    Type.Boolean() /* reviewed */,
+  ]),
+} satisfies { [K in keyof ChangesInvokes]: TSchema };
+
+export interface ChangesTopics {
+  // worktree の Changes とレビューの表示に要る git の状態。
+  "changes:gitState": { value: WorktreeGitState };
+}
+
+export const changesTopicParams = {
+  "changes:gitState": Type.Tuple([WorktreeId]),
+} satisfies { [K in keyof ChangesTopics]: TSchema };
