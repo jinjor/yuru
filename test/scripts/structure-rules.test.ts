@@ -234,6 +234,8 @@ test("agents の外で agent の名前を比べると違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/services/agents/claude/index.ts":
       'export const isClaude = (id: string) => id === "claude";\n',
+    "main/services/agents/codex/index.ts": "export const codex = 1;\n",
+    "main/services/agents/kimi/index.ts": "export const kimi = 1;\n",
     "renderer/label.ts":
       'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "kimi" ? "Kimi" : id;\n}\n',
   });
@@ -260,9 +262,10 @@ test("baseline に載っている違反は見逃し、新しい違反と直っ�
 
   assert.deepEqual(comparison.added, ["main/b.ts: imports electron"]);
   assert.deepEqual(comparison.fixed, ["main/gone.ts: imports electron"]);
-  assert.deepEqual(toBaseline(results), {
-    "runtime-modules": ["main/a.ts: imports electron", "main/b.ts: imports electron"],
-  });
+  assert.deepEqual(toBaseline(results)["runtime-modules"], [
+    "main/a.ts: imports electron",
+    "main/b.ts: imports electron",
+  ]);
 });
 
 test("CLI は baseline に無い違反で失敗し、理由と直し方を出す", (t) => {
@@ -420,6 +423,31 @@ test("禁じた service の import と語を違反にし、禁じていない se
     "main/services/github/status.ts: knows sessions: mentions Session",
     "main/services/github/status.ts: knows sessions: mentions Sessions",
     "main/services/github/status.ts: knows sessions: mentions sessions",
+  ]);
+});
+
+test("構造ルールに書いた service の名前が main/services に無ければ違反にする", (t) => {
+  const services = [
+    "worktrees",
+    "bookmarks",
+    "changes",
+    "worktree-files",
+    "code-search",
+    "sessions",
+    "github",
+    "errors",
+    "yuru-update",
+    "repos",
+  ];
+  const root = createSourceTree(
+    t,
+    Object.fromEntries(
+      services.map((service) => [`main/services/${service}/index.ts`, "export const a = 1;\n"]),
+    ),
+  );
+
+  assert.deepEqual(violationsOf(root, "service-names"), [
+    "main/services: has no service named preview",
   ]);
 });
 

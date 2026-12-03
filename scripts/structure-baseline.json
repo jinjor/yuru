@@ -13,6 +13,7 @@
   ],
   "runtime-modules": ["main/index.ts: imports electron"],
   "agent-name-branching": [
+    "renderer/sessions/providerLabel.ts: branches on \"antigravity\"",
     "renderer/sessions/providerLabel.ts: branches on \"claude\"",
     "renderer/sessions/providerLabel.ts: branches on \"codex\"",
     "renderer/sessions/providerLabel.ts: branches on \"devin\"",

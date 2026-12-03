@@ -11,22 +11,13 @@ import {
 } from "./source-files.mjs";
 import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./class-members.mjs";
 
-const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
 
 // service が知ってはいけない service。依存してよい向きの逆を禁じる。
 const FORBIDDEN_SERVICE_DEPENDENCIES = {
-  worktrees: [
-    "bookmarks",
-    "changes",
-    "worktree-files",
-    "preview",
-    "review",
-    "code-search",
-    "sessions",
-  ],
+  worktrees: ["bookmarks", "changes", "worktree-files", "preview", "code-search", "sessions"],
   github: ["bookmarks", "sessions"],
-  changes: ["preview", "review"],
+  changes: ["preview"],
   "worktree-files": ["preview"],
   errors: ["sessions", "yuru-update"],
   // repos は worktree の path から repo を引くので「worktree」の語を使う。worktrees は語で
@@ -34,7 +25,7 @@ const FORBIDDEN_SERVICE_DEPENDENCIES = {
   repos: ["sessions", "bookmarks", "github", "changes", "worktree-files", "preview", "code-search"],
 };
 
-// 書いてあれば、その service を知っているとみなす語。preview・review・code-search・changes・worktree-files・
+// 書いてあれば、その service を知っているとみなす語。preview・code-search・changes・worktree-files・
 // errors・yuru-update は一般の語としても使うので、import だけで調べる。
 const SERVICE_WORDS = {
   bookmarks: "bookmark",
@@ -553,12 +544,17 @@ export const rules = [
   },
   {
     id: "agent-name-branching",
-    rule: 'agent の名前（"claude" など）で分岐するのは main/services/agents の中だけ。',
+    rule: 'agent の名前（"claude" など、main/services/agents の下のフォルダの名前）で分岐するのは main/services/agents の中だけ。',
     reason:
       "agent ごとの違いが agents の外に漏れると、agent を足したり直したりするときに探す場所が増える。",
     fix: "agent ごとに違うものは Agent の定義に持たせ、agents の外ではそれを使う。",
     check(project) {
       const violations = [];
+      const agentNames = new Set(
+        project.files
+          .map(({ file }) => file.match(/^main\/services\/agents\/([^/]+)\//)?.[1])
+          .filter((name) => name !== undefined),
+      );
       for (const { file, parseResult } of project.files) {
         if (isUnder(file, "main/services/agents")) {
           continue;
@@ -572,7 +568,7 @@ export const rules = [
                 ? [node.test]
                 : [];
           for (const literal of comparedLiterals) {
-            if (literal.type === "Literal" && AGENT_NAMES.has(literal.value)) {
+            if (literal.type === "Literal" && agentNames.has(literal.value)) {
               names.add(literal.value);
             }
           }
@@ -638,6 +634,27 @@ export const rules = [
         }
       }
       return violations;
+    },
+  },
+  {
+    id: "service-names",
+    rule: "FORBIDDEN_SERVICE_DEPENDENCIES と SERVICE_WORDS に書く名前は、main/services にある service の名前だけ。",
+    reason:
+      "service の名前を変えたり消したりしたときに古い名前が残ると、その決まりは何にも当たらないまま、黙って効かなくなる。",
+    fix: "scripts/structure-rules.mjs の名前を、今の service の名前に直すか消す。",
+    check(project) {
+      const services = new Set(
+        project.files
+          .map(({ file }) => file.match(/^main\/services\/([^/]+)\//)?.[1])
+          .filter((name) => name !== undefined),
+      );
+      const names = new Set([
+        ...Object.entries(FORBIDDEN_SERVICE_DEPENDENCIES).flat(2),
+        ...Object.keys(SERVICE_WORDS),
+      ]);
+      return [...names]
+        .filter((name) => !services.has(name))
+        .map((name) => ({ file: "main/services", detail: `has no service named ${name}` }));
     },
   },
   {
