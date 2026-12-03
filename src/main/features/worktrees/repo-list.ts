@@ -1,15 +1,15 @@
 import path from "path";
-import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees.js";
-import type { RepoMetadata } from "./metadata.js";
+import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.js";
+import type { RepoMetadata } from "../../repos/metadata.js";
 import {
   getCurrentBranch,
   getHeadCommittedAt,
   getHeadSha,
   isSupportedGitRepo,
-} from "../infra/git/repo.js";
-import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
+} from "../../infra/git/repo.js";
+import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
 import { loadWorktreeOrders } from "./worktree-order-metadata.js";
-import { toWorktreeId, toWorktreePathKey } from "../worktree-identity.js";
+import { toWorktreeId, toWorktreePathKey } from "../../worktree-identity.js";
 
 type GetGitHubRepoSlug = (repoPath: string) => Promise<string | null>;
 
@@ -27,8 +27,8 @@ interface RepoListSource {
   mainWorktree: WorktreeListSource;
 }
 
-// 一覧は repo と worktree の顔ぶれ・並び・Git の位置だけを組み立てる。session や PR の
-// ような worktree ごとの表示状態は、カードと WorktreeView が worktreeId で個別に取る。
+// 一覧は repo と worktree の顔ぶれ・並び・Git の位置だけを組み立てる。worktree ごとの
+// それ以外の表示状態は、カードと WorktreeView が worktreeId で個別に取る。
 export async function loadRepoList(
   repos: readonly RepoMetadata[],
   getGitHubRepoSlug: GetGitHubRepoSlug,

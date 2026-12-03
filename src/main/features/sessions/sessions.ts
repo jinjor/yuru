@@ -8,7 +8,7 @@ import {
   loadTaskWorktrees,
   removeTaskWorktreeByPath,
   upsertTaskWorktree,
-} from "../../repos/primary-session-metadata.js";
+} from "./primary-session-metadata.js";
 import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,

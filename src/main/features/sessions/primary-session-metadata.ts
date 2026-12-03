@@ -1,11 +1,11 @@
-import { toSessionKey } from "../session-identity.js";
-import { toWorktreePathKey } from "../worktree-identity.js";
+import { toSessionKey } from "../../session-identity.js";
+import { toWorktreePathKey } from "../../worktree-identity.js";
 import {
   loadMetadata,
   saveMetadata,
   type PrimarySessionMetadata,
   type TaskWorktreeMetadata,
-} from "./metadata.js";
+} from "../../repos/metadata.js";
 
 // metadata.json のうち、task worktree ごとに結び付けた primary session の記録。
 

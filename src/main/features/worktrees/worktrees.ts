@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { Repos } from "../repos/index.js";
-import { loadRepoList } from "../../repos/repo-list.js";
+import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
 import { toWorktreeId } from "../../worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
