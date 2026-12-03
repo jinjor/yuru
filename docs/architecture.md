@@ -409,7 +409,7 @@ visible に戻ると effect は再実行され、大半の state (git status、d
 
 main が持つ値は、renderer が購読する (`useLive`)。購読を始めると今の値が届き、以後は
 値が変わったときだけ届く。何をいつ読み直すかは main (`src/main/infra/live.ts` と、
-各機能が `〜Topics` で出す topic ごとの読み方) だけが決める。決まった間隔で読み直す topic は、
+各 service が `〜Topics` で出す topic ごとの読み方) だけが決める。決まった間隔で読み直す topic は、
 画面が見えている間だけ読み直し、次までは間隔と前回かかった時間の長い方だけ待つ。git status /
 review state のようにリポジトリの大きさに比例して重くなる topic は、さらにフォーカス中だけに
 絞る。フォーカスが戻ったときと見え方が変わったときは、次の予約を待たずにすぐ読み直す。
