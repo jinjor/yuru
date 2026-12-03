@@ -6,8 +6,8 @@ import { invalidArguments } from "./arguments.js";
 // IPC の契約。channel の名前ごとの引数のスキーマを、invoke (返事をする) と send (返事をしない)
 // に分けて持つ。
 interface IpcContract {
-  invoke: Readonly<Record<string, TSchema>>;
-  send: Readonly<Record<string, TSchema>>;
+  invoke: Readonly<Record<string, { args: TSchema }>>;
+  send: Readonly<Record<string, { args: TSchema }>>;
 }
 
 // channel 1 つの処理。引数は契約のスキーマで確かめてから渡すので、ここでは形を問わない。
@@ -29,8 +29,8 @@ export function registerIpcHandlers(
       continue;
     }
     const call = handler as (...args: unknown[]) => unknown;
-    const invokeSchema = contract.invoke[name];
-    const sendSchema = contract.send[name];
+    const invokeSchema = contract.invoke[name]?.args;
+    const sendSchema = contract.send[name]?.args;
     if (invokeSchema) {
       registerInvoke(name, invokeSchema, call, acceptsSender, recordError);
     } else if (sendSchema) {

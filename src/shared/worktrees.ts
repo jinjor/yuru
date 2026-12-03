@@ -1,4 +1,4 @@
-import Type, { type Static, type TSchema } from "typebox";
+import Type, { type Static } from "typebox";
 import { RepoId, WorktreeId } from "./arg-names.js";
 import type { GitHubPullRequest } from "./github.js";
 import type { Result } from "./result.js";
@@ -58,43 +58,48 @@ export interface RepoListItem {
 const RepoPath = Type.String();
 const WorktreePath = Type.String();
 
-export interface WorktreesInvokes {
-  // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
-  "worktrees:reorder": { result: Result<void> };
-  "worktrees:create": {
-    result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
-  };
-  "worktrees:createFromRemoteBranch": {
-    result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
-  };
-  "worktrees:prepareRemoval": { result: Result<WorktreeRemovalPreparationOutcome> };
-  "worktrees:executeRemoval": { result: Result<void> };
-}
-
-export const worktreesInvokeArgs = {
-  "worktrees:reorder": Type.Tuple([RepoId, Type.Array(WorktreePath)]),
-  "worktrees:create": Type.Tuple([RepoPath, BranchName]),
-  "worktrees:createFromRemoteBranch": Type.Tuple([RepoPath, BranchName]),
-  "worktrees:prepareRemoval": Type.Tuple(
-    [
-      WorktreeId,
-      Type.Boolean() /* force */,
-      Type.Optional(Type.Union([Type.Array(WorktreeProcessRef), Type.Undefined()])),
-    ],
-    { minItems: 2 },
-  ),
-  "worktrees:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
-} satisfies { [K in keyof WorktreesInvokes]: TSchema };
-
-export interface WorktreesTopics {
-  // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
-  "worktrees:repoList": { value: RepoListItem[] };
-  // worktree の branch の PR。null は「この branch に PR が無い」ことと「まだ GitHub から
-  // 取れていない」ことの両方。どちらもバッジを出さないので区別しない。
-  "worktrees:pullRequest": { value: GitHubPullRequest | null };
-}
-
-export const worktreesTopicParams = {
-  "worktrees:repoList": Type.Tuple([]),
-  "worktrees:pullRequest": Type.Tuple([WorktreeId]),
-} satisfies { [K in keyof WorktreesTopics]: TSchema };
+export const worktreesContract = {
+  invokes: {
+    // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
+    "worktrees:reorder": {
+      args: Type.Tuple([RepoId, Type.Array(WorktreePath)]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+    "worktrees:create": {
+      args: Type.Tuple([RepoPath, BranchName]),
+      result: Type.Unsafe<Result<CreatedTaskWorktree, { message: string; detail?: string }>>({}),
+    },
+    "worktrees:createFromRemoteBranch": {
+      args: Type.Tuple([RepoPath, BranchName]),
+      result: Type.Unsafe<Result<CreatedTaskWorktree, { message: string; detail?: string }>>({}),
+    },
+    "worktrees:prepareRemoval": {
+      args: Type.Tuple(
+        [
+          WorktreeId,
+          Type.Boolean() /* force */,
+          Type.Optional(Type.Union([Type.Array(WorktreeProcessRef), Type.Undefined()])),
+        ],
+        { minItems: 2 },
+      ),
+      result: Type.Unsafe<Result<WorktreeRemovalPreparationOutcome>>({}),
+    },
+    "worktrees:executeRemoval": {
+      args: Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+  },
+  topics: {
+    // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
+    "worktrees:repoList": {
+      params: Type.Tuple([]),
+      value: Type.Unsafe<RepoListItem[]>({}),
+    },
+    // worktree の branch の PR。null は「この branch に PR が無い」ことと「まだ GitHub から
+    // 取れていない」ことの両方。どちらもバッジを出さないので区別しない。
+    "worktrees:pullRequest": {
+      params: Type.Tuple([WorktreeId]),
+      value: Type.Unsafe<GitHubPullRequest | null>({}),
+    },
+  },
+};

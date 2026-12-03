@@ -3,7 +3,7 @@ import { test, vi, type TestContext } from "vitest";
 import { registerIpcHandlers } from "../../../src/main/infra/ipc.ts";
 import { toAppError } from "../../../src/main/services/errors/app-error.ts";
 import { Errors } from "../../../src/main/services/errors/errors.ts";
-import { invokeArgs, sendArgs, type IpcHandlers } from "../../../src/shared/ipc.ts";
+import { invokes, sends, type IpcHandlers } from "../../../src/shared/ipc.ts";
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -30,7 +30,7 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
   });
   const errors = new Errors({ noticesChanged: () => {} });
   registerIpcHandlers(
-    { invoke: invokeArgs, send: sendArgs },
+    { invoke: invokes, send: sends },
     handlers,
     (_name, event) => (event as unknown) === accepted,
     (error) => errors.recordAppError(toAppError(error)),

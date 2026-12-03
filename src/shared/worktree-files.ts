@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
 
@@ -23,41 +23,54 @@ export interface PathTarget {
 const AbsolutePath = Type.String();
 const RelativePath = Type.String();
 
-export interface WorktreeFilesInvokes {
-  "worktreeFiles:listAll": { result: Result<string[]> };
-  // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
-  "worktreeFiles:listRecent": { result: Result<string[]> };
-  "worktreeFiles:recordRecent": { result: void };
-  // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
-  "worktreeFiles:resolvePathTarget": { result: PathTarget | null };
-  "worktreeFiles:read": { result: Result<string | null> };
-  // ディレクトリの今の中身を 1 回だけ読む。購読 (worktreeFiles:directory) の知らせを待たずに
-  // 読みたいとき (作られたばかりのファイルを見せるときなど) に使う。
-  "worktreeFiles:listDirectory": { result: Result<FileTreeNode[] | null> };
-  // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
-  // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
-  "worktreeFiles:showPathMenu": { result: void };
-  "worktreeFiles:write": { result: Result<void> };
-}
-
-export const worktreeFilesInvokeArgs = {
-  "worktreeFiles:listAll": Type.Tuple([WorktreeId]),
-  "worktreeFiles:listRecent": Type.Tuple([WorktreeId]),
-  "worktreeFiles:recordRecent": Type.Tuple([WorktreeId, FilePath]),
-  "worktreeFiles:resolvePathTarget": Type.Tuple([WorktreeId, FilePath]),
-  "worktreeFiles:read": Type.Tuple([WorktreeId, FilePath]),
-  "worktreeFiles:listDirectory": Type.Tuple([AbsolutePath, RelativePath]),
-  "worktreeFiles:showPathMenu": Type.Tuple([WorktreeId, FilePath]),
-  "worktreeFiles:write": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-} satisfies { [K in keyof WorktreeFilesInvokes]: TSchema };
-
-export interface WorktreeFilesTopics {
-  // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
-  // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
-  // 起こる)。
-  "worktreeFiles:directory": { value: Result<FileTreeNode[] | null> };
-}
-
-export const worktreeFilesTopicParams = {
-  "worktreeFiles:directory": Type.Tuple([AbsolutePath, RelativePath]),
-} satisfies { [K in keyof WorktreeFilesTopics]: TSchema };
+export const worktreeFilesContract = {
+  invokes: {
+    "worktreeFiles:listAll": {
+      args: Type.Tuple([WorktreeId]),
+      result: Type.Unsafe<Result<string[]>>({}),
+    },
+    // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
+    "worktreeFiles:listRecent": {
+      args: Type.Tuple([WorktreeId]),
+      result: Type.Unsafe<Result<string[]>>({}),
+    },
+    "worktreeFiles:recordRecent": {
+      args: Type.Tuple([WorktreeId, FilePath]),
+      result: Type.Unsafe<void>({}),
+    },
+    // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
+    "worktreeFiles:resolvePathTarget": {
+      args: Type.Tuple([WorktreeId, FilePath]),
+      result: Type.Unsafe<PathTarget | null>({}),
+    },
+    "worktreeFiles:read": {
+      args: Type.Tuple([WorktreeId, FilePath]),
+      result: Type.Unsafe<Result<string | null>>({}),
+    },
+    // ディレクトリの今の中身を 1 回だけ読む。購読 (worktreeFiles:directory) の知らせを待たずに
+    // 読みたいとき (作られたばかりのファイルを見せるときなど) に使う。
+    "worktreeFiles:listDirectory": {
+      args: Type.Tuple([AbsolutePath, RelativePath]),
+      result: Type.Unsafe<Result<FileTreeNode[] | null>>({}),
+    },
+    // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
+    // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
+    "worktreeFiles:showPathMenu": {
+      args: Type.Tuple([WorktreeId, FilePath]),
+      result: Type.Unsafe<void>({}),
+    },
+    "worktreeFiles:write": {
+      args: Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+  },
+  topics: {
+    // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
+    // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
+    // 起こる)。
+    "worktreeFiles:directory": {
+      params: Type.Tuple([AbsolutePath, RelativePath]),
+      value: Type.Unsafe<Result<FileTreeNode[] | null>>({}),
+    },
+  },
+};

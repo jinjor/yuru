@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 
 // error = ユーザー操作の失敗やルール外の例外。warning = バックグラウンド処理の失敗。
 export type AppErrorSeverity = "error" | "warning";
@@ -13,28 +13,30 @@ export interface AppErrorNotice {
   timestamp: number;
 }
 
-export interface ErrorsInvokes {
-  "errors:dismiss": { result: void };
-  "errors:clear": { result: void };
-}
-
-export const errorsInvokeArgs = {
-  "errors:dismiss": Type.Tuple([Type.String() /* id */]),
-  "errors:clear": Type.Tuple([]),
-} satisfies { [K in keyof ErrorsInvokes]: TSchema };
-
-export const errorsSendArgs = {
-  "errors:reportRenderer": Type.Tuple(
-    [Type.String() /* message */, Type.Optional(Type.Union([Type.String(), Type.Undefined()]))],
-    { minItems: 1 },
-  ),
+export const errorsContract = {
+  invokes: {
+    "errors:dismiss": {
+      args: Type.Tuple([Type.String() /* id */]),
+      result: Type.Unsafe<void>({}),
+    },
+    "errors:clear": {
+      args: Type.Tuple([]),
+      result: Type.Unsafe<void>({}),
+    },
+  },
+  sends: {
+    "errors:reportRenderer": {
+      args: Type.Tuple(
+        [Type.String() /* message */, Type.Optional(Type.Union([Type.String(), Type.Undefined()]))],
+        { minItems: 1 },
+      ),
+    },
+  },
+  topics: {
+    // エラーログ。
+    errors: {
+      params: Type.Tuple([]),
+      value: Type.Unsafe<AppErrorNotice[]>({}),
+    },
+  },
 };
-
-export interface ErrorsTopics {
-  // エラーログ。
-  errors: { value: AppErrorNotice[] };
-}
-
-export const errorsTopicParams = {
-  errors: Type.Tuple([]),
-} satisfies { [K in keyof ErrorsTopics]: TSchema };

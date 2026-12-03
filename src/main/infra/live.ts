@@ -78,7 +78,7 @@ export class Live<T extends Record<string, TopicType>> {
   private window: WindowState = { focused: true, visible: true };
 
   constructor(
-    contract: { readonly [K in keyof T]: TSchema },
+    contract: { readonly [K in keyof T]: { params: TSchema } },
     sources: { readonly [K in keyof T]: TopicSource<T[K]> },
     send: (subscriptionId: string, value: unknown) => void,
     options: { refreshOnReturn: boolean },
@@ -86,7 +86,7 @@ export class Live<T extends Record<string, TopicType>> {
   ) {
     this.sources = new Map(Object.entries(sources) as [string, AnyTopicSource][]);
     this.validators = new Map(
-      Object.entries(contract).map(([topic, schema]) => [topic, Compile(schema)]),
+      Object.entries(contract).map(([topic, { params }]) => [topic, Compile(params)]),
     );
     this.send = send;
     this.refreshOnReturn = options.refreshOnReturn;

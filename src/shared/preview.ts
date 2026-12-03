@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import { FilePath, Oid, Url, WorktreeId } from "./arg-names.js";
 import { GitDiffScope } from "./changes.js";
 import type { Result } from "./result.js";
@@ -69,43 +69,57 @@ const GrantId = Type.String();
 const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
 const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
 
-export interface PreviewInvokes {
-  "preview:readDiffDocument": { result: Result<GitDiffDocument | null> };
-  // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
-  "preview:blame": { result: Result<GitBlame | null> };
-  "preview:commitMessage": { result: Result<string | null> };
-  "preview:createHtml": { result: Result<HtmlPreviewGrant> };
-  "preview:releaseHtml": { result: void };
-  "preview:createPdf": { result: Result<PdfPreviewOutcome> };
-  "preview:releasePdf": { result: void };
-}
-
-export const previewInvokeArgs = {
-  "preview:readDiffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "preview:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "preview:commitMessage": Type.Tuple([WorktreeId, Oid]),
-  "preview:createHtml": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-  "preview:releaseHtml": Type.Tuple([GrantId]),
-  "preview:createPdf": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "preview:releasePdf": Type.Tuple([GrantId]),
-} satisfies { [K in keyof PreviewInvokes]: TSchema };
-
-export const previewSendArgs = {
-  // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
-  "preview:openExternal": Type.Tuple([Url]),
+export const previewContract = {
+  invokes: {
+    "preview:readDiffDocument": {
+      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+      result: Type.Unsafe<Result<GitDiffDocument | null>>({}),
+    },
+    // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
+    "preview:blame": {
+      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+      result: Type.Unsafe<Result<GitBlame | null>>({}),
+    },
+    "preview:commitMessage": {
+      args: Type.Tuple([WorktreeId, Oid]),
+      result: Type.Unsafe<Result<string | null>>({}),
+    },
+    "preview:createHtml": {
+      args: Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+      result: Type.Unsafe<Result<HtmlPreviewGrant>>({}),
+    },
+    "preview:releaseHtml": {
+      args: Type.Tuple([GrantId]),
+      result: Type.Unsafe<void>({}),
+    },
+    "preview:createPdf": {
+      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+      result: Type.Unsafe<Result<PdfPreviewOutcome>>({}),
+    },
+    "preview:releasePdf": {
+      args: Type.Tuple([GrantId]),
+      result: Type.Unsafe<void>({}),
+    },
+  },
+  sends: {
+    // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
+    "preview:openExternal": {
+      args: Type.Tuple([Url]),
+    },
+  },
+  topics: {
+    // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
+    // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
+    // 中身の変化を追いかける。
+    "preview:diffDocument": {
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+      value: Type.Unsafe<Result<GitDiffDocument | null>>({}),
+    },
+    // 画像・音声・動画・PDF のプレビュー。params はテキストの差分と同じ。開けない path は null。
+    // 中身は含まない。
+    "preview:mediaDocument": {
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+      value: Type.Unsafe<Result<PreviewDiffDocument | null>>({}),
+    },
+  },
 };
-
-export interface PreviewTopics {
-  // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
-  // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
-  // 中身の変化を追いかける。
-  "preview:diffDocument": { value: Result<GitDiffDocument | null> };
-  // 画像・音声・動画・PDF のプレビュー。params はテキストの差分と同じ。開けない path は null。
-  // 中身は含まない。
-  "preview:mediaDocument": { value: Result<PreviewDiffDocument | null> };
-}
-
-export const previewTopicParams = {
-  "preview:diffDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
-  "preview:mediaDocument": Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
-} satisfies { [K in keyof PreviewTopics]: TSchema };

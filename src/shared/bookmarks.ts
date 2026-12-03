@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import { Url, WorktreeId } from "./arg-names.js";
 import type { GitHubItem } from "./github.js";
 import type { Result } from "./result.js";
@@ -24,26 +24,31 @@ export interface Bookmark {
   renamable?: boolean;
 }
 
-export interface BookmarksInvokes {
-  "bookmarks:add": { result: Result<void, { message: string; detail?: string }> };
-  // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
-  "bookmarks:addImage": { result: Result<void, { message: string; detail?: string }> };
-  "bookmarks:remove": { result: Result<void> };
-  "bookmarks:rename": { result: Result<void, { message: string; detail?: string }> };
-}
-
-export const bookmarksInvokeArgs = {
-  "bookmarks:add": Type.Tuple([WorktreeId, Url]),
-  "bookmarks:addImage": Type.Tuple([WorktreeId, Type.String() /* dataUrl */]),
-  "bookmarks:remove": Type.Tuple([WorktreeId, Url]),
-  "bookmarks:rename": Type.Tuple([WorktreeId, Url, Type.String() /* title */]),
-} satisfies { [K in keyof BookmarksInvokes]: TSchema };
-
-export interface BookmarksTopics {
-  // worktree のブックマーク。
-  bookmarks: { value: Result<Bookmark[]> };
-}
-
-export const bookmarksTopicParams = {
-  bookmarks: Type.Tuple([WorktreeId]),
-} satisfies { [K in keyof BookmarksTopics]: TSchema };
+export const bookmarksContract = {
+  invokes: {
+    "bookmarks:add": {
+      args: Type.Tuple([WorktreeId, Url]),
+      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+    },
+    // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
+    "bookmarks:addImage": {
+      args: Type.Tuple([WorktreeId, Type.String() /* dataUrl */]),
+      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+    },
+    "bookmarks:remove": {
+      args: Type.Tuple([WorktreeId, Url]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+    "bookmarks:rename": {
+      args: Type.Tuple([WorktreeId, Url, Type.String() /* title */]),
+      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+    },
+  },
+  topics: {
+    // worktree のブックマーク。
+    bookmarks: {
+      params: Type.Tuple([WorktreeId]),
+      value: Type.Unsafe<Result<Bookmark[]>>({}),
+    },
+  },
+};

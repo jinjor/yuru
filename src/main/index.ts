@@ -26,9 +26,9 @@ import { GitHub, GitHubStatus, githubHandlers } from "./services/github/index.js
 import { WorktreeFiles, filesHandlers, filesTopics } from "./services/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
 import {
-  invokeArgs,
-  sendArgs,
-  topicParams,
+  invokes,
+  sends,
+  topics,
   type EventName,
   type Events,
   type IpcHandlers,
@@ -211,7 +211,7 @@ const yuruUpdater = new YuruUpdater(
 );
 
 const live = new Live<TopicTypes>(
-  topicParams,
+  topics,
   {
     ...errorsTopics(errors),
     ...usageTopics(planUsageMonitor),
@@ -428,11 +428,8 @@ app.whenReady().then(async () => {
   await createWindow();
 
   worktrees.startWatching();
-  registerIpcHandlers(
-    { invoke: invokeArgs, send: sendArgs },
-    ipcHandlers(),
-    acceptsSender,
-    (error) => errors.recordAppError(errors.toAppError(error)),
+  registerIpcHandlers({ invoke: invokes, send: sends }, ipcHandlers(), acceptsSender, (error) =>
+    errors.recordAppError(errors.toAppError(error)),
   );
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に

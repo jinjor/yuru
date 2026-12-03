@@ -1,4 +1,4 @@
-import Type, { type Static, type TSchema } from "typebox";
+import Type, { type Static } from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
 
@@ -59,24 +59,23 @@ export interface WorktreeGitState {
   headSha: string | null;
 }
 
-export interface ChangesInvokes {
-  "changes:setFileReviewed": { result: Result<void> };
-}
-
-export const changesInvokeArgs = {
-  "changes:setFileReviewed": Type.Tuple([
-    WorktreeId,
-    FilePath,
-    Type.Union([GitDiffScope, Type.Undefined()]),
-    Type.Boolean() /* reviewed */,
-  ]),
-} satisfies { [K in keyof ChangesInvokes]: TSchema };
-
-export interface ChangesTopics {
-  // worktree の Changes とレビューの表示に要る git の状態。
-  "changes:gitState": { value: WorktreeGitState };
-}
-
-export const changesTopicParams = {
-  "changes:gitState": Type.Tuple([WorktreeId]),
-} satisfies { [K in keyof ChangesTopics]: TSchema };
+export const changesContract = {
+  invokes: {
+    "changes:setFileReviewed": {
+      args: Type.Tuple([
+        WorktreeId,
+        FilePath,
+        Type.Union([GitDiffScope, Type.Undefined()]),
+        Type.Boolean() /* reviewed */,
+      ]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+  },
+  topics: {
+    // worktree の Changes とレビューの表示に要る git の状態。
+    "changes:gitState": {
+      params: Type.Tuple([WorktreeId]),
+      value: Type.Unsafe<WorktreeGitState>({}),
+    },
+  },
+};

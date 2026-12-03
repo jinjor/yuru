@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { Live, type TopicSource } from "../../../src/main/infra/live.ts";
-import { topicParams } from "../../../src/shared/ipc.ts";
+import { topics } from "../../../src/shared/ipc.ts";
 
 // Live は topic の値の中身を見ないので、テストでは引数と値の型を問わない topic として扱う。
 // 引数は Yuru の契約で確かめる。
@@ -16,7 +16,7 @@ function flush() {
 function createLive(sources: TestSources, { refreshOnReturn = true } = {}) {
   const sent: [string, unknown][] = [];
   const live = new Live<TestTopics>(
-    topicParams,
+    topics,
     sources,
     (subscriptionId, value) => sent.push([subscriptionId, value]),
     { refreshOnReturn },

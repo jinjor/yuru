@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import { WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
 
@@ -26,12 +26,15 @@ export interface CodeSearchResult {
   truncated: boolean;
 }
 
-export interface CodeSearchInvokes {
-  "codeSearch:search": { result: Result<CodeSearchResult, { message: string; detail?: string }> };
-  "codeSearch:cancel": { result: void };
-}
-
-export const codeSearchInvokeArgs = {
-  "codeSearch:search": Type.Tuple([WorktreeId, Type.String() /* query */]),
-  "codeSearch:cancel": Type.Tuple([WorktreeId]),
-} satisfies { [K in keyof CodeSearchInvokes]: TSchema };
+export const codeSearchContract = {
+  invokes: {
+    "codeSearch:search": {
+      args: Type.Tuple([WorktreeId, Type.String() /* query */]),
+      result: Type.Unsafe<Result<CodeSearchResult, { message: string; detail?: string }>>({}),
+    },
+    "codeSearch:cancel": {
+      args: Type.Tuple([WorktreeId]),
+      result: Type.Unsafe<void>({}),
+    },
+  },
+};

@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import { Oid, WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
 
@@ -30,14 +30,13 @@ export type GitHubItem =
 // worktree のバッジに出るのは常に PR。
 export type GitHubPullRequest = Extract<GitHubItem, { kind: "pr" }>;
 
-export interface GitHubInvokes {
-  // その commit に紐づく PR。GitHub に問い合わせられないとき (gh が無い・未認証・GitHub の
-  // repository でない・通信失敗) は null。
-  "github:findPullRequestsContainingCommit": {
-    result: Result<PullRequestSummary[] | null>;
-  };
-}
-
-export const gitHubInvokeArgs = {
-  "github:findPullRequestsContainingCommit": Type.Tuple([WorktreeId, Oid]),
-} satisfies { [K in keyof GitHubInvokes]: TSchema };
+export const gitHubContract = {
+  invokes: {
+    // その commit に紐づく PR。GitHub に問い合わせられないとき (gh が無い・未認証・GitHub の
+    // repository でない・通信失敗) は null。
+    "github:findPullRequestsContainingCommit": {
+      args: Type.Tuple([WorktreeId, Oid]),
+      result: Type.Unsafe<Result<PullRequestSummary[] | null>>({}),
+    },
+  },
+};

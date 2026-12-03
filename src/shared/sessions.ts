@@ -1,4 +1,4 @@
-import Type, { type Static, type TSchema } from "typebox";
+import Type, { type Static } from "typebox";
 import { WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
 
@@ -75,81 +75,103 @@ const AgentSessionKey = Type.String();
 // pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
 const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 
-export interface SessionsInvokes {
-  // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
-  "sessions:hasWorking": { result: boolean };
-  // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
-  // 保存しない。
-  "sessions:reorderPrimary": { result: Result<void> };
-  "sessions:setContinueWhenRateLimitResets": { result: void };
-  "sessions:resumePrimary": {
-    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
-  };
-  "sessions:resumeSuggested": {
-    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
-  };
-  "sessions:detachPrimary": { result: Result<void> };
-  "sessions:create": {
-    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
-  };
-  "sessions:openTerminal": {
-    result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
-  };
-  "sessions:killTerminalRuntime": { result: void };
-  "sessions:attachPty": { result: string };
-  "sessions:readyPty": { result: void };
-  "sessions:detachPty": { result: void };
-}
-
-export const sessionsInvokeArgs = {
-  "sessions:hasWorking": Type.Tuple([]),
-  "sessions:reorderPrimary": Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
-  "sessions:setContinueWhenRateLimitResets": Type.Tuple([
-    TerminalRuntimeId,
-    Type.Boolean() /* continueWhenReset */,
-  ]),
-  "sessions:resumePrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "sessions:resumeSuggested": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "sessions:detachPrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "sessions:create": Type.Tuple([WorktreeId, SessionProvider]),
-  "sessions:openTerminal": Type.Tuple([WorktreeId]),
-  "sessions:killTerminalRuntime": Type.Tuple([TerminalRuntimeId]),
-  "sessions:attachPty": Type.Tuple([TerminalRuntimeId]),
-  "sessions:readyPty": Type.Tuple([TerminalRuntimeId]),
-  "sessions:detachPty": Type.Tuple([TerminalRuntimeId]),
-} satisfies { [K in keyof SessionsInvokes]: TSchema };
-
-export const sessionsSendArgs = {
-  "sessions:writePty": Type.Tuple([TerminalRuntimeId, Bytes]),
-  "sessions:resizePty": Type.Tuple([
-    TerminalRuntimeId,
-    Type.Number() /* cols */,
-    Type.Number() /* rows */,
-  ]),
+export const sessionsContract = {
+  invokes: {
+    // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
+    "sessions:hasWorking": {
+      args: Type.Tuple([]),
+      result: Type.Unsafe<boolean>({}),
+    },
+    // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
+    // 保存しない。
+    "sessions:reorderPrimary": {
+      args: Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+    "sessions:setContinueWhenRateLimitResets": {
+      args: Type.Tuple([TerminalRuntimeId, Type.Boolean() /* continueWhenReset */]),
+      result: Type.Unsafe<void>({}),
+    },
+    "sessions:resumePrimary": {
+      args: Type.Tuple([WorktreeId, AgentSessionKey]),
+      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
+        {},
+      ),
+    },
+    "sessions:resumeSuggested": {
+      args: Type.Tuple([WorktreeId, AgentSessionKey]),
+      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
+        {},
+      ),
+    },
+    "sessions:detachPrimary": {
+      args: Type.Tuple([WorktreeId, AgentSessionKey]),
+      result: Type.Unsafe<Result<void>>({}),
+    },
+    "sessions:create": {
+      args: Type.Tuple([WorktreeId, SessionProvider]),
+      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
+        {},
+      ),
+    },
+    "sessions:openTerminal": {
+      args: Type.Tuple([WorktreeId]),
+      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
+        {},
+      ),
+    },
+    "sessions:killTerminalRuntime": {
+      args: Type.Tuple([TerminalRuntimeId]),
+      result: Type.Unsafe<void>({}),
+    },
+    "sessions:attachPty": {
+      args: Type.Tuple([TerminalRuntimeId]),
+      result: Type.Unsafe<string>({}),
+    },
+    "sessions:readyPty": {
+      args: Type.Tuple([TerminalRuntimeId]),
+      result: Type.Unsafe<void>({}),
+    },
+    "sessions:detachPty": {
+      args: Type.Tuple([TerminalRuntimeId]),
+      result: Type.Unsafe<void>({}),
+    },
+  },
+  sends: {
+    "sessions:writePty": {
+      args: Type.Tuple([TerminalRuntimeId, Bytes]),
+    },
+    "sessions:resizePty": {
+      args: Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
+    },
+  },
+  topics: {
+    // rate limit で止まっている session。
+    "sessions:rateLimitStops": {
+      params: Type.Tuple([]),
+      value: Type.Unsafe<RateLimitStop[]>({}),
+    },
+    // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
+    "sessions:worktreeDetail": {
+      params: Type.Tuple([WorktreeId]),
+      value: Type.Unsafe<WorktreeDetail>({}),
+    },
+    // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
+    // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の
+    // primary session の key を改行でつないだもの。走査はその顔ぶれが変わったときだけ行う。
+    // worktree が null なら何も提案しない。
+    "sessions:suggested": {
+      params: Type.Tuple([
+        Type.Union([WorktreeId, Type.Null()]),
+        Type.String() /* primarySessionKeys */,
+      ]),
+      value: Type.Unsafe<SuggestedSessionListItem[]>({}),
+    },
+  },
 };
 
+// main から renderer への通知。検査しないので型だけを書く。
 export interface SessionsEvents {
   "sessions:terminalRuntimeExited": [terminalRuntimeId: TerminalRuntimeId];
   "sessions:ptyData": [terminalRuntimeId: TerminalRuntimeId, data: string];
 }
-
-export interface SessionsTopics {
-  // rate limit で止まっている session。
-  "sessions:rateLimitStops": { value: RateLimitStop[] };
-  // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
-  "sessions:worktreeDetail": { value: WorktreeDetail };
-  // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
-  // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の
-  // primary session の key を改行でつないだもの。走査はその顔ぶれが変わったときだけ行う。
-  // worktree が null なら何も提案しない。
-  "sessions:suggested": { value: SuggestedSessionListItem[] };
-}
-
-export const sessionsTopicParams = {
-  "sessions:rateLimitStops": Type.Tuple([]),
-  "sessions:worktreeDetail": Type.Tuple([WorktreeId]),
-  "sessions:suggested": Type.Tuple([
-    Type.Union([WorktreeId, Type.Null()]),
-    Type.String() /* primarySessionKeys */,
-  ]),
-} satisfies { [K in keyof SessionsTopics]: TSchema };

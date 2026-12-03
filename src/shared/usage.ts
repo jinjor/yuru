@@ -1,4 +1,4 @@
-import Type, { type TSchema } from "typebox";
+import Type from "typebox";
 import type { SessionProvider } from "./sessions.js";
 
 // プランのリミット 1 枠ぶんの使用状況。セッションが消費したトークン量ではなく、
@@ -31,11 +31,12 @@ export type ProviderPlanUsage = { provider: SessionProvider } & (
   | { state: "failed" }
 );
 
-export interface UsageTopics {
-  // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
-  "usage:planUsages": { value: ProviderPlanUsage[] };
-}
-
-export const usageTopicParams = {
-  "usage:planUsages": Type.Tuple([]),
-} satisfies { [K in keyof UsageTopics]: TSchema };
+export const usageContract = {
+  topics: {
+    // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
+    "usage:planUsages": {
+      params: Type.Tuple([]),
+      value: Type.Unsafe<ProviderPlanUsage[]>({}),
+    },
+  },
+};
