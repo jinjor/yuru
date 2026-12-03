@@ -3,11 +3,11 @@ import type { TopicSource } from "../../infra/live.js";
 import type { Worktrees } from "./worktrees.js";
 
 export function worktreesTopics(worktrees: Worktrees): {
-  repos: TopicSource<TopicTypes["repos"]>;
+  "worktrees:repoList": TopicSource<TopicTypes["worktrees:repoList"]>;
   "worktrees:pullRequest": TopicSource<TopicTypes["worktrees:pullRequest"]>;
 } {
   return {
-    repos: { load: () => worktrees.listRepos() },
+    "worktrees:repoList": { load: () => worktrees.listRepos() },
     "worktrees:pullRequest": { load: (worktreeId) => worktrees.getPullRequest(worktreeId) },
   };
 }

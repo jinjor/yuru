@@ -61,21 +61,21 @@ const WorktreePath = Type.String();
 export interface WorktreesInvokes {
   // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
   "worktrees:reorder": { result: Result<void> };
-  "worktree:create": {
+  "worktrees:create": {
     result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
   };
-  "worktree:createFromRemoteBranch": {
+  "worktrees:createFromRemoteBranch": {
     result: Result<CreatedTaskWorktree, { message: string; detail?: string }>;
   };
-  "worktree:prepareRemoval": { result: Result<WorktreeRemovalPreparationOutcome> };
-  "worktree:executeRemoval": { result: Result<void> };
+  "worktrees:prepareRemoval": { result: Result<WorktreeRemovalPreparationOutcome> };
+  "worktrees:executeRemoval": { result: Result<void> };
 }
 
 export const worktreesInvokeArgs = {
   "worktrees:reorder": Type.Tuple([RepoId, Type.Array(WorktreePath)]),
-  "worktree:create": Type.Tuple([RepoPath, BranchName]),
-  "worktree:createFromRemoteBranch": Type.Tuple([RepoPath, BranchName]),
-  "worktree:prepareRemoval": Type.Tuple(
+  "worktrees:create": Type.Tuple([RepoPath, BranchName]),
+  "worktrees:createFromRemoteBranch": Type.Tuple([RepoPath, BranchName]),
+  "worktrees:prepareRemoval": Type.Tuple(
     [
       WorktreeId,
       Type.Boolean() /* force */,
@@ -83,18 +83,18 @@ export const worktreesInvokeArgs = {
     ],
     { minItems: 2 },
   ),
-  "worktree:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
+  "worktrees:executeRemoval": Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
 } satisfies { [K in keyof WorktreesInvokes]: TSchema };
 
 export interface WorktreesTopics {
   // repo と worktree の顔ぶれ・並び・Git の位置だけ。session や PR は含まない。
-  repos: { value: RepoListItem[] };
+  "worktrees:repoList": { value: RepoListItem[] };
   // worktree の branch の PR。null は「この branch に PR が無い」ことと「まだ GitHub から
   // 取れていない」ことの両方。どちらもバッジを出さないので区別しない。
   "worktrees:pullRequest": { value: GitHubPullRequest | null };
 }
 
 export const worktreesTopicParams = {
-  repos: Type.Tuple([]),
+  "worktrees:repoList": Type.Tuple([]),
   "worktrees:pullRequest": Type.Tuple([WorktreeId]),
 } satisfies { [K in keyof WorktreesTopics]: TSchema };

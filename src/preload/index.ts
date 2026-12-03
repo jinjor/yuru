@@ -45,7 +45,7 @@ if (process.isMainFrame) {
       return;
     }
     event.preventDefault();
-    bridge.send("htmlPreview:openExternal", url.href);
+    bridge.send("preview:openExternal", url.href);
   };
   window.addEventListener("click", handleLink, true);
   window.addEventListener("auxclick", handleLink, true);

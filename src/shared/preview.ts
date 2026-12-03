@@ -70,29 +70,29 @@ const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
 const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
 
 export interface PreviewInvokes {
-  "git:diffDocument": { result: Result<GitDiffDocument | null> };
+  "preview:readDiffDocument": { result: Result<GitDiffDocument | null> };
   // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
-  "git:blame": { result: Result<GitBlame | null> };
-  "git:commitMessage": { result: Result<string | null> };
-  "htmlPreview:create": { result: Result<HtmlPreviewGrant> };
-  "htmlPreview:release": { result: void };
-  "pdfPreview:create": { result: Result<PdfPreviewOutcome> };
-  "pdfPreview:release": { result: void };
+  "preview:blame": { result: Result<GitBlame | null> };
+  "preview:commitMessage": { result: Result<string | null> };
+  "preview:createHtml": { result: Result<HtmlPreviewGrant> };
+  "preview:releaseHtml": { result: void };
+  "preview:createPdf": { result: Result<PdfPreviewOutcome> };
+  "preview:releasePdf": { result: void };
 }
 
 export const previewInvokeArgs = {
-  "git:diffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "git:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "git:commitMessage": Type.Tuple([WorktreeId, Oid]),
-  "htmlPreview:create": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-  "htmlPreview:release": Type.Tuple([GrantId]),
-  "pdfPreview:create": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-  "pdfPreview:release": Type.Tuple([GrantId]),
+  "preview:readDiffDocument": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "preview:blame": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "preview:commitMessage": Type.Tuple([WorktreeId, Oid]),
+  "preview:createHtml": Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+  "preview:releaseHtml": Type.Tuple([GrantId]),
+  "preview:createPdf": Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+  "preview:releasePdf": Type.Tuple([GrantId]),
 } satisfies { [K in keyof PreviewInvokes]: TSchema };
 
 export const previewSendArgs = {
   // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
-  "htmlPreview:openExternal": Type.Tuple([Url]),
+  "preview:openExternal": Type.Tuple([Url]),
 };
 
 export interface PreviewTopics {

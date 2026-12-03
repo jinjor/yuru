@@ -24,7 +24,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
     // oxlint-disable-next-line react/set-state-in-effect
     setState({ status: "loading" });
 
-    void invoke("htmlPreview:create", worktreeId, path, content).then((result) => {
+    void invoke("preview:createHtml", worktreeId, path, content).then((result) => {
       if (!result.ok) {
         if (!cancelled) {
           setState({ status: "unavailable" });
@@ -34,7 +34,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
 
       grantId = result.data.id;
       if (cancelled) {
-        void invoke("htmlPreview:release", grantId);
+        void invoke("preview:releaseHtml", grantId);
         return;
       }
       setState({ status: "ready", grant: result.data });
@@ -43,7 +43,7 @@ export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewPr
     return () => {
       cancelled = true;
       if (grantId) {
-        void invoke("htmlPreview:release", grantId);
+        void invoke("preview:releaseHtml", grantId);
       }
     };
   }, [content, path, worktreeId]);

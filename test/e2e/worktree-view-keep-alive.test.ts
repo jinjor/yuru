@@ -133,7 +133,7 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     // 破棄されない。terminal だけ死んだ runtime を指さず start surface に戻るが、
     // Explorer 側の状態 (active worktree の Changes タブ・開いていた diff) は残る。
     const preparation = await window.evaluate((worktreeId) => {
-      return window.yuru.invoke("worktree:prepareRemoval", worktreeId, true);
+      return window.yuru.invoke("worktrees:prepareRemoval", worktreeId, true);
     }, ids.active);
     expect(preparation.ok).toBe(true);
     const stoppedCard = worktreeCard(window, "keep-alive-active");
@@ -306,7 +306,7 @@ async function readKeepAliveIds(window: Page): Promise<{
   idle: string;
   active: string;
 }> {
-  const repo = (await readLiveValue<RepoListItem[]>(window, "repos", []))[0];
+  const repo = (await readLiveValue<RepoListItem[]>(window, "worktrees:repoList", []))[0];
   const idle = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-idle");
   const active = repo?.taskWorktrees.find((worktree) => worktree.name === "keep-alive-active");
   if (!repo || !idle || !active) {

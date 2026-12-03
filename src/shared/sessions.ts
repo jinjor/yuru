@@ -77,56 +77,60 @@ const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 
 export interface SessionsInvokes {
   // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
-  "worktreeSession:hasWorking": { result: boolean };
+  "sessions:hasWorking": { result: boolean };
   // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
   // 保存しない。
-  "worktreeSession:reorderPrimary": { result: Result<void> };
-  "rateLimitStops:setContinue": { result: void };
-  "worktreeSession:resumePrimary": {
+  "sessions:reorderPrimary": { result: Result<void> };
+  "sessions:setContinueWhenRateLimitResets": { result: void };
+  "sessions:resumePrimary": {
     result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
-  "worktreeSession:resumeSuggested": {
+  "sessions:resumeSuggested": {
     result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
-  "worktreeSession:detachPrimary": { result: Result<void> };
-  "worktreeSession:create": {
+  "sessions:detachPrimary": { result: Result<void> };
+  "sessions:create": {
     result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
-  "worktreeTerminal:open": {
+  "sessions:openTerminal": {
     result: Result<WorktreeSessionSelection, { message: string; detail?: string }>;
   };
-  "terminalRuntime:kill": { result: void };
-  "pty:attach": { result: string };
-  "pty:ready": { result: void };
-  "pty:detach": { result: void };
+  "sessions:killTerminalRuntime": { result: void };
+  "sessions:attachPty": { result: string };
+  "sessions:readyPty": { result: void };
+  "sessions:detachPty": { result: void };
 }
 
 export const sessionsInvokeArgs = {
-  "worktreeSession:hasWorking": Type.Tuple([]),
-  "worktreeSession:reorderPrimary": Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
-  "rateLimitStops:setContinue": Type.Tuple([
+  "sessions:hasWorking": Type.Tuple([]),
+  "sessions:reorderPrimary": Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
+  "sessions:setContinueWhenRateLimitResets": Type.Tuple([
     TerminalRuntimeId,
     Type.Boolean() /* continueWhenReset */,
   ]),
-  "worktreeSession:resumePrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "worktreeSession:resumeSuggested": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "worktreeSession:detachPrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
-  "worktreeSession:create": Type.Tuple([WorktreeId, SessionProvider]),
-  "worktreeTerminal:open": Type.Tuple([WorktreeId]),
-  "terminalRuntime:kill": Type.Tuple([TerminalRuntimeId]),
-  "pty:attach": Type.Tuple([TerminalRuntimeId]),
-  "pty:ready": Type.Tuple([TerminalRuntimeId]),
-  "pty:detach": Type.Tuple([TerminalRuntimeId]),
+  "sessions:resumePrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "sessions:resumeSuggested": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "sessions:detachPrimary": Type.Tuple([WorktreeId, AgentSessionKey]),
+  "sessions:create": Type.Tuple([WorktreeId, SessionProvider]),
+  "sessions:openTerminal": Type.Tuple([WorktreeId]),
+  "sessions:killTerminalRuntime": Type.Tuple([TerminalRuntimeId]),
+  "sessions:attachPty": Type.Tuple([TerminalRuntimeId]),
+  "sessions:readyPty": Type.Tuple([TerminalRuntimeId]),
+  "sessions:detachPty": Type.Tuple([TerminalRuntimeId]),
 } satisfies { [K in keyof SessionsInvokes]: TSchema };
 
 export const sessionsSendArgs = {
-  "pty:write": Type.Tuple([TerminalRuntimeId, Bytes]),
-  "pty:resize": Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
+  "sessions:writePty": Type.Tuple([TerminalRuntimeId, Bytes]),
+  "sessions:resizePty": Type.Tuple([
+    TerminalRuntimeId,
+    Type.Number() /* cols */,
+    Type.Number() /* rows */,
+  ]),
 };
 
 export interface SessionsEvents {
-  "terminalRuntime:exited": [terminalRuntimeId: TerminalRuntimeId];
-  "pty:data": [terminalRuntimeId: TerminalRuntimeId, data: string];
+  "sessions:terminalRuntimeExited": [terminalRuntimeId: TerminalRuntimeId];
+  "sessions:ptyData": [terminalRuntimeId: TerminalRuntimeId, data: string];
 }
 
 export interface SessionsTopics {

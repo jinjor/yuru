@@ -48,13 +48,13 @@ function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">)
   useEffect(() => {
     let cancelled = false;
     let grantId: string | null = null;
-    void invoke("pdfPreview:create", worktreeId, path, scope)
+    void invoke("preview:createPdf", worktreeId, path, scope)
       .then((result) => {
         const next = resultDataOrNull(result) ?? { kind: "unavailable" };
         grantId = next.kind === "ready" ? next.grant.id : null;
         if (cancelled) {
           if (grantId) {
-            void invoke("pdfPreview:release", grantId);
+            void invoke("preview:releasePdf", grantId);
           }
           return;
         }
@@ -68,7 +68,7 @@ function PdfDocument({ path, scope, worktreeId }: Omit<PdfPreviewProps, "poll">)
     return () => {
       cancelled = true;
       if (grantId) {
-        void invoke("pdfPreview:release", grantId);
+        void invoke("preview:releasePdf", grantId);
       }
     };
   }, [path, scope, worktreeId]);

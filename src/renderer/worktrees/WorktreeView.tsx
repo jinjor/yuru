@@ -112,10 +112,10 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     async (
       start: () => Promise<
         InvokeResult<
-          | "worktreeSession:create"
-          | "worktreeSession:resumePrimary"
-          | "worktreeSession:resumeSuggested"
-          | "worktreeTerminal:open"
+          | "sessions:create"
+          | "sessions:resumePrimary"
+          | "sessions:resumeSuggested"
+          | "sessions:openTerminal"
         >
       >,
     ): Promise<void> => {
@@ -149,7 +149,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         // 返事が届いた時点で、表示状態から primary はもう消えていて、Terminal は既存 / 新規
         // session の選択肢に切り替わっている。返事を待つ間はガードを外さず、古い Resume /
         // Detach への再操作を無視する。
-        await invoke("worktreeSession:detachPrimary", worktreeId, agentSessionKey);
+        await invoke("sessions:detachPrimary", worktreeId, agentSessionKey);
       } finally {
         isStartingRef.current = false;
       }
@@ -164,7 +164,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     }
     killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
     try {
-      await invoke("terminalRuntime:kill", terminalRuntimeId);
+      await invoke("sessions:killTerminalRuntime", terminalRuntimeId);
     } catch (error) {
       console.error("Failed to kill terminal runtime.", error);
     } finally {
@@ -173,7 +173,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   }, []);
 
   useEffect(() => {
-    return subscribe("terminalRuntime:exited", (exitedTerminalRuntimeId) => {
+    return subscribe("sessions:terminalRuntimeExited", (exitedTerminalRuntimeId) => {
       setSelectedTerminalRuntimeId((prev) => (prev === exitedTerminalRuntimeId ? null : prev));
     });
   }, []);
@@ -186,7 +186,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     if (!isMainWorktree) {
       return;
     }
-    void startTerminalRuntime(() => invoke("worktreeTerminal:open", worktreeId));
+    void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
   }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   const handlePathLinkActivate = useCallback(
@@ -209,7 +209,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const handleReviewedChange = useCallback(
     async (path: string, scope: GitDiffScope | undefined, reviewed: boolean): Promise<void> => {
       // 記録した結果は、main が git の状態の購読に送り直す。
-      await invoke("git:setFileReviewed", worktreeId, path, scope, reviewed);
+      await invoke("changes:setFileReviewed", worktreeId, path, scope, reviewed);
     },
     [worktreeId],
   );
@@ -264,7 +264,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               stop={displayedRateLimitStop}
               onContinueWhenResetChange={(continueWhenReset) => {
                 void invoke(
-                  "rateLimitStops:setContinue",
+                  "sessions:setContinueWhenRateLimitResets",
                   displayedRateLimitStop.terminalRuntimeId,
                   continueWhenReset,
                 );
@@ -294,7 +294,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               onSelectPrimarySession={setSelectedTerminalRuntimeId}
               onResumePrimarySession={(agentSessionKey) => {
                 void startTerminalRuntime(() =>
-                  invoke("worktreeSession:resumePrimary", worktreeId, agentSessionKey),
+                  invoke("sessions:resumePrimary", worktreeId, agentSessionKey),
                 );
               }}
               onDetachPrimarySession={(agentSessionKey) => {
@@ -303,16 +303,14 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               onReorderPrimarySessions={reorderPrimarySessions}
               onResumeSuggestedSession={(agentSessionKey) => {
                 void startTerminalRuntime(() =>
-                  invoke("worktreeSession:resumeSuggested", worktreeId, agentSessionKey),
+                  invoke("sessions:resumeSuggested", worktreeId, agentSessionKey),
                 );
               }}
               onCreateSessionForWorktree={(provider) => {
-                void startTerminalRuntime(() =>
-                  invoke("worktreeSession:create", worktreeId, provider),
-                );
+                void startTerminalRuntime(() => invoke("sessions:create", worktreeId, provider));
               }}
               onOpenWorktreeTerminal={() => {
-                void startTerminalRuntime(() => invoke("worktreeTerminal:open", worktreeId));
+                void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
               }}
             />
           )}

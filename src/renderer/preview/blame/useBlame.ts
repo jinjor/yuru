@@ -44,7 +44,7 @@ export function useBlame({
       return;
     }
     let cancelled = false;
-    void invoke("git:blame", worktreeId, path, scope).then((result) => {
+    void invoke("preview:blame", worktreeId, path, scope).then((result) => {
       // 取得中に内容やファイルが変わったら、その応答は古いので使わない。
       if (cancelled) {
         return;

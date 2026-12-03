@@ -36,7 +36,7 @@ export function WorktreeRemovalDialog({
     setBusy(true);
     try {
       const result = await invoke(
-        "worktree:prepareRemoval",
+        "worktrees:prepareRemoval",
         worktree.worktreeId,
         force,
         processesToStop?.map(({ pid, command }) => ({ pid, command })),

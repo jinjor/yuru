@@ -60,11 +60,11 @@ export interface WorktreeGitState {
 }
 
 export interface ChangesInvokes {
-  "git:setFileReviewed": { result: Result<void> };
+  "changes:setFileReviewed": { result: Result<void> };
 }
 
 export const changesInvokeArgs = {
-  "git:setFileReviewed": Type.Tuple([
+  "changes:setFileReviewed": Type.Tuple([
     WorktreeId,
     FilePath,
     Type.Union([GitDiffScope, Type.Undefined()]),

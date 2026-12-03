@@ -40,7 +40,7 @@ const noRepos: RepoListItem[] = [];
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const worktreeCreateRequestRef = useRef(0);
-  const { value: liveRepos } = useLive("repos");
+  const { value: liveRepos } = useLive("worktrees:repoList");
   // 並び替えた一覧。書き込みの返事が届くまで、購読している一覧の代わりに描く。
   const [pendingRepos, setPendingRepos] = useState<{
     token: object;
@@ -123,7 +123,7 @@ export function App() {
     setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
 
     // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
-    void invoke("worktree:executeRemoval", worktreeId, force)
+    void invoke("worktrees:executeRemoval", worktreeId, force)
       .then((result) => {
         if (result.ok) {
           setSelection((prev) => (prev === worktreeId ? null : prev));
@@ -183,8 +183,8 @@ export function App() {
       setWorktreeError(null);
       const result =
         mode === "from-origin"
-          ? await invoke("worktree:createFromRemoteBranch", repoPath, branchName)
-          : await invoke("worktree:create", repoPath, branchName);
+          ? await invoke("worktrees:createFromRemoteBranch", repoPath, branchName)
+          : await invoke("worktrees:create", repoPath, branchName);
       // fetch 中にモーダルを閉じて開き直せるため、その後に届いた古い結果は反映しない。
       // 作成が成功していれば、返事が届いた時点で一覧に載っている。失敗は error center に残る。
       if (worktreeCreateRequestRef.current !== requestId) {

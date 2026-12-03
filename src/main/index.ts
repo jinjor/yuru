@@ -93,7 +93,7 @@ const errors = new Errors({
 const externalUrl = new ExternalUrl();
 const agents = new Agents();
 
-const repos = new Repos({ repoListChanged: () => live.invalidate("repos") });
+const repos = new Repos({ repoListChanged: () => live.invalidate("worktrees:repoList") });
 const gitHub = new GitHub({ errors, repos });
 const gitHubStatus = new GitHubStatus({ errors });
 
@@ -107,7 +107,7 @@ const worktrees = new Worktrees(
       bookmarks.removeWorktree(worktreePath);
       sessions.removeWorktree(worktreePath);
     },
-    notifyRepoListChanged: () => live.invalidate("repos"),
+    notifyRepoListChanged: () => live.invalidate("worktrees:repoList"),
     pullRequestChanged: (worktreeId) => {
       void live.invalidate(
         "worktrees:pullRequest",
@@ -148,10 +148,10 @@ const planUsageMonitor = new PlanUsageMonitor(
 const sessions = new Sessions(
   {
     ptyData: (terminalRuntimeId, data) => {
-      sendToRenderer("pty:data", terminalRuntimeId, data);
+      sendToRenderer("sessions:ptyData", terminalRuntimeId, data);
     },
     terminalRuntimeExited: (terminalRuntimeId) => {
-      sendToRenderer("terminalRuntime:exited", terminalRuntimeId);
+      sendToRenderer("sessions:terminalRuntimeExited", terminalRuntimeId);
     },
     // 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
     // どの worktree が変わっても読み直す。
@@ -317,7 +317,7 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
   }
   const frame = event.senderFrame;
   const { mainFrame } = mainWindow.webContents;
-  if (name === "htmlPreview:openExternal") {
+  if (name === "preview:openExternal") {
     return !!frame && frame.parent === mainFrame && htmlPreviewGrants.isActive(frame.url);
   }
   return frame === mainFrame;

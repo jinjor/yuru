@@ -34,7 +34,7 @@ export function useWorktreeDetail(worktreeId: string): WorktreeDetailStore {
       const settle = (): void => {
         setPendingOrder((prev) => (prev?.token === token ? null : prev));
       };
-      invoke("worktreeSession:reorderPrimary", worktreeId, agentSessionKeys)
+      invoke("sessions:reorderPrimary", worktreeId, agentSessionKeys)
         .then(settle)
         .catch((error: unknown) => {
           // 書き込みの失敗は main が error center に残す。ここでは表示を実態に戻すだけ。

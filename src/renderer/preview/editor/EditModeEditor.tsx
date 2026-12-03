@@ -34,7 +34,7 @@ export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps
 
     void Promise.all([
       invoke("worktreeFiles:read", worktreeId, path),
-      invoke("git:diffDocument", worktreeId, path, "unstaged"),
+      invoke("preview:readDiffDocument", worktreeId, path, "unstaged"),
     ]).then(([fileResult, diffResult]) => {
       if (cancelled) {
         return;

@@ -2,29 +2,29 @@ import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Preview } from "./preview.js";
 
 type PreviewChannel =
-  | "git:diffDocument"
-  | "git:blame"
-  | "git:commitMessage"
-  | "htmlPreview:create"
-  | "htmlPreview:release"
-  | "htmlPreview:openExternal"
-  | "pdfPreview:create"
-  | "pdfPreview:release";
+  | "preview:readDiffDocument"
+  | "preview:blame"
+  | "preview:commitMessage"
+  | "preview:createHtml"
+  | "preview:releaseHtml"
+  | "preview:openExternal"
+  | "preview:createPdf"
+  | "preview:releasePdf";
 
 export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcHandler<K> } {
   return {
-    "git:diffDocument": (worktreeId, filePath, scope) =>
+    "preview:readDiffDocument": (worktreeId, filePath, scope) =>
       preview.diffDocument(worktreeId, filePath, scope),
-    "git:blame": (worktreeId, filePath, scope) => preview.blame(worktreeId, filePath, scope),
-    "git:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
-    "htmlPreview:create": (worktreeId, filePath, content) =>
+    "preview:blame": (worktreeId, filePath, scope) => preview.blame(worktreeId, filePath, scope),
+    "preview:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
+    "preview:createHtml": (worktreeId, filePath, content) =>
       preview.createHtmlPreview(worktreeId, filePath, content),
-    "htmlPreview:release": (grantId) => preview.releaseHtmlPreview(grantId),
-    "htmlPreview:openExternal": (url) => {
+    "preview:releaseHtml": (grantId) => preview.releaseHtmlPreview(grantId),
+    "preview:openExternal": (url) => {
       preview.openHtmlPreviewLink(url);
     },
-    "pdfPreview:create": (worktreeId, filePath, scope) =>
+    "preview:createPdf": (worktreeId, filePath, scope) =>
       preview.createPdfPreview(worktreeId, filePath, scope),
-    "pdfPreview:release": (grantId) => preview.releasePdfPreview(grantId),
+    "preview:releasePdf": (grantId) => preview.releasePdfPreview(grantId),
   };
 }

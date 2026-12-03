@@ -195,8 +195,8 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     const results = await window.evaluate(
       ({ targetWorktreeId, agentSessionKey }) =>
         Promise.all([
-          window.yuru.invoke("worktreeSession:resumePrimary", targetWorktreeId, agentSessionKey),
-          window.yuru.invoke("worktreeSession:resumePrimary", targetWorktreeId, agentSessionKey),
+          window.yuru.invoke("sessions:resumePrimary", targetWorktreeId, agentSessionKey),
+          window.yuru.invoke("sessions:resumePrimary", targetWorktreeId, agentSessionKey),
         ]),
       { targetWorktreeId: worktreeId, agentSessionKey: `codex:${FIRST_SESSION_ID}` },
     );
@@ -245,7 +245,7 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
     await expect(worktreeCard(window, "lazy-session-route")).toBeVisible();
     const worktreeId = await findTaskWorktreeId(window, "lazy-session-route");
     const started = await window.evaluate(
-      (targetWorktreeId) => window.yuru.invoke("worktreeSession:create", targetWorktreeId, "codex"),
+      (targetWorktreeId) => window.yuru.invoke("sessions:create", targetWorktreeId, "codex"),
       worktreeId,
     );
     expect(started.ok).toBe(true);
@@ -402,7 +402,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     );
     // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
     await window.evaluate((terminalRuntimeId) => {
-      window.yuru.send("pty:write", terminalRuntimeId, new TextEncoder().encode("go\r"));
+      window.yuru.send("sessions:writePty", terminalRuntimeId, new TextEncoder().encode("go\r"));
     }, runtimeId);
     await expect(suggestedRow).toContainText("UPDATED_WHILE_SUGGESTED");
     await expect(suggestedRow.locator(".session-provider-dot.activity-working")).toBeVisible();
@@ -450,7 +450,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await window.evaluate(() => {
       const trackedWindow = window as Window & { __yuruExitedRuntimeIds?: string[] };
       trackedWindow.__yuruExitedRuntimeIds = [];
-      window.yuru.on("terminalRuntime:exited", (terminalRuntimeId) => {
+      window.yuru.on("sessions:terminalRuntimeExited", (terminalRuntimeId) => {
         trackedWindow.__yuruExitedRuntimeIds?.push(terminalRuntimeId);
       });
     });
@@ -642,7 +642,7 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
     }
     // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
     await window.evaluate((terminalRuntimeId) => {
-      window.yuru.send("pty:write", terminalRuntimeId, new TextEncoder().encode("go\r"));
+      window.yuru.send("sessions:writePty", terminalRuntimeId, new TextEncoder().encode("go\r"));
     }, firstRuntimeId);
     const updatedFirstTab = sessionView.locator(".session-tab", { hasText: updatedPreview });
     await expect(updatedFirstTab).toBeVisible();

@@ -224,7 +224,7 @@ export async function readLiveValue<T>(window: Page, topic: string, params: unkn
 
 // 最初の repo の task worktree を名前で探し、その ID を返す。
 export async function findTaskWorktreeId(window: Page, name: string): Promise<string> {
-  const repos = await readLiveValue<RepoListItem[]>(window, "repos", []);
+  const repos = await readLiveValue<RepoListItem[]>(window, "worktrees:repoList", []);
   const worktree = repos[0]?.taskWorktrees.find((entry) => entry.name === name);
   if (!worktree) {
     throw new Error(`The task worktree ${name} was not listed`);

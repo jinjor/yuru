@@ -20,7 +20,7 @@ export function YuruUpdateRow() {
   // 動いている session を止めてしまう時だけ確認を挟む。何が動いているかは
   // 左ペインのドットに出ているので、確認には並べない。
   const requestRestart = async (): Promise<void> => {
-    if (await invoke("worktreeSession:hasWorking")) {
+    if (await invoke("sessions:hasWorking")) {
       setIsRestartConfirmOpen(true);
       return;
     }

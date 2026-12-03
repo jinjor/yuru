@@ -71,7 +71,7 @@ export function TerminalPanel({
 
     terminalRef.current.fitAddon.fit();
     send(
-      "pty:resize",
+      "sessions:resizePty",
       terminalRuntimeId,
       terminalRef.current.term.cols,
       terminalRef.current.term.rows,
@@ -156,7 +156,7 @@ export function TerminalPanel({
         if (event.type === "keydown") {
           event.preventDefault();
           event.stopPropagation();
-          send("pty:write", terminalRuntimeId, textEncoder.encode(sequence));
+          send("sessions:writePty", terminalRuntimeId, textEncoder.encode(sequence));
         }
         return false;
       }
@@ -164,26 +164,26 @@ export function TerminalPanel({
     });
 
     term.onData((data) => {
-      send("pty:write", terminalRuntimeId, textEncoder.encode(data));
+      send("sessions:writePty", terminalRuntimeId, textEncoder.encode(data));
     });
 
     // 旧形式のマウス報告は UTF-8 の文字列ではなく、生のバイトとして PTY に送る。
     term.onBinary((data) => {
       send(
-        "pty:write",
+        "sessions:writePty",
         terminalRuntimeId,
         Uint8Array.from(data, (char) => char.charCodeAt(0)),
       );
     });
 
     term.onResize(({ cols, rows }) => {
-      send("pty:resize", terminalRuntimeId, cols, rows);
+      send("sessions:resizePty", terminalRuntimeId, cols, rows);
     });
 
     terminalRef.current = { term, fitAddon, container };
 
     let disposed = false;
-    const disposePtyListener = subscribe("pty:data", (dataTerminalRuntimeId, data) => {
+    const disposePtyListener = subscribe("sessions:ptyData", (dataTerminalRuntimeId, data) => {
       if (disposed || dataTerminalRuntimeId !== terminalRuntimeId || !terminalRef.current) {
         return;
       }
@@ -198,7 +198,7 @@ export function TerminalPanel({
 
       fitTerminal();
       term.focus();
-      void invoke("pty:attach", terminalRuntimeId)
+      void invoke("sessions:attachPty", terminalRuntimeId)
         .then((scrollback) => {
           if (disposed || !terminalRef.current) {
             return;
@@ -211,7 +211,7 @@ export function TerminalPanel({
             }
 
             fitTerminal();
-            void invoke("pty:ready", terminalRuntimeId);
+            void invoke("sessions:readyPty", terminalRuntimeId);
           });
         })
         .catch(() => {
@@ -226,7 +226,7 @@ export function TerminalPanel({
     return () => {
       disposed = true;
       disposePtyListener();
-      void invoke("pty:detach", terminalRuntimeId);
+      void invoke("sessions:detachPty", terminalRuntimeId);
       terminalRef.current = null;
       term.dispose();
       container.remove();

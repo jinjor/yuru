@@ -40,8 +40,8 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
 
 test("send は認めた送り元からだけ、引数だけを渡して処理する", (t) => {
   const calls: unknown[][] = [];
-  register(t, { "pty:resize": (...args) => calls.push(args) });
-  const listener = ipcMain.listened.get("pty:resize");
+  register(t, { "sessions:resizePty": (...args) => calls.push(args) });
+  const listener = ipcMain.listened.get("sessions:resizePty");
 
   listener?.(accepted, "runtime-1", 80, 24);
   listener?.(rejected, "runtime-1", 100, 30);
@@ -51,18 +51,18 @@ test("send は認めた送り元からだけ、引数だけを渡して処理す
 
 test("send の引数の誤りと処理の例外は、返事の代わりに記録する", (t) => {
   const errors = register(t, {
-    "pty:resize": () => {
+    "sessions:resizePty": () => {
       throw new Error("resize failed");
     },
   });
-  const listener = ipcMain.listened.get("pty:resize");
+  const listener = ipcMain.listened.get("sessions:resizePty");
 
   listener?.(accepted, "runtime-1", "80", 24);
   listener?.(accepted, "runtime-1", 80, 24);
 
   assert.deepEqual(
     errors.listErrorNotices().map((notice) => notice.message),
-    ["resize failed", "Invalid arguments for pty:resize: /1 must be number"],
+    ["resize failed", "Invalid arguments for sessions:resizePty: /1 must be number"],
   );
 });
 
@@ -86,10 +86,10 @@ test("契約にない名前の処理は、組み立ての誤りとして登録�
     () =>
       registerIpcHandlers(
         { invoke: {}, send: {} },
-        { "pty:resize": () => {} },
+        { "sessions:resizePty": () => {} },
         () => true,
         () => {},
       ),
-    /pty:resize is not in the IPC contract/,
+    /sessions:resizePty is not in the IPC contract/,
   );
 });
