@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 
-import { readWorktreeFile } from "../../../../src/main/features/worktree-files/file-io.ts";
+import { readWorktreeFile } from "../../../../src/main/services/worktree-files/file-io.ts";
 import { getFileDocument, getGitDiffDocument } from "../../../../src/main/infra/git/diff.ts";
 
 function cleanGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

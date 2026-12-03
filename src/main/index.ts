@@ -1,7 +1,7 @@
 import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
-import { Sessions, sessionsHandlers, sessionsTopics } from "./features/sessions/index.js";
+import { Sessions, sessionsHandlers, sessionsTopics } from "./services/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerIpcHandlers } from "./infra/ipc.js";
 import { Live } from "./infra/live.js";
@@ -15,16 +15,16 @@ import {
   registerPreviewProtocols,
 } from "./app/preview-protocols.js";
 import { showImageContextMenu } from "./app/context-menu.js";
-import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./features/bookmarks/index.js";
+import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import { Changes, changesHandlers, changesTopics } from "./features/changes/index.js";
-import { Agents } from "./features/agents/index.js";
-import { ExternalUrl, externalUrlHandlers } from "./features/external-url/index.js";
-import { Repos, reposHandlers } from "./features/repos/index.js";
-import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
-import { GitHub, GitHubStatus, githubHandlers } from "./features/github/index.js";
-import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
-import { CodeSearch, searchHandlers } from "./features/code-search/index.js";
+import { Changes, changesHandlers, changesTopics } from "./services/changes/index.js";
+import { Agents } from "./services/agents/index.js";
+import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
+import { Repos, reposHandlers } from "./services/repos/index.js";
+import { Worktrees, worktreesHandlers, worktreesTopics } from "./services/worktrees/index.js";
+import { GitHub, GitHubStatus, githubHandlers } from "./services/github/index.js";
+import { WorktreeFiles, filesHandlers, filesTopics } from "./services/worktree-files/index.js";
+import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
 import {
   invokeArgs,
   sendArgs,
@@ -34,9 +34,9 @@ import {
   type IpcHandlers,
   type TopicTypes,
 } from "../shared/ipc.js";
-import { PlanUsageMonitor, usageTopics } from "./features/usage/index.js";
-import { YuruUpdater, yuruUpdateHandlers, yuruUpdateTopics } from "./features/yuru-update/index.js";
-import { Errors, errorsHandlers, errorsTopics } from "./features/errors/index.js";
+import { PlanUsageMonitor, usageTopics } from "./services/usage/index.js";
+import { YuruUpdater, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
+import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
@@ -44,7 +44,7 @@ import {
   Preview,
   previewHandlers,
   previewTopics,
-} from "./features/preview/index.js";
+} from "./services/preview/index.js";
 import {
   createApiRequestHandler,
   getApiSocketPath,

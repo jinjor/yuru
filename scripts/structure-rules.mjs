@@ -14,8 +14,8 @@ import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./cla
 const AGENT_NAMES = new Set(["claude", "codex", "kimi", "devin"]);
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
 
-// 機能が知ってはいけない機能。依存してよい向きの逆を禁じる。
-const FORBIDDEN_FEATURE_DEPENDENCIES = {
+// service が知ってはいけない service。依存してよい向きの逆を禁じる。
+const FORBIDDEN_SERVICE_DEPENDENCIES = {
   worktrees: [
     "bookmarks",
     "changes",
@@ -34,9 +34,9 @@ const FORBIDDEN_FEATURE_DEPENDENCIES = {
   repos: ["sessions", "bookmarks", "github", "changes", "worktree-files", "preview", "code-search"],
 };
 
-// 書いてあれば、その機能を知っているとみなす語。preview・review・code-search・changes・worktree-files・
+// 書いてあれば、その service を知っているとみなす語。preview・review・code-search・changes・worktree-files・
 // errors・yuru-update は一般の語としても使うので、import だけで調べる。
-const FEATURE_WORDS = {
+const SERVICE_WORDS = {
   bookmarks: "bookmark",
   github: "github",
   sessions: "session",
@@ -271,23 +271,23 @@ export const rules = [
     },
   },
   {
-    id: "feature-entry",
-    rule: "main/features/<機能> の外からは、その機能の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
+    id: "service-entry",
+    rule: "main/services/<service> の外からは、その service の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
     reason:
-      "機能の中身は自由に変えられるようにする。ほかの機能に使わせるクラスと、プロセスの外からの入口を分け、機能同士を IPC の型でつながない。",
-    fix: "使いたいものを、その機能の index.ts から export して使う。ほかの機能の入口ではなく、入口が呼んでいるクラスのメソッドを使う。",
+      "service の中身は自由に変えられるようにする。ほかの service に使わせるクラスと、プロセスの外からの入口を分け、service 同士を IPC の型でつながない。",
+    fix: "使いたいものを、その service の index.ts から export して使う。ほかの service の入口ではなく、入口が呼んでいるクラスのメソッドを使う。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
         for (const { target, names } of imports) {
-          if (!target || !isUnder(target, "main/features")) {
+          if (!target || !isUnder(target, "main/services")) {
             continue;
           }
-          const featureDirectory = target.split("/").slice(0, 3).join("/");
-          if (isUnder(file, featureDirectory)) {
+          const serviceDirectory = target.split("/").slice(0, 3).join("/");
+          if (isUnder(file, serviceDirectory)) {
             continue;
           }
-          if (target.slice(featureDirectory.length + 1) !== "index.ts") {
+          if (target.slice(serviceDirectory.length + 1) !== "index.ts") {
             violations.push({ file, detail: `imports ${target}` });
             continue;
           }
@@ -303,11 +303,11 @@ export const rules = [
     },
   },
   {
-    id: "feature-exports",
-    rule: "main/features/<機能>/index.ts が export する値は、クラスと定数、プロセスの外からの入口（名前が Handlers か Topics で終わる関数）だけ。型は自由。",
+    id: "service-exports",
+    rule: "main/services/<service>/index.ts が export する値は、クラスと定数、プロセスの外からの入口（名前が Handlers か Topics で終わる関数）だけ。型は自由。",
     reason:
-      "ほかの機能を使うには、そのクラスのインスタンスをコンストラクタで受け取るしかなくなる。コンストラクタを見れば、その機能が依存する機能が全部わかる。",
-    fix: "公開していた関数は、その機能のクラスのメソッドにする（中身は今の関数を呼ぶだけでよい）。使う側はインスタンスをコンストラクタで受け取る。",
+      "ほかの service を使うには、そのクラスのインスタンスをコンストラクタで受け取るしかなくなる。コンストラクタを見れば、その service が依存する service が全部わかる。",
+    fix: "公開していた関数は、その service のクラスのメソッドにする（中身は今の関数を呼ぶだけでよい）。使う側はインスタンスをコンストラクタで受け取る。",
     check(project) {
       const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
       const exportedKind = (parseResult, name) => {
@@ -339,7 +339,7 @@ export const rules = [
       };
       const violations = [];
       for (const { file, parseResult, imports } of project.files) {
-        if (!/^main\/features\/[^/]+\/index\.ts$/.test(file)) {
+        if (!/^main\/services\/[^/]+\/index\.ts$/.test(file)) {
           continue;
         }
         for (const declaration of parseResult.module.staticExports) {
@@ -372,23 +372,23 @@ export const rules = [
     },
   },
   {
-    id: "entry-own-feature",
-    rule: "機能の handlers.ts と topics.ts は、その機能の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの機能、main のほかの場所、モジュールは不可。",
+    id: "entry-own-service",
+    rule: "service の handlers.ts と topics.ts は、その service の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの service、main のほかの場所、モジュールは不可。",
     reason:
-      "handler と topic は、IPC の名前を、その機能のインスタンスの操作に読み替えるだけにする。ほかの機能を使うことは、機能の中で決める。",
-    fix: "要るものはその機能のインスタンスに持たせ（ほかの機能ならコンストラクタで受け取る）、handler と topic はインスタンスを呼ぶだけにする。",
+      "handler と topic は、IPC の名前を、その service のインスタンスの操作に読み替えるだけにする。ほかの service を使うことは、service の中で決める。",
+    fix: "要るものはその service のインスタンスに持たせ（ほかの service ならコンストラクタで受け取る）、handler と topic はインスタンスを呼ぶだけにする。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
-        const entry = /^(main\/features\/[^/]+)\/(handlers|topics)\.ts$/.exec(file);
+        const entry = /^(main\/services\/[^/]+)\/(handlers|topics)\.ts$/.exec(file);
         if (!entry) {
           continue;
         }
-        const featureDirectory = entry[1];
+        const serviceDirectory = entry[1];
         for (const { specifier, target } of imports) {
           if (
             target &&
-            (isUnder(target, featureDirectory) ||
+            (isUnder(target, serviceDirectory) ||
               isUnder(target, "shared") ||
               target === "main/infra/live.ts")
           ) {
@@ -402,16 +402,16 @@ export const rules = [
   },
   {
     id: "agent-encapsulation",
-    rule: "個別の agent のフォルダ（main/features/agents/claude など）は、ほかの agent のフォルダから import しない。",
+    rule: "個別の agent のフォルダ（main/services/agents/claude など）は、ほかの agent のフォルダから import しない。",
     reason:
       "agent CLI ごとの知識は、その agent のフォルダに閉じ込める。直す場所を 1 つにするため。",
-    fix: "agent どうしで共有するものは main/features/agents の直下に置く。",
+    fix: "agent どうしで共有するものは main/services/agents の直下に置く。",
     check(project) {
       const violations = [];
-      // main/features/agents/<agent>/... の <agent>。直下のファイルなら null。
+      // main/services/agents/<agent>/... の <agent>。直下のファイルなら null。
       const agentFolder = (file) => {
         const parts = file.split("/");
-        return isUnder(file, "main/features/agents") && parts.length >= 5 ? parts[3] : null;
+        return isUnder(file, "main/services/agents") && parts.length >= 5 ? parts[3] : null;
       };
       for (const { file, imports } of project.files) {
         const fromAgent = agentFolder(file);
@@ -430,7 +430,7 @@ export const rules = [
     rule: "main/infra と renderer/lib は、同じプロセスのほかのディレクトリを import しない。",
     reason:
       "main/infra と renderer/lib は Yuru を知らない部分。Yuru の判断が紛れると、見つけられなくなる。",
-    fix: "汎用の処理だけを main/infra・renderer/lib に置く。Yuru の用語が出てくる処理は、それを呼ぶ側（features）に置く。",
+    fix: "汎用の処理だけを main/infra・renderer/lib に置く。Yuru の用語が出てくる処理は、それを呼ぶ側（services）に置く。",
     check(project) {
       const violations = [];
       for (const generic of ["main/infra", "renderer/lib"]) {
@@ -530,7 +530,7 @@ export const rules = [
     id: "runtime-modules",
     rule: "electron を import できるのは main/app・main/infra・preload だけ。child_process は main/infra/exec.ts だけ。",
     reason:
-      "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の機能のコードから切り離す。子プロセスを exec.ts からだけ起動すれば、アプリの終了時に残さず止められる。",
+      "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の service のコードから切り離す。子プロセスを exec.ts からだけ起動すれば、アプリの終了時に残さず止められる。",
     fix: "Electron の API は main/infra（または main/app）の関数で包み、それを呼ぶ。外部コマンドは main/infra/exec.ts の関数で起動する。",
     check(project) {
       const violations = [];
@@ -553,14 +553,14 @@ export const rules = [
   },
   {
     id: "agent-name-branching",
-    rule: 'agent の名前（"claude" など）で分岐するのは main/features/agents の中だけ。',
+    rule: 'agent の名前（"claude" など）で分岐するのは main/services/agents の中だけ。',
     reason:
       "agent ごとの違いが agents の外に漏れると、agent を足したり直したりするときに探す場所が増える。",
     fix: "agent ごとに違うものは Agent の定義に持たせ、agents の外ではそれを使う。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {
-        if (isUnder(file, "main/features/agents")) {
+        if (isUnder(file, "main/services/agents")) {
           continue;
         }
         const names = new Set();
@@ -613,25 +613,25 @@ export const rules = [
     },
   },
   {
-    id: "forbidden-feature-dependencies",
-    rule: "機能 (main/features/<機能>) は、FORBIDDEN_FEATURE_DEPENDENCIES で禁じた機能を知らない。知るとは、相手のファイル (main/features/<相手>/・shared/<相手>.ts) を import するか、FEATURE_WORDS にある相手の語を書くこと。",
+    id: "forbidden-service-dependencies",
+    rule: "service (main/services/<service>) は、FORBIDDEN_SERVICE_DEPENDENCIES で禁じた service を知らない。知るとは、相手のファイル (main/services/<相手>/・shared/<相手>.ts) を import するか、SERVICE_WORDS にある相手の語を書くこと。",
     reason:
-      "機能どうしが互いを知ると、片方を読むのにもう片方も読むことになる。依存は一方向にそろえる。",
-    fix: "相手を知る処理を、相手に依存してよい側の機能に移す。",
+      "service どうしが互いを知ると、片方を読むのにもう片方も読むことになる。依存は一方向にそろえる。",
+    fix: "相手を知る処理を、相手に依存してよい側の service に移す。",
     check(project) {
       const violations = [];
       for (const { file, text, imports } of project.files) {
-        const feature = file.match(/^main\/features\/([^/]+)\//)?.[1];
-        for (const forbidden of FORBIDDEN_FEATURE_DEPENDENCIES[feature] ?? []) {
+        const service = file.match(/^main\/services\/([^/]+)\//)?.[1];
+        for (const forbidden of FORBIDDEN_SERVICE_DEPENDENCIES[service] ?? []) {
           for (const { target } of imports) {
             if (
-              target?.startsWith(`main/features/${forbidden}/`) ||
+              target?.startsWith(`main/services/${forbidden}/`) ||
               target === `shared/${forbidden}.ts`
             ) {
               violations.push({ file, detail: `knows ${forbidden}: imports ${target}` });
             }
           }
-          const word = FEATURE_WORDS[forbidden];
+          const word = SERVICE_WORDS[forbidden];
           for (const match of word ? text.matchAll(new RegExp(`\\w*${word}\\w*`, "gi")) : []) {
             violations.push({ file, detail: `knows ${forbidden}: mentions ${match[0]}` });
           }
@@ -642,9 +642,9 @@ export const rules = [
   },
   {
     id: "class-files",
-    rule: "機能の外で作る機能のクラスは、そのクラスの名前のファイルに置く (GitHubStatus なら github-status.ts)。大文字・小文字と - は問わない。",
+    rule: "service の外で作る service のクラスは、そのクラスの名前のファイルに置く (GitHubStatus なら github-status.ts)。大文字・小文字と - は問わない。",
     reason:
-      "機能のディレクトリはドメインを、その中のクラスはドメインの中の状態を表す。クラスの名前からファイルが分かれば、探さずに済む。",
+      "service のディレクトリはドメインを、その中のクラスはドメインの中の状態を表す。クラスの名前からファイルが分かれば、探さずに済む。",
     fix: "クラスをその名前のファイルに移すか、ファイルの名前をクラスに合わせる。",
     check(project) {
       const violations = [];
@@ -659,14 +659,14 @@ export const rules = [
       const isNamedAfter = (file, name) =>
         path.posix.basename(file, ".ts").replaceAll("-", "") === name.toLowerCase();
       for (const { file, parseResult, imports } of project.files) {
-        if (isUnder(file, "main/features")) {
+        if (isUnder(file, "main/services")) {
           continue;
         }
-        const featureByName = new Map();
+        const serviceByName = new Map();
         for (const { target, names } of imports) {
-          const feature = target?.match(/^main\/features\/([^/]+)\/index\.ts$/)?.[1];
-          for (const name of feature ? names : []) {
-            featureByName.set(name, feature);
+          const service = target?.match(/^main\/services\/([^/]+)\/index\.ts$/)?.[1];
+          for (const name of service ? names : []) {
+            serviceByName.set(name, service);
           }
         }
         visitNodes(parseResult.program, (node) => {
@@ -674,12 +674,12 @@ export const rules = [
             node.type === "NewExpression" && node.callee.type === "Identifier"
               ? node.callee.name
               : null;
-          const feature = name ? featureByName.get(name) : undefined;
-          if (!feature) {
+          const service = name ? serviceByName.get(name) : undefined;
+          if (!service) {
             return;
           }
           const declaredIn = (classFiles.get(name) ?? []).filter((classFile) =>
-            isUnder(classFile, `main/features/${feature}`),
+            isUnder(classFile, `main/services/${service}`),
           );
           if (!declaredIn.some((classFile) => isNamedAfter(classFile, name))) {
             violations.push({ file, detail: `creates ${name} declared outside its own file` });

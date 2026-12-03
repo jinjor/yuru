@@ -1,5 +1,5 @@
 import { protocol, session } from "electron";
-import type { Errors } from "../features/errors/index.js";
+import type { Errors } from "../services/errors/index.js";
 import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
@@ -7,7 +7,7 @@ import {
   PDF_VIEWER_ORIGIN,
   type HtmlPreviewGrants,
   type PdfPreviewGrants,
-} from "../features/preview/index.js";
+} from "../services/preview/index.js";
 
 export function isHtmlPreviewUrl(url: string): boolean {
   try {

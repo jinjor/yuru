@@ -36,7 +36,7 @@ export function namedClasses(program) {
 }
 
 // `x.name` で触れているメンバーの名前と位置。receiver は、何のメンバーに触れているかを表す名前
-// （`sessions.find` なら sessions、`this.features.sessions.find` も sessions、`this.find` なら this）。
+// （`sessions.find` なら sessions、`this.services.sessions.find` も sessions、`this.find` なら this）。
 // 名前で表せないもの（`getSessions().find` など）は null。
 export function memberAccesses(program) {
   const accesses = [];

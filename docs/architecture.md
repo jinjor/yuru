@@ -67,7 +67,7 @@ Git や agent store が持っている状態を丸ごとコピーせず、Yuru �
 branch、diff、agent session の本文、terminal runtime は metadata に保存しない。
 
 Claude / Codex / Antigravity の会話ログは、共有の `SessionLogWatcher`
-(`src/main/features/agents/session-log-watcher.ts`) が物理ファイルごとに 1 つの
+(`src/main/services/agents/session-log-watcher.ts`) が物理ファイルごとに 1 つの
 `IncrementalJsonlReader` で増分読み取りする。初回とファイル置換/truncate 後は JSONL の
 末尾から最新の assistant message までを読み、以後はその位置から追記された record だけを読む。
 preview に不要な過去の tool result などを走査しないため、ログ全体のサイズは初回表示の
@@ -82,7 +82,7 @@ Issue / PR 参照は、現在の GitHub repository の `#123` と、外部 repos
 worktree の PR バッジとブックマークの Issue / PR のステータスは、同じ 1 つのポーリングで
 まとめて最新に保つ。仕組みは 2 段に分かれる。
 
-`GitHubStatusMonitor` (`src/main/features/github/status-monitor.ts`) は「監視対象の集合を新鮮に保つ」
+`GitHubStatusMonitor` (`src/main/services/github/status-monitor.ts`) は「監視対象の集合を新鮮に保つ」
 だけを行う。監視対象は「その branch の最新 PR」か「その番号の Issue / PR」のどちらかで、
 `owner/repository` と branch 名または番号でキーを作る。同じ対象を何か所が参照していても
 キーが同じなので 1 度しか取りに行かない。取得は全 repository を跨いで GraphQL 1 クエリで、
@@ -95,10 +95,10 @@ repository をエイリアスで並べ、その中に対象 1 件を 1 エイリ
 `gh api graphql` は GraphQL の errors が 1 件でもあると非ゼロで終了するが、解決できた
 分は stdout に返る。1 つの repository が解決不能でも他のステータスは出したいので、
 終了コードではなく stdout の中身で成否を判断し、解決できなかった repository の対象だけを
-前回値のままにする。この分岐は `src/main/features/github/api.ts` に閉じ込め、呼び出し側からは
+前回値のままにする。この分岐は `src/main/services/github/api.ts` に閉じ込め、呼び出し側からは
 「対象ごとに結果が返るか、返らないか」だけに見えるようにしている。
 
-monitor を持つのは `GitHubStatus` (`src/main/features/github/github-status.ts`) で、何を
+monitor を持つのは `GitHubStatus` (`src/main/services/github/github-status.ts`) で、何を
 巡回するかは頼む側が決める。頼む側は `subscribe(intervalMs, changed)` で頼みを作り、巡回して
 ほしい対象の集合を `setTargets` で丸ごと差し替える。`GitHubStatus` はどれかの頼みに入って
 いる対象を巡回し、値が変わった対象を、それを頼んだものにだけ知らせる。誰が何のために
@@ -222,7 +222,7 @@ worktree の外部 rename は自動追跡しない。
 ## Agent sessions
 
 対応 provider は Claude と Codex と Kimi と Devin と Antigravity である。
-provider ごとの session store や resume command の違いは agent の実装 (`src/main/features/agents/`) に閉じ込める。
+provider ごとの session store や resume command の違いは agent の実装 (`src/main/services/agents/`) に閉じ込める。
 
 Claude / Codex / Antigravity の session preview は、初回に JSONL の末尾から最新の assistant message までを
 読み、以後はその位置から追記された record だけを読む。preview に不要な過去の tool result などを
@@ -595,13 +595,13 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 
 ## ディレクトリの役割
 
-- `src/shared`: main と renderer の間で渡す値の型・定数・スキーマ。関数は置かない。ファイルは機能の名前で分ける
+- `src/shared`: main と renderer の間で渡す値の型・定数・スキーマ。関数は置かない。ファイルは service の名前で分ける
 - `src/shared/ipc.ts`: main と renderer の間の IPC の契約。invoke（返事を待つ要求）・send（返事を待たない通知）・event（main からの通知）を channel 名で並べる。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/lib/ipc.ts` から呼ぶ。引数は TypeBox のスキーマとして書き、型はスキーマから作る。main の IPC と購読の配管（`src/main/infra/ipc.ts`・`src/main/infra/live.ts`）は契約を知らず、組み立て役の `src/main/index.ts` が契約と処理を渡す。配管は渡された処理だけを登録し、受け取った引数を契約のスキーマで検証してから処理に渡す。組み立て役は、契約から型を作った表（`IpcHandlers`）で処理の漏れを確かめる。invoke と send は同じ表に並べ、どちらで登録するかは契約で決まる。処理は引数だけを受け取り、送り元は登録する側が確かめる。HTML プレビューのリンクを開く send 以外は、メインフレームからしか受け付けない。入力の規則（branch 名に使える文字など）もスキーマとして契約に書き、renderer は入力中の表示に同じスキーマを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り、IPC と購読の配管）
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
-- `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の機能の名前とそろえる必要はない。main の値は `useLive` で購読する
-- `src/main` 直下: 複数の機能が使う Yuru の値の扱い（worktree ID・session key、Yuru のファイルの置き場所、`metadata.json`）。`metadata.json` は repos・worktrees・sessions がそれぞれの記録を置く 1 つのファイルで、形とファイル全体の読み書きは `metadata.ts` が持ち、各機能は自分の記録だけを読み書きする
-- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・repos・agents・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。agents は agent CLI ごとの知識を持つ。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
+- `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の service の名前とそろえる必要はない。main の値は `useLive` で購読する
+- `src/main` 直下: 複数の service が使う Yuru の値の扱い（worktree ID・session key、Yuru のファイルの置き場所、`metadata.json`）。`metadata.json` は repos・worktrees・sessions がそれぞれの記録を置く 1 つのファイルで、形とファイル全体の読み書きは `metadata.ts` が持ち、各 service は自分の記録だけを読み書きする
+- `src/main/services`: Yuru の main process の処理を、表すものごとに分けた service（worktrees・sessions・repos・agents・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。service のクラスは `src/main/index.ts` が 1 つずつ作り、使う service のクラスをコンストラクタで受け取る。agents は agent CLI ごとの知識を持つ。各 service は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。service をまたぐ通知や片付け（worktree を消した後の後始末など）は、service 同士が循環しないよう `src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 

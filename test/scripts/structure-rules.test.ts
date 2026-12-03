@@ -93,57 +93,57 @@ test("renderer で window.yuru に触れるのは utils/ipc.ts だけ", (t) => {
   ]);
 });
 
-test("機能の外からは index.ts だけを、その入口 (Handlers) は main/app と main/index.ts からだけ import できる", (t) => {
+test("service の外からは index.ts だけを、その入口 (Handlers) は main/app と main/index.ts からだけ import できる", (t) => {
   const root = createSourceTree(t, {
-    "main/features/bookmarks/index.ts":
+    "main/services/bookmarks/index.ts":
       'export { list } from "./bookmarks.js";\nexport { bookmarkHandlers } from "./handlers.js";\n',
-    "main/features/bookmarks/bookmarks.ts": "export const list = 1;\n",
-    "main/features/bookmarks/handlers.ts":
+    "main/services/bookmarks/bookmarks.ts": "export const list = 1;\n",
+    "main/services/bookmarks/handlers.ts":
       'import { list } from "./bookmarks.js";\nexport const bookmarkHandlers = list;\n',
-    "main/features/github/github.ts":
+    "main/services/github/github.ts":
       'import { list, bookmarkHandlers } from "../bookmarks/index.js";\nimport { list as raw } from "../bookmarks/bookmarks.js";\nexport const g = [list, bookmarkHandlers, raw];\n',
     "main/app/entries.ts":
-      'import { bookmarkHandlers } from "../features/bookmarks/index.js";\nexport const table = bookmarkHandlers;\n',
+      'import { bookmarkHandlers } from "../services/bookmarks/index.js";\nexport const table = bookmarkHandlers;\n',
   });
 
-  assert.deepEqual(violationsOf(root, "feature-entry"), [
-    "main/features/github/github.ts: imports bookmarkHandlers from main/features/bookmarks/index.ts",
-    "main/features/github/github.ts: imports main/features/bookmarks/bookmarks.ts",
+  assert.deepEqual(violationsOf(root, "service-entry"), [
+    "main/services/github/github.ts: imports bookmarkHandlers from main/services/bookmarks/index.ts",
+    "main/services/github/github.ts: imports main/services/bookmarks/bookmarks.ts",
   ]);
 });
 
-test("機能の index.ts が出す値は、クラスと定数と入口 (Handlers・Topics) だけ", (t) => {
+test("service の index.ts が出す値は、クラスと定数と入口 (Handlers・Topics) だけ", (t) => {
   const root = createSourceTree(t, {
-    "main/features/a/a.ts": [
+    "main/services/a/a.ts": [
       "export class A {}",
       "export const LIMIT = 1;",
       "export const helper = () => 1;",
       "export function parse() {}",
       "export type Item = { id: string };",
     ].join("\n"),
-    "main/features/a/handlers.ts": "export function aHandlers() {}\n",
-    "main/features/a/index.ts": [
+    "main/services/a/handlers.ts": "export function aHandlers() {}\n",
+    "main/services/a/index.ts": [
       'export { A, LIMIT, helper, parse, type Item } from "./a.js";',
       'export { aHandlers } from "./handlers.js";',
       "export function local() {}",
     ].join("\n"),
   });
 
-  assert.deepEqual(violationsOf(root, "feature-exports"), [
-    "main/features/a/index.ts: exports helper, which is not a class or a constant",
-    "main/features/a/index.ts: exports local, which is not a class or a constant",
-    "main/features/a/index.ts: exports parse, which is not a class or a constant",
+  assert.deepEqual(violationsOf(root, "service-exports"), [
+    "main/services/a/index.ts: exports helper, which is not a class or a constant",
+    "main/services/a/index.ts: exports local, which is not a class or a constant",
+    "main/services/a/index.ts: exports parse, which is not a class or a constant",
   ]);
 });
 
-test("機能の handlers.ts と topics.ts は、その機能の中と shared と購読の型だけを import できる", (t) => {
+test("service の handlers.ts と topics.ts は、その service の中と shared と購読の型だけを import できる", (t) => {
   const root = createSourceTree(t, {
     "shared/ipc.ts": "export type IpcHandler = () => void;\n",
     "main/infra/live.ts": "export type TopicSource = { load(): void };\n",
     "main/infra/exec.ts": "export const exec = 1;\n",
-    "main/features/errors/index.ts": "export const errors = 1;\n",
-    "main/features/review/review.ts": "export const review = 1;\n",
-    "main/features/review/handlers.ts": [
+    "main/services/errors/index.ts": "export const errors = 1;\n",
+    "main/services/review/review.ts": "export const review = 1;\n",
+    "main/services/review/handlers.ts": [
       'import type { IpcHandler } from "../../../shared/ipc.js";',
       'import { review } from "./review.js";',
       'import { errors } from "../errors/index.js";',
@@ -152,37 +152,37 @@ test("機能の handlers.ts と topics.ts は、その機能の中と shared と
       "export const reviewHandlers = [review, errors, exec, shell] as unknown as IpcHandler;",
       "",
     ].join("\n"),
-    "main/features/review/topics.ts": [
+    "main/services/review/topics.ts": [
       'import type { TopicSource } from "../../infra/live.js";',
       'import { review } from "./review.js";',
       "export const reviewTopics = review as unknown as TopicSource;",
       "",
     ].join("\n"),
-    "main/features/review/store.ts":
+    "main/services/review/store.ts":
       'import { errors } from "../errors/index.js";\nexport const s = errors;\n',
   });
 
-  assert.deepEqual(violationsOf(root, "entry-own-feature"), [
-    "main/features/review/handlers.ts: imports electron",
-    "main/features/review/handlers.ts: imports main/features/errors/index.ts",
-    "main/features/review/handlers.ts: imports main/infra/exec.ts",
+  assert.deepEqual(violationsOf(root, "entry-own-service"), [
+    "main/services/review/handlers.ts: imports electron",
+    "main/services/review/handlers.ts: imports main/infra/exec.ts",
+    "main/services/review/handlers.ts: imports main/services/errors/index.ts",
   ]);
 });
 
 test("agent のフォルダは、ほかの agent のフォルダを import できない", (t) => {
   const root = createSourceTree(t, {
-    "main/features/agents/index.ts": 'export { r } from "./registry.js";\n',
-    "main/features/agents/claude/index.ts": "export const claude = 1;\n",
-    "main/features/agents/claude/paths.ts":
+    "main/services/agents/index.ts": 'export { r } from "./registry.js";\n',
+    "main/services/agents/claude/index.ts": "export const claude = 1;\n",
+    "main/services/agents/claude/paths.ts":
       'import { claude } from "./index.js";\nexport const p = claude;\n',
-    "main/features/agents/registry.ts":
+    "main/services/agents/registry.ts":
       'import { claude } from "./claude/index.js";\nexport const r = claude;\n',
-    "main/features/agents/codex/index.ts":
+    "main/services/agents/codex/index.ts":
       'import { claude } from "../claude/index.js";\nexport const c = claude;\n',
   });
 
   assert.deepEqual(violationsOf(root, "agent-encapsulation"), [
-    "main/features/agents/codex/index.ts: imports main/features/agents/claude/index.ts",
+    "main/services/agents/codex/index.ts: imports main/services/agents/claude/index.ts",
   ]);
 });
 
@@ -232,7 +232,7 @@ test("electron と child_process を決まった場所の外で import すると
 
 test("agents の外で agent の名前を比べると違反にする", (t) => {
   const root = createSourceTree(t, {
-    "main/features/agents/claude/index.ts":
+    "main/services/agents/claude/index.ts":
       'export const isClaude = (id: string) => id === "claude";\n',
     "renderer/label.ts":
       'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "kimi" ? "Kimi" : id;\n}\n',
@@ -407,19 +407,19 @@ test("Yuru のクラスを入れる名前がクラス名で終わらないと違
   ]);
 });
 
-test("禁じた機能の import と語を違反にし、禁じていない機能は許す", (t) => {
+test("禁じた service の import と語を違反にし、禁じていない service は許す", (t) => {
   const root = createSourceTree(t, {
     "shared/sessions.ts": "export type Session = { id: string };\n",
-    "main/features/worktrees/index.ts": "export const worktree = 1;\n",
-    "main/features/github/status.ts":
+    "main/services/worktrees/index.ts": "export const worktree = 1;\n",
+    "main/services/github/status.ts":
       'import type { Session } from "../../../shared/sessions.js";\nimport { worktree } from "../worktrees/index.js";\n// Sessions\nexport type S = Session;\nexport const w = worktree;\n',
   });
 
-  assert.deepEqual(violationsOf(root, "forbidden-feature-dependencies"), [
-    "main/features/github/status.ts: knows sessions: imports shared/sessions.ts",
-    "main/features/github/status.ts: knows sessions: mentions Session",
-    "main/features/github/status.ts: knows sessions: mentions Sessions",
-    "main/features/github/status.ts: knows sessions: mentions sessions",
+  assert.deepEqual(violationsOf(root, "forbidden-service-dependencies"), [
+    "main/services/github/status.ts: knows sessions: imports shared/sessions.ts",
+    "main/services/github/status.ts: knows sessions: mentions Session",
+    "main/services/github/status.ts: knows sessions: mentions Sessions",
+    "main/services/github/status.ts: knows sessions: mentions sessions",
   ]);
 });
 
@@ -446,15 +446,15 @@ test("関数・メソッドの名前が Of・For で終わると違反にする"
   ]);
 });
 
-test("機能の外で作る機能のクラスが、そのクラスの名前のファイルに無いと違反にする", (t) => {
+test("service の外で作る service のクラスが、そのクラスの名前のファイルに無いと違反にする", (t) => {
   const root = createSourceTree(t, {
-    "main/features/github/github-status.ts": "export class GitHubStatus {}\n",
-    "main/features/github/index.ts": 'export { GitHubStatus } from "./github-status.js";\n',
-    "main/features/code-search/search.ts": "export class CodeSearch {}\n",
-    "main/features/code-search/index.ts": 'export { CodeSearch } from "./search.js";\n',
+    "main/services/github/github-status.ts": "export class GitHubStatus {}\n",
+    "main/services/github/index.ts": 'export { GitHubStatus } from "./github-status.js";\n',
+    "main/services/code-search/search.ts": "export class CodeSearch {}\n",
+    "main/services/code-search/index.ts": 'export { CodeSearch } from "./search.js";\n',
     "main/index.ts": [
-      'import { GitHubStatus } from "./features/github/index.js";',
-      'import { CodeSearch } from "./features/code-search/index.js";',
+      'import { GitHubStatus } from "./services/github/index.js";',
+      'import { CodeSearch } from "./services/code-search/index.js";',
       "export const made = [new GitHubStatus(), new CodeSearch()];",
       "",
     ].join("\n"),

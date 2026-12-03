@@ -26,22 +26,22 @@ process.env.YURU_HOME = tempDir;
 
 const { loadMetadata } = await import("../../src/main/metadata.ts");
 const { findRepoByPath, loadRepos, saveRepoOrder } =
-  await import("../../src/main/features/repos/repo-metadata.ts");
+  await import("../../src/main/services/repos/repo-metadata.ts");
 const { saveWorktreeOrder } =
-  await import("../../src/main/features/worktrees/worktree-order-metadata.ts");
+  await import("../../src/main/services/worktrees/worktree-order-metadata.ts");
 const {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
   removeTaskWorktreeByPath,
   savePrimarySessionOrder,
   upsertTaskWorktree,
-} = await import("../../src/main/features/sessions/primary-session-metadata.ts");
-const { loadRepoList } = await import("../../src/main/features/worktrees/repo-list.ts");
-const { Repos } = await import("../../src/main/features/repos/repos.ts");
+} = await import("../../src/main/services/sessions/primary-session-metadata.ts");
+const { loadRepoList } = await import("../../src/main/services/worktrees/repo-list.ts");
+const { Repos } = await import("../../src/main/services/repos/repos.ts");
 const { cleanupStaleTaskWorktrees } =
-  await import("../../src/main/features/sessions/task-worktree-cleanup.ts");
+  await import("../../src/main/services/sessions/task-worktree-cleanup.ts");
 const { saveTaskWorktreeOrder } =
-  await import("../../src/main/features/worktrees/worktree-order.ts");
+  await import("../../src/main/services/worktrees/worktree-order.ts");
 const { toWorktreeId } = await import("../../src/main/worktree-identity.ts");
 const { toSessionKey } = await import("../../src/main/session-identity.ts");
 
