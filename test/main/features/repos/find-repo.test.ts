@@ -4,17 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
 
-import { findRepoByWorktreeId, findRepoByWorktreePath } from "../../../src/main/repos/find-repo.ts";
-import { toWorktreeId } from "../../../src/main/worktree-identity.ts";
-import { isSupportedGitRepo } from "../../../src/main/infra/git/repo.ts";
-import { listWorktrees, type WorktreeInfo } from "../../../src/main/infra/git/worktree.ts";
+import {
+  findRepoByWorktreeId,
+  findRepoByWorktreePath,
+} from "../../../../src/main/features/repos/find-repo.ts";
+import { toWorktreeId } from "../../../../src/main/worktree-identity.ts";
+import { isSupportedGitRepo } from "../../../../src/main/infra/git/repo.ts";
+import { listWorktrees, type WorktreeInfo } from "../../../../src/main/infra/git/worktree.ts";
 
 // repo はどれも実在しないので、git worktree list と、repo が使えるかの判定は偽物にする。
-vi.mock("../../../src/main/infra/git/worktree.ts", async (importOriginal) => ({
+vi.mock("../../../../src/main/infra/git/worktree.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   listWorktrees: vi.fn(),
 }));
-vi.mock("../../../src/main/infra/git/repo.ts", async (importOriginal) => ({
+vi.mock("../../../../src/main/infra/git/repo.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   isSupportedGitRepo: vi.fn(),
 }));
@@ -33,11 +36,12 @@ function gitWorktree(worktreePath: string): WorktreeInfo {
   return { path: worktreePath, branch: null, headSha: "sha", locked: false, createdAt: 0 };
 }
 
-test("findRepoByWorktreePath は Git worktree 一覧から所属 repo を解決する", async () => {
+test("findRepoByWorktreePath は Git worktree 一覧から所属 repo を解決する", async (t) => {
   const repos = [
     { id: "repo-a", repoPath: "/repos/a" },
     { id: "repo-b", repoPath: "/repos/b" },
   ];
+  registerRepos(t, repos);
   const listedRepoPaths: string[] = [];
 
   vi.mocked(listWorktrees).mockImplementation(async (repoPath) => {
@@ -48,28 +52,28 @@ test("findRepoByWorktreePath は Git worktree 一覧から所属 repo を解決�
   });
   vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
 
-  const repo = await findRepoByWorktreePath("/repos/b/.yuru/worktrees/task-b/../task-b", repos);
+  const repo = await findRepoByWorktreePath("/repos/b/.yuru/worktrees/task-b/../task-b");
 
   assert.deepEqual(repo, repos[1]);
   assert.deepEqual(listedRepoPaths, ["/repos/a", "/repos/b"]);
 });
 
-test("findRepoByWorktreePath は一致する Git worktree がなければ null を返す", async () => {
+test("findRepoByWorktreePath は一致する Git worktree がなければ null を返す", async (t) => {
+  registerRepos(t, [{ id: "repo-a", repoPath: "/repos/a" }]);
   vi.mocked(listWorktrees).mockResolvedValue([gitWorktree("/repos/a/.yuru/worktrees/task-a")]);
   vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
 
-  const repo = await findRepoByWorktreePath("/repos/a/.yuru/worktrees/missing", [
-    { id: "repo-a", repoPath: "/repos/a" },
-  ]);
+  const repo = await findRepoByWorktreePath("/repos/a/.yuru/worktrees/missing");
 
   assert.equal(repo, null);
 });
 
-test("findRepoByWorktreePath は利用できない登録 repo を読み飛ばす", async () => {
+test("findRepoByWorktreePath は利用できない登録 repo を読み飛ばす", async (t) => {
   const repos = [
     { id: "missing", repoPath: "/repos/missing" },
     { id: "repo-a", repoPath: "/repos/a" },
   ];
+  registerRepos(t, repos);
   const listedRepoPaths: string[] = [];
 
   vi.mocked(listWorktrees).mockImplementation(async (repoPath) => {
@@ -80,7 +84,7 @@ test("findRepoByWorktreePath は利用できない登録 repo を読み飛ばす
     async (repoPath) => repoPath !== "/repos/missing",
   );
 
-  const repo = await findRepoByWorktreePath("/repos/a/.yuru/worktrees/task-a", repos);
+  const repo = await findRepoByWorktreePath("/repos/a/.yuru/worktrees/task-a");
 
   assert.deepEqual(repo, repos[1]);
   assert.deepEqual(listedRepoPaths, ["/repos/a"]);

@@ -20,8 +20,6 @@ import type {
 } from "../../../../src/main/features/github/github-status.ts";
 import { Errors } from "../../../../src/main/features/errors/errors.ts";
 import { execAllowingFailure } from "../../../../src/main/infra/exec.ts";
-import { saveMetadata } from "../../../../src/main/repos/metadata.ts";
-import { toWorktreeId } from "../../../../src/main/worktree-identity.ts";
 
 // gh は GitHub に問い合わせるので偽物にする。gh があってログインしていることにし、
 // gh api graphql の応答はテストごとに決める。ほかのコマンド (git) は本物を動かす。
@@ -80,13 +78,6 @@ function createRepo(remoteUrl: string): string {
   execFileSync("git", ["init", "-q"], { cwd: repoPath });
   execFileSync("git", ["remote", "add", "origin", remoteUrl], { cwd: repoPath });
   return repoPath;
-}
-
-// Yuru に登録した、origin が remoteUrl の repo の worktreeId。
-function registerRepo(remoteUrl: string): string {
-  const repoPath = createRepo(remoteUrl);
-  saveMetadata({ repos: [{ id: "repo-1", repoPath }], taskWorktrees: [] });
-  return toWorktreeId("repo-1", repoPath);
 }
 
 const branchTarget = (branch: string): GitHubTarget => ({
@@ -409,7 +400,7 @@ test("findPullRequestsContainingCommit は commit に紐づく PR を全部返�
   );
 
   const result = await findPullRequestsContainingCommit(
-    registerRepo("git@github.com:jinjor/yuru.git"),
+    createRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
     errors,
   );
@@ -450,7 +441,7 @@ test("findPullRequestsContainingCommit は GitHub に無い commit を空配列�
   respondToGraphql(pullRequestsContainingCommitResponse(null));
 
   const result = await findPullRequestsContainingCommit(
-    registerRepo("git@github.com:jinjor/yuru.git"),
+    createRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
     errors,
   );
@@ -459,7 +450,7 @@ test("findPullRequestsContainingCommit は GitHub に無い commit を空配列�
 });
 
 test("findPullRequestsContainingCommit は想定外の形なら null を返す", async () => {
-  const worktreeId = registerRepo("git@github.com:jinjor/yuru.git");
+  const repoPath = createRepo("git@github.com:jinjor/yuru.git");
   for (const response of [
     "",
     JSON.stringify({ errors: [] }),
@@ -467,7 +458,7 @@ test("findPullRequestsContainingCommit は想定外の形なら null を返す",
   ]) {
     respondToGraphql(response);
     assert.deepEqual(
-      await findPullRequestsContainingCommit(worktreeId, "sha-1", errors),
+      await findPullRequestsContainingCommit(repoPath, "sha-1", errors),
       { ok: true, data: null },
       response,
     );
@@ -476,7 +467,7 @@ test("findPullRequestsContainingCommit は想定外の形なら null を返す",
 
 test("findPullRequestsContainingCommit は GitHub に無い repo なら問い合わせずに null を返す", async () => {
   const result = await findPullRequestsContainingCommit(
-    registerRepo("https://gitlab.com/jinjor/yuru.git"),
+    createRepo("https://gitlab.com/jinjor/yuru.git"),
     "sha-1",
     errors,
   );

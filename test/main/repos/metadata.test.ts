@@ -25,7 +25,8 @@ process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = tempDir;
 
 const { loadMetadata } = await import("../../../src/main/repos/metadata.ts");
-const { findRepoByPath, saveRepoOrder } = await import("../../../src/main/repos/repo-metadata.ts");
+const { findRepoByPath, loadRepos, saveRepoOrder } =
+  await import("../../../src/main/features/repos/repo-metadata.ts");
 const { saveWorktreeOrder } = await import("../../../src/main/repos/worktree-order-metadata.ts");
 const {
   attachPrimarySessionByPath,
@@ -249,7 +250,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
     ]),
   );
 
-  assert.deepEqual(await loadRepoList(noGitHubRepoSlug), [
+  assert.deepEqual(await loadRepoList(loadRepos(), noGitHubRepoSlug), [
     {
       id: "repo-1",
       repoPath: repoA,
@@ -321,7 +322,7 @@ test("loadRepoList は main worktree を repo item に返す", async () => {
   });
 
   vi.mocked(listWorktrees).mockImplementation(async () => []);
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.worktreePath, repoPath);
@@ -343,7 +344,7 @@ test("loadRepoList は detached HEAD の main worktree を branch null で返す
   });
 
   vi.mocked(listWorktrees).mockImplementation(async () => []);
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.branch, null);
@@ -362,7 +363,7 @@ test("loadRepoList は HEAD がない main worktree も返す", async () => {
   });
 
   vi.mocked(listWorktrees).mockImplementation(async () => []);
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.branch, "main");
@@ -379,7 +380,7 @@ test("loadRepoList は Git repo ではない metadata repo を返さない", asy
     taskWorktrees: [],
   });
 
-  assert.deepEqual(await loadRepoList(noGitHubRepoSlug), []);
+  assert.deepEqual(await loadRepoList(loadRepos(), noGitHubRepoSlug), []);
 });
 
 test("loadRepoList は消えた metadata repo を返さない", async () => {
@@ -389,7 +390,7 @@ test("loadRepoList は消えた metadata repo を返さない", async () => {
     taskWorktrees: [],
   });
 
-  assert.deepEqual(await loadRepoList(noGitHubRepoSlug), []);
+  assert.deepEqual(await loadRepoList(loadRepos(), noGitHubRepoSlug), []);
 });
 
 test("loadRepoList は bare repo を返さない", async () => {
@@ -401,7 +402,7 @@ test("loadRepoList は bare repo を返さない", async () => {
     taskWorktrees: [],
   });
 
-  assert.deepEqual(await loadRepoList(noGitHubRepoSlug), []);
+  assert.deepEqual(await loadRepoList(loadRepos(), noGitHubRepoSlug), []);
 });
 
 test("loadRepoList は valid repo の worktree list 失敗を握りつぶさない", async () => {
@@ -413,7 +414,7 @@ test("loadRepoList は valid repo の worktree list 失敗を握りつぶさな�
 
   vi.mocked(listWorktrees).mockRejectedValue(new Error("list failed"));
 
-  await assert.rejects(() => loadRepoList(noGitHubRepoSlug), /list failed/);
+  await assert.rejects(() => loadRepoList(loadRepos(), noGitHubRepoSlug), /list failed/);
 });
 
 test("loadRepoList は worktreeOrder の順に task worktree を並べる", async () => {
@@ -435,7 +436,7 @@ test("loadRepoList は worktreeOrder の順に task worktree を並べる", asyn
   ];
 
   answerWorktrees(new Map([[repoPath, gitWorktrees]]));
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.deepEqual(
     result[0].taskWorktrees.map((worktree) => worktree.name),
@@ -461,7 +462,7 @@ test("loadRepoList は worktreeOrder に残った実在しない path を無視�
   ];
 
   answerWorktrees(new Map([[repoPath, gitWorktrees]]));
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.deepEqual(
     result[0].taskWorktrees.map((worktree) => worktree.name),
@@ -477,7 +478,7 @@ test("loadRepoList は worktreeOrder を renderer へ渡さない", async () => 
   });
 
   vi.mocked(listWorktrees).mockImplementation(async () => []);
-  const result = await loadRepoList(noGitHubRepoSlug);
+  const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
   assert.deepEqual(Object.keys(result[0]).sort(), [
     "id",
@@ -768,7 +769,10 @@ test("saveTaskWorktreeOrder は今ある worktree と顔ぶれが同じなら並
   answerWorktrees(
     new Map([["/tmp/repo-a", [gitWorktree("/tmp/repo-a/wt-1"), gitWorktree("/tmp/repo-a/wt-2")]]]),
   );
-  const saved = await saveTaskWorktreeOrder("repo-1", ["/tmp/repo-a/wt-2", "/tmp/repo-a/wt-1"]);
+  const saved = await saveTaskWorktreeOrder({ id: "repo-1", repoPath: "/tmp/repo-a" }, [
+    "/tmp/repo-a/wt-2",
+    "/tmp/repo-a/wt-1",
+  ]);
 
   assert.equal(saved, true);
   assert.deepEqual(loadMetadata().repos[0].worktreeOrder, ["/tmp/repo-a/wt-2", "/tmp/repo-a/wt-1"]);
@@ -789,22 +793,13 @@ test("saveTaskWorktreeOrder は顔ぶれが違うなら何も書かない", asyn
       ],
     ]),
   );
-  const saved = await saveTaskWorktreeOrder("repo-1", ["/tmp/repo-a/wt-2", "/tmp/repo-a/wt-1"]);
+  const saved = await saveTaskWorktreeOrder({ id: "repo-1", repoPath: "/tmp/repo-a" }, [
+    "/tmp/repo-a/wt-2",
+    "/tmp/repo-a/wt-1",
+  ]);
 
   assert.equal(saved, false);
   assert.equal(loadMetadata().repos[0].worktreeOrder, undefined);
-});
-
-test("saveTaskWorktreeOrder は知らない repo なら何も書かない", async () => {
-  seed({ repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }], taskWorktrees: [] });
-
-  vi.mocked(listWorktrees).mockImplementation(async () => {
-    throw new Error("must not list worktrees");
-  });
-  const saved = await saveTaskWorktreeOrder("repo-2", ["/tmp/repo-b/wt-1"]);
-
-  assert.equal(saved, false);
-  assert.deepEqual(loadMetadata().repos, [{ id: "repo-1", repoPath: "/tmp/repo-a" }]);
 });
 
 test("upsertTaskWorktree は新規登録する", () => {

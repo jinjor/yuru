@@ -2,7 +2,6 @@ import os from "os";
 import type { PullRequestSummary, GitHubPullRequest } from "../../../shared/github.js";
 import type { Result } from "../../../shared/result.js";
 import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
-import { findRepoByWorktreeId } from "../../repos/find-repo.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
 import { ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
@@ -352,14 +351,13 @@ function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSumm
 // commit に紐づく PR。GitHub のスキーマの説明では、その commit を入れた merged PR と、
 // commit がまだ default branch に無いときはそれを含む open な PR が返る。
 // null は GitHub に問い合わせられなかったこと (gh が無い・未認証・通信失敗・応答が想定外)。
-// blame のカードに出す、その commit を含む PR。worktree の repo が GitHub に無ければ null。
+// blame のカードに出す、その commit を含む PR。repo が GitHub に無ければ null。
 export async function findPullRequestsContainingCommit(
-  worktreeId: string,
+  repoPath: string,
   oid: string,
   errors: Errors,
 ): Promise<Result<PullRequestSummary[] | null>> {
-  const repo = findRepoByWorktreeId(worktreeId);
-  const repoSlug = repo ? await getGitHubRepoSlug(repo.repoPath) : null;
+  const repoSlug = await getGitHubRepoSlug(repoPath);
   if (!repoSlug) {
     return ok(null);
   }

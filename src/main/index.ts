@@ -21,6 +21,7 @@ import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { Changes, changesHandlers, changesTopics } from "./features/changes/index.js";
 import { Agents } from "./features/agents/index.js";
 import { ExternalUrl, externalUrlHandlers } from "./features/external-url/index.js";
+import { Repos, reposHandlers } from "./features/repos/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./features/worktrees/index.js";
 import { GitHub, GitHubStatus, githubHandlers } from "./features/github/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./features/worktree-files/index.js";
@@ -93,7 +94,8 @@ const errors = new Errors({
 const externalUrl = new ExternalUrl();
 const agents = new Agents();
 
-const gitHub = new GitHub({ errors });
+const repos = new Repos({ repoListChanged: () => live.invalidate("repos") });
+const gitHub = new GitHub({ errors, repos });
 const gitHubStatus = new GitHubStatus({ errors });
 
 const worktrees = new Worktrees(
@@ -114,10 +116,10 @@ const worktrees = new Worktrees(
       );
     },
   },
-  { gitHub, gitHubStatus, errors },
+  { repos, gitHub, gitHubStatus, errors },
 );
 
-const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+const worktreeFiles = new WorktreeFiles({ errors, repos, worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
 
 const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles });
@@ -171,7 +173,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { worktrees, planUsageMonitor, agents, errors },
+  { repos, worktrees, planUsageMonitor, agents, errors },
 );
 
 const bookmarks = new Bookmarks(
@@ -342,6 +344,7 @@ async function stopApplicationServices(): Promise<void> {
 
 function ipcHandlers(): IpcHandlers {
   return {
+    ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
     ...bookmarkHandlers(bookmarks),

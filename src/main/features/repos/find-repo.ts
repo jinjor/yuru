@@ -1,15 +1,12 @@
-import type { RepoMetadata } from "./metadata.js";
-import { isSupportedGitRepo } from "../infra/git/repo.js";
-import { listWorktrees } from "../infra/git/worktree.js";
+import type { RepoMetadata } from "../../repos/metadata.js";
+import { isSupportedGitRepo } from "../../infra/git/repo.js";
+import { listWorktrees } from "../../infra/git/worktree.js";
 import { loadRepos } from "./repo-metadata.js";
-import { toRepoId, toWorktreePathKey } from "../worktree-identity.js";
+import { toRepoId, toWorktreePathKey } from "../../worktree-identity.js";
 
-export async function findRepoByWorktreePath(
-  worktreePath: string,
-  repos: readonly RepoMetadata[] = loadRepos(),
-): Promise<RepoMetadata | null> {
+export async function findRepoByWorktreePath(worktreePath: string): Promise<RepoMetadata | null> {
   const worktreePathKey = toWorktreePathKey(worktreePath);
-  for (const repo of repos) {
+  for (const repo of loadRepos()) {
     if (!(await isSupportedGitRepo(repo.repoPath))) {
       continue;
     }

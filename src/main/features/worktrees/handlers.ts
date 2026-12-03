@@ -2,7 +2,6 @@ import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Worktrees } from "./worktrees.js";
 
 type WorktreesChannel =
-  | "repos:reorder"
   | "worktrees:reorder"
   | "worktree:create"
   | "worktree:createFromRemoteBranch"
@@ -13,7 +12,6 @@ export function worktreesHandlers(worktrees: Worktrees): {
   [K in WorktreesChannel]: IpcHandler<K>;
 } {
   return {
-    "repos:reorder": (repoIds) => worktrees.reorderRepos(repoIds),
     "worktrees:reorder": (repoId, worktreePaths) =>
       worktrees.reorderTaskWorktrees(repoId, worktreePaths),
     "worktree:create": (repoPath, branchName) => worktrees.create(repoPath, branchName),

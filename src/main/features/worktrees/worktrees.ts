@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { saveRepoOrder, findRepoByPath, loadRepos } from "../../repos/repo-metadata.js";
+import type { Repos } from "../repos/index.js";
 import { loadRepoList } from "../../repos/repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
 import { toWorktreeId } from "../../worktree-identity.js";
@@ -73,6 +73,7 @@ interface WorktreesDependencies {
 export class Worktrees {
   private readonly dependencies: WorktreesDependencies;
   private readonly gitHubStatus: GitHubStatus;
+  private readonly repos: Repos;
   private readonly gitHub: GitHub;
   private readonly errors: Errors;
   // 最後に読み直した一覧。GitHub に頼む branch と、その branch の今の head をここから引く。
@@ -86,10 +87,11 @@ export class Worktrees {
 
   constructor(
     dependencies: WorktreesDependencies,
-    features: { gitHub: GitHub; gitHubStatus: GitHubStatus; errors: Errors },
+    features: { repos: Repos; gitHub: GitHub; gitHubStatus: GitHubStatus; errors: Errors },
   ) {
     this.dependencies = dependencies;
     this.errors = features.errors;
+    this.repos = features.repos;
     this.gitHub = features.gitHub;
     this.gitHubStatus = features.gitHubStatus;
     this.branchPullRequests = this.gitHubStatus.subscribe(
@@ -145,7 +147,7 @@ export class Worktrees {
   // worktree を作るまでないので、それまでは見張れない。worktree を作った時と一覧を読み直す
   // 時にそろえ直し、Yuru の外で最初の worktree ができた repo も見張り始める。
   private watchRepos(): void {
-    this.worktreeWatcher?.setRepos(loadRepos().map((repo) => repo.repoPath));
+    this.worktreeWatcher?.setRepos(this.repos.list().map((repo) => repo.repoPath));
   }
 
   // worktree の branch の PR。
@@ -163,7 +165,7 @@ export class Worktrees {
   }
 
   async listRepos() {
-    return loadRepoList((repoPath) => this.gitHub.getRepoSlug(repoPath));
+    return loadRepoList(this.repos.list(), (repoPath) => this.gitHub.getRepoSlug(repoPath));
   }
 
   // 一覧を読み直し、GitHub に頼む branch をそろえる。前に読んだ一覧と違えば画面に知らせ、
@@ -224,17 +226,11 @@ export class Worktrees {
     }
   }
 
-  // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、
-  // 送られた順をそのまま書く。
-  async reorderRepos(repoIds: string[]): Promise<void> {
-    saveRepoOrder(repoIds);
-    await this.dependencies.notifyRepoListChanged();
-  }
-
   // 並び替えは renderer が持っている一覧の全 task worktree を順に送る。書けなかった時は
   // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
   async reorderTaskWorktrees(repoId: string, worktreePaths: string[]): Promise<Result<void>> {
-    if (!(await saveTaskWorktreeOrder(repoId, worktreePaths))) {
+    const repo = this.repos.findById(repoId);
+    if (!repo || !(await saveTaskWorktreeOrder(repo, worktreePaths))) {
       return fail(null);
     }
     await this.dependencies.notifyRepoListChanged();
@@ -286,7 +282,7 @@ export class Worktrees {
     const worktreeName = branchName.replace(/\//g, "-");
     const worktreePath = resolveTaskWorktreePath(repoPath, branchName);
 
-    const repo = findRepoByPath(repoPath);
+    const repo = this.repos.findByPath(repoPath);
     if (!repo) {
       const appError: AppError = {
         code: "unknown",
@@ -473,7 +469,7 @@ export class Worktrees {
     headSha: string | null;
     locked: boolean;
   } | null> {
-    for (const repo of loadRepos()) {
+    for (const repo of this.repos.list()) {
       if (!(await isSupportedGitRepo(repo.repoPath))) {
         continue;
       }

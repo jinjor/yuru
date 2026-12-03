@@ -29,6 +29,9 @@ const FORBIDDEN_FEATURE_DEPENDENCIES = {
   changes: ["preview", "review"],
   "worktree-files": ["preview"],
   errors: ["sessions", "yuru-update"],
+  // repos は worktree の path から repo を引くので「worktree」の語を使う。worktrees は語で
+  // 調べられないため、ここには入れない。
+  repos: ["sessions", "bookmarks", "github", "changes", "worktree-files", "preview", "code-search"],
 };
 
 // 書いてあれば、その機能を知っているとみなす語。preview・review・code-search・changes・worktree-files・

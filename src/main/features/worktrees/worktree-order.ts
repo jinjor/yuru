@@ -1,24 +1,20 @@
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
 import { toWorktreePathKey } from "../../worktree-identity.js";
-import { loadRepos } from "../../repos/repo-metadata.js";
+import type { RepoMetadata } from "../../repos/metadata.js";
 import { saveWorktreeOrder } from "../../repos/worktree-order-metadata.js";
 
 // 並び替え後の、その repo の全 task worktree path を受け取り、今ある worktree と顔ぶれが
 // 同じ時だけ並びを書く。違うなら、ドラッグ中に worktree が増減した古い一覧から来た並びで、
 // 他の変更を巻き込んで上書きしてしまうため、何も書かずに false を返す。
 export async function saveTaskWorktreeOrder(
-  repoId: string,
+  repo: RepoMetadata,
   worktreePaths: readonly string[],
 ): Promise<boolean> {
-  const repo = loadRepos().find((entry) => entry.id === repoId);
-  if (!repo) {
-    return false;
-  }
   const gitWorktrees = await listWorktrees(repo.repoPath);
   if (!sameWorktreePathSet(gitWorktrees, worktreePaths)) {
     return false;
   }
-  saveWorktreeOrder(repoId, worktreePaths);
+  saveWorktreeOrder(repo.id, worktreePaths);
   return true;
 }
 

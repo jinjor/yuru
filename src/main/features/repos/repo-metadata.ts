@@ -1,4 +1,4 @@
-import { loadMetadata, saveMetadata, type RepoMetadata } from "./metadata.js";
+import { loadMetadata, saveMetadata, type RepoMetadata } from "../../repos/metadata.js";
 
 // metadata.json のうち、Yuru に登録した repo の記録。
 

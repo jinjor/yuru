@@ -8,7 +8,6 @@ import {
   isSupportedGitRepo,
 } from "../infra/git/repo.js";
 import { listWorktrees, type WorktreeInfo } from "../infra/git/worktree.js";
-import { loadRepos } from "./repo-metadata.js";
 import { loadWorktreeOrders } from "./worktree-order-metadata.js";
 import { toWorktreeId, toWorktreePathKey } from "../worktree-identity.js";
 
@@ -30,11 +29,14 @@ interface RepoListSource {
 
 // 一覧は repo と worktree の顔ぶれ・並び・Git の位置だけを組み立てる。session や PR の
 // ような worktree ごとの表示状態は、カードと WorktreeView が worktreeId で個別に取る。
-export async function loadRepoList(getGitHubRepoSlug: GetGitHubRepoSlug): Promise<RepoListItem[]> {
+export async function loadRepoList(
+  repos: readonly RepoMetadata[],
+  getGitHubRepoSlug: GetGitHubRepoSlug,
+): Promise<RepoListItem[]> {
   const worktreeOrders = loadWorktreeOrders();
   const repoEntries = (
     await Promise.all(
-      loadRepos().map(async (repo): Promise<RepoListSource | null> => {
+      repos.map(async (repo): Promise<RepoListSource | null> => {
         if (!(await isSupportedGitRepo(repo.repoPath))) {
           return null;
         }

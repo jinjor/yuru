@@ -28,6 +28,7 @@ const worktreeId = toWorktreeId("repo", worktreePath);
 
 const { GitHubStatus } = await import("../../../../src/main/features/github/github-status.ts");
 const { GitHub } = await import("../../../../src/main/features/github/github.ts");
+const { Repos } = await import("../../../../src/main/features/repos/repos.ts");
 const { ExternalUrl } = await import("../../../../src/main/features/external-url/external-url.ts");
 const { Worktrees } = await import("../../../../src/main/features/worktrees/worktrees.ts");
 
@@ -67,7 +68,8 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
       ),
   );
   const errors = new Errors({ noticesChanged: () => {} });
-  const gitHub = new GitHub({ errors });
+  const repos = new Repos({ repoListChanged: async () => {} });
+  const gitHub = new GitHub({ errors, repos });
   const gitHubStatus = new GitHubStatus({ errors });
   gitHubStatus.start();
   t.onTestFinished(() => gitHubStatus.stop());
@@ -78,7 +80,7 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
       notifyRepoListChanged: async () => {},
       pullRequestChanged: () => {},
     },
-    { gitHub, gitHubStatus, errors },
+    { repos, gitHub, gitHubStatus, errors },
   );
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },

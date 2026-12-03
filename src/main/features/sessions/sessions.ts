@@ -9,7 +9,6 @@ import {
   removeTaskWorktreeByPath,
   upsertTaskWorktree,
 } from "../../repos/primary-session-metadata.js";
-import { loadRepos } from "../../repos/repo-metadata.js";
 import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
@@ -54,7 +53,7 @@ import {
 import { isCursorPositionQuery, isCursorPositionReport } from "./terminal/cursor-position.js";
 import { PtyTerminal } from "../../infra/terminal/pty-terminal.js";
 import { createInteractiveShellLaunchCommand } from "./terminal/shell-launch.js";
-import { findRepoByWorktreePath } from "../../repos/find-repo.js";
+import type { Repos } from "../repos/index.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
   indexTerminalRuntimeIdsByTaskWorktreePath,
@@ -244,6 +243,7 @@ export class Sessions {
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
   private readonly features: {
+    repos: Repos;
     worktrees: Worktrees;
     planUsageMonitor: PlanUsageMonitor;
     agents: Agents;
@@ -254,6 +254,7 @@ export class Sessions {
     events: SessionsEvents,
     terminalEnv: SessionsTerminalEnv,
     features: {
+      repos: Repos;
       worktrees: Worktrees;
       planUsageMonitor: PlanUsageMonitor;
       agents: Agents;
@@ -442,7 +443,7 @@ export class Sessions {
   // 動作中セッションの更新でこの fallback には入らない。
   private async findWorktreeIdForPath(worktreePath: string): Promise<string | null> {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    const repos = loadRepos();
+    const repos = this.features.repos.list();
     const repo = repos.find((entry) => toWorktreePathKey(entry.repoPath) === worktreePathKey);
     if (repo) {
       return toWorktreeId(repo.id, worktreePathKey);
@@ -453,7 +454,7 @@ export class Sessions {
     if (taskWorktree) {
       return toWorktreeId(taskWorktree.repoId, worktreePathKey);
     }
-    const owningRepo = await findRepoByWorktreePath(worktreePathKey, repos);
+    const owningRepo = await this.features.repos.findByWorktreePath(worktreePathKey);
     return owningRepo ? toWorktreeId(owningRepo.id, worktreePathKey) : null;
   }
 
@@ -630,7 +631,7 @@ export class Sessions {
   > {
     let repo;
     try {
-      repo = await findRepoByWorktreePath(worktreePath);
+      repo = await this.features.repos.findByWorktreePath(worktreePath);
     } catch (error) {
       const appError = this.features.errors.toAppError(error, { command: "git" });
       this.features.errors.recordAppError(appError);
