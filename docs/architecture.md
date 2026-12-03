@@ -336,10 +336,11 @@ Yuru の Terminal link 規則なので、custom template にかかわらず末�
   - 削除が成功したら metadata の task worktree record と file review record も削除する。branch と agent session 履歴は残す
   - 実削除に失敗したら一覧を再取得してカードを実態に合わせ、モーダルは開かない。準備後に dirty / process が発生した場合は warning、その他の失敗は error として Error ログに記録する
 - startup maintenance
-  - app 起動時に registered repo が Git repository のままかを確認し、そうでない repo record は
-    その repo の task worktree record ごと削除する。削除したことは warning として Error ログに残す
+  - app 起動時に registered repo が Git repository のままかを確認し、そうでない repo record を
+    削除する。削除したことは warning として Error ログに残す
   - 残った repo ごとに `git worktree list` を実行する
-  - list に成功した repo だけ、metadata に残った stale task worktree record を削除する
+  - list に成功した repo は、一覧にない worktree の task worktree record を削除する。登録されていない
+    repo の task worktree record も削除する。list に失敗した repo の record は残す
 
 ## UI structure
 
@@ -599,7 +600,8 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り、IPC と購読の配管）
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
 - `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の機能の名前とそろえる必要はない。main の値は `useLive` で購読する
-- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・agents・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。agents は agent CLI ごとの知識を持つ。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
+- `src/main` 直下: 複数の機能が使う Yuru の値の扱い（worktree ID・session key、Yuru のファイルの置き場所、`metadata.json`）。`metadata.json` は repos・worktrees・sessions がそれぞれの記録を置く 1 つのファイルで、形とファイル全体の読み書きは `metadata.ts` が持ち、各機能は自分の記録だけを読み書きする
+- `src/main/features`: Yuru の機能を、表すものごとに分けたもの（worktrees・sessions・repos・agents・changes・review・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。agents は agent CLI ごとの知識を持つ。各機能は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。機能をまたぐ通知や片付け（worktree を消した後の後始末など）は、機能同士が循環しないよう `src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 
