@@ -1,4 +1,4 @@
-import { loadMetadata, saveMetadata } from "../../repos/metadata.js";
+import { loadMetadata, saveMetadata } from "../../metadata.js";
 
 // metadata.json のうち、repo ごとの task worktree の表示順。repo の記録の中に置いている。
 

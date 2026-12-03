@@ -5,7 +5,7 @@ import type {
   SessionProvider,
   SuggestedWorktreeSession,
 } from "../../../shared/sessions.js";
-import type { PrimarySessionMetadata } from "../../repos/metadata.js";
+import type { PrimarySessionMetadata } from "../../metadata.js";
 import { toSessionKey } from "../../session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の

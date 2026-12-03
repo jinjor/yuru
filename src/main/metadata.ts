@@ -1,8 +1,8 @@
 import fs from "fs";
 import path from "path";
 
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
-import { getYuruHome } from "../yuru-paths.js";
+import { SESSION_PROVIDER_IDS, type SessionProvider } from "../shared/sessions.js";
+import { getYuruHome } from "./yuru-paths.js";
 
 // metadata.json の中身の形と、ファイル全体の読み書き。関心ごとの読み書きは、repo の記録を repos、
 // task worktree の表示順を worktrees、primary session の記録を sessions の feature が持つ。

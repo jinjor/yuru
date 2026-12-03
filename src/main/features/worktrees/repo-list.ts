@@ -1,6 +1,6 @@
 import path from "path";
 import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.js";
-import type { RepoMetadata } from "../../repos/metadata.js";
+import type { RepoMetadata } from "../../metadata.js";
 import {
   getCurrentBranch,
   getHeadCommittedAt,

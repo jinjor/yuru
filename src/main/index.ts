@@ -1,7 +1,6 @@
 import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
-import { cleanupBrokenRepos, cleanupStaleTaskWorktrees } from "./repos/maintenance.js";
 import { Sessions, sessionsHandlers, sessionsTopics } from "./features/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { registerIpcHandlers } from "./infra/ipc.js";
@@ -389,14 +388,15 @@ app.whenReady().then(async () => {
     });
   }
   // 壊れた repo を先に消しておくと、その repo の worktree list 失敗が
-  // stale task worktree cleanup の skip として二重に警告されない。
-  for (const removedRepo of await cleanupBrokenRepos()) {
+  // stale task worktree cleanup の skip として二重に警告されない。消した repo の
+  // primary session の記録は、続く sessions の掃除が消す。
+  for (const removedRepo of await repos.cleanupBroken()) {
     errors.recordAppWarning({
       code: "git_failed",
       message: `Removed ${removedRepo.repoPath} from Yuru because it is no longer a Git repository.`,
     });
   }
-  const cleanupResult = await cleanupStaleTaskWorktrees();
+  const cleanupResult = await sessions.cleanupStaleTaskWorktrees();
   for (const skippedRepo of cleanupResult.skippedRepos) {
     const appError = errors.toAppError(skippedRepo.error);
     errors.recordAppWarning({

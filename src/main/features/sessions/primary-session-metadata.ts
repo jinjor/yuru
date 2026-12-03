@@ -5,7 +5,7 @@ import {
   saveMetadata,
   type PrimarySessionMetadata,
   type TaskWorktreeMetadata,
-} from "../../repos/metadata.js";
+} from "../../metadata.js";
 
 // metadata.json のうち、task worktree ごとに結び付けた primary session の記録。
 
@@ -128,4 +128,18 @@ export function removeTaskWorktreeByPath(worktreePath: string): void {
   }
   metadata.taskWorktrees = next;
   saveMetadata(metadata);
+}
+
+// shouldRemove が true を返す記録を消し、消した数を返す。
+export function removeTaskWorktrees(
+  shouldRemove: (entry: TaskWorktreeMetadata) => boolean,
+): number {
+  const metadata = loadMetadata();
+  const next = metadata.taskWorktrees.filter((entry) => !shouldRemove(entry));
+  const removedCount = metadata.taskWorktrees.length - next.length;
+  if (removedCount > 0) {
+    metadata.taskWorktrees = next;
+    saveMetadata(metadata);
+  }
+  return removedCount;
 }

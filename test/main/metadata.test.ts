@@ -5,17 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, test, vi } from "vitest";
 
-import { isSupportedGitRepo } from "../../../src/main/infra/git/repo.ts";
-import { listWorktrees, type WorktreeInfo } from "../../../src/main/infra/git/worktree.ts";
+import { isSupportedGitRepo } from "../../src/main/infra/git/repo.ts";
+import { listWorktrees, type WorktreeInfo } from "../../src/main/infra/git/worktree.ts";
 
 // git worktree list と、repo が使えるかの判定は、テストごとに偽物にできるようにしておく。
 // 偽物にしないテストでは本物の git が動く。
-vi.mock("../../../src/main/infra/git/worktree.ts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../src/main/infra/git/worktree.ts")>();
+vi.mock("../../src/main/infra/git/worktree.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/main/infra/git/worktree.ts")>();
   return { ...original, listWorktrees: vi.fn(original.listWorktrees) };
 });
-vi.mock("../../../src/main/infra/git/repo.ts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../src/main/infra/git/repo.ts")>();
+vi.mock("../../src/main/infra/git/repo.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/main/infra/git/repo.ts")>();
   return { ...original, isSupportedGitRepo: vi.fn(original.isSupportedGitRepo) };
 });
 
@@ -24,25 +24,26 @@ const metadataPath = path.join(tempDir, "metadata.json");
 process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = tempDir;
 
-const { loadMetadata } = await import("../../../src/main/repos/metadata.ts");
+const { loadMetadata } = await import("../../src/main/metadata.ts");
 const { findRepoByPath, loadRepos, saveRepoOrder } =
-  await import("../../../src/main/features/repos/repo-metadata.ts");
+  await import("../../src/main/features/repos/repo-metadata.ts");
 const { saveWorktreeOrder } =
-  await import("../../../src/main/features/worktrees/worktree-order-metadata.ts");
+  await import("../../src/main/features/worktrees/worktree-order-metadata.ts");
 const {
   attachPrimarySessionByPath,
   detachPrimarySessionByPath,
   removeTaskWorktreeByPath,
   savePrimarySessionOrder,
   upsertTaskWorktree,
-} = await import("../../../src/main/features/sessions/primary-session-metadata.ts");
-const { loadRepoList } = await import("../../../src/main/features/worktrees/repo-list.ts");
-const { cleanupBrokenRepos, cleanupStaleTaskWorktrees } =
-  await import("../../../src/main/repos/maintenance.ts");
+} = await import("../../src/main/features/sessions/primary-session-metadata.ts");
+const { loadRepoList } = await import("../../src/main/features/worktrees/repo-list.ts");
+const { Repos } = await import("../../src/main/features/repos/repos.ts");
+const { cleanupStaleTaskWorktrees } =
+  await import("../../src/main/features/sessions/task-worktree-cleanup.ts");
 const { saveTaskWorktreeOrder } =
-  await import("../../../src/main/features/worktrees/worktree-order.ts");
-const { toWorktreeId } = await import("../../../src/main/worktree-identity.ts");
-const { toSessionKey } = await import("../../../src/main/session-identity.ts");
+  await import("../../src/main/features/worktrees/worktree-order.ts");
+const { toWorktreeId } = await import("../../src/main/worktree-identity.ts");
+const { toSessionKey } = await import("../../src/main/session-identity.ts");
 
 function reset() {
   fs.rmSync(metadataPath, { force: true });
@@ -489,7 +490,7 @@ test("loadRepoList は worktreeOrder を renderer へ渡さない", async () => 
   ]);
 });
 
-test("cleanupBrokenRepos は Git repo でなくなった repo とその task worktree を削除する", async () => {
+test("Repos.cleanupBroken は Git repo でなくなった repo を削除し、primary session の記録には触れない", async () => {
   seed({
     repos: [
       { id: "repo-1", repoPath: "/tmp/repo-a" },
@@ -510,9 +511,9 @@ test("cleanupBrokenRepos は Git repo でなくなった repo とその task wor
   });
 
   vi.mocked(isSupportedGitRepo).mockImplementation(async (repoPath) => repoPath === "/tmp/repo-a");
-  const removedRepos = await cleanupBrokenRepos();
+  const removedRepos = await new Repos({ repoListChanged: async () => {} }).cleanupBroken();
 
-  assert.deepEqual(removedRepos, [{ repoId: "repo-2", repoPath: "/tmp/repo-b" }]);
+  assert.deepEqual(removedRepos, [{ id: "repo-2", repoPath: "/tmp/repo-b" }]);
   assert.deepEqual(loadMetadata(), {
     repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }],
     taskWorktrees: [
@@ -521,11 +522,16 @@ test("cleanupBrokenRepos は Git repo でなくなった repo とその task wor
         worktreePath: "/tmp/repo-a/worktrees/keep",
         primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
       },
+      {
+        repoId: "repo-2",
+        worktreePath: "/tmp/repo-b/worktrees/gone",
+        primarySessions: [{ provider: "claude", agentSessionId: "claude-1" }],
+      },
     ],
   });
 });
 
-test("cleanupBrokenRepos は全 repo が有効なら metadata を書き換えない", async () => {
+test("Repos.cleanupBroken は全 repo が有効なら metadata を書き換えない", async () => {
   seed({
     repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }],
     taskWorktrees: [
@@ -539,7 +545,7 @@ test("cleanupBrokenRepos は全 repo が有効なら metadata を書き換えな
   const before = fs.readFileSync(metadataPath, "utf8");
 
   vi.mocked(isSupportedGitRepo).mockImplementation(async () => true);
-  const removedRepos = await cleanupBrokenRepos();
+  const removedRepos = await new Repos({ repoListChanged: async () => {} }).cleanupBroken();
 
   assert.deepEqual(removedRepos, []);
   assert.equal(fs.readFileSync(metadataPath, "utf8"), before);
@@ -567,11 +573,6 @@ test("cleanupStaleTaskWorktrees は list に成功した repo の stale task wor
         worktreePath: "/tmp/repo-b/worktrees/stale",
         primarySessions: [],
       },
-      {
-        repoId: "unknown-repo",
-        worktreePath: "/tmp/unknown/worktrees/stale",
-        primarySessions: [],
-      },
     ],
   });
 
@@ -589,7 +590,7 @@ test("cleanupStaleTaskWorktrees は list に成功した repo の stale task wor
     }
     throw new Error("cannot list worktrees");
   });
-  const result = await cleanupStaleTaskWorktrees();
+  const result = await cleanupStaleTaskWorktrees(loadRepos());
 
   assert.equal(result.removedTaskWorktreeCount, 1);
   assert.deepEqual(
@@ -613,13 +614,52 @@ test("cleanupStaleTaskWorktrees は list に成功した repo の stale task wor
         worktreePath: "/tmp/repo-b/worktrees/stale",
         primarySessions: [],
       },
+    ],
+  });
+});
+
+test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削除する", async () => {
+  seed({
+    repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }],
+    taskWorktrees: [
       {
-        repoId: "unknown-repo",
-        worktreePath: "/tmp/unknown/worktrees/stale",
+        repoId: "repo-1",
+        worktreePath: "/tmp/repo-a/worktrees/keep",
         primarySessions: [],
+      },
+      {
+        repoId: "removed-repo",
+        worktreePath: "/tmp/removed/worktrees/orphan",
+        primarySessions: [{ provider: "claude", agentSessionId: "claude-1" }],
       },
     ],
   });
+
+  answerWorktrees(
+    new Map([
+      [
+        "/tmp/repo-a",
+        [
+          {
+            path: "/tmp/repo-a/worktrees/keep",
+            branch: "keep",
+            headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
+          },
+        ],
+      ],
+    ]),
+  );
+  const result = await cleanupStaleTaskWorktrees(loadRepos());
+
+  assert.equal(result.removedTaskWorktreeCount, 1);
+  assert.deepEqual(result.skippedRepos, []);
+  assert.deepEqual(loadMetadata().taskWorktrees, [
+    {
+      repoId: "repo-1",
+      worktreePath: "/tmp/repo-a/worktrees/keep",
+      primarySessions: [],
+    },
+  ]);
 });
 
 test("cleanupStaleTaskWorktrees は list に失敗した repo の metadata を変更しない", async () => {
@@ -637,7 +677,7 @@ test("cleanupStaleTaskWorktrees は list に失敗した repo の metadata を�
   vi.mocked(listWorktrees).mockImplementation(async () => {
     throw new Error("cannot list worktrees");
   });
-  const result = await cleanupStaleTaskWorktrees();
+  const result = await cleanupStaleTaskWorktrees(loadRepos());
 
   assert.equal(result.removedTaskWorktreeCount, 0);
   assert.deepEqual(

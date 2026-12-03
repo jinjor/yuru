@@ -1,6 +1,7 @@
-import type { RepoMetadata } from "../../repos/metadata.js";
+import { isSupportedGitRepo } from "../../infra/git/repo.js";
+import type { RepoMetadata } from "../../metadata.js";
 import { findRepoByWorktreeId, findRepoByWorktreePath } from "./find-repo.js";
-import { findRepoByPath, loadRepos, saveRepoOrder } from "./repo-metadata.js";
+import { findRepoByPath, loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
 
 interface ReposDependencies {
   // repo の並びが変わったことを、repo の一覧を表示している側に知らせる。
@@ -42,5 +43,19 @@ export class Repos {
   async reorder(repoIds: string[]): Promise<void> {
     saveRepoOrder(repoIds);
     await this.dependencies.repoListChanged();
+  }
+
+  // repoPath が Git repository でなくなった repo を消し、消した repo を返す。
+  async cleanupBroken(): Promise<RepoMetadata[]> {
+    const brokenRepos: RepoMetadata[] = [];
+    for (const repo of loadRepos()) {
+      if (!(await isSupportedGitRepo(repo.repoPath))) {
+        brokenRepos.push(repo);
+      }
+    }
+    if (brokenRepos.length > 0) {
+      removeRepos(new Set(brokenRepos.map((repo) => repo.id)));
+    }
+    return brokenRepos;
   }
 }

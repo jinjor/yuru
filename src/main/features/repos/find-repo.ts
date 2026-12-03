@@ -1,4 +1,4 @@
-import type { RepoMetadata } from "../../repos/metadata.js";
+import type { RepoMetadata } from "../../metadata.js";
 import { isSupportedGitRepo } from "../../infra/git/repo.js";
 import { listWorktrees } from "../../infra/git/worktree.js";
 import { loadRepos } from "./repo-metadata.js";

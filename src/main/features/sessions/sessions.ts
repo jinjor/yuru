@@ -10,6 +10,10 @@ import {
   upsertTaskWorktree,
 } from "./primary-session-metadata.js";
 import {
+  cleanupStaleTaskWorktrees,
+  type CleanupStaleTaskWorktreesResult,
+} from "./task-worktree-cleanup.js";
+import {
   toPrimarySessionListItems,
   toSuggestedSessionListItems,
   type SessionDisplaySource,
@@ -557,6 +561,12 @@ export class Sessions {
   // 後から作った worktree に、前の session が出てこないようにする。
   removeWorktree(worktreePath: string): void {
     removeTaskWorktreeByPath(worktreePath);
+  }
+
+  // 起動時の掃除。登録されている repo の worktree を Git に聞き、もう無い worktree と
+  // 登録されていない repo の primary session の記録を消す。
+  cleanupStaleTaskWorktrees(): Promise<CleanupStaleTaskWorktreesResult> {
+    return cleanupStaleTaskWorktrees(this.features.repos.list());
   }
 
   async createSessionForWorktree(
