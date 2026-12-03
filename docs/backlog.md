@@ -1,6 +1,6 @@
 # Backlog
 
-Last updated: 2026-11-25
+Last updated: 2026-12-04
 
 Yuru の backlog。
 UI 改善も機能追加も同じ土俵で扱う。
@@ -38,6 +38,8 @@ UI 改善も機能追加も同じ土俵で扱う。
 | F87 | feature | Search | 文字列検索で大文字と小文字を区別 | |
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
+| F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
+| I23 | investigate | Sessions / UI | Session first なビューのデザイン検討 | |
 
 ## Next
 
