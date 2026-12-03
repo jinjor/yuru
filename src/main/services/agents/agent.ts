@@ -83,6 +83,10 @@ export type PlanUsage =
 export interface Agent {
   definition: AgentDefinition;
   command: string;
+  // Yuru をこの agent の session の中から起動したときに、Yuru が受け継ぐ親の session の印に
+  // なる環境変数。文字列は変数名そのもの、正規表現は名前のパターン。Yuru が開く端末はどれも
+  // 新しい top-level の場所なので、端末を開くたびにこれを消す。
+  parentSessionEnvNames(): readonly (string | RegExp)[];
   resolvesSessionIdLazily: boolean;
   loadStoredSessions(): Promise<SessionSnapshot[]>;
   loadStoredSessionPreview(agentSessionId: string): Promise<SessionPreview | null>;

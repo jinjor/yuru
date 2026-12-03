@@ -251,12 +251,28 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
   throw new Error("Timeout waiting for Claude session initialization");
 }
 
+// When Yuru itself is started from inside a Claude Code session, these markers
+// leak in through the inherited environment, and a freshly launched `claude`
+// then treats itself as a nested child session and never registers its session
+// — so session detection times out. CLAUDE_CODE_SSE_PORT points at the parent's
+// IDE integration, which makes the new session open a blocking notice that
+// swallows the first typed characters.
+const PARENT_SESSION_ENV_NAMES = [
+  "CLAUDECODE",
+  "CLAUDE_CODE_CHILD_SESSION",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_CODE_SESSION_ID",
+  "CLAUDE_CODE_EXECPATH",
+  "CLAUDE_CODE_SSE_PORT",
+];
+
 export const agent: Agent = {
   definition: {
     id: "claude",
     label: "Claude",
   },
   command: "claude",
+  parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   resolvesSessionIdLazily: false,
   loadStoredSessions,
   loadStoredSessionPreview,

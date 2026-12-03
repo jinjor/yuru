@@ -702,7 +702,7 @@ export class Sessions {
     try {
       pending = this.launchPendingTerminal({
         cwd: worktree.worktreePath,
-        env: createTerminalEnv(process.env, {
+        env: createTerminalEnv(process.env, this.services.agents.list(), {
           ...this.terminalEnv,
           repoPath: worktree.repoPath,
           worktreePath: worktree.worktreePath,
@@ -971,9 +971,8 @@ export class Sessions {
     }
     const pendingTerminal = this.launchPendingTerminal({
       cwd: request.cwd,
-      env: createTerminalEnv(process.env, {
+      env: createTerminalEnv(process.env, this.services.agents.list(), {
         ...this.terminalEnv,
-        provider: agent.definition.id,
         repoPath,
         worktreePath: request.worktreePath,
       }),

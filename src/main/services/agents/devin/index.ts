@@ -178,6 +178,11 @@ export const agent: Agent = {
     label: "Devin",
   },
   command: "devin",
+  // When Yuru itself runs inside a devin session's terminal, the parent's
+  // permission mode and sandbox settings would leak into the child — e.g. a
+  // devin that approves every action without asking. CHISEL_SESSION_DB stays so
+  // the store the child writes is the same one Yuru reads for session detection.
+  parentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
   // The terminal is usable before the session id resolves, which keeps devin's
   // workspace-trust and login screens answerable during startup.
   resolvesSessionIdLazily: true,

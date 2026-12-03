@@ -233,12 +233,29 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
   }
 }
 
+// When Yuru itself is started inside an Antigravity CLI session, the parent
+// session's runtime connection and identity variables leak in.
+// ANTIGRAVITY_APP_DATA_DIR stays so the store Yuru reads matches what the child
+// writes.
+const PARENT_SESSION_ENV_NAMES = [
+  "ANTIGRAVITY_AGENT",
+  "ANTIGRAVITY_TRAJECTORY_ID",
+  "ANTIGRAVITY_CONVERSATION_ID",
+  "ANTIGRAVITY_SOURCE_METADATA",
+  "ANTIGRAVITY_LS_ADDRESS",
+  "ANTIGRAVITY_CSRF_TOKEN",
+  "ANTIGRAVITY_AGENTAPI_EXE",
+  "ANTIGRAVITY_LS_VERSION",
+  "ANTIGRAVITY_PROJECT_ID",
+];
+
 export const agent: Agent = {
   definition: {
     id: "antigravity",
     label: "Antigravity",
   },
   command: "agy",
+  parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   // The terminal is usable before the session id resolves, which keeps login
   // and workspace-trust screens answerable during startup.
   resolvesSessionIdLazily: true,

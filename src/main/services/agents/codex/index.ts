@@ -366,6 +366,8 @@ export const agent: Agent = {
     label: "Codex",
   },
   command: "codex",
+  // The parent Codex session's thread, session, and conversation identity.
+  parentSessionEnvNames: () => [/^CODEX_.*(THREAD|SESSION|CONVERSATION)/],
   resolvesSessionIdLazily: true,
   loadStoredSessions,
   loadStoredSessionPreview,

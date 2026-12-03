@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { SESSION_PROVIDER_IDS } from "../../../../../src/shared/sessions.ts";
-
+import { Agents } from "../../../../../src/main/services/agents/agents.ts";
 import { createTerminalEnv } from "../../../../../src/main/services/sessions/terminal/env.ts";
+
+const agents = new Agents().list();
 
 const terminalEnvOptions = {
   apiSocketPath: "/tmp/yuru/run/123.sock",
@@ -18,6 +19,7 @@ test("createTerminalEnv は親プロセスの NO_COLOR を引き継がない", (
       NO_COLOR: "1",
       TERM: "dumb",
     },
+    agents,
     terminalEnvOptions,
   );
 
@@ -32,6 +34,7 @@ test("createTerminalEnv は既存の COLORTERM を維持する", () => {
     {
       COLORTERM: "24bit",
     },
+    agents,
     terminalEnvOptions,
   );
 
@@ -49,6 +52,7 @@ test("createTerminalEnv は親の Claude セッションの子セッションマ
       CLAUDE_CODE_EXECPATH: "/parent/claude",
       CLAUDE_CODE_SSE_PORT: "12345",
     },
+    agents,
     terminalEnvOptions,
   );
 
@@ -61,7 +65,7 @@ test("createTerminalEnv は親の Claude セッションの子セッションマ
   assert.equal(env.CLAUDE_CODE_SSE_PORT, undefined);
 });
 
-test("createTerminalEnv は Codex 起動時に親の Codex thread/session 情報を渡さない", () => {
+test("createTerminalEnv は親の Codex thread/session 情報を渡さない", () => {
   const env = createTerminalEnv(
     {
       CODEX_HOME: "/tmp/codex-home",
@@ -69,10 +73,8 @@ test("createTerminalEnv は Codex 起動時に親の Codex thread/session 情報
       CODEX_SESSION_ID: "parent-session",
       CODEX_CONVERSATION_ID: "parent-conversation",
     },
-    {
-      ...terminalEnvOptions,
-      provider: "codex",
-    },
+    agents,
+    terminalEnvOptions,
   );
 
   assert.equal(env.CODEX_HOME, "/tmp/codex-home");
@@ -81,22 +83,18 @@ test("createTerminalEnv は Codex 起動時に親の Codex thread/session 情報
   assert.equal(env.CODEX_CONVERSATION_ID, undefined);
 });
 
-test("createTerminalEnv は Devin 起動時に親の session 由来の設定を渡さない", () => {
+test("createTerminalEnv は親の devin session の設定を渡さない", () => {
   const env = createTerminalEnv(
     {
-      AI_AGENT: "devin_3000-11-1_agent",
       CHISEL_SESSION_DB: "/tmp/parent-sessions.db",
       DEVIN_MODEL: "swe-2-high",
       DEVIN_PERMISSION_MODE: "dangerous",
       DEVIN_SANDBOX: "1",
     },
-    {
-      ...terminalEnvOptions,
-      provider: "devin",
-    },
+    agents,
+    terminalEnvOptions,
   );
 
-  assert.equal(env.AI_AGENT, undefined);
   assert.equal(env.DEVIN_MODEL, undefined);
   assert.equal(env.DEVIN_PERMISSION_MODE, undefined);
   assert.equal(env.DEVIN_SANDBOX, undefined);
@@ -104,40 +102,7 @@ test("createTerminalEnv は Devin 起動時に親の session 由来の設定を�
   assert.equal(env.CHISEL_SESSION_DB, "/tmp/parent-sessions.db");
 });
 
-test("createTerminalEnv は Devin 起動でも親が devin session でなければユーザーの DEVIN_* 設定を残す", () => {
-  for (const parentEnv of [{}, { AI_AGENT: "claude-code_2.0_agent" }]) {
-    const env = createTerminalEnv(
-      {
-        ...parentEnv,
-        DEVIN_MODEL: "swe-2-high",
-        DEVIN_PERMISSION_MODE: "accept-edits",
-      },
-      {
-        ...terminalEnvOptions,
-        provider: "devin",
-      },
-    );
-
-    assert.equal(env.DEVIN_MODEL, "swe-2-high");
-    assert.equal(env.DEVIN_PERMISSION_MODE, "accept-edits");
-  }
-});
-
-test("createTerminalEnv は他 provider の起動では Devin の設定をそのまま渡す", () => {
-  const env = createTerminalEnv(
-    {
-      DEVIN_PERMISSION_MODE: "dangerous",
-    },
-    {
-      ...terminalEnvOptions,
-      provider: "claude",
-    },
-  );
-
-  assert.equal(env.DEVIN_PERMISSION_MODE, "dangerous");
-});
-
-test("createTerminalEnv は Antigravity 起動時に親の session 由来の環境変数を渡さない", () => {
+test("createTerminalEnv は親の Antigravity session 由来の環境変数を渡さない", () => {
   const env = createTerminalEnv(
     {
       ANTIGRAVITY_AGENT: "1",
@@ -151,10 +116,8 @@ test("createTerminalEnv は Antigravity 起動時に親の session 由来の環�
       ANTIGRAVITY_PROJECT_ID: "default-cli-project",
       ANTIGRAVITY_APP_DATA_DIR: "/tmp/antigravity-data",
     },
-    {
-      ...terminalEnvOptions,
-      provider: "antigravity",
-    },
+    agents,
+    terminalEnvOptions,
   );
 
   assert.equal(env.ANTIGRAVITY_AGENT, undefined);
@@ -170,25 +133,17 @@ test("createTerminalEnv は Antigravity 起動時に親の session 由来の環�
   assert.equal(env.ANTIGRAVITY_APP_DATA_DIR, "/tmp/antigravity-data");
 });
 
-test("createTerminalEnv は provider を問わず親 agent の AI_AGENT マーカーを渡さない", () => {
-  for (const provider of SESSION_PROVIDER_IDS) {
-    const env = createTerminalEnv(
-      { AI_AGENT: "devin_3000-11-1_agent" },
-      { ...terminalEnvOptions, provider },
-    );
-    assert.equal(env.AI_AGENT, undefined, provider);
-  }
+test("createTerminalEnv は親 agent の AI_AGENT マーカーを渡さない", () => {
+  const env = createTerminalEnv({ AI_AGENT: "devin_3000-11-1_agent" }, agents, terminalEnvOptions);
+  assert.equal(env.AI_AGENT, undefined);
 });
 
 test("createTerminalEnv は Yuru API と CLI と repo / worktree の位置を注入する", () => {
-  const env = createTerminalEnv(
-    {},
-    {
-      ...terminalEnvOptions,
-      repoPath: "/repo",
-      worktreePath: "/repo/.yuru/worktrees/task-a",
-    },
-  );
+  const env = createTerminalEnv({}, agents, {
+    ...terminalEnvOptions,
+    repoPath: "/repo",
+    worktreePath: "/repo/.yuru/worktrees/task-a",
+  });
 
   assert.equal(env.YURU_API_SOCKET, terminalEnvOptions.apiSocketPath);
   assert.equal(env.YURU_CLI, terminalEnvOptions.yuruCliPath);
@@ -202,6 +157,7 @@ test("createTerminalEnv は main worktree でも現在の repo / worktree 情報
       YURU_REPO_PATH: "/parent",
       YURU_WORKTREE_PATH: "/parent/.yuru/worktrees/parent-task",
     },
+    agents,
     terminalEnvOptions,
   );
 
