@@ -1,12 +1,12 @@
 import { useRef } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
-import type {
-  PrimarySessionListItem,
-  SuggestedSessionListItem,
-  SessionProvider,
-  TerminalRuntimeId,
+import {
+  SESSION_PROVIDER_LABELS,
+  type PrimarySessionListItem,
+  type SuggestedSessionListItem,
+  type SessionProvider,
+  type TerminalRuntimeId,
 } from "../../shared/sessions";
-import { providerLabel } from "./providerLabel";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useLive } from "../lib/useLive";
@@ -106,13 +106,15 @@ export function TerminalHome({
                     key={provider}
                     className="action-surface-row new-session-action"
                     onClick={() => onCreateSessionForWorktree(provider)}
-                    title={`Start new ${providerLabel(provider)} session`}
+                    title={`Start new ${SESSION_PROVIDER_LABELS[provider]} session`}
                   >
                     <span
                       className={`session-provider-dot provider-${provider}`}
                       aria-hidden="true"
                     />
-                    <span className="action-surface-row-main">{providerLabel(provider)}</span>
+                    <span className="action-surface-row-main">
+                      {SESSION_PROVIDER_LABELS[provider]}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -161,7 +163,7 @@ function PrimarySessionAction({
   onDetach,
 }: PrimarySessionActionProps) {
   const preview = primarySession.preview || "(no messages)";
-  const providerName = providerLabel(primarySession.provider);
+  const providerName = SESSION_PROVIDER_LABELS[primarySession.provider];
   const agentSessionKey = primarySession.agentSessionKey;
   const terminalRuntimeId = primarySession.activeTerminalRuntimeId;
   const canSelect =
@@ -238,7 +240,7 @@ interface SuggestedSessionActionProps {
 
 function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSessionActionProps) {
   const preview = suggestedSession.preview || "(no messages)";
-  const providerName = providerLabel(suggestedSession.provider);
+  const providerName = SESSION_PROVIDER_LABELS[suggestedSession.provider];
   const isActive = suggestedSession.state === "active";
   const activityState = suggestedSession.activityState;
   const timestamp = formatSessionTimestamp(suggestedSession.timestamp);

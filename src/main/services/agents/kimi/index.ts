@@ -329,10 +329,7 @@ async function hasRecordedInitialInput(
 }
 
 export const agent: Agent = {
-  definition: {
-    id: "kimi",
-    label: "Kimi",
-  },
+  id: "kimi",
   command: "kimi",
   parentSessionEnvNames: () => [],
   resolvesSessionIdLazily: true,

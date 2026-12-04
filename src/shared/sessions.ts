@@ -7,6 +7,15 @@ export const SESSION_PROVIDER_IDS = ["claude", "codex", "kimi", "devin", "antigr
 export const SessionProvider = Type.Enum(SESSION_PROVIDER_IDS);
 export type SessionProvider = Static<typeof SessionProvider>;
 
+// provider の表示名。main と renderer の両方が使う固定の値。
+export const SESSION_PROVIDER_LABELS: Record<SessionProvider, string> = {
+  claude: "Claude",
+  codex: "Codex",
+  kimi: "Kimi",
+  devin: "Devin",
+  antigravity: "Antigravity",
+};
+
 export const TerminalRuntimeId = Type.String();
 export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
 

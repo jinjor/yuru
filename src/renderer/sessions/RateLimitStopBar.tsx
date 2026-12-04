@@ -1,5 +1,4 @@
-import type { RateLimitStop } from "../../shared/sessions";
-import { providerLabel } from "./providerLabel";
+import { SESSION_PROVIDER_LABELS, type RateLimitStop } from "../../shared/sessions";
 
 interface RateLimitStopBarProps {
   stop: RateLimitStop;
@@ -21,7 +20,7 @@ export function RateLimitStopBar({ stop, onContinueWhenResetChange }: RateLimitS
   return (
     <div className="rate-limit-stop-bar">
       <span className="rate-limit-stop-bar-state">
-        {providerLabel(stop.provider)} limit reached
+        {SESSION_PROVIDER_LABELS[stop.provider]} limit reached
         {stop.resetsAt !== null && ` · resets ${formatResetsAt(stop.resetsAt)}`}
       </span>
       {stop.resetsAt === null ? (

@@ -267,10 +267,7 @@ const PARENT_SESSION_ENV_NAMES = [
 ];
 
 export const agent: Agent = {
-  definition: {
-    id: "claude",
-    label: "Claude",
-  },
+  id: "claude",
   command: "claude",
   parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   resolvesSessionIdLazily: false,

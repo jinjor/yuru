@@ -1,6 +1,5 @@
 import type { AgentActivityState, SessionProvider } from "../../../shared/sessions.js";
 import type { PlanUsageWindow } from "../../../shared/usage.js";
-import type { AgentDefinition } from "./definition.js";
 import type { ResolvedAgentCommand } from "./command.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 
@@ -81,7 +80,7 @@ export type PlanUsage =
   | { state: "unavailable" };
 
 export interface Agent {
-  definition: AgentDefinition;
+  id: SessionProvider;
   command: string;
   // Yuru をこの agent の session の中から起動したときに、Yuru が受け継ぐ親の session の印に
   // なる環境変数。文字列は変数名そのもの、正規表現は名前のパターン。Yuru が開く端末はどれも

@@ -156,7 +156,7 @@ test("antigravity store が無くても空を返し他 provider の一覧を壊�
 test("新規 Antigravity session は ID 未確定のまま起動する", () => {
   assert.equal(antigravityAgent.resolvesSessionIdLazily, true);
   assert.equal(antigravityAgent.command, "agy");
-  assert.deepEqual(antigravityAgent.definition, { id: "antigravity", label: "Antigravity" });
+  assert.equal(antigravityAgent.id, "antigravity");
 });
 
 test("createWorktreeLaunch は worktree context と初期依頼を --prompt-interactive で渡す", async () => {

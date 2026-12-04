@@ -98,7 +98,7 @@ export class PlanUsageMonitor {
   }
 
   private async loadOne(agent: Agent, command: ResolvedAgentCommand): Promise<ProviderPlanUsage> {
-    const provider = agent.definition.id;
+    const provider = agent.id;
     try {
       const usage = await agent.loadPlanUsage(command);
       if (usage.state !== "ok") {

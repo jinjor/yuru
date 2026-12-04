@@ -47,7 +47,7 @@ import type {
 } from "../../../shared/sessions.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
-import type { RateLimitStop } from "../../../shared/sessions.js";
+import { SESSION_PROVIDER_LABELS, type RateLimitStop } from "../../../shared/sessions.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import {
@@ -977,7 +977,7 @@ export class Sessions {
         worktreePath: request.worktreePath,
       }),
       launchLabel,
-      runtimeKind: agent.definition.id,
+      runtimeKind: agent.id,
       startupCommand: {
         command: agent.command,
         args: request.args,
@@ -986,7 +986,7 @@ export class Sessions {
     });
 
     return Object.assign(pendingTerminal, {
-      provider: agent.definition.id,
+      provider: agent.id,
       agentSessionId: null,
       existingAgentSessionIds: request.existingAgentSessionIds ?? new Set<string>(),
       initialInput: request.initialInput ?? null,
@@ -1613,7 +1613,7 @@ export class Sessions {
       });
       this.services.errors.recordAppWarning({
         code: "unknown",
-        message: `The initial prompt may not have been delivered to the ${agent.definition.label} session.`,
+        message: `The initial prompt may not have been delivered to the ${SESSION_PROVIDER_LABELS[agent.id]} session.`,
         detail:
           "The session started without the requested first task. Confirm its conversation before relying on it, or send the prompt again.",
       });

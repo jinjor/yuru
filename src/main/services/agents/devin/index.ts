@@ -173,10 +173,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
 }
 
 export const agent: Agent = {
-  definition: {
-    id: "devin",
-    label: "Devin",
-  },
+  id: "devin",
   command: "devin",
   // When Yuru itself runs inside a devin session's terminal, the parent's
   // permission mode and sandbox settings would leak into the child — e.g. a

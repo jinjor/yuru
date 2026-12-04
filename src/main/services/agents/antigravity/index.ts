@@ -250,10 +250,7 @@ const PARENT_SESSION_ENV_NAMES = [
 ];
 
 export const agent: Agent = {
-  definition: {
-    id: "antigravity",
-    label: "Antigravity",
-  },
+  id: "antigravity",
   command: "agy",
   parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   // The terminal is usable before the session id resolves, which keeps login

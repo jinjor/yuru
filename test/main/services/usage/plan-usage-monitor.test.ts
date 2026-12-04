@@ -34,7 +34,7 @@ function installOnly(...providers: SessionProvider[]) {
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
 function answerPlanUsage(load: (provider: SessionProvider) => Promise<PlanUsage>) {
   for (const agent of agents.list()) {
-    vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.definition.id));
+    vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.id));
   }
 }
 
