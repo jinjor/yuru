@@ -240,7 +240,6 @@ function toPendingSession(pending: PendingProviderTerminal): PendingSession {
 
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
 export class Sessions {
-  private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
   private readonly rateLimitStops = new Map<string, RateLimitStop>();
   private rateLimitResetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -469,20 +468,17 @@ export class Sessions {
   // attach 登録から serialize 開始までを同期的に行うことで、attach 前に届いた出力は
   // 必ず復元スナップショットに、attach 後に届いた出力は必ず pendingChunks に入る。
   async attachPty(terminalRuntimeId: string): Promise<string> {
-    this.ptyAttachments.set(terminalRuntimeId, {
-      ready: false,
-      pendingChunks: [],
-    });
     const runtime = this.terminalRuntimes.get(terminalRuntimeId);
     if (!runtime) {
       return "";
     }
+    runtime.attachment = { ready: false, pendingChunks: [] };
     return runtime.ptyTerminal.serializeScreen();
   }
 
   // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
   readyPty(terminalRuntimeId: string): void {
-    const attachment = this.ptyAttachments.get(terminalRuntimeId);
+    const attachment = this.terminalRuntimes.get(terminalRuntimeId)?.attachment;
     if (!attachment) {
       return;
     }
@@ -496,7 +492,10 @@ export class Sessions {
   }
 
   detachPty(terminalRuntimeId: string): void {
-    this.ptyAttachments.delete(terminalRuntimeId);
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (runtime) {
+      runtime.attachment = null;
+    }
   }
 
   async resumePrimarySession(
@@ -929,7 +928,6 @@ export class Sessions {
       ...this.pendingPtyTerminals.values(),
     ];
     this.terminalRuntimes.clear();
-    this.ptyAttachments.clear();
     this.pendingPtyTerminals.clear();
     this.clearTerminalRuntimeStates();
     await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
@@ -1042,7 +1040,7 @@ export class Sessions {
       if (!isCursorPositionQuery(data) && !isReactingToInput(runtime)) {
         runtime.lastOutputAt = Date.now();
       }
-      const attachment = this.ptyAttachments.get(pending.terminalRuntimeId);
+      const attachment = runtime.attachment;
       if (!attachment) {
         return;
       }
@@ -1074,7 +1072,6 @@ export class Sessions {
       }
       this.clearTerminalRuntimeState(pending.terminalRuntimeId);
       this.terminalRuntimes.delete(pending.terminalRuntimeId);
-      this.ptyAttachments.delete(pending.terminalRuntimeId);
       this.events.terminalRuntimeExited(pending.terminalRuntimeId);
       this.emitWorktreeDetailForRuntime(runtime.info);
     });

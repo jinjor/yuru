@@ -24,6 +24,15 @@ export interface TerminalRuntime {
   lastInputAt: number | null;
   // session の監視が前回 renderer へ送った値。agent が動いていない端末では使わない。
   monitor: SessionMonitorState;
+  // renderer の表示との接続。表示が開いていない間は null。
+  attachment: PtyAttachment | null;
+}
+
+// 表示がスナップショットを描き終える（ready）までに届いた出力は pendingChunks に溜め、
+// ready の時にまとめて送る。
+interface PtyAttachment {
+  ready: boolean;
+  pendingChunks: string[];
 }
 
 // 監視は、前回 renderer へ送った値と比べて、変わった時だけ送り直す。
@@ -43,6 +52,7 @@ export function createTerminalRuntime(
     lastOutputAt: null,
     lastInputAt: null,
     monitor: { activityState: "waiting", preview: null, checkingPreview: false },
+    attachment: null,
   };
 }
 
