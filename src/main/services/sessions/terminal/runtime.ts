@@ -1,4 +1,4 @@
-import type { SessionProvider } from "../../../../shared/sessions.js";
+import type { AgentActivityState, SessionProvider } from "../../../../shared/sessions.js";
 import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 
 export type TerminalRuntimeKind = SessionProvider | "standalone";
@@ -22,6 +22,28 @@ export interface TerminalRuntime {
   lastOutputAt: number | null;
   // Yuru が最後に入力・リサイズした時刻。
   lastInputAt: number | null;
+  // session の監視が前回 renderer へ送った値。agent が動いていない端末では使わない。
+  monitor: SessionMonitorState;
+}
+
+// 監視は、前回 renderer へ送った値と比べて、変わった時だけ送り直す。
+export interface SessionMonitorState {
+  activityState: AgentActivityState;
+  preview: string | null;
+  checkingPreview: boolean;
+}
+
+export function createTerminalRuntime(
+  ptyTerminal: PtyTerminal,
+  info: TerminalRuntimeInfo,
+): TerminalRuntime {
+  return {
+    ptyTerminal,
+    info,
+    lastOutputAt: null,
+    lastInputAt: null,
+    monitor: { activityState: "waiting", preview: null, checkingPreview: false },
+  };
 }
 
 export interface TerminalStartupCommand {

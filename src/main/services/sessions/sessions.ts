@@ -30,13 +30,15 @@ import {
   type Agent,
   type WorktreeContext,
 } from "../agents/index.js";
-import type {
-  PendingProviderTerminal,
-  PendingTerminal,
-  TerminalLaunchRequest,
-  TerminalRuntime,
-  TerminalRuntimeKind,
-  TerminalRuntimeInfo,
+import {
+  createTerminalRuntime,
+  type PendingProviderTerminal,
+  type PendingTerminal,
+  type SessionMonitorState,
+  type TerminalLaunchRequest,
+  type TerminalRuntime,
+  type TerminalRuntimeKind,
+  type TerminalRuntimeInfo,
 } from "./terminal/runtime.js";
 import type {
   SuggestedSessionListItem,
@@ -124,13 +126,6 @@ interface SessionsEvents {
 }
 
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
-
-// Agent session ごとに「前回 renderer へ push した値」を覚えておき、変わった時だけ push する。
-interface SessionMonitorState {
-  activityState: AgentActivityState;
-  preview: string | null;
-  checkingPreview: boolean;
-}
 
 function appendStartupOutput(existing: string, chunk: string): string {
   const combined = `${existing}${chunk}`;
@@ -249,7 +244,6 @@ export class Sessions {
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
   private readonly rateLimitStops = new Map<string, RateLimitStop>();
   private rateLimitResetTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly sessionMonitorStates = new Map<string, SessionMonitorState>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private readonly pendingPtyTerminals = new Set<PtyTerminal>();
   private readonly terminalRuntimes = new Map<TerminalRuntimeId, TerminalRuntime>();
@@ -1100,12 +1094,10 @@ export class Sessions {
       launchWorktreePath: pending.worktreePath,
       startedAt: pending.startedAt,
     };
-    this.terminalRuntimes.set(pending.terminalRuntimeId, {
-      ptyTerminal: pending.ptyTerminal,
-      info,
-      lastOutputAt: null,
-      lastInputAt: null,
-    });
+    this.terminalRuntimes.set(
+      pending.terminalRuntimeId,
+      createTerminalRuntime(pending.ptyTerminal, info),
+    );
     this.emitWorktreeDetailForRuntime(info);
     this.ensureSessionMonitor();
   }
@@ -1118,12 +1110,10 @@ export class Sessions {
       launchWorktreePath: pending.worktreePath,
       startedAt: pending.startedAt,
     };
-    this.terminalRuntimes.set(pending.terminalRuntimeId, {
-      ptyTerminal: pending.ptyTerminal,
-      info,
-      lastOutputAt: null,
-      lastInputAt: null,
-    });
+    this.terminalRuntimes.set(
+      pending.terminalRuntimeId,
+      createTerminalRuntime(pending.ptyTerminal, info),
+    );
     this.emitWorktreeDetailForRuntime(info);
   }
 
@@ -1168,14 +1158,12 @@ export class Sessions {
   }
 
   private clearTerminalRuntimeState(terminalRuntimeId: string): void {
-    this.sessionMonitorStates.delete(terminalRuntimeId);
     if (this.rateLimitStops.delete(terminalRuntimeId)) {
       this.events.rateLimitStopsChanged();
     }
   }
 
   private clearTerminalRuntimeStates(): void {
-    this.sessionMonitorStates.clear();
     this.rateLimitStops.clear();
     this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();
@@ -1283,22 +1271,26 @@ export class Sessions {
   // 以降の更新はこの push で届く。rate limit で止まっている session も取り直す。
   private handleSessionMonitorTick(): void {
     let hasAgentRuntime = false;
-    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
+    for (const [terminalRuntimeId, { info, monitor }] of this.terminalRuntimes) {
       if (!info.provider) {
         continue;
       }
       hasAgentRuntime = true;
-      const state = this.getSessionMonitorState(terminalRuntimeId);
       const activityState = this.resolveTerminalRuntimeActivityState(terminalRuntimeId);
-      const activityChanged = activityState !== state.activityState;
+      const activityChanged = activityState !== monitor.activityState;
       if (activityChanged) {
-        state.activityState = activityState;
+        monitor.activityState = activityState;
         this.emitWorktreeDetailForRuntime(info);
       }
       // working 中はログが伸びるので毎 tick 確認する。working → waiting の遷移直後の
       // 1 回は、ターン終了時に書かれた最後のメッセージを取りこぼさないための確認。
-      if (state.preview === null || activityState === "working" || activityChanged) {
-        void this.checkSessionPreview(terminalRuntimeId, info.provider, info.agentSessionId, state);
+      if (monitor.preview === null || activityState === "working" || activityChanged) {
+        void this.checkSessionPreview(
+          terminalRuntimeId,
+          info.provider,
+          info.agentSessionId,
+          monitor,
+        );
       }
     }
     if (!hasAgentRuntime) {
@@ -1306,20 +1298,6 @@ export class Sessions {
       return;
     }
     void this.refreshRateLimitStops();
-  }
-
-  private getSessionMonitorState(terminalRuntimeId: string): SessionMonitorState {
-    const existing = this.sessionMonitorStates.get(terminalRuntimeId);
-    if (existing) {
-      return existing;
-    }
-    const state: SessionMonitorState = {
-      activityState: "waiting",
-      preview: null,
-      checkingPreview: false,
-    };
-    this.sessionMonitorStates.set(terminalRuntimeId, state);
-    return state;
   }
 
   private async checkSessionPreview(
