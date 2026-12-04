@@ -216,6 +216,20 @@ function killPtyAndWait(ptyTerminal: PtyTerminal): Promise<void> {
   });
 }
 
+function isOutputActive(runtime: TerminalRuntime): boolean {
+  return (
+    runtime.lastOutputAt !== null && Date.now() - runtime.lastOutputAt < OUTPUT_ACTIVE_GRACE_MS
+  );
+}
+
+// True while output is likely a repaint reacting to our own write/resize
+// rather than the agent working on its own.
+function isReactingToInput(runtime: TerminalRuntime): boolean {
+  return (
+    runtime.lastInputAt !== null && Date.now() - runtime.lastInputAt < OUTPUT_REACTION_WINDOW_MS
+  );
+}
+
 // agent に渡すのは、自分の session ID を見つけるのに要る分だけ。
 function toPendingSession(pending: PendingProviderTerminal): PendingSession {
   return {
@@ -232,11 +246,9 @@ function toPendingSession(pending: PendingProviderTerminal): PendingSession {
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
 export class Sessions {
   private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
-  private readonly terminalRuntimeLastOutputAt = new Map<string, number>();
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
   private readonly rateLimitStops = new Map<string, RateLimitStop>();
   private rateLimitResetTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly terminalRuntimeLastInputAt = new Map<string, number>();
   private readonly sessionMonitorStates = new Map<string, SessionMonitorState>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private readonly pendingPtyTerminals = new Set<PtyTerminal>();
@@ -736,7 +748,7 @@ export class Sessions {
       // xterm の onData はキー入力だけでなく、TUI からの問い合わせに対する端末応答も
       // 流す。後者まで入力扱いすると、その直後の agent 出力を再描画として除外してしまう。
       if (!isCursorPositionReport(data)) {
-        this.markTerminalRuntimeInput(terminalRuntimeId);
+        runtime.lastInputAt = Date.now();
       }
     }
   }
@@ -901,7 +913,7 @@ export class Sessions {
         }
       },
     };
-    this.markTerminalRuntimeInput(terminalRuntimeId);
+    runtime.lastInputAt = Date.now();
     writer.write(ESCAPE);
     await setTimeoutPromise(RESUME_KEY_SETTLE_MS);
     writer.write(CLEAR_LINE);
@@ -913,7 +925,7 @@ export class Sessions {
     const runtime = this.terminalRuntimes.get(terminalRuntimeId);
     if (runtime) {
       runtime.ptyTerminal.resize(cols, rows);
-      this.markTerminalRuntimeInput(terminalRuntimeId);
+      runtime.lastInputAt = Date.now();
     }
   }
 
@@ -1029,14 +1041,12 @@ export class Sessions {
       if (!pending.startupSettled) {
         pending.startupOutput = appendStartupOutput(pending.startupOutput, data);
       }
-      if (!this.terminalRuntimes.has(pending.terminalRuntimeId)) {
+      const runtime = this.terminalRuntimes.get(pending.terminalRuntimeId);
+      if (!runtime) {
         return;
       }
-      if (
-        !isCursorPositionQuery(data) &&
-        !this.isTerminalRuntimeReacting(pending.terminalRuntimeId)
-      ) {
-        this.terminalRuntimeLastOutputAt.set(pending.terminalRuntimeId, Date.now());
+      if (!isCursorPositionQuery(data) && !isReactingToInput(runtime)) {
+        runtime.lastOutputAt = Date.now();
       }
       const attachment = this.ptyAttachments.get(pending.terminalRuntimeId);
       if (!attachment) {
@@ -1093,6 +1103,8 @@ export class Sessions {
     this.terminalRuntimes.set(pending.terminalRuntimeId, {
       ptyTerminal: pending.ptyTerminal,
       info,
+      lastOutputAt: null,
+      lastInputAt: null,
     });
     this.emitWorktreeDetailForRuntime(info);
     this.ensureSessionMonitor();
@@ -1109,6 +1121,8 @@ export class Sessions {
     this.terminalRuntimes.set(pending.terminalRuntimeId, {
       ptyTerminal: pending.ptyTerminal,
       info,
+      lastOutputAt: null,
+      lastInputAt: null,
     });
     this.emitWorktreeDetailForRuntime(info);
   }
@@ -1154,8 +1168,6 @@ export class Sessions {
   }
 
   private clearTerminalRuntimeState(terminalRuntimeId: string): void {
-    this.terminalRuntimeLastOutputAt.delete(terminalRuntimeId);
-    this.terminalRuntimeLastInputAt.delete(terminalRuntimeId);
     this.sessionMonitorStates.delete(terminalRuntimeId);
     if (this.rateLimitStops.delete(terminalRuntimeId)) {
       this.events.rateLimitStopsChanged();
@@ -1163,8 +1175,6 @@ export class Sessions {
   }
 
   private clearTerminalRuntimeStates(): void {
-    this.terminalRuntimeLastOutputAt.clear();
-    this.terminalRuntimeLastInputAt.clear();
     this.sessionMonitorStates.clear();
     this.rateLimitStops.clear();
     this.events.rateLimitStopsChanged();
@@ -1250,12 +1260,7 @@ export class Sessions {
     if (detectedActivityState !== null) {
       return detectedActivityState;
     }
-    return this.isTerminalRuntimeOutputActive(terminalRuntimeId) ? "working" : "waiting";
-  }
-
-  private isTerminalRuntimeOutputActive(terminalRuntimeId: string): boolean {
-    const lastOutputAt = this.terminalRuntimeLastOutputAt.get(terminalRuntimeId);
-    return lastOutputAt !== undefined && Date.now() - lastOutputAt < OUTPUT_ACTIVE_GRACE_MS;
+    return isOutputActive(runtime) ? "working" : "waiting";
   }
 
   private ensureSessionMonitor(): void {
@@ -1341,17 +1346,6 @@ export class Sessions {
     } finally {
       state.checkingPreview = false;
     }
-  }
-
-  private markTerminalRuntimeInput(terminalRuntimeId: string): void {
-    this.terminalRuntimeLastInputAt.set(terminalRuntimeId, Date.now());
-  }
-
-  // True while output is likely a repaint reacting to our own write/resize
-  // rather than the agent working on its own.
-  private isTerminalRuntimeReacting(terminalRuntimeId: string): boolean {
-    const lastInputAt = this.terminalRuntimeLastInputAt.get(terminalRuntimeId);
-    return lastInputAt !== undefined && Date.now() - lastInputAt < OUTPUT_REACTION_WINDOW_MS;
   }
 
   private async findPrimarySessionResumeTarget(
@@ -1574,7 +1568,10 @@ export class Sessions {
       hasRecordedInitialInput && agentSessionId
         ? () => hasRecordedInitialInput(agentSessionId, initialPrompt)
         : undefined;
-    this.markTerminalRuntimeInput(pending.terminalRuntimeId);
+    const runtime = this.terminalRuntimes.get(pending.terminalRuntimeId);
+    if (runtime) {
+      runtime.lastInputAt = Date.now();
+    }
     try {
       const verified = await pending.ptyTerminal.submitInput(initialPrompt, { verify });
       if (verified) {

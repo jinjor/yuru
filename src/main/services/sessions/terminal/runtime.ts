@@ -18,6 +18,10 @@ export type TerminalRuntimeInfo =
 export interface TerminalRuntime {
   ptyTerminal: PtyTerminal;
   info: TerminalRuntimeInfo;
+  // 端末が最後に出力した時刻。Yuru の入力への反応として描き直した分は含めない。
+  lastOutputAt: number | null;
+  // Yuru が最後に入力・リサイズした時刻。
+  lastInputAt: number | null;
 }
 
 export interface TerminalStartupCommand {
