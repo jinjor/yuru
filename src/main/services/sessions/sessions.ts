@@ -76,6 +76,8 @@ const CLEAR_LINE = "\u0015";
 // Esc で選択肢を閉じた後、TUI が入力欄を描き直すまでの待ち。実機で確かめた間隔。
 const RESUME_KEY_SETTLE_MS = 2_500;
 
+// 起動からこの時間が経つまでに終了したら起動の失敗とみなし、それまでの出力をエラーに添える。
+const STARTUP_SETTLE_MS = 1500;
 const OUTPUT_ACTIVE_GRACE_MS = 1500;
 // Focus, resize, and keystrokes make the agent's TUI repaint. That repaint is
 // real PTY output but a reaction to us poking the terminal, not the agent
@@ -88,8 +90,7 @@ const SESSION_MONITOR_INTERVAL_MS = 1000;
 // callback fires during environment cleanup and aborts. If a child ignores
 // SIGHUP we escalate to SIGKILL after this grace period so quit can never hang.
 const PTY_SHUTDOWN_GRACE_MS = 2000;
-const ESCAPE_CHARACTER = String.fromCharCode(0x1b);
-const ANSI_ESCAPE_PATTERN = new RegExp(`${ESCAPE_CHARACTER}\\[[0-9;]*[A-Za-z]`, "g");
+const ANSI_ESCAPE_PATTERN = new RegExp(`${ESCAPE}\\[[0-9;]*[A-Za-z]`, "g");
 
 function createTerminalRuntimeId(kind: TerminalRuntimeKind): string {
   return `${kind}:runtime:${randomUUID()}`;
@@ -160,7 +161,7 @@ function startupExitDetail(output: string, exitCode: number, signal?: number): s
   if (signal && signal > 0) {
     return `Process exited with signal ${signal}.`;
   }
-  if (exitCode !== undefined && exitCode !== 0) {
+  if (exitCode !== 0) {
     return `Process exited with code ${exitCode}.`;
   }
   return "Process exited immediately.";
@@ -270,13 +271,13 @@ export class Sessions {
     this.services = services;
   }
 
-  // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
-  // それに primary session の preview だけを読む。
   // rate limit で止まっている runtime の一覧。
   getRateLimitStops(): RateLimitStop[] {
     return [...this.rateLimitStops.values()];
   }
 
+  // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
+  // それに primary session の preview だけを読む。
   async getWorktreeDetail(worktreeId: string): Promise<WorktreeDetail> {
     const worktreePath = toWorktreePath(worktreeId);
     if (!worktreePath) {
@@ -406,14 +407,10 @@ export class Sessions {
     };
   }
 
-  private emitWorktreeDetail(worktreeId: string): Promise<void> {
-    return this.events.worktreeDetailChanged(worktreeId);
-  }
-
   // renderer から頼まれた session の操作は、その worktree の表示状態を送り終えてから返す。
   // 返事を受けた renderer は、読み直しを待たずに操作の結果を表示できる。
   private async afterDetailSent<T>(worktreeId: string, result: T): Promise<T> {
-    await this.emitWorktreeDetail(worktreeId);
+    await this.events.worktreeDetailChanged(worktreeId);
     return result;
   }
 
@@ -433,7 +430,7 @@ export class Sessions {
     void this.findWorktreeIdForPath(worktreePath)
       .then((worktreeId) => {
         if (worktreeId) {
-          void this.emitWorktreeDetail(worktreeId);
+          void this.events.worktreeDetailChanged(worktreeId);
         }
       })
       .catch((error: unknown) => {
@@ -515,7 +512,7 @@ export class Sessions {
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
       return fail(null);
     }
-    await this.emitWorktreeDetail(worktreeId);
+    await this.events.worktreeDetailChanged(worktreeId);
     return ok(undefined);
   }
 
@@ -553,7 +550,7 @@ export class Sessions {
       provider: target.provider,
       agentSessionId: target.agentSessionId,
     });
-    await this.emitWorktreeDetail(worktreeId);
+    await this.events.worktreeDetailChanged(worktreeId);
     return ok(undefined);
   }
 
@@ -658,10 +655,7 @@ export class Sessions {
 
     const resolvedWorktreePath = path.resolve(worktreePath);
     const worktreeId = toWorktreeId(repo.id, resolvedWorktreePath);
-    const result = await this.afterDetailSent(
-      worktreeId,
-      await this.createWorktreeSession(worktreeId, provider, initialPrompt, model),
-    );
+    const result = await this.createSessionForWorktree(worktreeId, provider, initialPrompt, model);
     if (!result.ok) {
       return result;
     }
@@ -923,7 +917,12 @@ export class Sessions {
   }
 
   async stop(): Promise<void> {
-    await this.killAllPty();
+    const ptyTerminals = [...this.ptyTerminals.values(), ...this.pendingPtyTerminals.values()];
+    this.ptyTerminals.clear();
+    this.ptyAttachments.clear();
+    this.pendingPtyTerminals.clear();
+    this.clearTerminalRuntimeStates();
+    await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
   }
 
   private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {
@@ -948,7 +947,7 @@ export class Sessions {
       if (!isUnresolvedProviderRuntime(info)) {
         continue;
       }
-      terminalRuntimesByWorktreePath.set(path.resolve(info.launchWorktreePath), {
+      terminalRuntimesByWorktreePath.set(toWorktreePathKey(info.launchWorktreePath), {
         provider: info.provider,
         terminalRuntimeId,
       });
@@ -1020,7 +1019,7 @@ export class Sessions {
 
     setTimeout(() => {
       pending.startupSettled = true;
-    }, 1500);
+    }, STARTUP_SETTLE_MS);
 
     ptyTerminal.onData((data: string) => {
       if (!pending.startupSettled) {
@@ -1114,7 +1113,7 @@ export class Sessions {
   // kill すると pty の onExit が走り runtime の state も片付く。worktree 削除前に呼ぶことで、
   // Yuru 製プロセスを消してから生プロセスチェックにかけられる。
   async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
-    const worktreePathKey = path.resolve(worktreePath);
+    const worktreePathKey = toWorktreePathKey(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
     const ptyTerminals: PtyTerminal[] = [];
@@ -1134,9 +1133,9 @@ export class Sessions {
   }
 
   private findStandaloneTerminalRuntimeId(worktreePath: string): string | null {
-    const worktreePathKey = path.resolve(worktreePath);
+    const worktreePathKey = toWorktreePathKey(worktreePath);
     for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
-      if (info.provider || path.resolve(info.launchWorktreePath) !== worktreePathKey) {
+      if (info.provider || toWorktreePathKey(info.launchWorktreePath) !== worktreePathKey) {
         continue;
       }
       if (this.ptyTerminals.has(terminalRuntimeId)) {
@@ -1230,15 +1229,6 @@ export class Sessions {
     }
   }
 
-  private async killAllPty(): Promise<void> {
-    const ptyTerminals = [...this.ptyTerminals.values(), ...this.pendingPtyTerminals.values()];
-    this.ptyTerminals.clear();
-    this.ptyAttachments.clear();
-    this.pendingPtyTerminals.clear();
-    this.clearTerminalRuntimeStates();
-    await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
-  }
-
   // Recent terminal output normally means the agent is working. A provider can
   // override that heuristic when its title or screen exposes an explicit state.
   private loadAgentActivityStatesByTerminalRuntimeId(): Map<string, AgentActivityState> {
@@ -1314,7 +1304,7 @@ export class Sessions {
         void this.checkSessionPreview(
           terminalRuntimeId,
           runtime.provider,
-          runtime.agentSessionId ?? null,
+          runtime.agentSessionId,
           state,
         );
       }
@@ -1388,7 +1378,7 @@ export class Sessions {
     const taskWorktree = loadTaskWorktrees().find(
       (entry) =>
         entry.repoId === worktree.repoId &&
-        path.resolve(entry.worktreePath) === path.resolve(worktree.worktreePath),
+        toWorktreePathKey(entry.worktreePath) === toWorktreePathKey(worktree.worktreePath),
     );
     if (!taskWorktree) {
       return null;
@@ -1450,9 +1440,6 @@ export class Sessions {
     };
   }
 
-  // ポーリングでも呼ばれるので git は呼ばず、ID に入っているパスに .git があるかだけを確かめる。
-  // 無ければ worktree が無くなったとみなして null。.git の無いディレクトリで git を走らせると、
-  // 親をさかのぼって元の repo を拾ってしまう。
   private promotePrimarySession(
     worktree: { repoId: string; worktreePath: string },
     session: SuggestedWorktreeSession,
@@ -1468,7 +1455,7 @@ export class Sessions {
       agentSessionId: session.agentSessionId,
       cwd: session.cwd,
     });
-    void this.emitWorktreeDetail(toWorktreeId(worktree.repoId, worktree.worktreePath));
+    void this.events.worktreeDetailChanged(toWorktreeId(worktree.repoId, worktree.worktreePath));
     if (previousWorktreePath && previousWorktreePath !== toWorktreePathKey(worktree.worktreePath)) {
       this.emitWorktreeDetailForPath(previousWorktreePath);
     }
@@ -1496,7 +1483,7 @@ export class Sessions {
             provider: target.provider,
             agentSessionId: target.agentSessionId,
           });
-          void this.emitWorktreeDetail(target.worktreeId);
+          void this.events.worktreeDetailChanged(target.worktreeId);
         }
         const appError: AppError = {
           code: "command_failed",

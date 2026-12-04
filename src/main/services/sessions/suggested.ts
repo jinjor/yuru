@@ -1,7 +1,7 @@
-import path from "path";
 import type { Agents, WorktreeSessionHint } from "../agents/index.js";
 import type { SessionProvider, SuggestedWorktreeSession } from "../../../shared/sessions.js";
 import { toSessionKey } from "../../session-identity.js";
+import { toWorktreePathKey } from "../../worktree-identity.js";
 
 interface WorktreeSessionScore {
   provider: SessionProvider;
@@ -29,7 +29,7 @@ export async function loadSuggestedWorktreeSessions(
   worktreePaths: readonly string[],
 ): Promise<Map<string, SuggestedWorktreeSession[]>> {
   const worktreePathByKey = new Map(
-    worktreePaths.map((worktreePath) => [path.resolve(worktreePath), worktreePath]),
+    worktreePaths.map((worktreePath) => [toWorktreePathKey(worktreePath), worktreePath]),
   );
   const suggestionsByWorktreePath = new Map<string, SuggestedWorktreeSession[]>();
   const snapshotsBySessionKey = new Map(
@@ -43,7 +43,7 @@ export async function loadSuggestedWorktreeSessions(
   )
     .flat()
     .flatMap((hint) => {
-      const worktreePath = worktreePathByKey.get(path.resolve(hint.worktreePath));
+      const worktreePath = worktreePathByKey.get(toWorktreePathKey(hint.worktreePath));
       return worktreePath ? [{ ...hint, worktreePath }] : [];
     });
 
