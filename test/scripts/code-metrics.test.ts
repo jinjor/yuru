@@ -203,6 +203,32 @@ test("自分のクラスの中でも使われている公開メソッドを見�
   assert.equal(summarize(metrics).publicMethodsUsedInClass, 2);
 });
 
+test("クラスのフィールドを数え、static と関数を入れるプロパティは数えない", (t) => {
+  const root = createSourceTree(t, {
+    "a.ts": [
+      "export class Many {",
+      ...Array.from({ length: 6 }, (_, index) => `  private f${index} = ${index};`),
+      "  private timer: number | null = null;",
+      "  static count = 0;",
+      "  handle = () => 1;",
+      "  constructor(private readonly name: string, other: number) {}",
+      "}",
+      "export class Few {",
+      "  private value = 1;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const metrics = measure(root);
+
+  assert.deepEqual(metrics.files[0]?.classFields, [
+    { name: "Many", fields: 8 },
+    { name: "Few", fields: 1 },
+  ]);
+  assert.deepEqual(summarize(metrics).classFields, { max: 8, p90: 1, overThreshold: 1 });
+});
+
 test("ディレクトリ間の import を数える", (t) => {
   const root = createSourceTree(t, {
     "main/git/a.ts": "export const a = 1;\n",

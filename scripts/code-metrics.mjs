@@ -13,7 +13,13 @@ import {
   parseSourceFile,
   resolveRelativeModule,
 } from "./source-files.mjs";
-import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./class-members.mjs";
+import {
+  instanceFields,
+  isReceiverOf,
+  memberAccesses,
+  namedClasses,
+  publicMethods,
+} from "./class-members.mjs";
 
 const FUNCTION_TYPES = new Set([
   "FunctionDeclaration",
@@ -36,6 +42,7 @@ const REACT_HOOKS = [
   "useMemo",
   "useCallback",
 ];
+const CLASS_FIELDS_THRESHOLD = 7;
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 // lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
@@ -1097,6 +1104,11 @@ export function measure(rootDirectory, importerDirectories = []) {
         accessesInMeasured,
         accessesInImporters,
       ),
+      // クラスごとのフィールドの数。多いクラスは、1 つにまとめるべき状態がばらばらに並んでいるかもしれない。
+      classFields: namedClasses(parseResult.program).map((classNode) => ({
+        name: classNode.id.name,
+        fields: instanceFields(classNode).length,
+      })),
       hooks,
       looseness,
       reactLintExceptions: reactLintExceptions(parseResult.comments),
@@ -1172,6 +1184,10 @@ export function summarize(metrics) {
       files.map((file) => file.fanOut),
       15,
     ),
+    classFields: distribution(
+      files.flatMap((file) => file.classFields.map((entry) => entry.fields)),
+      CLASS_FIELDS_THRESHOLD,
+    ),
     areaEdges: metrics.areaEdges.length,
     directoryModularity: Number(metrics.directoryModularity.toFixed(4)),
     exports: sum(files.map((file) => file.exports)),
@@ -1232,6 +1248,7 @@ function printReport(metrics) {
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,
     `ネストの深さ（基準 4）: ${dist(summary.nesting)}`,
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
+    `クラスのフィールドの数（基準 ${CLASS_FIELDS_THRESHOLD}）: ${dist(summary.classFields)}`,
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
     `ディレクトリのモジュール性（-0.5〜1、高いほど import し合うファイルが同じディレクトリにある）: ${summary.directoryModularity}`,
     `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
@@ -1248,6 +1265,15 @@ function printReport(metrics) {
   section(
     "長いファイル",
     top(metrics.files, (file) => file.lines).map((file) => `${file.lines}\t${file.path}`),
+  );
+  section(
+    "フィールドの多いクラス",
+    top(
+      metrics.files.flatMap((file) =>
+        file.classFields.map((entry) => ({ ...entry, path: file.path })),
+      ),
+      (entry) => entry.fields,
+    ).map((entry) => `${entry.fields}\t${entry.path} ${entry.name}`),
   );
   section(
     "長い関数",

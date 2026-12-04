@@ -23,6 +23,25 @@ export function publicMethods(classNode) {
   );
 }
 
+// クラスがインスタンスごとに持つフィールド。static でなく関数を入れないプロパティと、constructor の
+// 引数で宣言するもの。関数を入れるプロパティはメソッドとして数える。
+export function instanceFields(classNode) {
+  const members = classNode.body.body;
+  const properties = members.filter(
+    (member) =>
+      member.type === "PropertyDefinition" &&
+      !member.static &&
+      !FUNCTION_VALUE_TYPES.has(member.value?.type),
+  );
+  const constructor = members.find(
+    (member) => member.type === "MethodDefinition" && member.kind === "constructor",
+  );
+  const parameterProperties = (constructor?.value.params ?? []).filter(
+    (param) => param.type === "TSParameterProperty",
+  );
+  return [...properties, ...parameterProperties];
+}
+
 // プログラムの中のクラス（名前のあるもの）。
 export function namedClasses(program) {
   const classes = [];
