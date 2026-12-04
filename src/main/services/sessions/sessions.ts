@@ -34,6 +34,7 @@ import type {
   PendingProviderTerminal,
   PendingTerminal,
   TerminalLaunchRequest,
+  TerminalRuntime,
   TerminalRuntimeKind,
   TerminalRuntimeInfo,
 } from "./terminal/runtime.js";
@@ -43,6 +44,7 @@ import type {
   AgentActivityState,
   SessionProvider,
   SuggestedWorktreeSession,
+  TerminalRuntimeId,
   WorktreeDetail,
 } from "../../../shared/sessions.js";
 import type { Result } from "../../../shared/result.js";
@@ -229,7 +231,6 @@ function toPendingSession(pending: PendingProviderTerminal): PendingSession {
 
 // worktree に結びつく agent の session と、それを動かす terminal runtime。
 export class Sessions {
-  private readonly ptyTerminals = new Map<string, PtyTerminal>();
   private readonly ptyAttachments = new Map<string, { ready: boolean; pendingChunks: string[] }>();
   private readonly terminalRuntimeLastOutputAt = new Map<string, number>();
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
@@ -239,7 +240,7 @@ export class Sessions {
   private readonly sessionMonitorStates = new Map<string, SessionMonitorState>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private readonly pendingPtyTerminals = new Set<PtyTerminal>();
-  private readonly terminalRuntimeMap = new Map<string, TerminalRuntimeInfo>();
+  private readonly terminalRuntimes = new Map<TerminalRuntimeId, TerminalRuntime>();
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
   // primary session の顔ぶれの組ごとに 1 回だけ走査する。
@@ -292,7 +293,7 @@ export class Sessions {
     const source = await this.loadSessionDisplaySource(primarySessions);
     const activeTerminalRuntimeIds =
       indexTerminalRuntimeIdsByTaskWorktreePath(
-        this.terminalRuntimeMap,
+        this.terminalRuntimes,
         indexPrimaryWorktreePathsBySessionKey(taskWorktrees),
       ).get(worktreePathKey) ?? [];
     return {
@@ -376,9 +377,9 @@ export class Sessions {
 
   // 更新のための再起動が止めてしまう作業があるか。動いている runtime の活動状態で決まる。
   hasWorkingSession(): boolean {
-    for (const [terminalRuntimeId, runtime] of this.terminalRuntimeMap) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
       if (
-        runtime.provider !== null &&
+        info.provider !== null &&
         this.resolveTerminalRuntimeActivityState(terminalRuntimeId) === "working"
       ) {
         return true;
@@ -466,11 +467,11 @@ export class Sessions {
       ready: false,
       pendingChunks: [],
     });
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-    if (!ptyTerminal) {
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (!runtime) {
       return "";
     }
-    return ptyTerminal.serializeScreen();
+    return runtime.ptyTerminal.serializeScreen();
   }
 
   // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
@@ -539,7 +540,7 @@ export class Sessions {
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId && this.ptyTerminals.has(activeTerminalRuntimeId)) {
+    if (activeTerminalRuntimeId !== undefined) {
       return this.services.errors.failAndReport({
         code: "unknown",
         message: "This session is still running. Exit it in the terminal before detaching.",
@@ -660,7 +661,7 @@ export class Sessions {
       return result;
     }
     const agentSessionId =
-      this.terminalRuntimeMap.get(result.data.terminalRuntimeId)?.agentSessionId ?? null;
+      this.terminalRuntimes.get(result.data.terminalRuntimeId)?.info.agentSessionId ?? null;
     return ok({
       worktreePath: resolvedWorktreePath,
       provider,
@@ -721,17 +722,17 @@ export class Sessions {
   }
 
   async killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-    if (!ptyTerminal) {
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (!runtime) {
       return;
     }
-    await killPtyAndWait(ptyTerminal);
+    await killPtyAndWait(runtime.ptyTerminal);
   }
 
   ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-    if (ptyTerminal) {
-      ptyTerminal.write(Buffer.from(data));
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (runtime) {
+      runtime.ptyTerminal.write(Buffer.from(data));
       // xterm の onData はキー入力だけでなく、TUI からの問い合わせに対する端末応答も
       // 流す。後者まで入力扱いすると、その直後の agent 出力を再描画として除外してしまう。
       if (!isCursorPositionReport(data)) {
@@ -765,20 +766,19 @@ export class Sessions {
     const noLongerStopped = new Set(this.rateLimitStops.keys());
     const newStops: RateLimitStop[] = [];
     await Promise.all(
-      [...this.terminalRuntimeMap].map(async ([terminalRuntimeId, runtime]) => {
-        if (runtime.provider === null || runtime.agentSessionId === null) {
+      [...this.terminalRuntimes].map(async ([terminalRuntimeId, { info }]) => {
+        if (info.provider === null || info.agentSessionId === null) {
           return;
         }
         const previous = this.rateLimitStops.get(terminalRuntimeId);
         if (
           resetIds.has(terminalRuntimeId) ||
-          (previous === undefined && !resetsAtByProvider.has(runtime.provider)) ||
-          !this.ptyTerminals.has(terminalRuntimeId)
+          (previous === undefined && !resetsAtByProvider.has(info.provider))
         ) {
           return;
         }
-        const agent = this.services.agents.get(runtime.provider);
-        if (!(await agent.isStoppedByRateLimit?.(runtime.agentSessionId))) {
+        const agent = this.services.agents.get(info.provider);
+        if (!(await agent.isStoppedByRateLimit?.(info.agentSessionId))) {
           return;
         }
         if (previous !== undefined) {
@@ -788,8 +788,8 @@ export class Sessions {
         }
         newStops.push({
           terminalRuntimeId,
-          provider: runtime.provider,
-          resetsAt: resetsAtByProvider.get(runtime.provider) ?? null,
+          provider: info.provider,
+          resetsAt: resetsAtByProvider.get(info.provider) ?? null,
           continueWhenReset: false,
         });
       }),
@@ -881,11 +881,12 @@ export class Sessions {
   // いた文字に続きが繋がらないよう Ctrl+U で消してから入力する。
   private async sendRateLimitResumeInput(stop: RateLimitStop): Promise<void> {
     const terminalRuntimeId = stop.terminalRuntimeId;
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-    const agentSessionId = this.terminalRuntimeMap.get(terminalRuntimeId)?.agentSessionId;
-    if (!ptyTerminal || !agentSessionId) {
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    const agentSessionId = runtime?.info.agentSessionId;
+    if (!runtime || !agentSessionId) {
       return;
     }
+    const ptyTerminal = runtime.ptyTerminal;
     // 止まっていることが分かったのは最後に記録を読んだ時点なので、その後に人が自分で
     // 続きを始めていることがある。動いているターンに Esc を送ると中断させてしまうため、
     // 送る直前に読み直して、まだ止まったままの時だけ送る。
@@ -895,7 +896,7 @@ export class Sessions {
     // 送った直後に PTY が死ぬこともあるので、書き込みのたびに生死を見る。
     const writer = {
       write: (data: string) => {
-        if (this.ptyTerminals.has(terminalRuntimeId)) {
+        if (this.terminalRuntimes.has(terminalRuntimeId)) {
           ptyTerminal.write(data);
         }
       },
@@ -909,16 +910,19 @@ export class Sessions {
   }
 
   ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-    if (ptyTerminal) {
-      ptyTerminal.resize(cols, rows);
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (runtime) {
+      runtime.ptyTerminal.resize(cols, rows);
       this.markTerminalRuntimeInput(terminalRuntimeId);
     }
   }
 
   async stop(): Promise<void> {
-    const ptyTerminals = [...this.ptyTerminals.values(), ...this.pendingPtyTerminals.values()];
-    this.ptyTerminals.clear();
+    const ptyTerminals = [
+      ...[...this.terminalRuntimes.values()].map((runtime) => runtime.ptyTerminal),
+      ...this.pendingPtyTerminals.values(),
+    ];
+    this.terminalRuntimes.clear();
     this.ptyAttachments.clear();
     this.pendingPtyTerminals.clear();
     this.clearTerminalRuntimeStates();
@@ -927,7 +931,7 @@ export class Sessions {
 
   private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {
     const idsByKey = new Map<string, string>();
-    for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
       if (info.provider !== null && info.agentSessionId !== null) {
         idsByKey.set(toSessionKey(info.provider, info.agentSessionId), terminalRuntimeId);
       }
@@ -943,7 +947,7 @@ export class Sessions {
       string,
       { provider: SessionProvider; terminalRuntimeId: string }
     >();
-    for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
       if (!isUnresolvedProviderRuntime(info)) {
         continue;
       }
@@ -1025,7 +1029,7 @@ export class Sessions {
       if (!pending.startupSettled) {
         pending.startupOutput = appendStartupOutput(pending.startupOutput, data);
       }
-      if (!this.ptyTerminals.has(pending.terminalRuntimeId)) {
+      if (!this.terminalRuntimes.has(pending.terminalRuntimeId)) {
         return;
       }
       if (
@@ -1060,19 +1064,15 @@ export class Sessions {
         pending.startupFailureReported = true;
         this.services.errors.recordAppError(startupFailureMessage(pending, exitCode, signal));
       }
-      if (!this.ptyTerminals.has(pending.terminalRuntimeId)) {
+      const runtime = this.terminalRuntimes.get(pending.terminalRuntimeId);
+      if (!runtime) {
         return;
       }
       this.clearTerminalRuntimeState(pending.terminalRuntimeId);
-      this.ptyTerminals.delete(pending.terminalRuntimeId);
+      this.terminalRuntimes.delete(pending.terminalRuntimeId);
       this.ptyAttachments.delete(pending.terminalRuntimeId);
-      const runtime = this.terminalRuntimeMap.get(pending.terminalRuntimeId);
-      this.terminalRuntimeMap.delete(pending.terminalRuntimeId);
       this.events.terminalRuntimeExited(pending.terminalRuntimeId);
-      // 消えた runtime がどの worktree に出ていたかは、消す前の情報からしか引けない。
-      if (runtime) {
-        this.emitWorktreeDetailForRuntime(runtime);
-      }
+      this.emitWorktreeDetailForRuntime(runtime.info);
     });
 
     return pending;
@@ -1084,29 +1084,33 @@ export class Sessions {
   ): void {
     pending.agentSessionId = agentSessionId;
     this.pendingPtyTerminals.delete(pending.ptyTerminal);
-    this.ptyTerminals.set(pending.terminalRuntimeId, pending.ptyTerminal);
-    const runtime: TerminalRuntimeInfo = {
+    const info: TerminalRuntimeInfo = {
       provider: pending.provider,
       agentSessionId,
       launchWorktreePath: pending.worktreePath,
       startedAt: pending.startedAt,
     };
-    this.terminalRuntimeMap.set(pending.terminalRuntimeId, runtime);
-    this.emitWorktreeDetailForRuntime(runtime);
+    this.terminalRuntimes.set(pending.terminalRuntimeId, {
+      ptyTerminal: pending.ptyTerminal,
+      info,
+    });
+    this.emitWorktreeDetailForRuntime(info);
     this.ensureSessionMonitor();
   }
 
   private registerStandaloneTerminalRuntime(pending: PendingTerminal): void {
     this.pendingPtyTerminals.delete(pending.ptyTerminal);
-    this.ptyTerminals.set(pending.terminalRuntimeId, pending.ptyTerminal);
-    const runtime: TerminalRuntimeInfo = {
+    const info: TerminalRuntimeInfo = {
       provider: null,
       agentSessionId: null,
       launchWorktreePath: pending.worktreePath,
       startedAt: pending.startedAt,
     };
-    this.terminalRuntimeMap.set(pending.terminalRuntimeId, runtime);
-    this.emitWorktreeDetailForRuntime(runtime);
+    this.terminalRuntimes.set(pending.terminalRuntimeId, {
+      ptyTerminal: pending.ptyTerminal,
+      info,
+    });
+    this.emitWorktreeDetailForRuntime(info);
   }
 
   // この task worktree に現在結びつく provider runtime / standalone terminal を止める。
@@ -1116,29 +1120,23 @@ export class Sessions {
     const worktreePathKey = toWorktreePathKey(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
-    const ptyTerminals: PtyTerminal[] = [];
-    for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
-      if (
-        resolveTerminalRuntimeTaskWorktreePath(info, primaryWorktreePathsBySessionKey) !==
-        worktreePathKey
-      ) {
-        continue;
-      }
-      const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
-      if (ptyTerminal) {
-        ptyTerminals.push(ptyTerminal);
-      }
-    }
+    const ptyTerminals = [...this.terminalRuntimes.values()]
+      .filter(
+        (runtime) =>
+          resolveTerminalRuntimeTaskWorktreePath(runtime.info, primaryWorktreePathsBySessionKey) ===
+          worktreePathKey,
+      )
+      .map((runtime) => runtime.ptyTerminal);
     await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
   }
 
   private findStandaloneTerminalRuntimeId(worktreePath: string): string | null {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    for (const [terminalRuntimeId, info] of this.terminalRuntimeMap) {
-      if (info.provider || toWorktreePathKey(info.launchWorktreePath) !== worktreePathKey) {
-        continue;
-      }
-      if (this.ptyTerminals.has(terminalRuntimeId)) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
+      if (
+        info.provider === null &&
+        toWorktreePathKey(info.launchWorktreePath) === worktreePathKey
+      ) {
         return terminalRuntimeId;
       }
     }
@@ -1149,12 +1147,9 @@ export class Sessions {
     terminalRuntimeId: string,
     agentSessionId: string,
   ): void {
-    const runtime = this.terminalRuntimeMap.get(terminalRuntimeId);
-    if (runtime && runtime.provider !== null) {
-      this.terminalRuntimeMap.set(terminalRuntimeId, {
-        ...runtime,
-        agentSessionId,
-      });
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (runtime && runtime.info.provider !== null) {
+      runtime.info = { ...runtime.info, agentSessionId };
     }
   }
 
@@ -1202,7 +1197,7 @@ export class Sessions {
     }
     pending.agentSessionId = agentSessionId;
     pending.startupSettled = true;
-    if (!this.terminalRuntimeMap.has(terminalRuntimeId)) {
+    if (!this.terminalRuntimes.has(terminalRuntimeId)) {
       return;
     }
     // 以降は session が動き出した後の登録処理。ここで失敗しても session 自体は使えるので、
@@ -1233,8 +1228,8 @@ export class Sessions {
   // override that heuristic when its title or screen exposes an explicit state.
   private loadAgentActivityStatesByTerminalRuntimeId(): Map<string, AgentActivityState> {
     const states = new Map<string, AgentActivityState>();
-    for (const [terminalRuntimeId, runtime] of this.terminalRuntimeMap) {
-      if (!runtime.provider) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
+      if (!info.provider) {
         continue;
       }
       states.set(terminalRuntimeId, this.resolveTerminalRuntimeActivityState(terminalRuntimeId));
@@ -1243,18 +1238,15 @@ export class Sessions {
   }
 
   private resolveTerminalRuntimeActivityState(terminalRuntimeId: string): AgentActivityState {
-    const runtime = this.terminalRuntimeMap.get(terminalRuntimeId);
-    if (!runtime?.provider) {
+    const runtime = this.terminalRuntimes.get(terminalRuntimeId);
+    if (!runtime?.info.provider) {
       return "waiting";
     }
-    const ptyTerminal = this.ptyTerminals.get(terminalRuntimeId);
+    const ptyTerminal = runtime.ptyTerminal;
     const detectedActivityState =
       this.services.agents
-        .get(runtime.provider)
-        .detectActivityState?.(
-          ptyTerminal?.getTitle() ?? "",
-          () => ptyTerminal?.getVisibleText() ?? "",
-        ) ?? null;
+        .get(runtime.info.provider)
+        .detectActivityState?.(ptyTerminal.getTitle(), () => ptyTerminal.getVisibleText()) ?? null;
     if (detectedActivityState !== null) {
       return detectedActivityState;
     }
@@ -1286,8 +1278,8 @@ export class Sessions {
   // 以降の更新はこの push で届く。rate limit で止まっている session も取り直す。
   private handleSessionMonitorTick(): void {
     let hasAgentRuntime = false;
-    for (const [terminalRuntimeId, runtime] of this.terminalRuntimeMap) {
-      if (!runtime.provider) {
+    for (const [terminalRuntimeId, { info }] of this.terminalRuntimes) {
+      if (!info.provider) {
         continue;
       }
       hasAgentRuntime = true;
@@ -1296,17 +1288,12 @@ export class Sessions {
       const activityChanged = activityState !== state.activityState;
       if (activityChanged) {
         state.activityState = activityState;
-        this.emitWorktreeDetailForRuntime(runtime);
+        this.emitWorktreeDetailForRuntime(info);
       }
       // working 中はログが伸びるので毎 tick 確認する。working → waiting の遷移直後の
       // 1 回は、ターン終了時に書かれた最後のメッセージを取りこぼさないための確認。
       if (state.preview === null || activityState === "working" || activityChanged) {
-        void this.checkSessionPreview(
-          terminalRuntimeId,
-          runtime.provider,
-          runtime.agentSessionId,
-          state,
-        );
+        void this.checkSessionPreview(terminalRuntimeId, info.provider, info.agentSessionId, state);
       }
     }
     if (!hasAgentRuntime) {
@@ -1347,9 +1334,9 @@ export class Sessions {
         return;
       }
       state.preview = preview;
-      const runtime = this.terminalRuntimeMap.get(terminalRuntimeId);
+      const runtime = this.terminalRuntimes.get(terminalRuntimeId);
       if (runtime) {
-        this.emitWorktreeDetailForRuntime(runtime);
+        this.emitWorktreeDetailForRuntime(runtime.info);
       }
     } finally {
       state.checkingPreview = false;
@@ -1531,7 +1518,7 @@ export class Sessions {
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId && this.ptyTerminals.has(activeTerminalRuntimeId)) {
+    if (activeTerminalRuntimeId !== undefined) {
       return ok({ worktreeId, terminalRuntimeId: activeTerminalRuntimeId });
     }
 

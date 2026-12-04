@@ -13,6 +13,13 @@ export type TerminalRuntimeInfo =
   | (TerminalRuntimeBase & { provider: SessionProvider; agentSessionId: null })
   | (TerminalRuntimeBase & { provider: SessionProvider; agentSessionId: string });
 
+// 動いている端末 1 つ分。端末本体と、それで何が動いているか。session ID が分かった時は info を
+// 丸ごと差し替える。
+export interface TerminalRuntime {
+  ptyTerminal: PtyTerminal;
+  info: TerminalRuntimeInfo;
+}
+
 export interface TerminalStartupCommand {
   command: string;
   args: readonly string[];

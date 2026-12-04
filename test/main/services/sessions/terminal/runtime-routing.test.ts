@@ -86,19 +86,21 @@ test("standalone terminal は launch target worktree に載る", () => {
 });
 
 test("runtime 一覧は provider session の primary 移動に追従する", () => {
-  const runtimes = new Map<string, TerminalRuntimeInfo>([
-    ["provider-runtime", providerRuntime(taskA, "session-1")],
-    ["unresolved-runtime", providerRuntime(taskA, null)],
+  const runtimes = new Map<string, { info: TerminalRuntimeInfo }>([
+    ["provider-runtime", { info: providerRuntime(taskA, "session-1") }],
+    ["unresolved-runtime", { info: providerRuntime(taskA, null) }],
     [
       "standalone-runtime",
       {
-        provider: null,
-        agentSessionId: null,
-        launchWorktreePath: taskA,
-        startedAt: 2,
+        info: {
+          provider: null,
+          agentSessionId: null,
+          launchWorktreePath: taskA,
+          startedAt: 2,
+        },
       },
     ],
-    ["orphan-runtime", providerRuntime(taskA, "orphan-session")],
+    ["orphan-runtime", { info: providerRuntime(taskA, "orphan-session") }],
   ]);
 
   assert.deepEqual(
