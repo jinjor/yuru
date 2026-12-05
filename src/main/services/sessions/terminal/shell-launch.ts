@@ -1,5 +1,4 @@
 import os from "os";
-import type { TerminalStartupCommand } from "./runtime.js";
 
 interface ShellLaunchCommand {
   command: string;
@@ -12,7 +11,7 @@ interface ShellLaunchCommand {
 // launch flag carrying the worktree context prompt easily exceeds that.
 export function createInteractiveShellLaunchCommand(
   baseEnv: Record<string, string | undefined> = process.env,
-  startupCommand?: TerminalStartupCommand,
+  startupCommand?: { command: string; args: readonly string[] },
 ): ShellLaunchCommand {
   const args = ["-i", "-l"];
   if (startupCommand) {

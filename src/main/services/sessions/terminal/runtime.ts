@@ -60,12 +60,13 @@ export function createTerminalRuntime(
 export interface TerminalStartupCommand {
   command: string;
   args: readonly string[];
+  // このコマンドを実行できなかった時に、エラーの頭に付ける文言。
+  launchLabel: string;
 }
 
 export interface TerminalLaunchRequest {
   cwd: string;
   env: Record<string, string>;
-  launchLabel: string;
   startupCommand?: TerminalStartupCommand;
   // 起動した端末を登録する時の info。
   info: TerminalRuntimeInfo;

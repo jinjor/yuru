@@ -569,7 +569,6 @@ export class Sessions {
           repoPath: worktree.repoPath,
           worktreePath: worktree.worktreePath,
         }),
-        launchLabel: "Failed to start terminal",
         info,
       });
       this.emitWorktreeDetailForRuntime(info);
@@ -811,10 +810,10 @@ export class Sessions {
         repoPath,
         worktreePath: request.worktreePath,
       }),
-      launchLabel,
       startupCommand: {
         command: agent.command,
         args: request.args,
+        launchLabel,
       },
       info,
     });

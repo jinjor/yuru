@@ -22,6 +22,7 @@ import {
   type TerminalRuntime,
   type TerminalRuntimeInfo,
   type TerminalRuntimeKind,
+  type TerminalStartupCommand,
 } from "./runtime.js";
 import { createInteractiveShellLaunchCommand } from "./shell-launch.js";
 
@@ -80,7 +81,7 @@ function isAbnormalExit(exitCode: number, signal?: number): boolean {
 // 異常な終了を知らせるエラー。127 と 126 は、シェルが agent のコマンドを実行できなかった時の
 // 終了コード。それ以外は agent 自身が異常な終わり方をした。
 function abnormalExitError(
-  launch: { command: string; launchLabel: string },
+  startupCommand: TerminalStartupCommand,
   recentOutput: string,
   exitCode: number,
   signal?: number,
@@ -90,7 +91,7 @@ function abnormalExitError(
   if (exitCode === 127) {
     return {
       code: "command_not_found",
-      message: `${launch.launchLabel}. Yuru could not find a command needed to launch ${launch.command}.`,
+      message: `${startupCommand.launchLabel}. Yuru could not find a command needed to launch ${startupCommand.command}.`,
       detail,
     };
   }
@@ -98,7 +99,7 @@ function abnormalExitError(
   if (exitCode === 126) {
     return {
       code: "command_failed",
-      message: `${launch.launchLabel}. Yuru found ${launch.command}, but could not execute it.`,
+      message: `${startupCommand.launchLabel}. Yuru found ${startupCommand.command}, but could not execute it.`,
       detail,
     };
   }
@@ -106,14 +107,14 @@ function abnormalExitError(
   if ((signal ?? 0) > 0) {
     return {
       code: "command_failed",
-      message: `${launch.command} was terminated by signal ${signal}.`,
+      message: `${startupCommand.command} was terminated by signal ${signal}.`,
       detail,
     };
   }
 
   return {
     code: "command_failed",
-    message: `${launch.command} exited with code ${exitCode}.`,
+    message: `${startupCommand.command} exited with code ${exitCode}.`,
     detail,
   };
 }
@@ -175,20 +176,16 @@ export class TerminalRuntimes {
 
   // PTY を起動し、runtime として登録する。
   start(request: TerminalLaunchRequest): StartedTerminal {
-    const { info } = request;
+    const { info, startupCommand } = request;
     const runtimeKind: TerminalRuntimeKind = info.provider ?? "standalone";
     const terminalRuntimeId = createTerminalRuntimeId(runtimeKind);
-    const launchCommand = createInteractiveShellLaunchCommand(request.env, request.startupCommand);
+    const launchCommand = createInteractiveShellLaunchCommand(request.env, startupCommand);
     const ptyTerminal = new PtyTerminal(launchCommand.command, launchCommand.args, {
       cwd: request.cwd,
       env: request.env,
       cols: 80,
       rows: 24,
     });
-    const launch = {
-      command: request.startupCommand?.command ?? launchCommand.command,
-      launchLabel: request.launchLabel,
-    };
     let recentOutput = "";
 
     ptyTerminal.onData((data: string) => {
@@ -215,18 +212,19 @@ export class TerminalRuntimes {
       const killRequested = ptyTerminal.wasKillRequested();
       console.info("[Yuru] terminal process exited", {
         terminalRuntimeId,
-        command: launch.command,
+        command: startupCommand?.command ?? launchCommand.command,
         launchCwd: request.cwd,
         worktreePath: info.launchWorktreePath,
         exitCode,
         signal,
         killRequested,
       });
-      // Yuru が止めた終了は知らせない。standalone terminal のシェルは、最後に実行したコマンドの
-      // 終了コードで終わるので、0 以外でも異常とは限らない。
-      if (!killRequested && runtimeKind !== "standalone" && isAbnormalExit(exitCode, signal)) {
+      // 知らせるのは、agent のコマンドを起動した端末だけ。standalone terminal のシェルは、
+      // 最後に実行したコマンドの終了コードで終わるので、0 以外でも異常とは限らない。Yuru が
+      // 止めた終了も知らせない。
+      if (startupCommand && !killRequested && isAbnormalExit(exitCode, signal)) {
         this.services.errors.recordAppError(
-          abnormalExitError(launch, recentOutput, exitCode, signal),
+          abnormalExitError(startupCommand, recentOutput, exitCode, signal),
         );
       }
       const runtime = this.runtimes.get(terminalRuntimeId);
