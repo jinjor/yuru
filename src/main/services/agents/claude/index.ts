@@ -232,7 +232,7 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
 
 async function waitForSessionId(pending: PendingSession): Promise<string> {
   const sessionFile = pidFilePath(pending.pid);
-  for (let attempt = 0; attempt < 150; attempt++) {
+  for (;;) {
     if (fs.existsSync(sessionFile)) {
       try {
         const data = JSON.parse(fs.readFileSync(sessionFile, "utf-8"));
@@ -248,7 +248,6 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
     }
     await setTimeout(200);
   }
-  throw new Error("Timeout waiting for Claude session initialization");
 }
 
 // When Yuru itself is started from inside a Claude Code session, these markers
@@ -270,7 +269,6 @@ export const agent: Agent = {
   id: "claude",
   command: "claude",
   parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
-  resolvesSessionIdLazily: false,
   loadStoredSessions,
   loadStoredSessionPreview,
   isStoppedByRateLimit,

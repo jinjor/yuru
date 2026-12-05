@@ -253,9 +253,6 @@ export const agent: Agent = {
   id: "antigravity",
   command: "agy",
   parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
-  // The terminal is usable before the session id resolves, which keeps login
-  // and workspace-trust screens answerable during startup.
-  resolvesSessionIdLazily: true,
   loadStoredSessions,
   loadStoredSessionPreview,
   loadWorktreeSessionHints,

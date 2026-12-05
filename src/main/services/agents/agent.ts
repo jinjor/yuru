@@ -86,7 +86,6 @@ export interface Agent {
   // なる環境変数。文字列は変数名そのもの、正規表現は名前のパターン。Yuru が開く端末はどれも
   // 新しい top-level の場所なので、端末を開くたびにこれを消す。
   parentSessionEnvNames(): readonly (string | RegExp)[];
-  resolvesSessionIdLazily: boolean;
   loadStoredSessions(): Promise<SessionSnapshot[]>;
   loadStoredSessionPreview(agentSessionId: string): Promise<SessionPreview | null>;
   loadWorktreeSessionHints(worktreePaths: readonly string[]): Promise<WorktreeSessionHint[]>;

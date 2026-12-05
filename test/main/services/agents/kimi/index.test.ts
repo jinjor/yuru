@@ -113,10 +113,6 @@ test("kimi store が無くても空を返し他 provider の一覧を壊さな�
   assert.equal(suggestions.size, 0);
 });
 
-test("新規 Kimi session は ID 未確定のまま起動する", () => {
-  assert.equal(kimiAgent.resolvesSessionIdLazily, true);
-});
-
 // trust / login の画面は答えるまで出たままになるので、入力準備待ちに期限はない。
 test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち続ける", async () => {
   const workDir = path.join(tempDir, "trust-prompt");

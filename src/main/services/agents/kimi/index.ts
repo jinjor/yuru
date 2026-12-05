@@ -332,7 +332,6 @@ export const agent: Agent = {
   id: "kimi",
   command: "kimi",
   parentSessionEnvNames: () => [],
-  resolvesSessionIdLazily: true,
   loadStoredSessions,
   loadStoredSessionPreview,
   loadWorktreeSessionHints,

@@ -153,8 +153,7 @@ test("antigravity store が無くても空を返し他 provider の一覧を壊�
   assert.equal(suggestions.size, 0);
 });
 
-test("新規 Antigravity session は ID 未確定のまま起動する", () => {
-  assert.equal(antigravityAgent.resolvesSessionIdLazily, true);
+test("Antigravity は agy コマンドで起動する", () => {
   assert.equal(antigravityAgent.command, "agy");
   assert.equal(antigravityAgent.id, "antigravity");
 });

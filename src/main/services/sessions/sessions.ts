@@ -461,8 +461,11 @@ export class Sessions {
         "Failed to create worktree session",
         worktree.repoPath,
       );
-      const terminalRuntimeId = await this.startSession(agent, pending);
-      return ok({ worktreeId, terminalRuntimeId });
+      // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
+      // 答えられるようにするため。ID は裏で待ち、分かったら runtime に付ける。
+      this.registerTerminalRuntime(pending, null);
+      void this.resolveSessionId(agent, pending, pending.terminalRuntimeId);
+      return ok({ worktreeId, terminalRuntimeId: pending.terminalRuntimeId });
     } catch (error) {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
@@ -888,7 +891,7 @@ export class Sessions {
     return null;
   }
 
-  private async resolveLazySessionId(
+  private async resolveSessionId(
     agent: Agent,
     pending: PendingProviderTerminal,
     terminalRuntimeId: string,
@@ -1186,26 +1189,5 @@ export class Sessions {
         error,
       });
     }
-  }
-
-  private async startSession(agent: Agent, pending: PendingProviderTerminal): Promise<string> {
-    const terminalRuntimeId = pending.terminalRuntimeId;
-
-    if (agent.resolvesSessionIdLazily) {
-      this.registerTerminalRuntime(pending, null);
-      void this.resolveLazySessionId(agent, pending, terminalRuntimeId);
-      return terminalRuntimeId;
-    }
-
-    const agentSessionId = await agent.waitForSessionId(toPendingSession(pending));
-    // runtime を既知 session として公開する前に primary を attach する。
-    attachPrimarySessionByPath(pending.worktreePath, {
-      provider: pending.provider,
-      agentSessionId,
-      cwd: pending.launchCwd,
-    });
-    this.registerTerminalRuntime(pending, agentSessionId);
-    void this.deliverInitialPrompt(agent, pending);
-    return terminalRuntimeId;
   }
 }

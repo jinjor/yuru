@@ -180,9 +180,6 @@ export const agent: Agent = {
   // devin that approves every action without asking. CHISEL_SESSION_DB stays so
   // the store the child writes is the same one Yuru reads for session detection.
   parentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
-  // The terminal is usable before the session id resolves, which keeps devin's
-  // workspace-trust and login screens answerable during startup.
-  resolvesSessionIdLazily: true,
   loadStoredSessions,
   loadStoredSessionPreview,
   loadWorktreeSessionHints,

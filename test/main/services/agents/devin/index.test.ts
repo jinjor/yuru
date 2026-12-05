@@ -156,10 +156,6 @@ test("devin store が無くても空を返し他 provider の一覧を壊さな�
   assert.equal(suggestions.size, 0);
 });
 
-test("新規 Devin session は ID 未確定のまま起動する", () => {
-  assert.equal(devinAgent.resolvesSessionIdLazily, true);
-});
-
 test("Devin の選択肢は出力が続いても回答待ちとして扱う", () => {
   for (const screen of [
     "● Running command\n❭ 1 Yes (Approve once)\n  2 No\n↑↓ select · ↵ confirm · esc cancel\n\n",
