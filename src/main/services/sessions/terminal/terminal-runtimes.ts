@@ -25,14 +25,13 @@ import {
 } from "./runtime.js";
 import { createInteractiveShellLaunchCommand } from "./shell-launch.js";
 
-const STARTUP_OUTPUT_LIMIT = 4000;
+// 終了を報告する時に添える出力の長さ。直近の出力をこの文字数だけ残しておく。
+const RECENT_OUTPUT_LIMIT = 4000;
 const ESCAPE = "\u001b";
 const CLEAR_LINE = "\u0015";
 // Esc で選択肢を閉じた後、TUI が入力欄を描き直すまでの待ち。実機で確かめた間隔。
 const RESUME_KEY_SETTLE_MS = 2_500;
 
-// 起動からこの時間が経つまでに終了したら起動の失敗とみなし、それまでの出力をエラーに添える。
-const STARTUP_SETTLE_MS = 1500;
 const OUTPUT_ACTIVE_GRACE_MS = 1500;
 // フォーカス・リサイズ・キー入力で、agent の TUI は描き直す。その描き直しも PTY の出力だが、
 // agent の作業ではなく、こちらが端末に触れたことへの反応にすぎない。そのため、書き込みや
@@ -51,19 +50,19 @@ function createTerminalRuntimeId(kind: TerminalRuntimeKind): string {
   return `${kind}:runtime:${randomUUID()}`;
 }
 
-function appendStartupOutput(existing: string, chunk: string): string {
+function appendRecentOutput(existing: string, chunk: string): string {
   const combined = `${existing}${chunk}`;
-  if (combined.length <= STARTUP_OUTPUT_LIMIT) {
+  if (combined.length <= RECENT_OUTPUT_LIMIT) {
     return combined;
   }
-  return combined.slice(-STARTUP_OUTPUT_LIMIT);
+  return combined.slice(-RECENT_OUTPUT_LIMIT);
 }
 
 function stripAnsi(text: string): string {
   return text.replace(ANSI_ESCAPE_PATTERN, "");
 }
 
-function summarizeStartupOutput(output: string): string | undefined {
+function summarizeOutput(output: string): string | undefined {
   const cleaned = stripAnsi(output)
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -74,26 +73,19 @@ function summarizeStartupOutput(output: string): string | undefined {
   return cleaned.slice(-3).join(" ");
 }
 
-function startupExitDetail(output: string, exitCode: number, signal?: number): string | undefined {
-  const summary = summarizeStartupOutput(output);
-  if (summary) {
-    return summary;
-  }
-  if (signal && signal > 0) {
-    return `Process exited with signal ${signal}.`;
-  }
-  if (exitCode !== 0) {
-    return `Process exited with code ${exitCode}.`;
-  }
-  return "Process exited immediately.";
+function isAbnormalExit(exitCode: number, signal?: number): boolean {
+  return exitCode !== 0 || (signal ?? 0) > 0;
 }
 
-function startupFailureMessage(
+// 異常な終了を知らせるエラー。127 と 126 は、シェルが agent のコマンドを実行できなかった時の
+// 終了コード。それ以外は agent 自身が異常な終わり方をした。
+function abnormalExitError(
   pending: PendingTerminal,
+  recentOutput: string,
   exitCode: number,
   signal?: number,
 ): AppError {
-  const detail = startupExitDetail(pending.startupOutput, exitCode, signal);
+  const detail = summarizeOutput(recentOutput);
 
   if (exitCode === 127) {
     return {
@@ -111,9 +103,17 @@ function startupFailureMessage(
     };
   }
 
+  if ((signal ?? 0) > 0) {
+    return {
+      code: "command_failed",
+      message: `${pending.command} was terminated by signal ${signal}.`,
+      detail,
+    };
+  }
+
   return {
     code: "command_failed",
-    message: `${pending.launchLabel}. ${pending.command} exited before startup finished.`,
+    message: `${pending.command} exited with code ${exitCode}.`,
     detail,
   };
 }
@@ -192,22 +192,14 @@ export class TerminalRuntimes {
       command: request.startupCommand?.command ?? launchCommand.command,
       launchCwd: request.cwd,
       launchLabel: request.launchLabel,
-      startupOutput: "",
       worktreePath: request.worktreePath,
       terminalRuntimeId,
       startedAt,
-      startupSettled: false,
-      startupFailureReported: false,
     };
-
-    setTimeout(() => {
-      pending.startupSettled = true;
-    }, STARTUP_SETTLE_MS);
+    let recentOutput = "";
 
     ptyTerminal.onData((data: string) => {
-      if (!pending.startupSettled) {
-        pending.startupOutput = appendStartupOutput(pending.startupOutput, data);
-      }
+      recentOutput = appendRecentOutput(recentOutput, data);
       const runtime = this.runtimes.get(pending.terminalRuntimeId);
       if (!runtime) {
         return;
@@ -227,6 +219,7 @@ export class TerminalRuntimes {
     });
 
     ptyTerminal.onExit(({ exitCode, signal }) => {
+      const killRequested = ptyTerminal.wasKillRequested();
       console.info("[Yuru] terminal process exited", {
         terminalRuntimeId: pending.terminalRuntimeId,
         command: pending.command,
@@ -234,12 +227,19 @@ export class TerminalRuntimes {
         worktreePath: pending.worktreePath,
         exitCode,
         signal,
-        startupSettled: pending.startupSettled,
+        killRequested,
       });
       this.pendingPtyTerminals.delete(ptyTerminal);
-      if (!pending.startupSettled && !pending.startupFailureReported) {
-        pending.startupFailureReported = true;
-        this.services.errors.recordAppError(startupFailureMessage(pending, exitCode, signal));
+      // Yuru が止めた終了は知らせない。standalone terminal のシェルは、最後に実行したコマンドの
+      // 終了コードで終わるので、0 以外でも異常とは限らない。
+      if (
+        !killRequested &&
+        request.runtimeKind !== "standalone" &&
+        isAbnormalExit(exitCode, signal)
+      ) {
+        this.services.errors.recordAppError(
+          abnormalExitError(pending, recentOutput, exitCode, signal),
+        );
       }
       const runtime = this.runtimes.get(pending.terminalRuntimeId);
       if (!runtime) {

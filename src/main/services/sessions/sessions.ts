@@ -462,14 +462,14 @@ export class Sessions {
         worktree.repoPath,
       );
       const terminalRuntimeId = await this.startSession(agent, pending);
-      pending.startupSettled = true;
       return ok({ worktreeId, terminalRuntimeId });
     } catch (error) {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
       const appError = this.services.errors.toAppError(error, { command: agent.command });
-      if (!pending?.startupFailureReported) {
+      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
+      if (!pending?.ptyTerminal.hasExited()) {
         this.services.errors.recordAppError(appError);
       }
       return fail(appError);
@@ -561,14 +561,14 @@ export class Sessions {
         worktreePath: worktree.worktreePath,
       });
       this.registerStandaloneTerminalRuntime(pending);
-      pending.startupSettled = true;
       return ok({ worktreeId, terminalRuntimeId: pending.terminalRuntimeId });
     } catch (error) {
       if (pending && !pending.ptyTerminal.hasExited()) {
         pending.ptyTerminal.kill();
       }
       const appError = this.services.errors.toAppError(error, { command: pending?.command });
-      if (!pending?.startupFailureReported) {
+      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
+      if (!pending?.ptyTerminal.hasExited()) {
         this.services.errors.recordAppError(appError);
       }
       return fail(appError);
@@ -897,10 +897,9 @@ export class Sessions {
     try {
       agentSessionId = await agent.waitForSessionId(toPendingSession(pending));
     } catch (error) {
-      // 終了したなら、初期化を取りやめただけ。生きているのに初期化に失敗したプロセスは、
-      // session ID を待ってから登録する起動と同じく、失敗を報告して runtime を手放す。
+      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。生きているのに
+      // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
       if (!pending.ptyTerminal.hasExited()) {
-        pending.startupFailureReported = true;
         this.services.errors.recordAppError(
           this.services.errors.toAppError(error, { command: agent.command }),
         );
@@ -912,7 +911,6 @@ export class Sessions {
       return;
     }
     pending.agentSessionId = agentSessionId;
-    pending.startupSettled = true;
     if (!this.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
       return;
     }
@@ -1080,7 +1078,8 @@ export class Sessions {
         pending.ptyTerminal.kill();
       }
       const appError = this.services.errors.toAppError(error, { command: agent.command });
-      if (!pending?.startupFailureReported) {
+      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
+      if (!pending?.ptyTerminal.hasExited()) {
         this.services.errors.recordAppError(appError);
       }
       return fail(appError);

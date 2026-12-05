@@ -32,6 +32,9 @@ Yuru の中では、Claude Code / Codex CLI / Kimi CLI / Devin CLI / Antigravity
   - active / inactive 表示は terminal runtime の有無から導出する
   - provider session ID が判明した runtime は、その session の primary worktree に結びつく
   - provider session ID が未確定の runtime と standalone terminal は、起動対象 worktree に結びつく
+  - agent の runtime が 0 以外の終了コードかシグナルで終わったら、直近の出力を添えてエラーを知らせる。
+    127 / 126 は agent のコマンドを実行できなかった失敗として知らせる。Yuru が止めた終了と
+    standalone terminal の終了は知らせない
   - terminal runtime 自体は永続化しない
 
 ## Source of truth

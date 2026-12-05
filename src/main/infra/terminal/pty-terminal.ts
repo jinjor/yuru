@@ -15,6 +15,7 @@ export class PtyTerminal {
   private readonly proc: pty.IPty;
   private readonly terminalScreen: TerminalScreen;
   private exited = false;
+  private killRequested = false;
 
   constructor(command: string, args: string[], options: TerminalSpawnOptions) {
     this.proc = pty.spawn(command, args, {
@@ -41,6 +42,11 @@ export class PtyTerminal {
 
   hasExited(): boolean {
     return this.exited;
+  }
+
+  // kill を呼んだことがあるか。終了が、使う側が止めたものかどうかを見分けるのに使う。
+  wasKillRequested(): boolean {
+    return this.killRequested;
   }
 
   onData(listener: (data: string) => void): pty.IDisposable {
@@ -77,6 +83,7 @@ export class PtyTerminal {
   }
 
   kill(signal?: string): void {
+    this.killRequested = true;
     this.proc.kill(signal);
   }
 
