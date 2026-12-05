@@ -39,13 +39,13 @@ export function resolveTerminalRuntimeTaskWorktreePath(
 }
 
 export function indexTerminalRuntimeIdsByTaskWorktreePath(
-  terminalRuntimes: ReadonlyMap<string, { info: TerminalRuntimeInfo }>,
+  terminalRuntimes: ReadonlyMap<string, TerminalRuntimeInfo>,
   primaryWorktreePathsBySessionKey: ReadonlyMap<string, string>,
 ): Map<string, string[]> {
   const runtimeIdsByWorktreePath = new Map<string, string[]>();
-  for (const [terminalRuntimeId, { info }] of terminalRuntimes) {
+  for (const [terminalRuntimeId, runtime] of terminalRuntimes) {
     const worktreePath = resolveTerminalRuntimeTaskWorktreePath(
-      info,
+      runtime,
       primaryWorktreePathsBySessionKey,
     );
     if (!worktreePath) {
