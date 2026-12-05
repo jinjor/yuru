@@ -76,6 +76,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| P36 | polish | Lint | 未使用の公開メソッドを検出するルールで、呼び出し側を名前ではなく型で判定する | 呼び出し側の名前がクラス名で終わるかで判定しているので、インターフェイス経由の呼び出しを見落とす。今は `PtyTerminal.hasExited` を例外にしている（agent が `AgentTerminal` として呼ぶ）。TypeScript 7 の型を問い合わせる API は unstable で、オブジェクトの中やジェネリクスを経由する受け渡しまで拾うには、型の中身まで降りて比べる必要がある |
 | F10 | feature | Terminal | ターミナル内文字列検索 | 独立機能として実装したい |
 | F13 | feature | Files / Code | 選択範囲をターミナルに貼り付ける | editor と terminal の連携が必要 |
 | F39 | feature | Search | 検索結果を streaming 表示する | F15 初期実装では検索完了後にまとめて表示する。巨大 repo で初回結果の待ち時間が気になったら欲しい |
