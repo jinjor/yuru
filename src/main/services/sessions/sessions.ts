@@ -804,8 +804,12 @@ export class Sessions {
       this.rateLimitStops.delete(terminalRuntimeId);
     }
     for (const stop of newStops) {
-      // 別の refresh が先に追加していた場合も、その現在値を上書きしない。
-      if (!this.rateLimitStops.has(stop.terminalRuntimeId)) {
+      // 別の refresh が先に追加していた場合も、その現在値を上書きしない。記録を読んでいる間に
+      // 終わった runtime には、停止を残さない。
+      if (
+        !this.rateLimitStops.has(stop.terminalRuntimeId) &&
+        this.terminalRuntimes.has(stop.terminalRuntimeId)
+      ) {
         this.rateLimitStops.set(stop.terminalRuntimeId, stop);
       }
     }
