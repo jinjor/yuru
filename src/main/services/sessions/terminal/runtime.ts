@@ -1,5 +1,6 @@
 import type { AgentActivityState, SessionProvider } from "../../../../shared/sessions.js";
 import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
+import type { AgentTerminal } from "../../agents/index.js";
 
 export type TerminalRuntimeKind = SessionProvider | "standalone";
 
@@ -65,27 +66,15 @@ export interface TerminalLaunchRequest {
   cwd: string;
   env: Record<string, string>;
   launchLabel: string;
-  runtimeKind: TerminalRuntimeKind;
   startupCommand?: TerminalStartupCommand;
-  worktreePath: string;
+  // 起動した端末を登録する時の info。
+  info: TerminalRuntimeInfo;
 }
 
-// 起動したが、まだ terminal runtime として登録していない端末。
-export interface PendingTerminal {
-  ptyTerminal: PtyTerminal;
-  command: string;
-  launchCwd: string;
-  launchLabel: string;
-  worktreePath: string;
+// 起動して登録した端末。terminal は、agent が自分の session を見つけるのに使う分だけを見せる。
+export interface StartedTerminal {
   terminalRuntimeId: string;
-  startedAt: number;
-}
-
-// 起動したが、まだ agent の session ID が決まっていない agent の端末。
-export interface PendingProviderTerminal extends PendingTerminal {
-  provider: SessionProvider;
-  agentSessionId: string | null;
-  existingAgentSessionIds: ReadonlySet<string>;
-  initialInput: string | null;
-  initialPrompt: string | null;
+  terminal: AgentTerminal;
+  // 端末で起動したプロセスの ID。
+  pid: number;
 }

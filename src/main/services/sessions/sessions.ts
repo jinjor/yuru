@@ -28,11 +28,7 @@ import {
   type Agent,
   type WorktreeContext,
 } from "../agents/index.js";
-import type {
-  PendingProviderTerminal,
-  PendingTerminal,
-  TerminalRuntimeInfo,
-} from "./terminal/runtime.js";
+import type { StartedTerminal, TerminalRuntimeInfo } from "./terminal/runtime.js";
 import { TerminalRuntimes } from "./terminal/terminal-runtimes.js";
 import type {
   SuggestedSessionListItem,
@@ -89,15 +85,19 @@ interface SessionsEvents {
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
 
 // agent に渡すのは、自分の session ID を見つけるのに要る分だけ。
-function toPendingSession(pending: PendingProviderTerminal): PendingSession {
+function toPendingSession(
+  request: LaunchRequest,
+  started: StartedTerminal,
+  startedAt: number,
+): PendingSession {
   return {
-    terminal: pending.ptyTerminal,
-    pid: pending.ptyTerminal.getPid(),
-    launchCwd: pending.launchCwd,
-    worktreePath: pending.worktreePath,
-    startedAt: pending.startedAt,
-    existingAgentSessionIds: pending.existingAgentSessionIds,
-    initialInput: pending.initialInput,
+    terminal: started.terminal,
+    pid: started.pid,
+    launchCwd: request.cwd,
+    worktreePath: request.worktreePath,
+    startedAt,
+    existingAgentSessionIds: request.existingAgentSessionIds ?? new Set<string>(),
+    initialInput: request.initialInput ?? null,
   };
 }
 
@@ -450,31 +450,36 @@ export class Sessions {
     }
 
     const agent = this.services.agents.get(provider);
-    let pending: PendingProviderTerminal | null = null;
     try {
       upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
-      pending = this.launchPendingProviderTerminal(
-        agent,
-        await agent.createWorktreeLaunch(
-          this.createContextForExistingWorktree(worktree, initialPrompt, model),
-        ),
-        "Failed to create worktree session",
-        worktree.repoPath,
+      const request = await agent.createWorktreeLaunch(
+        this.createContextForExistingWorktree(worktree, initialPrompt, model),
       );
       // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
       // 答えられるようにするため。ID は裏で待ち、分かったら runtime に付ける。
-      this.registerTerminalRuntime(pending, null);
-      void this.resolveSessionId(agent, pending, pending.terminalRuntimeId);
-      return ok({ worktreeId, terminalRuntimeId: pending.terminalRuntimeId });
+      const info: TerminalRuntimeInfo = {
+        provider: agent.id,
+        agentSessionId: null,
+        launchWorktreePath: request.worktreePath,
+        startedAt: Date.now(),
+      };
+      const started = this.startProviderTerminal(
+        agent,
+        request,
+        "Failed to create worktree session",
+        worktree.repoPath,
+        info,
+      );
+      void this.resolveSessionId(
+        agent,
+        started.terminalRuntimeId,
+        toPendingSession(request, started, info.startedAt),
+        request.initialPrompt ?? null,
+      );
+      return ok({ worktreeId, terminalRuntimeId: started.terminalRuntimeId });
     } catch (error) {
-      if (pending && !pending.ptyTerminal.hasExited()) {
-        pending.ptyTerminal.kill();
-      }
       const appError = this.services.errors.toAppError(error, { command: agent.command });
-      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
-      if (!pending?.ptyTerminal.hasExited()) {
-        this.services.errors.recordAppError(appError);
-      }
+      this.services.errors.recordAppError(appError);
       return fail(appError);
     }
   }
@@ -550,9 +555,14 @@ export class Sessions {
       return ok({ worktreeId, terminalRuntimeId: activeTerminalRuntimeId });
     }
 
-    let pending: PendingTerminal | null = null;
     try {
-      pending = this.terminalRuntimes.launch({
+      const info: TerminalRuntimeInfo = {
+        provider: null,
+        agentSessionId: null,
+        launchWorktreePath: worktree.worktreePath,
+        startedAt: Date.now(),
+      };
+      const { terminalRuntimeId } = this.terminalRuntimes.start({
         cwd: worktree.worktreePath,
         env: createTerminalEnv(process.env, this.services.agents.list(), {
           ...this.terminalEnv,
@@ -560,20 +570,13 @@ export class Sessions {
           worktreePath: worktree.worktreePath,
         }),
         launchLabel: "Failed to start terminal",
-        runtimeKind: "standalone",
-        worktreePath: worktree.worktreePath,
+        info,
       });
-      this.registerStandaloneTerminalRuntime(pending);
-      return ok({ worktreeId, terminalRuntimeId: pending.terminalRuntimeId });
+      this.emitWorktreeDetailForRuntime(info);
+      return ok({ worktreeId, terminalRuntimeId });
     } catch (error) {
-      if (pending && !pending.ptyTerminal.hasExited()) {
-        pending.ptyTerminal.kill();
-      }
-      const appError = this.services.errors.toAppError(error, { command: pending?.command });
-      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
-      if (!pending?.ptyTerminal.hasExited()) {
-        this.services.errors.recordAppError(appError);
-      }
+      const appError = this.services.errors.toAppError(error);
+      this.services.errors.recordAppError(appError);
       return fail(appError);
     }
   }
@@ -786,12 +789,14 @@ export class Sessions {
     return terminalRuntimesByWorktreePath;
   }
 
-  private launchPendingProviderTerminal(
+  // agent の端末を起動し、runtime として登録する。
+  private startProviderTerminal(
     agent: Agent,
     request: LaunchRequest,
     launchLabel: string,
     repoPath: string,
-  ): PendingProviderTerminal {
+    info: TerminalRuntimeInfo,
+  ): StartedTerminal {
     // 起動要求に入っている作業内容は、起動後にここで端末に打ち込む。打ち込めない文字を
     // 含むなら、起動する前に断る。
     if (request.initialPrompt !== undefined && hasTerminalControlCharacter(request.initialPrompt)) {
@@ -799,7 +804,7 @@ export class Sessions {
         "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
       );
     }
-    const pendingTerminal = this.terminalRuntimes.launch({
+    const started = this.terminalRuntimes.start({
       cwd: request.cwd,
       env: createTerminalEnv(process.env, this.services.agents.list(), {
         ...this.terminalEnv,
@@ -807,47 +812,14 @@ export class Sessions {
         worktreePath: request.worktreePath,
       }),
       launchLabel,
-      runtimeKind: agent.id,
       startupCommand: {
         command: agent.command,
         args: request.args,
       },
-      worktreePath: request.worktreePath,
+      info,
     });
-
-    return Object.assign(pendingTerminal, {
-      provider: agent.id,
-      agentSessionId: null,
-      existingAgentSessionIds: request.existingAgentSessionIds ?? new Set<string>(),
-      initialInput: request.initialInput ?? null,
-      initialPrompt: request.initialPrompt ?? null,
-    });
-  }
-
-  private registerTerminalRuntime(
-    pending: PendingProviderTerminal,
-    agentSessionId: string | null,
-  ): void {
-    pending.agentSessionId = agentSessionId;
-    const info: TerminalRuntimeInfo = {
-      provider: pending.provider,
-      agentSessionId,
-      launchWorktreePath: pending.worktreePath,
-      startedAt: pending.startedAt,
-    };
-    this.terminalRuntimes.register(pending, info);
     this.emitWorktreeDetailForRuntime(info);
-  }
-
-  private registerStandaloneTerminalRuntime(pending: PendingTerminal): void {
-    const info: TerminalRuntimeInfo = {
-      provider: null,
-      agentSessionId: null,
-      launchWorktreePath: pending.worktreePath,
-      startedAt: pending.startedAt,
-    };
-    this.terminalRuntimes.register(pending, info);
-    this.emitWorktreeDetailForRuntime(info);
+    return started;
   }
 
   // runtime が終わった。止まっていた記録を外し、その runtime が出ていた worktree を送り直す。
@@ -893,27 +865,24 @@ export class Sessions {
 
   private async resolveSessionId(
     agent: Agent,
-    pending: PendingProviderTerminal,
     terminalRuntimeId: string,
+    pending: PendingSession,
+    initialPrompt: string | null,
   ): Promise<void> {
     let agentSessionId: string;
     try {
-      agentSessionId = await agent.waitForSessionId(toPendingSession(pending));
+      agentSessionId = await agent.waitForSessionId(pending);
     } catch (error) {
       // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。生きているのに
       // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
-      if (!pending.ptyTerminal.hasExited()) {
+      if (this.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
         this.services.errors.recordAppError(
           this.services.errors.toAppError(error, { command: agent.command }),
         );
-        pending.ptyTerminal.kill();
+        void this.terminalRuntimes.kill(terminalRuntimeId);
       }
       return;
     }
-    if (pending.ptyTerminal.hasExited()) {
-      return;
-    }
-    pending.agentSessionId = agentSessionId;
     if (!this.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
       return;
     }
@@ -924,17 +893,17 @@ export class Sessions {
       // launch target 上の ID 未確定 runtime か、primary に結びついた既知 runtime の
       // どちらかとしてだけ観測される。
       attachPrimarySessionByPath(pending.worktreePath, {
-        provider: pending.provider,
+        provider: agent.id,
         agentSessionId,
         cwd: pending.launchCwd,
       });
       this.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
-      void this.deliverInitialPrompt(agent, pending);
+      void this.deliverInitialPrompt(agent, terminalRuntimeId, agentSessionId, initialPrompt);
       this.emitWorktreeDetailForPath(pending.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {
         terminalRuntimeId,
-        provider: pending.provider,
+        provider: agent.id,
         agentSessionId,
         error,
       });
@@ -1049,7 +1018,6 @@ export class Sessions {
 
     this.activatingSessionKeys.add(agentSessionKey);
     const agent = this.services.agents.get(target.provider);
-    let pending: PendingProviderTerminal | null = null;
     try {
       if (!(await agent.hasStoredSession(target.agentSessionId))) {
         if (options.detachMissingPrimary) {
@@ -1068,23 +1036,23 @@ export class Sessions {
         return fail(appError);
       }
 
-      pending = this.launchPendingProviderTerminal(
+      const request = await agent.createResumeLaunch(target);
+      const { terminalRuntimeId } = this.startProviderTerminal(
         agent,
-        await agent.createResumeLaunch(target),
+        request,
         "Failed to resume session",
         target.repoPath,
+        {
+          provider: target.provider,
+          agentSessionId: target.agentSessionId,
+          launchWorktreePath: request.worktreePath,
+          startedAt: Date.now(),
+        },
       );
-      this.registerTerminalRuntime(pending, target.agentSessionId);
-      return ok(pending.terminalRuntimeId);
+      return ok(terminalRuntimeId);
     } catch (error) {
-      if (pending && !pending.ptyTerminal.hasExited()) {
-        pending.ptyTerminal.kill();
-      }
       const appError = this.services.errors.toAppError(error, { command: agent.command });
-      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。
-      if (!pending?.ptyTerminal.hasExited()) {
-        this.services.errors.recordAppError(appError);
-      }
+      this.services.errors.recordAppError(appError);
       return fail(appError);
     } finally {
       this.activatingSessionKeys.delete(agentSessionKey);
@@ -1150,30 +1118,27 @@ export class Sessions {
 
   private async deliverInitialPrompt(
     agent: Agent,
-    pending: PendingProviderTerminal,
+    terminalRuntimeId: string,
+    agentSessionId: string,
+    initialPrompt: string | null,
   ): Promise<void> {
-    const initialPrompt = pending.initialPrompt;
-    if (pending.ptyTerminal.hasExited() || initialPrompt === null) {
+    if (initialPrompt === null) {
       return;
     }
-    const agentSessionId = pending.agentSessionId;
     const hasRecordedInitialInput = agent.hasRecordedInitialInput;
-    const verify =
-      hasRecordedInitialInput && agentSessionId
-        ? () => hasRecordedInitialInput(agentSessionId, initialPrompt)
-        : undefined;
+    const verify = hasRecordedInitialInput
+      ? () => hasRecordedInitialInput(agentSessionId, initialPrompt)
+      : undefined;
     try {
-      const verified = await this.terminalRuntimes.submitInput(
-        pending.terminalRuntimeId,
-        initialPrompt,
-        { verify },
-      );
+      const verified = await this.terminalRuntimes.submitInput(terminalRuntimeId, initialPrompt, {
+        verify,
+      });
       if (verified) {
         return;
       }
       console.warn("[Yuru] initial input was not recorded by the provider", {
-        terminalRuntimeId: pending.terminalRuntimeId,
-        provider: pending.provider,
+        terminalRuntimeId,
+        provider: agent.id,
         agentSessionId,
       });
       this.services.errors.recordAppWarning({
@@ -1184,8 +1149,8 @@ export class Sessions {
       });
     } catch (error) {
       console.warn("[Yuru] failed to deliver initial input", {
-        terminalRuntimeId: pending.terminalRuntimeId,
-        provider: pending.provider,
+        terminalRuntimeId,
+        provider: agent.id,
         error,
       });
     }

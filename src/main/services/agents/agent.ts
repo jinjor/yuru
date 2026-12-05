@@ -17,7 +17,7 @@ export interface SessionPreview {
 }
 
 // 起動直後の初期化で agent が使う、端末の面。
-interface AgentTerminal {
+export interface AgentTerminal {
   hasExited(): boolean;
   serializeScreen(): Promise<string>;
   // 入力を送信する。verify を渡すと、それが true を返すまで待ち、受け取られたかを返す。

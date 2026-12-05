@@ -11,5 +11,8 @@
     "renderer/worktrees/usePaneLayout.ts: defines usePaneLayout",
     "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
   ],
+  "no-unused-public-methods": [
+    "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
+  ],
   "runtime-modules": ["main/index.ts: imports electron"]
 }

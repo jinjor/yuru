@@ -16,8 +16,8 @@ import { loadStoredSessionPreview } from "../suggested.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
-  type PendingTerminal,
   type SessionMonitorState,
+  type StartedTerminal,
   type TerminalLaunchRequest,
   type TerminalRuntime,
   type TerminalRuntimeInfo,
@@ -80,7 +80,7 @@ function isAbnormalExit(exitCode: number, signal?: number): boolean {
 // 異常な終了を知らせるエラー。127 と 126 は、シェルが agent のコマンドを実行できなかった時の
 // 終了コード。それ以外は agent 自身が異常な終わり方をした。
 function abnormalExitError(
-  pending: PendingTerminal,
+  launch: { command: string; launchLabel: string },
   recentOutput: string,
   exitCode: number,
   signal?: number,
@@ -90,7 +90,7 @@ function abnormalExitError(
   if (exitCode === 127) {
     return {
       code: "command_not_found",
-      message: `${pending.launchLabel}. Yuru could not find a command needed to launch ${pending.command}.`,
+      message: `${launch.launchLabel}. Yuru could not find a command needed to launch ${launch.command}.`,
       detail,
     };
   }
@@ -98,7 +98,7 @@ function abnormalExitError(
   if (exitCode === 126) {
     return {
       code: "command_failed",
-      message: `${pending.launchLabel}. Yuru found ${pending.command}, but could not execute it.`,
+      message: `${launch.launchLabel}. Yuru found ${launch.command}, but could not execute it.`,
       detail,
     };
   }
@@ -106,14 +106,14 @@ function abnormalExitError(
   if ((signal ?? 0) > 0) {
     return {
       code: "command_failed",
-      message: `${pending.command} was terminated by signal ${signal}.`,
+      message: `${launch.command} was terminated by signal ${signal}.`,
       detail,
     };
   }
 
   return {
     code: "command_failed",
-    message: `${pending.command} exited with code ${exitCode}.`,
+    message: `${launch.command} exited with code ${exitCode}.`,
     detail,
   };
 }
@@ -164,8 +164,6 @@ interface TerminalRuntimesEvents {
 // 変化を知らせる。
 export class TerminalRuntimes {
   private readonly runtimes = new Map<TerminalRuntimeId, TerminalRuntime>();
-  // 起動したが、まだ登録していない PTY。アプリの終了時には、これも止める。
-  private readonly pendingPtyTerminals = new Set<PtyTerminal>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private readonly events: TerminalRuntimesEvents;
   private readonly services: { agents: Agents; errors: Errors };
@@ -175,10 +173,11 @@ export class TerminalRuntimes {
     this.services = services;
   }
 
-  // PTY を起動する。登録するまでは runtime の一覧に載らない。
-  launch(request: TerminalLaunchRequest): PendingTerminal {
-    const startedAt = Date.now();
-    const terminalRuntimeId = createTerminalRuntimeId(request.runtimeKind);
+  // PTY を起動し、runtime として登録する。
+  start(request: TerminalLaunchRequest): StartedTerminal {
+    const { info } = request;
+    const runtimeKind: TerminalRuntimeKind = info.provider ?? "standalone";
+    const terminalRuntimeId = createTerminalRuntimeId(runtimeKind);
     const launchCommand = createInteractiveShellLaunchCommand(request.env, request.startupCommand);
     const ptyTerminal = new PtyTerminal(launchCommand.command, launchCommand.args, {
       cwd: request.cwd,
@@ -186,21 +185,15 @@ export class TerminalRuntimes {
       cols: 80,
       rows: 24,
     });
-    this.pendingPtyTerminals.add(ptyTerminal);
-    const pending: PendingTerminal = {
-      ptyTerminal,
+    const launch = {
       command: request.startupCommand?.command ?? launchCommand.command,
-      launchCwd: request.cwd,
       launchLabel: request.launchLabel,
-      worktreePath: request.worktreePath,
-      terminalRuntimeId,
-      startedAt,
     };
     let recentOutput = "";
 
     ptyTerminal.onData((data: string) => {
       recentOutput = appendRecentOutput(recentOutput, data);
-      const runtime = this.runtimes.get(pending.terminalRuntimeId);
+      const runtime = this.runtimes.get(terminalRuntimeId);
       if (!runtime) {
         return;
       }
@@ -215,49 +208,40 @@ export class TerminalRuntimes {
         attachment.pendingChunks.push(data);
         return;
       }
-      this.events.onPtyData(pending.terminalRuntimeId, data);
+      this.events.onPtyData(terminalRuntimeId, data);
     });
 
     ptyTerminal.onExit(({ exitCode, signal }) => {
       const killRequested = ptyTerminal.wasKillRequested();
       console.info("[Yuru] terminal process exited", {
-        terminalRuntimeId: pending.terminalRuntimeId,
-        command: pending.command,
-        launchCwd: pending.launchCwd,
-        worktreePath: pending.worktreePath,
+        terminalRuntimeId,
+        command: launch.command,
+        launchCwd: request.cwd,
+        worktreePath: info.launchWorktreePath,
         exitCode,
         signal,
         killRequested,
       });
-      this.pendingPtyTerminals.delete(ptyTerminal);
       // Yuru が止めた終了は知らせない。standalone terminal のシェルは、最後に実行したコマンドの
       // 終了コードで終わるので、0 以外でも異常とは限らない。
-      if (
-        !killRequested &&
-        request.runtimeKind !== "standalone" &&
-        isAbnormalExit(exitCode, signal)
-      ) {
+      if (!killRequested && runtimeKind !== "standalone" && isAbnormalExit(exitCode, signal)) {
         this.services.errors.recordAppError(
-          abnormalExitError(pending, recentOutput, exitCode, signal),
+          abnormalExitError(launch, recentOutput, exitCode, signal),
         );
       }
-      const runtime = this.runtimes.get(pending.terminalRuntimeId);
+      const runtime = this.runtimes.get(terminalRuntimeId);
       if (!runtime) {
         return;
       }
-      this.runtimes.delete(pending.terminalRuntimeId);
-      this.events.onTerminalRuntimeExited(pending.terminalRuntimeId, runtime.info);
+      this.runtimes.delete(terminalRuntimeId);
+      this.events.onTerminalRuntimeExited(terminalRuntimeId, runtime.info);
     });
 
-    return pending;
-  }
-
-  register(pending: PendingTerminal, info: TerminalRuntimeInfo): void {
-    this.pendingPtyTerminals.delete(pending.ptyTerminal);
-    this.runtimes.set(pending.terminalRuntimeId, createTerminalRuntime(pending.ptyTerminal, info));
+    this.runtimes.set(terminalRuntimeId, createTerminalRuntime(ptyTerminal, info));
     if (info.provider !== null) {
       this.ensureSessionMonitor();
     }
+    return { terminalRuntimeId, terminal: ptyTerminal, pid: ptyTerminal.getPid() };
   }
 
   setAgentSessionId(terminalRuntimeId: string, agentSessionId: string): void {
@@ -384,14 +368,10 @@ export class TerminalRuntimes {
     await killPtyAndWait(runtime.ptyTerminal);
   }
 
-  // 登録前のものも含めて、すべての PTY を止める。止めた runtime の終了は知らせない。
+  // すべての PTY を止める。止めた runtime の終了は知らせない。
   async stop(): Promise<void> {
-    const ptyTerminals = [
-      ...[...this.runtimes.values()].map((runtime) => runtime.ptyTerminal),
-      ...this.pendingPtyTerminals.values(),
-    ];
+    const ptyTerminals = [...this.runtimes.values()].map((runtime) => runtime.ptyTerminal);
     this.runtimes.clear();
-    this.pendingPtyTerminals.clear();
     this.stopSessionMonitor();
     await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
   }
