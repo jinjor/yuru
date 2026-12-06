@@ -7,7 +7,6 @@ type FilesChannel =
   | "worktreeFiles:recordRecent"
   | "worktreeFiles:resolvePathTarget"
   | "worktreeFiles:read"
-  | "worktreeFiles:listDirectory"
   | "worktreeFiles:showPathMenu"
   | "worktreeFiles:write";
 
@@ -22,8 +21,6 @@ export function filesHandlers(worktreeFiles: WorktreeFiles): {
     "worktreeFiles:resolvePathTarget": (worktreeId, targetPath) =>
       worktreeFiles.resolvePathTarget(worktreeId, targetPath),
     "worktreeFiles:read": (worktreeId, filePath) => worktreeFiles.read(worktreeId, filePath),
-    "worktreeFiles:listDirectory": (rootPath, relativePath) =>
-      worktreeFiles.listDirectory(rootPath, relativePath),
     "worktreeFiles:showPathMenu": (worktreeId, filePath) =>
       worktreeFiles.showPathMenu(worktreeId, filePath),
     "worktreeFiles:write": (worktreeId, filePath, content) =>

@@ -1,6 +1,5 @@
 {
   "hooks-in-lib": [
-    "renderer/files/useDirectoryTree.ts: defines useDirectoryTree",
     "renderer/preview/Find.tsx: defines useFind",
     "renderer/preview/MarkdownFind.tsx: defines useMarkdownFind",
     "renderer/preview/MarkdownPreview.tsx: defines useHighlighter",

@@ -1,11 +1,10 @@
-import { type Ref, useEffect, useImperativeHandle } from "react";
+import type { Ref } from "react";
 import { ChevronsDownUp, Folder, X } from "lucide-react";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { Button } from "../lib/Button";
 import { IconButton } from "../lib/IconButton";
 import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
-import { useDirectoryTree } from "./useDirectoryTree";
 import { invoke } from "../lib/ipc";
 
 interface ExternalDirectoryTreeProps {
@@ -22,6 +21,7 @@ interface ExternalDirectoryTreeProps {
 }
 
 // worktree の外のディレクトリのツリー。git の状態は持たず、パスは絶対パスでやりとりする。
+// 表示中のディレクトリが消えたら、✕ と同じく閉じる。
 export function ExternalDirectoryTree({
   directoryPath,
   height,
@@ -32,63 +32,54 @@ export function ExternalDirectoryTree({
   worktreeId,
 }: ExternalDirectoryTreeProps) {
   const previewPath = previewSelection?.path ?? null;
-  const tree = useDirectoryTree(
-    directoryPath,
-    previewPath && isExternalPath(previewPath)
-      ? toRootRelativePath(directoryPath, previewPath)
-      : null,
-  );
   const { name, parent } = splitDirectoryPath(directoryPath);
-  const { reveal, status } = tree;
-
-  useImperativeHandle(ref, () => ({ revealDirectory: reveal }), [reveal]);
-
-  // 表示中のディレクトリが消えたら、✕ と同じく閉じる。
-  useEffect(() => {
-    if (status === "missing") {
-      onClose();
-    }
-  }, [onClose, status]);
 
   return (
-    <>
-      <div className="external-tree-header">
-        <Folder className="external-tree-icon" size={14} />
-        <span className="external-tree-title" title={directoryPath}>
-          <span className="external-tree-name">{name}</span>
-          <span className="external-tree-parent panel-wide-only">{parent}</span>
-        </span>
-        <Button
-          onClick={tree.collapseAll}
-          disabled={status !== "ready"}
-          title="Collapse all directories"
-        >
-          <span className="panel-narrow-only">
-            <ChevronsDownUp size={14} />
+    <FileTreeList
+      header={({ collapseAll, status }) => (
+        <div className="external-tree-header">
+          <Folder className="external-tree-icon" size={14} />
+          <span className="external-tree-title" title={directoryPath}>
+            <span className="external-tree-name">{name}</span>
+            <span className="external-tree-parent panel-wide-only">{parent}</span>
           </span>
-          <span className="panel-wide-only">Collapse all</span>
-        </Button>
-        <IconButton label="Close and show worktree files" onClick={onClose}>
-          <X size={14} />
-        </IconButton>
-      </div>
-      <FileTreeList
-        height={height}
-        tree={tree}
-        rowOptions={(node) => {
-          const absolutePath = toAbsolutePath(directoryPath, node.path);
-          return {
-            absolutePath,
-            isSelected: previewPath === absolutePath,
-            onContextMenu: (event) => {
-              event.preventDefault();
-              void invoke("worktreeFiles:showPathMenu", worktreeId, absolutePath);
-            },
-            onFileClick: () => onPreviewSelectionChange({ path: absolutePath }),
-            pastePath: absolutePath,
-          };
-        }}
-      />
-    </>
+          <Button
+            onClick={collapseAll}
+            disabled={status !== "ready"}
+            title="Collapse all directories"
+          >
+            <span className="panel-narrow-only">
+              <ChevronsDownUp size={14} />
+            </span>
+            <span className="panel-wide-only">Collapse all</span>
+          </Button>
+          <IconButton label="Close and show worktree files" onClick={onClose}>
+            <X size={14} />
+          </IconButton>
+        </div>
+      )}
+      height={height}
+      onRootMissing={onClose}
+      ref={ref}
+      rootPath={directoryPath}
+      rowOptions={(node) => {
+        const absolutePath = toAbsolutePath(directoryPath, node.path);
+        return {
+          absolutePath,
+          isSelected: previewPath === absolutePath,
+          onContextMenu: (event) => {
+            event.preventDefault();
+            void invoke("worktreeFiles:showPathMenu", worktreeId, absolutePath);
+          },
+          onFileClick: () => onPreviewSelectionChange({ path: absolutePath }),
+          pastePath: absolutePath,
+        };
+      }}
+      selectedPath={
+        previewPath && isExternalPath(previewPath)
+          ? toRootRelativePath(directoryPath, previewPath)
+          : null
+      }
+    />
   );
 }

@@ -47,12 +47,6 @@ export const worktreeFilesContract = {
       args: Type.Tuple([WorktreeId, FilePath]),
       result: Type.Unsafe<Result<string | null>>({}),
     },
-    // ディレクトリの今の中身を 1 回だけ読む。購読 (worktreeFiles:directory) の知らせを待たずに
-    // 読みたいとき (作られたばかりのファイルを見せるときなど) に使う。
-    "worktreeFiles:listDirectory": {
-      args: Type.Tuple([AbsolutePath, RelativePath]),
-      result: Type.Unsafe<Result<FileTreeNode[] | null>>({}),
-    },
     // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
     // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
     "worktreeFiles:showPathMenu": {
