@@ -14,8 +14,10 @@ import type { ExternalUrl } from "../external-url/index.js";
 import type { WorktreeFiles } from "../worktree-files/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
-import { HtmlPreviewGrants } from "./html-preview.js";
-import { PdfPreviewGrants } from "./pdf-preview.js";
+import { handleProtocol } from "../../infra/electron/protocol.js";
+import type { WebRequest } from "../../infra/electron/session.js";
+import { HTML_PREVIEW_CSP, HTML_PREVIEW_SCHEME, HtmlPreviewGrants } from "./html-preview.js";
+import { PDF_PREVIEW_SCHEME, PDF_VIEWER_ORIGIN, PdfPreviewGrants } from "./pdf-preview.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
@@ -47,6 +49,60 @@ export class Preview {
 
   getPdfPreviewGrants(): PdfPreviewGrants {
     return this.pdfPreviewGrants;
+  }
+
+  // HTML と PDF のプレビューを、許可した分だけ専用の protocol で配信する。
+  registerProtocols(): void {
+    handleProtocol(PDF_PREVIEW_SCHEME, (request) =>
+      this.pdfPreviewGrants.respond(request.url, request.method),
+    );
+    handleProtocol(HTML_PREVIEW_SCHEME, async (request) => {
+      try {
+        const response = await this.htmlPreviewGrants.respond(request.url, request.method);
+        return new Response(new Uint8Array(response.body), {
+          headers: response.headers,
+          status: response.status,
+        });
+      } catch (error) {
+        this.errors.recordAppError(this.errors.toAppError(error));
+        return new Response("HTML preview failed", {
+          headers: {
+            "Content-Security-Policy": HTML_PREVIEW_CSP,
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
+          },
+          status: 500,
+        });
+      }
+    });
+  }
+
+  // PDF の画面から出たリクエストは、内蔵ビューアのリソースと有効な PDF だけを通す。HTTP・file・
+  // 別のプレビューも止める。
+  shouldCancelRequest(request: WebRequest): boolean {
+    const fromPdf =
+      this.isPdfFrame(request.frameUrls) ||
+      request.initiatorOrigin?.startsWith(`${PDF_PREVIEW_SCHEME}:`) ||
+      request.initiatorOrigin === PDF_VIEWER_ORIGIN;
+    if (!fromPdf) {
+      return false;
+    }
+    const allowed =
+      this.pdfPreviewGrants.isActive(request.url) ||
+      request.url.startsWith(`${PDF_VIEWER_ORIGIN}/`) ||
+      request.url.startsWith("chrome://resources/");
+    return !allowed;
+  }
+
+  isHtmlPreviewUrl(url: string): boolean {
+    return URL.canParse(url) && new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
+  }
+
+  // PDF のプレビューか、その中の内蔵ビューアのフレームか。frameUrls はフレームと、その親の URL。
+  isPdfFrame(frameUrls: readonly string[]): boolean {
+    return frameUrls.some(
+      (url) => url.startsWith(`${PDF_PREVIEW_SCHEME}:`) || url.startsWith(`${PDF_VIEWER_ORIGIN}/`),
+    );
   }
 
   async diffDocument(

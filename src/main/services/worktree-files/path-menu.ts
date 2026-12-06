@@ -1,7 +1,7 @@
 import fs from "fs";
-import { copyText } from "../../infra/clipboard.js";
-import { revealInFileManager } from "../../infra/file-manager.js";
-import type { MenuItem } from "../../infra/menu.js";
+import { copyText } from "../../infra/electron/clipboard.js";
+import { revealInFileManager } from "../../infra/electron/file-manager.js";
+import type { MenuItem } from "../../infra/electron/menu.js";
 
 // 右ペインのファイル名の右クリックメニュー。相対パスと絶対パスのコピーと、OS のファイルマネージャーでの表示を出す。
 // worktree 外のファイルには相対パスが無い (relativePath が null) ので、そのコピーを出さない。

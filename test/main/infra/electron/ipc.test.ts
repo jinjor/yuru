@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test, vi, type TestContext } from "vitest";
-import { registerIpcHandlers } from "../../../src/main/infra/ipc.ts";
-import { toAppError } from "../../../src/main/services/errors/app-error.ts";
-import { Errors } from "../../../src/main/services/errors/errors.ts";
-import { invokes, sends, type IpcHandlers } from "../../../src/shared/ipc.ts";
+import { registerIpcHandlers } from "../../../../src/main/infra/electron/ipc.ts";
+import { toAppError } from "../../../../src/main/services/errors/app-error.ts";
+import { Errors } from "../../../../src/main/services/errors/errors.ts";
+import { invokes, sends, type IpcHandlers } from "../../../../src/shared/ipc.ts";
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 

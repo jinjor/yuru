@@ -1,4 +1,4 @@
-import { openUrl } from "../../infra/open-url.js";
+import { openUrl } from "../../infra/electron/open-url.js";
 
 // chrome:// はブラウザの内部ページだが、Chrome を指定すれば OS 経由で開ける。
 const externalUrlProtocols = new Set(["http:", "https:", "chrome:"]);

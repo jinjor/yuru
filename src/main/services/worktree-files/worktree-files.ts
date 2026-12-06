@@ -2,7 +2,7 @@ import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { popupMenu } from "../../infra/menu.js";
+import { popupMenu } from "../../infra/electron/menu.js";
 import type { Repos } from "../repos/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {

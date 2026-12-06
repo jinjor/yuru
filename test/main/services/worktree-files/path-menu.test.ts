@@ -5,28 +5,30 @@ import path from "node:path";
 import { test, vi } from "vitest";
 
 import { pathMenuItems } from "../../../../src/main/services/worktree-files/path-menu.ts";
-import { copyText } from "../../../../src/main/infra/clipboard.ts";
-import { revealInFileManager } from "../../../../src/main/infra/file-manager.ts";
-import type { MenuItem } from "../../../../src/main/infra/menu.ts";
+import { copyText } from "../../../../src/main/infra/electron/clipboard.ts";
+import { revealInFileManager } from "../../../../src/main/infra/electron/file-manager.ts";
+import type { MenuItem } from "../../../../src/main/infra/electron/menu.ts";
 
 // クリップボードとファイルマネージャーには触らず、呼ばれたことだけを見る。
-vi.mock("../../../../src/main/infra/clipboard.ts", () => ({ copyText: vi.fn() }));
-vi.mock("../../../../src/main/infra/file-manager.ts", () => ({ revealInFileManager: vi.fn() }));
+vi.mock("../../../../src/main/infra/electron/clipboard.ts", () => ({ copyText: vi.fn() }));
+vi.mock("../../../../src/main/infra/electron/file-manager.ts", () => ({
+  revealInFileManager: vi.fn(),
+}));
 
 function labels(items: MenuItem[]): string[] {
-  return items.map((item) => ("label" in item ? item.label : "---"));
+  return items.map((item) => ("label" in item ? (item.label ?? "") : "---"));
 }
 
 // 最後の項目は、ファイルマネージャーでの表示。呼び名は OS ごとに違う。
-function revealItem(items: MenuItem[]): Exclude<MenuItem, { type: "separator" }> {
+function revealItem(items: MenuItem[]): { enabled: boolean | undefined; click: () => void } {
   const item = items.at(-1);
-  assert.ok(item && "label" in item);
-  return item;
+  assert.ok(item && "click" in item && item.click);
+  return { enabled: item.enabled, click: item.click };
 }
 
 function click(items: MenuItem[], label: string): void {
   const item = items.find((candidate) => "label" in candidate && candidate.label === label);
-  assert.ok(item && "click" in item);
+  assert.ok(item && "click" in item && item.click);
   item.click();
 }
 

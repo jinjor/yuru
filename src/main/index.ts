@@ -3,18 +3,13 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
 import { Sessions, sessionsHandlers, sessionsTopics } from "./services/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
-import { registerIpcHandlers } from "./infra/ipc.js";
+import { installApplicationMenu } from "./application-menu.js";
+import { showContextMenu } from "./context-menu.js";
+import { onContextMenu } from "./infra/electron/context-menu.js";
+import { registerIpcHandlers } from "./infra/electron/ipc.js";
+import { denyBrowserPermissions, filterRequests, listFrameUrls } from "./infra/electron/session.js";
 import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
-import { installApplicationMenu } from "./app/menu.js";
-import {
-  configureBrowserPermissions,
-  configureBrowserRequests,
-  isHtmlPreviewUrl,
-  isPdfFrame,
-  registerPreviewProtocols,
-} from "./app/preview-protocols.js";
-import { showImageContextMenu } from "./app/context-menu.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { Changes, changesHandlers, changesTopics } from "./services/changes/index.js";
@@ -260,7 +255,8 @@ async function createWindow(): Promise<void> {
         event.url.startsWith(`${PDF_VIEWER_ORIGIN}/`));
     if (
       event.isMainFrame ||
-      (!pdfNavigation && (isPdfFrame(event.frame) || !isHtmlPreviewUrl(event.url)))
+      (!pdfNavigation &&
+        (preview.isPdfFrame(listFrameUrls(event.frame)) || !preview.isHtmlPreviewUrl(event.url)))
     ) {
       event.preventDefault();
     }
@@ -273,10 +269,7 @@ async function createWindow(): Promise<void> {
     live.unsubscribeAll();
   });
 
-  const { webContents } = mainWindow;
-  webContents.on("context-menu", (_event, params) => {
-    showImageContextMenu(webContents, params);
-  });
+  onContextMenu(mainWindow.webContents, showContextMenu);
 
   mainWindow.on("page-title-updated", (event) => {
     event.preventDefault();
@@ -362,9 +355,12 @@ app.whenReady().then(async () => {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
   });
-  registerPreviewProtocols(htmlPreviewGrants, pdfPreviewGrants, errors);
-  configureBrowserRequests(pdfPreviewGrants);
-  configureBrowserPermissions();
+  preview.registerProtocols();
+  // Electron はリクエストの判定を 1 つしか持てないので、使う service の判定をここでまとめる。
+  filterRequests((request) => preview.shouldCancelRequest(request));
+  // Yuru 本体はブラウザの権限を使わない。プレビューの HTML が権限を求めても、確認を出したり
+  // 黙って許したりしない。
+  denyBrowserPermissions();
   try {
     await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
   } catch (error) {
@@ -412,7 +408,7 @@ app.whenReady().then(async () => {
       detail: appError.message,
     });
   }
-  installApplicationMenu();
+  installApplicationMenu(!app.isPackaged);
   await createWindow();
 
   worktrees.startWatching();

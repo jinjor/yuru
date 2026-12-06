@@ -93,7 +93,7 @@ test("renderer で window.yuru に触れるのは utils/ipc.ts だけ", (t) => {
   ]);
 });
 
-test("service の外からは index.ts だけを、その入口 (Handlers) は main/app と main/index.ts からだけ import できる", (t) => {
+test("service の外からは index.ts だけを、その入口 (Handlers) は main/index.ts からだけ import できる", (t) => {
   const root = createSourceTree(t, {
     "main/services/bookmarks/index.ts":
       'export { list } from "./bookmarks.js";\nexport { bookmarkHandlers } from "./handlers.js";\n',
@@ -102,11 +102,14 @@ test("service の外からは index.ts だけを、その入口 (Handlers) は m
       'import { list } from "./bookmarks.js";\nexport const bookmarkHandlers = list;\n',
     "main/services/github/github.ts":
       'import { list, bookmarkHandlers } from "../bookmarks/index.js";\nimport { list as raw } from "../bookmarks/bookmarks.js";\nexport const g = [list, bookmarkHandlers, raw];\n',
-    "main/app/entries.ts":
-      'import { bookmarkHandlers } from "../services/bookmarks/index.js";\nexport const table = bookmarkHandlers;\n',
+    "main/index.ts":
+      'import { bookmarkHandlers } from "./services/bookmarks/index.js";\nexport const table = bookmarkHandlers;\n',
+    "main/menu.ts":
+      'import { bookmarkHandlers } from "./services/bookmarks/index.js";\nexport const menu = bookmarkHandlers;\n',
   });
 
   assert.deepEqual(violationsOf(root, "service-entry"), [
+    "main/menu.ts: imports bookmarkHandlers from main/services/bookmarks/index.ts",
     "main/services/github/github.ts: imports bookmarkHandlers from main/services/bookmarks/index.ts",
     "main/services/github/github.ts: imports main/services/bookmarks/bookmarks.ts",
   ]);
@@ -218,12 +221,14 @@ test("electron と child_process を決まった場所の外で import すると
   const root = createSourceTree(t, {
     "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',
     "main/infra/ripgrep.ts": 'import { spawn } from "child_process";\nexport const r = spawn;\n',
-    "main/app/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
+    "main/infra/electron/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
+    "main/infra/fs.ts": 'import { app } from "electron";\nexport const f = app;\n',
     "main/service.ts":
       'import { app } from "electron";\nimport { spawn } from "child_process";\nexport const s = [app, spawn];\n',
   });
 
   assert.deepEqual(violationsOf(root, "runtime-modules"), [
+    "main/infra/fs.ts: imports electron",
     "main/infra/ripgrep.ts: imports child_process",
     "main/service.ts: imports child_process",
     "main/service.ts: imports electron",

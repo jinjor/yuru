@@ -1,13 +1,13 @@
-import { app, Menu, type MenuItemConstructorOptions } from "electron";
-import { APP_NAME } from "../app-title.js";
+import { APP_NAME } from "./app-title.js";
+import { setApplicationMenu, type MenuItem } from "./infra/electron/menu.js";
 
-export function installApplicationMenu(): void {
-  const isMac = process.platform === "darwin";
-  const isDev = !app.isPackaged;
-  const macAppExtras: MenuItemConstructorOptions[] = isMac
-    ? [{ role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }]
-    : [];
-  const template: MenuItemConstructorOptions[] = [
+// アプリのメニュー。開発中だけ、開発者ツールの切り替えを足す。
+export function installApplicationMenu(isDev: boolean): void {
+  const macAppExtras: MenuItem[] =
+    process.platform === "darwin"
+      ? [{ role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }]
+      : [];
+  setApplicationMenu([
     {
       label: APP_NAME,
       submenu: [
@@ -38,14 +38,9 @@ export function installApplicationMenu(): void {
         { role: "zoomIn" },
         { role: "zoomOut" },
         ...(isDev
-          ? ([
-              { type: "separator" },
-              { role: "toggleDevTools" },
-            ] satisfies MenuItemConstructorOptions[])
+          ? ([{ type: "separator" }, { role: "toggleDevTools" }] satisfies MenuItem[])
           : []),
       ],
     },
-  ];
-
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  ]);
 }

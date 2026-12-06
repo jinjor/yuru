@@ -386,7 +386,7 @@ export const rules = [
   },
   {
     id: "service-entry",
-    rule: "main/services/<service> の外からは、その service の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、main/app と組み立て役の main/index.ts だけが import する。",
+    rule: "main/services/<service> の外からは、その service の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、組み立て役の main/index.ts だけが import する。",
     reason:
       "service の中身は自由に変えられるようにする。ほかの service に使わせるクラスと、プロセスの外からの入口を分け、service 同士を IPC の型でつながない。",
     fix: "使いたいものを、その service の index.ts から export して使う。ほかの service の入口ではなく、入口が呼んでいるクラスのメソッドを使う。",
@@ -405,7 +405,7 @@ export const rules = [
             violations.push({ file, detail: `imports ${target}` });
             continue;
           }
-          if (isUnder(file, "main/app") || file === "main/index.ts") {
+          if (file === "main/index.ts") {
             continue;
           }
           for (const name of names.filter((importName) => /(Handlers|Topics)$/.test(importName))) {
@@ -681,16 +681,16 @@ export const rules = [
   },
   {
     id: "runtime-modules",
-    rule: "electron を import できるのは main/app・main/infra・preload だけ。child_process は main/infra/exec.ts だけ。",
+    rule: "electron を import できるのは main/infra/electron と preload だけ。child_process は main/infra/exec.ts だけ。",
     reason:
       "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の service のコードから切り離す。子プロセスを exec.ts からだけ起動すれば、アプリの終了時に残さず止められる。",
-    fix: "Electron の API は main/infra（または main/app）の関数で包み、それを呼ぶ。外部コマンドは main/infra/exec.ts の関数で起動する。",
+    fix: "Electron の API は main/infra/electron の関数で、Yuru の用語を出さずに包む。Yuru としての判断は、その関数を呼ぶ側（service・main 直下・組み立て役の main/index.ts）に書く。外部コマンドは main/infra/exec.ts の関数で起動する。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
         for (const { specifier } of imports) {
           const name = bareModuleName(specifier);
-          const electronAllowed = ["main/app", "main/infra", "preload"].some((directory) =>
+          const electronAllowed = ["main/infra/electron", "preload"].some((directory) =>
             isUnder(file, directory),
           );
           if (name === "electron" && !electronAllowed) {

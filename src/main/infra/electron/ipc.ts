@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import type { TSchema } from "typebox";
 import { Compile } from "typebox/compile";
-import { invalidArguments } from "./arguments.js";
+import { invalidArguments } from "../arguments.js";
 
 // IPC の契約。channel の名前ごとの引数のスキーマを、invoke (返事をする) と send (返事をしない)
 // に分けて持つ。

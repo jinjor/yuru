@@ -1,6 +1,6 @@
 import { shell } from "electron";
 import os from "os";
-import { exec } from "./exec.js";
+import { exec } from "../exec.js";
 
 // URL を OS の既定のアプリで開く。chrome:// には OS の既定ハンドラがいないので、バンドル ID で
 // Chrome を指定して開く。
