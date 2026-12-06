@@ -1,10 +1,10 @@
 import fs from "fs";
 import path from "path";
-import type { SessionProvider } from "../../../shared/sessions.js";
+import type { AgentId } from "./agent.js";
 import { isPathWithin } from "../../worktree-identity.js";
 
 export interface WorktreeSessionHint {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   worktreePath: string;
   worktreeRank: number;

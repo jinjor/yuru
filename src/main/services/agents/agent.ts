@@ -1,10 +1,22 @@
-import type { AgentActivityState, SessionProvider } from "../../../shared/sessions.js";
-import type { PlanUsageWindow } from "../../../shared/plan-usage.js";
 import type { ResolvedAgentCommand } from "./command.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 
+// Yuru が扱える agent の CLI。
+export type AgentId = "claude" | "codex" | "kimi" | "devin" | "antigravity";
+
+// 端末の様子から見た、agent が作業中か、入力を待っているか。
+export type AgentActivityState = "working" | "waiting";
+
+// プランのリミット 1 枠ぶんの使用状況。session が消費したトークン量ではなく、agent の
+// サービス自身が「この枠を何 % 使ったか」として返してくる値。
+export interface PlanUsageWindow {
+  usedPercent: number;
+  // 枠がリセットされる時刻 (epoch ms)。返さないときだけ null。
+  resetsAt: number | null;
+}
+
 export interface SessionSnapshot {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   project: string;
   lastMessage: string;
@@ -57,7 +69,7 @@ export interface WorktreeContext {
 }
 
 interface ResumeSessionTarget {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   // Directory to launch the resume in (where the agent stored the session).
   cwd: string;
@@ -80,7 +92,7 @@ export type PlanUsage =
   | { state: "unavailable" };
 
 export interface Agent {
-  id: SessionProvider;
+  id: AgentId;
   command: string;
   // Yuru をこの agent の session の中から起動したときに、Yuru が受け継ぐ親の session の印に
   // なる環境変数。文字列は変数名そのもの、正規表現は名前のパターン。Yuru が開く端末はどれも

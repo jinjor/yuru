@@ -13,7 +13,7 @@ import { detectCodexWorktreeSessionLines } from "./session-detection.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyCodexRolloutLine } from "./rate-limit-stop.js";
 import { loadCodexPlanUsage } from "./plan-usage.js";
-import type { AgentActivityState } from "../../../../shared/sessions.js";
+import type { AgentActivityState } from "../agent.js";
 
 // Codex's status item reports Ready even when its idle UI keeps repainting.
 // Keep activity too: it exposes approval/input prompts as Action Required.

@@ -1,5 +1,4 @@
-import type { SessionProvider } from "../../../shared/sessions.js";
-import type { Agent } from "./agent.js";
+import type { Agent, AgentId } from "./agent.js";
 import { resolveCommandPaths, type ResolvedAgentCommand } from "./command.js";
 import { agents, getAgent } from "./registry.js";
 
@@ -10,7 +9,7 @@ export class Agents {
     return Object.values(agents);
   }
 
-  get(provider: SessionProvider): Agent {
+  get(provider: AgentId): Agent {
     return getAgent(provider);
   }
 

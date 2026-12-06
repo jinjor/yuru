@@ -1,4 +1,4 @@
-import type { PlanUsageWindow } from "../../../../shared/plan-usage.js";
+import type { PlanUsageWindow } from "../agent.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
 import { withChildProcess } from "../../../infra/exec.js";
