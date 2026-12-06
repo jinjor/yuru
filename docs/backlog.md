@@ -1,6 +1,6 @@
 # Backlog
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 Yuru の backlog。
 UI 改善も機能追加も同じ土俵で扱う。
@@ -45,6 +45,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| F91 | feature | Sessions / Rate Limits | Antigravity の session も、rate limit で止まったら解除時に続けられるようにする | 利用状況は読める。agy が断られたことを記録に残すかの確認から |
 | B20 | bug | API / Sessions | `yuru session create` が、session ができる前に「作成しました」と返す | agent を起動しただけで返すので、session ができないまま agent が終わっても、頼んだ側の agent に伝わらない。作業を渡せたかどうかを返したい。Claude 以外は今もこの動きで、Claude も仮登録方式に揃えると同じになる |
 | F84 | feature | Bookmarks | ターミナルでクリックした worktree 外のディレクトリをブックマークする | ディレクトリとファイル名が別々に表示されるとファイルのパスはクリックできないので、ディレクトリから辿りたい。F76 と F83 が前提 |
 | F86 | feature | Sessions / Usage | モデルグループ別の usage 枠を表示する | Antigravity の Argon / Claude・GPT 枠や Claude のモデル別枠など、複数枠を持つ provider の残量を個別に確認したい |
@@ -76,6 +77,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| F92 | feature | Sessions / Rate Limits | Devin の session も、rate limit で止まったら解除時に続けられるようにする | Devin は利用状況を読む手段がないので、「100% になったら記録を調べる」今の流れに乗らない。リセット時刻も分からない |
 | P36 | polish | Lint | 未使用の公開メソッドを検出するルールで、呼び出し側を名前ではなく型で判定する | 呼び出し側の名前がクラス名で終わるかで判定しているので、インターフェイス経由の呼び出しを見落とす。今は `PtyTerminal.hasExited` を例外にしている（agent が `AgentTerminal` として呼ぶ）。TypeScript 7 の型を問い合わせる API は unstable で、オブジェクトの中やジェネリクスを経由する受け渡しまで拾うには、型の中身まで降りて比べる必要がある |
 | F10 | feature | Terminal | ターミナル内文字列検索 | 独立機能として実装したい |
 | F13 | feature | Files / Code | 選択範囲をターミナルに貼り付ける | editor と terminal の連携が必要 |
