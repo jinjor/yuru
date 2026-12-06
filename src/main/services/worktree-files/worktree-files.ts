@@ -15,7 +15,7 @@ import {
 } from "./file-io.js";
 import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
-import { FileTreeWatcher } from "./tree-watcher.js";
+import { watchTreeDirectory } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
@@ -32,17 +32,11 @@ export class WorktreeFiles {
   private readonly errors: Errors;
   private readonly repos: Repos;
   private readonly worktrees: Worktrees;
-  private readonly fileTreeWatcher = new FileTreeWatcher();
 
   constructor(services: { errors: Errors; repos: Repos; worktrees: Worktrees }) {
     this.errors = services.errors;
     this.repos = services.repos;
     this.worktrees = services.worktrees;
-    this.worktrees.addRemovalListener({
-      onRemoved: (_worktreeId, worktreePath) => {
-        this.fileTreeWatcher.stopRoot(worktreePath);
-      },
-    });
   }
 
   // HTML のプレビューで配信する root と、その中の入口のファイル。ファイルでなければ null。
@@ -168,10 +162,6 @@ export class WorktreeFiles {
   // Files のツリーに出ているディレクトリの監視。変わったら onChange を呼ぶ。返す関数でやめる。
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
-    return this.fileTreeWatcher.watch(rootPath, relativePath, onChange);
-  }
-
-  stopWatching(): void {
-    this.fileTreeWatcher.stop();
+    return watchTreeDirectory(rootPath, relativePath, onChange);
   }
 }

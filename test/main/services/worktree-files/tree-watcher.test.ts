@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 
-import { FileTreeWatcher } from "../../../../src/main/services/worktree-files/tree-watcher.ts";
+import { watchTreeDirectory } from "../../../../src/main/services/worktree-files/tree-watcher.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-tree-watcher-"));
@@ -17,14 +17,15 @@ interface Change {
 
 function createRecordingWatcher(t: TestContext) {
   const changes: Change[] = [];
-  const fileTreeWatcher = new FileTreeWatcher();
-  t.onTestFinished(() => fileTreeWatcher.stop());
   // 変更を、ルートとそこからの相対パスで記録する監視を始める。返す関数でやめる。
-  const watch = (rootPath: string, relativePath: string) =>
-    fileTreeWatcher.watch(rootPath, relativePath, () => {
+  const watch = (rootPath: string, relativePath: string) => {
+    const stop = watchTreeDirectory(rootPath, relativePath, () => {
       changes.push({ rootPath, relativePath });
     });
-  return { changes, fileTreeWatcher, watch };
+    t.onTestFinished(stop);
+    return stop;
+  };
+  return { changes, watch };
 }
 
 function hasChange(changes: Change[], rootPath: string, relativePath: string): boolean {
@@ -58,7 +59,7 @@ function waitPastDebounce() {
   return new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-test("FileTreeWatcher は監視しているディレクトリの変更を、そのディレクトリに知らせる", async (t) => {
+test("watchTreeDirectory は監視しているディレクトリの変更を、そのディレクトリに知らせる", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
   const { changes, watch } = createRecordingWatcher(t);
@@ -70,7 +71,7 @@ test("FileTreeWatcher は監視しているディレクトリの変更を、そ�
   await writeUntilNotified(changes, root, "", root);
 });
 
-test("FileTreeWatcher はやめた監視の変更を知らせない", async (t) => {
+test("watchTreeDirectory はやめた監視の変更を知らせない", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
   const { changes, watch } = createRecordingWatcher(t);
@@ -84,26 +85,7 @@ test("FileTreeWatcher はやめた監視の変更を知らせない", async (t) 
   assert.ok(!hasChange(changes, root, "sub"), JSON.stringify(changes));
 });
 
-test("FileTreeWatcher はルートを消すとき、そのルートを監視していれば止める", async (t) => {
-  const root = makeTempDir();
-  const otherRoot = makeTempDir();
-  const { changes, fileTreeWatcher, watch } = createRecordingWatcher(t);
-
-  watch(root, "");
-  watch(otherRoot, "");
-  fileTreeWatcher.stopRoot(makeTempDir());
-  await writeUntilNotified(changes, root, "", root);
-
-  fileTreeWatcher.stopRoot(root);
-  await waitPastDebounce();
-  changes.length = 0;
-  fs.writeFileSync(path.join(root, "after-stop.txt"), "x");
-  await writeUntilNotified(changes, otherRoot, "", otherRoot);
-  await waitPastDebounce();
-  assert.ok(!changes.some((change) => change.rootPath === root), JSON.stringify(changes));
-});
-
-test("FileTreeWatcher は無いディレクトリを監視しない", (t) => {
+test("watchTreeDirectory は無いディレクトリを監視しない", (t) => {
   const root = makeTempDir();
   const { watch } = createRecordingWatcher(t);
 

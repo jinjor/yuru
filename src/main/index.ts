@@ -266,12 +266,10 @@ async function createWindow(): Promise<void> {
     }
   });
 
-  // 画面を読み込み直すと、それまでの grant を release する側 (renderer) がいなくなる。
-  // Files のツリーの監視も、止める側がいなくなるのでここで止める。
+  // 画面を読み込み直すと、grant を release する側と購読をやめる側 (renderer) がいなくなる。
   mainWindow.webContents.on("did-navigate", () => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    worktreeFiles.stopWatching();
     live.unsubscribeAll();
   });
 
@@ -290,7 +288,6 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     htmlPreviewGrants.clear();
     pdfPreviewGrants.clear();
-    worktreeFiles.stopWatching();
     live.unsubscribeAll();
     errors.recordRendererGone(details.reason, details.exitCode);
   });
@@ -325,7 +322,6 @@ async function stopApplicationServices(): Promise<void> {
     await apiServer?.stop();
   } finally {
     apiServer = null;
-    worktreeFiles.stopWatching();
     live.unsubscribeAll();
     worktrees.stopRefreshing();
     gitHubStatus.stop();
