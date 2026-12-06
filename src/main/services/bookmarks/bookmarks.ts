@@ -51,7 +51,6 @@ export class Bookmarks {
     dependencies: BookmarksDependencies,
     services: {
       gitHub: GitHub;
-      gitHubStatus: GitHubStatus;
       errors: Errors;
       externalUrl: ExternalUrl;
       worktrees: Worktrees;
@@ -60,7 +59,7 @@ export class Bookmarks {
     this.dependencies = dependencies;
     this.errors = services.errors;
     this.gitHub = services.gitHub;
-    this.gitHubStatus = services.gitHubStatus;
+    this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.externalUrl = services.externalUrl;
     this.worktrees = services.worktrees;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。

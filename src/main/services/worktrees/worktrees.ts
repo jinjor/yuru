@@ -92,13 +92,13 @@ export class Worktrees {
 
   constructor(
     dependencies: WorktreesDependencies,
-    services: { repos: Repos; gitHub: GitHub; gitHubStatus: GitHubStatus; errors: Errors },
+    services: { repos: Repos; gitHub: GitHub; errors: Errors },
   ) {
     this.dependencies = dependencies;
     this.errors = services.errors;
     this.repos = services.repos;
     this.gitHub = services.gitHub;
-    this.gitHubStatus = services.gitHubStatus;
+    this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.branchPullRequests = this.gitHubStatus.subscribe(
       REPO_LIST_REFRESH_INTERVAL_MS,
       (targets) => {
