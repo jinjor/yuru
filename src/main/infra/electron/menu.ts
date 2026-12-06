@@ -21,7 +21,14 @@ export function popupMenu(items: readonly MenuItem[]): void {
   Menu.buildFromTemplate(toTemplate(items)).popup();
 }
 
-// items を、アプリのメニュー (macOS なら画面の上端のメニュー) にする。
+let applicationMenuSet = false;
+
+// items を、アプリのメニュー (macOS なら画面の上端のメニュー) にする。アプリのメニューは 1 つ
+// だけなので、前のメニューを黙って置き換えないように、2 回目は例外にする。
 export function setApplicationMenu(items: readonly MenuItem[]): void {
+  if (applicationMenuSet) {
+    throw new Error("The application menu has already been set.");
+  }
+  applicationMenuSet = true;
   Menu.setApplicationMenu(Menu.buildFromTemplate(toTemplate(items)));
 }
