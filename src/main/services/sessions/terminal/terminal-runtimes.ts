@@ -12,7 +12,6 @@ import {
 } from "../../../infra/terminal/terminal-input.js";
 import type { Agents } from "../../agents/index.js";
 import type { AppError, Errors } from "../../errors/index.js";
-import { loadStoredSessionPreview } from "../suggested.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
@@ -448,7 +447,8 @@ export class TerminalRuntimes {
     state.checkingPreview = true;
     try {
       const preview =
-        (await loadStoredSessionPreview(this.services.agents, provider, agentSessionId)) ?? "";
+        (await this.services.agents.get(provider).loadStoredSessionPreview(agentSessionId))
+          ?.lastMessage ?? "";
       if (preview === state.preview) {
         return;
       }

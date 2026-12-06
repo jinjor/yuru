@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, test } from "vitest";
+import type { SessionProvider } from "../../../../src/shared/sessions.ts";
 
 const previousHome = process.env.HOME;
 const previousKimiCodeHome = process.env.KIMI_CODE_HOME;
@@ -37,13 +38,20 @@ fs.writeFileSync(
   })}\n`,
 );
 
-const { loadStoredSessionPreview, loadSuggestedWorktreeSessions } =
+const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const agents = new Agents();
 const { agent: codexAgent } = await import("../../../../src/main/services/agents/codex/index.ts");
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
 const { agent: kimiAgent } = await import("../../../../src/main/services/agents/kimi/index.ts");
+
+async function loadLastMessage(
+  provider: SessionProvider,
+  agentSessionId: string,
+): Promise<string | null> {
+  return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
+}
 
 function jsonl(...entries: unknown[]): string {
   return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;
@@ -208,18 +216,12 @@ test("loadStoredSessionPreview は指定 session の preview だけを返す", a
     ),
   );
 
-  assert.equal(
-    await loadStoredSessionPreview(agents, "claude", "claude-1"),
-    "new claude assistant message",
-  );
-  assert.equal(await loadStoredSessionPreview(agents, "claude", missingClaudeSessionId), null);
-  assert.equal(
-    await loadStoredSessionPreview(agents, "codex", codexSessionId),
-    "new codex assistant message",
-  );
-  assert.equal(await loadStoredSessionPreview(agents, "codex", "missing"), null);
-  assert.equal(await loadStoredSessionPreview(agents, "kimi", kimiSessionId), "kimi last prompt");
-  assert.equal(await loadStoredSessionPreview(agents, "kimi", "missing"), null);
+  assert.equal(await loadLastMessage("claude", "claude-1"), "new claude assistant message");
+  assert.equal(await loadLastMessage("claude", missingClaudeSessionId), null);
+  assert.equal(await loadLastMessage("codex", codexSessionId), "new codex assistant message");
+  assert.equal(await loadLastMessage("codex", "missing"), null);
+  assert.equal(await loadLastMessage("kimi", kimiSessionId), "kimi last prompt");
+  assert.equal(await loadLastMessage("kimi", "missing"), null);
 });
 
 test("Codex は Action Required の terminal title を識別する", () => {
@@ -296,14 +298,8 @@ test("loadStoredSessionPreview は Claude/Codex session への追記を反映す
     }),
   );
 
-  assert.equal(
-    await loadStoredSessionPreview(agents, "claude", "claude-1"),
-    "appended claude assistant message",
-  );
-  assert.equal(
-    await loadStoredSessionPreview(agents, "codex", codexSessionId),
-    "appended codex assistant message",
-  );
+  assert.equal(await loadLastMessage("claude", "claude-1"), "appended claude assistant message");
+  assert.equal(await loadLastMessage("codex", codexSessionId), "appended codex assistant message");
 });
 
 test("Claude stored session の存在判定は session file の存在を見る", async () => {

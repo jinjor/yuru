@@ -16,7 +16,7 @@ import {
   toSuggestedSessionListItems,
   type SessionDisplaySource,
 } from "./worktree-sessions.js";
-import { loadStoredSessionPreview, loadSuggestedWorktreeSessions } from "./suggested.js";
+import { loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
@@ -272,12 +272,13 @@ export class Sessions {
   ): Promise<SessionDisplaySource> {
     const previews = await Promise.all(
       sessions.map(async (session) => {
-        const preview = await loadStoredSessionPreview(
-          this.services.agents,
-          session.provider,
-          session.agentSessionId,
-        );
-        return [toSessionKey(session.provider, session.agentSessionId), preview ?? ""] as const;
+        const preview = await this.services.agents
+          .get(session.provider)
+          .loadStoredSessionPreview(session.agentSessionId);
+        return [
+          toSessionKey(session.provider, session.agentSessionId),
+          preview?.lastMessage ?? "",
+        ] as const;
       }),
     );
     return {

@@ -16,14 +16,6 @@ async function loadStoredSessionSnapshots(agents: Agents) {
   return (await Promise.all(agents.list().map((agent) => agent.loadStoredSessions()))).flat();
 }
 
-export async function loadStoredSessionPreview(
-  agents: Agents,
-  provider: SessionProvider,
-  agentSessionId: string,
-): Promise<string | null> {
-  return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
-}
-
 export async function loadSuggestedWorktreeSessions(
   agents: Agents,
   worktreePaths: readonly string[],
