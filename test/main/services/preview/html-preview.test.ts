@@ -77,7 +77,10 @@ test("grant を release すると同じ URL は読めない", async (t) => {
   const grant = await htmlPreviewGrants.create(dir, "index.html", "<h1>preview</h1>");
   assert.equal(htmlPreviewGrants.isActive(grant.url), true);
   assert.equal(htmlPreviewGrants.isActive(new URL("./other.html#heading", grant.url).href), true);
-  assert.equal(htmlPreviewGrants.isActive(grant.url.replace("yuru-preview:", "https:")), false);
+  assert.equal(
+    htmlPreviewGrants.isActive(grant.url.replace("yuru-preview-html:", "https:")),
+    false,
+  );
   assert.equal(htmlPreviewGrants.isActive("not a URL"), false);
   htmlPreviewGrants.release(grant.id);
   assert.equal(htmlPreviewGrants.isActive(grant.url), false);

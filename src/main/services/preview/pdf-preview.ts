@@ -4,7 +4,7 @@ import type { PdfPreviewOutcome } from "../../../shared/preview.js";
 
 const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 
-export const PDF_PREVIEW_SCHEME = "yuru-pdf";
+export const PDF_PREVIEW_SCHEME = "yuru-preview-pdf";
 export const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
 
 // PDF は Chromium のビューアで開く。HTML として解釈させず、文書からの通信・フォームを拒否する。

@@ -174,6 +174,38 @@ function serviceIndexExports(project) {
   return exported;
 }
 
+// entry のファイルで、name という const に書いた文字列。相対 import した名前なら、import 先で探す。
+// 文字列の const でなければ null。
+function constantString(filesByPath, entry, name) {
+  for (const statement of entry.parseResult.program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (declaration?.type !== "VariableDeclaration" || declaration.kind !== "const") {
+      continue;
+    }
+    const declarator = declaration.declarations.find(
+      (candidate) => candidate.id.type === "Identifier" && candidate.id.name === name,
+    );
+    if (declarator) {
+      return declarator.init?.type === "Literal" && typeof declarator.init.value === "string"
+        ? declarator.init.value
+        : null;
+    }
+  }
+  for (const declaration of entry.parseResult.module.staticImports) {
+    const imported = declaration.entries.find((candidate) => candidate.localName.value === name);
+    if (!imported || imported.importName.kind !== "Name") {
+      continue;
+    }
+    const target = entry.imports.find(
+      ({ specifier }) => specifier === declaration.moduleRequest.value,
+    )?.target;
+    const source = target ? filesByPath.get(target) : undefined;
+    return source ? constantString(filesByPath, source, imported.importName.name) : null;
+  }
+  return null;
+}
+
 export function loadProject(rootDirectory) {
   const root = path.resolve(rootDirectory);
   const absoluteFiles = listSourceFiles(root);
@@ -321,6 +353,57 @@ export const rules = [
             !key.value.startsWith(prefix)
           ) {
             violations.push({ file, detail: `names a channel ${key.value}` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "protocol-schemes",
+    rule: "handleProtocol で応答する scheme は、それを持つ service の中で登録し、名前を yuru-<service>- で始める (preview の HTML なら yuru-preview-html)。",
+    reason:
+      "Electron は 1 つの scheme に応答を 1 つしか登録できない。名前に service を入れて service 同士でぶつからないようにし、URL から持ち主の service が分かるようにする。",
+    fix: "scheme を yuru-<service>- で始まる文字列の const にして、その scheme を持つ service の中で handleProtocol に渡す。",
+    check(project) {
+      const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
+      const violations = [];
+      for (const entry of project.files) {
+        const { file, parseResult, imports } = entry;
+        const importsHandleProtocol = imports.some(
+          ({ target, names }) =>
+            target === "main/infra/electron/protocol.ts" && names.includes("handleProtocol"),
+        );
+        if (!importsHandleProtocol) {
+          continue;
+        }
+        const service = file.match(/^main\/services\/([^/]+)\//)?.[1];
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type !== "CallExpression" ||
+            node.callee.type !== "Identifier" ||
+            node.callee.name !== "handleProtocol"
+          ) {
+            return;
+          }
+          if (!service) {
+            violations.push({ file, detail: "handles a protocol outside a service" });
+            return;
+          }
+          const [schemeArgument] = node.arguments;
+          let scheme = null;
+          if (schemeArgument?.type === "Literal" && typeof schemeArgument.value === "string") {
+            scheme = schemeArgument.value;
+          } else if (schemeArgument?.type === "Identifier") {
+            scheme = constantString(filesByPath, entry, schemeArgument.name);
+          }
+          if (scheme === null) {
+            violations.push({
+              file,
+              detail: "handles a protocol whose scheme is not a string constant",
+            });
+          } else if (!scheme.startsWith(`yuru-${service}-`)) {
+            violations.push({ file, detail: `handles the scheme ${scheme}` });
           }
         });
       }

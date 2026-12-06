@@ -506,7 +506,7 @@ SVG はテキスト側で扱い、プレビュー時には画像用の取得・�
 PDF は Electron / Chromium 内蔵の PDF ビューアで表示し、ページ移動・拡大縮小・検索なども標準 UI に任せる。
 PDF の差分比較は行わず、選択した scope の現在側（削除なら元側）を 1 文書で表示する。
 PDF はテキスト差分を作らず、画像等と同じメタデータ取得で更新を検出する。中身が変わった時だけ、
-選択された PDF を main で最大 50 MiB まで読み取り、専用の `yuru-pdf://<許可 ID>/document.pdf` から
+選択された PDF を main で最大 50 MiB まで読み取り、専用の `yuru-preview-pdf://<許可 ID>/document.pdf` から
 `application/pdf` 固定で配信する。この許可からディレクトリや他のファイルは読めない。
 表示終了・再読み込み・renderer 終了で許可を解放し、文書内容はブラウザのキャッシュに保存させない。
 HTML の sandbox 属性は PDF plugin を無効にするため使わず、Electron の process sandbox・context isolation と

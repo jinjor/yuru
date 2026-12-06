@@ -217,6 +217,32 @@ test("main/infra から main のほかのディレクトリへの import を違�
   ]);
 });
 
+test("handleProtocol の scheme は、service の中で yuru-<service>- で始める", (t) => {
+  const root = createSourceTree(t, {
+    "main/infra/electron/protocol.ts":
+      "export function handleProtocol(scheme: string, respond: () => Response) {}\n",
+    "main/services/preview/schemes.ts":
+      'export const HTML_SCHEME = "yuru-preview-html";\nexport const PDF_SCHEME = "yuru-pdf";\n',
+    "main/services/preview/preview.ts": [
+      'import { handleProtocol } from "../../infra/electron/protocol.js";',
+      'import { HTML_SCHEME, PDF_SCHEME } from "./schemes.js";',
+      'const LOCAL_SCHEME = "yuru-preview-local";',
+      "handleProtocol(HTML_SCHEME, () => new Response());",
+      "handleProtocol(PDF_SCHEME, () => new Response());",
+      "handleProtocol(LOCAL_SCHEME, () => new Response());",
+      "handleProtocol(`yuru-preview-${1}`, () => new Response());",
+    ].join("\n"),
+    "main/index.ts":
+      'import { handleProtocol } from "./infra/electron/protocol.js";\nhandleProtocol("yuru-index-a", () => new Response());\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "protocol-schemes"), [
+    "main/index.ts: handles a protocol outside a service",
+    "main/services/preview/preview.ts: handles a protocol whose scheme is not a string constant",
+    "main/services/preview/preview.ts: handles the scheme yuru-pdf",
+  ]);
+});
+
 test("electron と child_process を決まった場所の外で import すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',

@@ -154,7 +154,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
         app!.evaluate(({ BrowserWindow }) => {
           const frame = BrowserWindow.getAllWindows()[0].webContents.mainFrame.framesInSubtree.find(
             (frame) =>
-              frame.url.startsWith("yuru-pdf:") &&
+              frame.url.startsWith("yuru-preview-pdf:") &&
               frame.parent?.url.startsWith("chrome-extension:"),
           );
           return frame?.executeJavaScript(

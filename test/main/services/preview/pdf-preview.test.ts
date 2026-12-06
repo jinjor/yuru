@@ -42,7 +42,7 @@ test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル
   }
   assert.equal(pdfPreviewGrants.respond(grant.url, "POST").status, 404);
   assert.equal(
-    pdfPreviewGrants.respond(grant.url.replace("yuru-pdf:", "https:"), "GET").status,
+    pdfPreviewGrants.respond(grant.url.replace("yuru-preview-pdf:", "https:"), "GET").status,
     404,
   );
 });

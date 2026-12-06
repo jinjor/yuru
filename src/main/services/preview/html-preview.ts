@@ -5,7 +5,7 @@ import type { HtmlPreviewGrant } from "../../../shared/preview.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { isPathWithin } from "../../worktree-identity.js";
 
-export const HTML_PREVIEW_SCHEME = "yuru-preview";
+export const HTML_PREVIEW_SCHEME = "yuru-preview-html";
 
 // HTML は sandbox iframe で開くが、レスポンス側でも同じ制約を課す。ローカルの
 // CSS / JavaScript とインラインの CSS / JavaScript だけを許可し、通信や埋め込みは許可しない。
