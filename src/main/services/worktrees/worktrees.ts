@@ -58,15 +58,19 @@ function wait(milliseconds: number): Promise<void> {
 }
 
 interface WorktreesDependencies {
-  // worktree を cwd にして Yuru が起動した terminal runtime を止める。
-  stopTerminalRuntimes(worktreePath: string): Promise<void>;
-  // worktree を削除した。その worktree に結びつく監視・検索・記録を片付ける。
-  worktreeRemoved(worktreeId: string, worktreePath: string): void;
   // repo と worktree の一覧が変わったことを画面に知らせる。読み直した一覧を送り終えてから
   // 解決する。renderer から頼まれた操作は、これを待ってから返す。
   notifyRepoListChanged(): Promise<void>;
   // worktree の PR が変わった。
   pullRequestChanged(worktreeId: string): void;
+}
+
+// worktree に結びつくものを持つ service が、その worktree の削除について受ける知らせ。
+interface WorktreeRemovalListener {
+  // 削除できるかを確かめる前に呼ぶ。worktree の中で動かしているプロセスを止める。
+  stopProcesses?: (worktreePath: string) => Promise<void>;
+  // 削除し終えた。消えたパスを指したまま残さないよう、結びつく監視・検索・記録を片付ける。
+  onRemoved?: (worktreeId: string, worktreePath: string) => void;
 }
 
 // repo と worktree の一覧・作成・削除・並び替え。
@@ -84,6 +88,7 @@ export class Worktrees {
   private worktreeWatcher: WorktreeWatcher | null = null;
   private refreshing = false;
   private readonly branchPullRequests: GitHubSubscription;
+  private readonly removalListeners: WorktreeRemovalListener[] = [];
 
   constructor(
     dependencies: WorktreesDependencies,
@@ -100,6 +105,11 @@ export class Worktrees {
         this.pullRequestsChanged(targets);
       },
     );
+  }
+
+  // worktree の削除の知らせを受ける。worktree に結びつくものを持つ service が、作られたときに頼む。
+  addRemovalListener(listener: WorktreeRemovalListener): void {
+    this.removalListeners.push(listener);
   }
 
   // 一覧を決まった間隔で読み直す。画面が使われている間だけ動かす。
@@ -350,7 +360,7 @@ export class Worktrees {
         }
       }
 
-      await this.dependencies.stopTerminalRuntimes(worktree.worktreePath);
+      await this.stopProcessesBeforeRemoval(worktree.worktreePath);
 
       let liveProcesses = await listLiveProcessesInWorktree(
         worktree.worktreePath,
@@ -414,7 +424,7 @@ export class Worktrees {
     }
 
     try {
-      await this.dependencies.stopTerminalRuntimes(worktree.worktreePath);
+      await this.stopProcessesBeforeRemoval(worktree.worktreePath);
       const liveProcesses = await listLiveProcessesInWorktree(
         worktree.worktreePath,
         worktree.repoPath,
@@ -454,11 +464,17 @@ export class Worktrees {
       return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
 
-    // worktree ディレクトリが消えた以上、そこに紐づく監視・検索・記録はもう無効。
-    // 消えたパスを指したまま残さないよう片付けてもらう。
-    this.dependencies.worktreeRemoved(worktreeId, worktree.worktreePath);
+    for (const listener of this.removalListeners) {
+      listener.onRemoved?.(worktreeId, worktree.worktreePath);
+    }
     await this.dependencies.notifyRepoListChanged();
     return ok(undefined);
+  }
+
+  private async stopProcessesBeforeRemoval(worktreePath: string): Promise<void> {
+    await Promise.all(
+      this.removalListeners.map((listener) => listener.stopProcesses?.(worktreePath)),
+    );
   }
 
   async find(worktreeId: string): Promise<{

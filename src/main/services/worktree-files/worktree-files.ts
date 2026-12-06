@@ -38,6 +38,11 @@ export class WorktreeFiles {
     this.errors = services.errors;
     this.repos = services.repos;
     this.worktrees = services.worktrees;
+    this.worktrees.addRemovalListener({
+      onRemoved: (_worktreeId, worktreePath) => {
+        this.fileTreeWatcher.stopRoot(worktreePath);
+      },
+    });
   }
 
   // HTML のプレビューで配信する root と、その中の入口のファイル。ファイルでなければ null。
@@ -164,10 +169,6 @@ export class WorktreeFiles {
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
     return this.fileTreeWatcher.watch(rootPath, relativePath, onChange);
-  }
-
-  stopWatchingRoot(rootPath: string): void {
-    this.fileTreeWatcher.stopRoot(rootPath);
   }
 
   stopWatching(): void {

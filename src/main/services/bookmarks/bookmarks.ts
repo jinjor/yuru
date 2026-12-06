@@ -68,6 +68,11 @@ export class Bookmarks {
       this.dependencies.notifyAllChanged();
     });
     this.watchGitHubItems();
+    this.worktrees.addRemovalListener({
+      onRemoved: (_worktreeId, worktreePath) => {
+        this.removeWorktree(worktreePath);
+      },
+    });
   }
 
   async list(worktreeId: string): Promise<Result<Bookmark[]>> {
@@ -213,8 +218,8 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  // 削除する worktree のブックマークを、画像の実体ごと消す。
-  removeWorktree(worktreePath: string): void {
+  // 削除した worktree のブックマークを、画像の実体ごと消す。
+  private removeWorktree(worktreePath: string): void {
     deleteImages(removeBookmarks(worktreePath), this.errors);
     this.watchGitHubItems();
   }

@@ -99,14 +99,6 @@ const gitHubStatus = new GitHubStatus({ errors });
 
 const worktrees = new Worktrees(
   {
-    stopTerminalRuntimes: (worktreePath) => sessions.stopTerminalRuntimesForWorktree(worktreePath),
-    worktreeRemoved: (worktreeId, worktreePath) => {
-      codeSearch.cancel(worktreeId);
-      worktreeFiles.stopWatchingRoot(worktreePath);
-      changes.removeFileReviews(worktreePath);
-      bookmarks.removeWorktree(worktreePath);
-      sessions.removeWorktree(worktreePath);
-    },
     notifyRepoListChanged: () => live.invalidate("worktrees:repoList"),
     pullRequestChanged: (worktreeId) => {
       void live.invalidate(

@@ -606,7 +606,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
 - `src/renderer/<画面の場所>`: 画面のうち Yuru の用語が出てくるもの。フォルダは画面の場所（worktrees・files・search など）で分け、コードの種類（components・hooks など）では分けない。main の service の名前とそろえる必要はない。main の値は `useLive` で購読する
 - `src/main` 直下: 複数の service が使う Yuru の値の扱い（worktree ID・session key、Yuru のファイルの置き場所、`metadata.json`）。`metadata.json` は repos・worktrees・sessions がそれぞれの記録を置く 1 つのファイルで、形とファイル全体の読み書きは `metadata.ts` が持ち、各 service は自分の記録だけを読み書きする
-- `src/main/services`: Yuru の main process の処理を、表すものごとに分けた service（worktrees・sessions・repos・agents・changes・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。service のクラスは `src/main/index.ts` が 1 つずつ作り、使う service のクラスをコンストラクタで受け取る。agents は agent CLI ごとの知識を持つ。各 service は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。service をまたぐ通知や片付け（worktree を消した後の後始末など）は、service 同士が循環しないよう `src/main/index.ts` が渡す関数で行う
+- `src/main/services`: Yuru の main process の処理を、表すものごとに分けた service（worktrees・sessions・repos・agents・changes・worktree-files・code-search・preview・bookmarks・external-url・github・usage・yuru-update・errors）。service のクラスは `src/main/index.ts` が 1 つずつ作り、使う service のクラスをコンストラクタで受け取る。agents は agent CLI ごとの知識を持つ。各 service は、外に出すものを `index.ts` から export する。プロセスの外からの入口（invoke と send の `〜Handlers`、購読の `〜Topics`）もそこから出す。知らせを受けたい service がいる場合は、知らせる側の service が受け方を宣言し、受ける側が自分で頼む（worktree の削除は `Worktrees.addRemovalListener`、GitHub の巡回は `GitHubStatus.subscribe`）。知らせる側は、誰が何のために受けているかを知らない。画面への通知のように service の外へ出る知らせは、`src/main/index.ts` が渡す関数で行う
 
 ## 構造の検査
 

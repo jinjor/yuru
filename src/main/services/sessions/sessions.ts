@@ -157,6 +157,12 @@ export class Sessions {
     this.rateLimitCheckTimer = setInterval(() => {
       void this.refreshRateLimitStops();
     }, RATE_LIMIT_CHECK_INTERVAL_MS);
+    services.worktrees.addRemovalListener({
+      stopProcesses: (worktreePath) => this.stopTerminalRuntimesForWorktree(worktreePath),
+      onRemoved: (_worktreeId, worktreePath) => {
+        this.removeWorktree(worktreePath);
+      },
+    });
   }
 
   // rate limit で止まっている runtime の一覧。
@@ -416,7 +422,7 @@ export class Sessions {
 
   // worktree が消えた。その worktree との primary session の結びつきを消す。同じ path に
   // 後から作った worktree に、前の session が出てこないようにする。
-  removeWorktree(worktreePath: string): void {
+  private removeWorktree(worktreePath: string): void {
     removeTaskWorktreeByPath(worktreePath);
   }
 
@@ -839,7 +845,7 @@ export class Sessions {
   // この task worktree に現在結びつく provider runtime / standalone terminal を止める。
   // kill すると pty の onExit が走り runtime の state も片付く。worktree 削除前に呼ぶことで、
   // Yuru 製プロセスを消してから生プロセスチェックにかけられる。
-  async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
+  private async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
     const worktreePathKey = toWorktreePathKey(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());

@@ -34,11 +34,12 @@ export class Changes {
     this.dependencies = dependencies;
     this.errors = services.errors;
     this.worktrees = services.worktrees;
-  }
-
-  // worktree が消えたときに、その worktree の Reviewed の記録を消す。
-  removeFileReviews(worktreePath: string): void {
-    removeFileReviews(worktreePath);
+    // worktree が消えたら、その worktree の Reviewed の記録を消す。
+    this.worktrees.addRemovalListener({
+      onRemoved: (_worktreeId, worktreePath) => {
+        removeFileReviews(worktreePath);
+      },
+    });
   }
 
   async setFileReviewed(

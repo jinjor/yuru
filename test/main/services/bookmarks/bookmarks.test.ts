@@ -75,8 +75,6 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   t.onTestFinished(() => gitHubStatus.stop());
   const worktrees = new Worktrees(
     {
-      stopTerminalRuntimes: async () => {},
-      worktreeRemoved: () => {},
       notifyRepoListChanged: async () => {},
       pullRequestChanged: () => {},
     },
