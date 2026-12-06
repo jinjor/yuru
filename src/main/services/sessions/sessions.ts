@@ -56,8 +56,9 @@ import type { Errors } from "../errors/index.js";
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
 // 記録に残っているので、何をするかは伝え直さない。
 const RATE_LIMIT_RESUME_INPUT = "continue";
-// rate limit で止まった session を探す間隔。
-const RATE_LIMIT_CHECK_INTERVAL_MS = 1000;
+// rate limit で止まった session を探す間隔。止まった表示が数秒遅れても困らない。解除時に
+// 続きを送るのは、リセット時刻ちょうどに動く別のタイマーが受け持つ。
+const RATE_LIMIT_CHECK_INTERVAL_MS = 5000;
 
 interface WorktreeSessionResumeTarget {
   provider: SessionProvider;
