@@ -1,4 +1,4 @@
-import type { ProviderPlanUsage } from "../../../shared/usage.js";
+import type { ProviderPlanUsage } from "../../../shared/plan-usage.js";
 import type { Agent, Agents, ResolvedAgentCommand } from "../agents/index.js";
 import type { Errors } from "../errors/index.js";
 
@@ -7,12 +7,12 @@ import type { Errors } from "../errors/index.js";
 // 並列に取得する」を行う。5 時間枠は実作業で数分のうちに数 % 動くので 60 秒間隔。
 const TICK_INTERVAL_MS = 60_000;
 
-interface PlanUsageMonitorDeps {
+interface PlanUsageDeps {
   planUsageChanged(usages: ProviderPlanUsage[]): void;
 }
 
-export class PlanUsageMonitor {
-  private readonly deps: PlanUsageMonitorDeps;
+export class PlanUsage {
+  private readonly deps: PlanUsageDeps;
   private readonly errors: Errors;
   private readonly agents: Agents;
   // 最後に取れた一覧。まだ取れていなければ空。
@@ -21,7 +21,7 @@ export class PlanUsageMonitor {
   private ticking = false;
   private shuttingDown = false;
 
-  constructor(deps: PlanUsageMonitorDeps, services: { errors: Errors; agents: Agents }) {
+  constructor(deps: PlanUsageDeps, services: { errors: Errors; agents: Agents }) {
     this.deps = deps;
     this.errors = services.errors;
     this.agents = services.agents;

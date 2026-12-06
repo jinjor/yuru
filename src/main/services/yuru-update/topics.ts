@@ -1,11 +1,11 @@
 import type { TopicTypes } from "../../../shared/ipc.js";
 import type { TopicSource } from "../../infra/live.js";
-import type { YuruUpdater } from "./yuru-updater.js";
+import type { YuruUpdate } from "./yuru-update.js";
 
-export function yuruUpdateTopics(yuruUpdater: YuruUpdater): {
+export function yuruUpdateTopics(yuruUpdate: YuruUpdate): {
   "yuruUpdate:state": TopicSource<TopicTypes["yuruUpdate:state"]>;
 } {
   return {
-    "yuruUpdate:state": { load: () => yuruUpdater.getState() },
+    "yuruUpdate:state": { load: () => yuruUpdate.getState() },
   };
 }

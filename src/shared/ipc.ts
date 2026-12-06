@@ -8,7 +8,7 @@ import { gitHubContract } from "./github.js";
 import { previewContract } from "./preview.js";
 import { reposContract } from "./repos.js";
 import { sessionsContract, type SessionsEvents } from "./sessions.js";
-import { usageContract } from "./usage.js";
+import { planUsageContract } from "./plan-usage.js";
 import { worktreeFilesContract } from "./worktree-files.js";
 import { worktreesContract } from "./worktrees.js";
 import { yuruUpdateContract } from "./yuru-update.js";
@@ -65,7 +65,7 @@ export const topics = {
   ...errorsContract.topics,
   ...previewContract.topics,
   ...sessionsContract.topics,
-  ...usageContract.topics,
+  ...planUsageContract.topics,
   ...worktreeFilesContract.topics,
   ...worktreesContract.topics,
   ...yuruUpdateContract.topics,

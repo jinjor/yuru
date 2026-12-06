@@ -4,10 +4,10 @@ import { beforeEach, test, vi } from "vitest";
 import { Agents } from "../../../../src/main/services/agents/index.ts";
 import { resolveCommandPaths } from "../../../../src/main/services/agents/command.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
-import { PlanUsageMonitor } from "../../../../src/main/services/usage/plan-usage-monitor.ts";
-import type { PlanUsage } from "../../../../src/main/services/agents/agent.ts";
+import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
+import type { PlanUsage as AgentPlanUsage } from "../../../../src/main/services/agents/agent.ts";
 import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../../../src/shared/sessions.ts";
-import type { ProviderPlanUsage } from "../../../../src/shared/usage.ts";
+import type { ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
 // 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
@@ -32,7 +32,7 @@ function installOnly(...providers: SessionProvider[]) {
 }
 
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
-function answerPlanUsage(load: (provider: SessionProvider) => Promise<PlanUsage>) {
+function answerPlanUsage(load: (provider: SessionProvider) => Promise<AgentPlanUsage>) {
   for (const agent of agents.list()) {
     vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.id));
   }
@@ -46,11 +46,11 @@ let errors: Errors;
 
 function createMonitor() {
   const pushed: ProviderPlanUsage[][] = [];
-  const planUsageMonitor = new PlanUsageMonitor(
+  const planUsage = new PlanUsage(
     { planUsageChanged: (usages) => pushed.push(usages) },
     { errors, agents },
   );
-  return { planUsageMonitor, pushed };
+  return { planUsage, pushed };
 }
 
 beforeEach(() => {
@@ -61,9 +61,9 @@ beforeEach(() => {
 
 test("見つからなかった provider は結果に現れない", async () => {
   installOnly("claude");
-  const { planUsageMonitor, pushed } = createMonitor();
-  planUsageMonitor.start();
-  planUsageMonitor.stop();
+  const { planUsage, pushed } = createMonitor();
+  planUsage.start();
+  planUsage.stop();
   await flush();
 
   assert.equal(pushed.length, 1);
@@ -75,15 +75,15 @@ test("見つからなかった provider は結果に現れない", async () => {
 
 test("未ログインとプラン外はエラーにせずそのまま状態として返す", async () => {
   installOnly("claude", "codex", "kimi");
-  const usages: Partial<Record<SessionProvider, PlanUsage>> = {
+  const usages: Partial<Record<SessionProvider, AgentPlanUsage>> = {
     claude: { state: "logged-out" },
     codex: { state: "no-plan-limits" },
     kimi: { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null },
   };
   answerPlanUsage(async (provider) => usages[provider] ?? { state: "unavailable" });
-  const { planUsageMonitor, pushed } = createMonitor();
-  planUsageMonitor.start();
-  planUsageMonitor.stop();
+  const { planUsage, pushed } = createMonitor();
+  planUsage.start();
+  planUsage.stop();
   await flush();
 
   assert.deepEqual(
@@ -104,9 +104,9 @@ test("想定外の失敗は failed として返し error center に記録する"
     }
     return { state: "ok", fiveHour: null, weekly: null };
   });
-  const { planUsageMonitor, pushed } = createMonitor();
-  planUsageMonitor.start();
-  planUsageMonitor.stop();
+  const { planUsage, pushed } = createMonitor();
+  planUsage.start();
+  planUsage.stop();
   await flush();
 
   const codex = pushed[0].find((usage) => usage.provider === "codex");
@@ -118,9 +118,9 @@ test("想定外の失敗は failed として返し error center に記録する"
 
 test("コマンド解決に失敗した tick は push せず、前回の一覧を消さない", async () => {
   vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
-  const { planUsageMonitor, pushed } = createMonitor();
-  planUsageMonitor.start();
-  planUsageMonitor.stop();
+  const { planUsage, pushed } = createMonitor();
+  planUsage.start();
+  planUsage.stop();
   await flush();
 
   assert.equal(pushed.length, 0);
@@ -135,9 +135,9 @@ test("取得できた枠は取得時刻つきで返る", async () => {
     weekly: { usedPercent: 13, resetsAt: null },
   }));
   const before = Date.now();
-  const { planUsageMonitor, pushed } = createMonitor();
-  planUsageMonitor.start();
-  planUsageMonitor.stop();
+  const { planUsage, pushed } = createMonitor();
+  planUsage.start();
+  planUsage.stop();
   await flush();
 
   const usage = pushed[0][0];
@@ -154,13 +154,13 @@ test("refreshOnce は 1 回取得するだけで定期取得を始めない", as
     ticks += 1;
     return { state: "ok", fiveHour: null, weekly: null };
   });
-  const { planUsageMonitor, pushed } = createMonitor();
-  await planUsageMonitor.refreshOnce();
+  const { planUsage, pushed } = createMonitor();
+  await planUsage.refreshOnce();
 
   assert.equal(ticks, 1);
   assert.equal(pushed.length, 1);
   // 定期取得が始まっていないので stop() は不要。始まっていれば以降も動き続ける。
-  planUsageMonitor.stop();
+  planUsage.stop();
 });
 
 test("終了処理に入った後の tick は CLI を起動しない", async () => {
@@ -182,11 +182,11 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
     loaded += 1;
     return { state: "ok", fiveHour: null, weekly: null };
   });
-  const { planUsageMonitor, pushed } = createMonitor();
+  const { planUsage, pushed } = createMonitor();
 
-  planUsageMonitor.start();
+  planUsage.start();
   await flush();
-  await planUsageMonitor.stopForShutdown();
+  await planUsage.stopForShutdown();
   resolvePaths();
   await flush();
 
@@ -196,17 +196,17 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
 
 test("最後に取れた一覧を持ち、コマンド解決に失敗した tick ではそのまま残す", async () => {
   installOnly("claude");
-  const { planUsageMonitor } = createMonitor();
+  const { planUsage } = createMonitor();
 
-  assert.deepEqual(planUsageMonitor.getPlanUsages(), []);
-  await planUsageMonitor.refreshOnce();
-  const fetched = planUsageMonitor.getPlanUsages();
+  assert.deepEqual(planUsage.getPlanUsages(), []);
+  await planUsage.refreshOnce();
+  const fetched = planUsage.getPlanUsages();
   assert.deepEqual(
     fetched.map((usage) => usage.provider),
     ["claude"],
   );
 
   vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
-  await planUsageMonitor.refreshOnce();
-  assert.equal(planUsageMonitor.getPlanUsages(), fetched);
+  await planUsage.refreshOnce();
+  assert.equal(planUsage.getPlanUsages(), fetched);
 });

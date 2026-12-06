@@ -6,7 +6,7 @@ import {
   isRateLimitResetDue,
   nextResetDelayMs,
 } from "../../../../src/main/services/agents/rate-limit-window.ts";
-import type { PlanUsageWindow, ProviderPlanUsage } from "../../../../src/shared/usage.ts";
+import type { PlanUsageWindow, ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 function ok({
   fiveHour = null,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
-import { YuruUpdater } from "../../../../src/main/services/yuru-update/yuru-updater.ts";
+import { YuruUpdate } from "../../../../src/main/services/yuru-update/yuru-update.ts";
 import { Errors } from "../../../../src/main/services/errors/index.ts";
 import {
   createYuruUpdateRunner,
@@ -46,7 +46,7 @@ function createUpdater(
   };
   vi.mocked(createYuruUpdateRunner).mockReturnValue(runner);
   vi.mocked(canUpdateYuru).mockReturnValue(overrides.canUpdate ?? { ok: true });
-  const yuruUpdater = new YuruUpdater(
+  const yuruUpdate = new YuruUpdate(
     {
       runningApp,
       stateChanged: (state) => pushed.push(state),
@@ -59,12 +59,12 @@ function createUpdater(
     errors
       .listErrorNotices()
       .map(({ severity, message, detail }) => ({ severity, message, detail }));
-  return { yuruUpdater, pushed, recorded, quits };
+  return { yuruUpdate, pushed, recorded, quits };
 }
 
 test("更新できない app では unavailable のまま何も起動しない", async () => {
   let started = false;
-  const { yuruUpdater, pushed } = createUpdater({
+  const { yuruUpdate, pushed } = createUpdater({
     canUpdate: { ok: false, reason: "development build" },
     runner: {
       updateCheckout: async () => {
@@ -74,16 +74,16 @@ test("更新できない app では unavailable のまま何も起動しない",
     },
   });
 
-  assert.deepEqual(yuruUpdater.getState(), { phase: "unavailable", reason: "development build" });
-  await yuruUpdater.start();
+  assert.deepEqual(yuruUpdate.getState(), { phase: "unavailable", reason: "development build" });
+  await yuruUpdate.start();
   assert.equal(started, false);
   assert.deepEqual(pushed, []);
 });
 
 test("前半が成功すると ready で止まり、再起動は押されるまで行わない", async () => {
-  const { yuruUpdater, pushed, quits } = createUpdater();
+  const { yuruUpdate, pushed, quits } = createUpdater();
 
-  await yuruUpdater.start();
+  await yuruUpdate.start();
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "ready" }]);
   assert.deepEqual(quits, []);
@@ -91,7 +91,7 @@ test("前半が成功すると ready で止まり、再起動は押されるま�
 
 test("ready から押し直すと、もう一度前半を走らせる", async () => {
   let runs = 0;
-  const { yuruUpdater, pushed } = createUpdater({
+  const { yuruUpdate, pushed } = createUpdater({
     runner: {
       updateCheckout: async () => {
         runs += 1;
@@ -100,8 +100,8 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
     },
   });
 
-  await yuruUpdater.start();
-  await yuruUpdater.start();
+  await yuruUpdate.start();
+  await yuruUpdate.start();
 
   assert.equal(runs, 2);
   assert.deepEqual(pushed, [
@@ -118,13 +118,13 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
     message: "Updating Yuru failed.",
     detail: "npm ci",
   };
-  const { yuruUpdater, pushed, recorded } = createUpdater({
+  const { yuruUpdate, pushed, recorded } = createUpdater({
     runner: {
       updateCheckout: async () => ({ ok: false, error }),
     },
   });
 
-  await yuruUpdater.start();
+  await yuruUpdate.start();
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "idle" }]);
   assert.deepEqual(recorded(), [
@@ -134,7 +134,7 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
 
 test("ready からの再実行が失敗した時も ready には戻さない", async () => {
   let runs = 0;
-  const { yuruUpdater } = createUpdater({
+  const { yuruUpdate } = createUpdater({
     runner: {
       updateCheckout: async () => {
         runs += 1;
@@ -145,15 +145,15 @@ test("ready からの再実行が失敗した時も ready には戻さない", a
     },
   });
 
-  await yuruUpdater.start();
-  await yuruUpdater.start();
+  await yuruUpdate.start();
+  await yuruUpdate.start();
 
-  assert.deepEqual(yuruUpdater.getState(), { phase: "idle" });
+  assert.deepEqual(yuruUpdate.getState(), { phase: "idle" });
 });
 
 test("ready でなければ再起動しない", async () => {
   let replacements = 0;
-  const { yuruUpdater, quits } = createUpdater({
+  const { yuruUpdate, quits } = createUpdater({
     runner: {
       startAppReplacement: async () => {
         replacements += 1;
@@ -162,7 +162,7 @@ test("ready でなければ再起動しない", async () => {
     },
   });
 
-  await yuruUpdater.restart();
+  await yuruUpdate.restart();
 
   assert.equal(replacements, 0);
   assert.deepEqual(quits, []);
@@ -178,7 +178,7 @@ test("再起動は後半を起動してから終了する", async () => {
     },
   });
   vi.mocked(canUpdateYuru).mockReturnValue({ ok: true });
-  const yuruUpdater = new YuruUpdater(
+  const yuruUpdate = new YuruUpdate(
     {
       runningApp,
       stateChanged: () => {},
@@ -187,8 +187,8 @@ test("再起動は後半を起動してから終了する", async () => {
     { errors: new Errors({ noticesChanged: () => {} }), agents: new Agents() },
   );
 
-  await yuruUpdater.start();
-  await yuruUpdater.restart();
+  await yuruUpdate.start();
+  await yuruUpdate.restart();
 
   assert.deepEqual(order, ["start replacement", "quit"]);
 });
@@ -196,7 +196,7 @@ test("再起動は後半を起動してから終了する", async () => {
 test("後半を起動できなければ終了せず、ready のまま押し直せる", async () => {
   const error: AppError = { code: "command_failed", message: "Yuru could not start the update." };
   let attempts = 0;
-  const { yuruUpdater, recorded, quits } = createUpdater({
+  const { yuruUpdate, recorded, quits } = createUpdater({
     runner: {
       startAppReplacement: async () => {
         attempts += 1;
@@ -207,15 +207,15 @@ test("後半を起動できなければ終了せず、ready のまま押し直�
     },
   });
 
-  await yuruUpdater.start();
-  await yuruUpdater.restart();
+  await yuruUpdate.start();
+  await yuruUpdate.restart();
 
   assert.deepEqual(quits, []);
   assert.deepEqual(recorded(), [
     { severity: "error", message: "Yuru could not start the update.", detail: undefined },
   ]);
-  assert.deepEqual(yuruUpdater.getState(), { phase: "ready" });
+  assert.deepEqual(yuruUpdate.getState(), { phase: "ready" });
 
-  await yuruUpdater.restart();
+  await yuruUpdate.restart();
   assert.deepEqual(quits, [true]);
 });

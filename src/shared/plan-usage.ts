@@ -31,10 +31,10 @@ export type ProviderPlanUsage = { provider: SessionProvider } & (
   | { state: "failed" }
 );
 
-export const usageContract = {
+export const planUsageContract = {
   topics: {
     // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
-    "usage:planUsages": {
+    "planUsage:providers": {
       params: Type.Tuple([]),
       value: Type.Unsafe<ProviderPlanUsage[]>({}),
     },

@@ -20,7 +20,7 @@ import { loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
-import type { PlanUsageMonitor } from "../usage/index.js";
+import type { PlanUsage } from "../plan-usage/index.js";
 import {
   type Agents,
   type LaunchRequest,
@@ -121,7 +121,7 @@ export class Sessions {
   private readonly services: {
     repos: Repos;
     worktrees: Worktrees;
-    planUsageMonitor: PlanUsageMonitor;
+    planUsage: PlanUsage;
     agents: Agents;
     errors: Errors;
   };
@@ -132,7 +132,7 @@ export class Sessions {
     services: {
       repos: Repos;
       worktrees: Worktrees;
-      planUsageMonitor: PlanUsageMonitor;
+      planUsage: PlanUsage;
       agents: Agents;
       errors: Errors;
     },
@@ -602,7 +602,7 @@ export class Sessions {
   // どの session が rate limit で止まっているかを、最後に取れた利用状況で取り直す。停止を
   // 一度見つけた後は、利用率が下がっても解除とは見なさず、記録したリセット時刻まで待つ。
   private async refreshRateLimitStops(): Promise<void> {
-    const usages = this.services.planUsageMonitor.getPlanUsages();
+    const usages = this.services.planUsage.getPlanUsages();
     const now = Date.now();
     const reset = this.takeRateLimitStopsPastReset(now);
     const resetIds = new Set(reset.map((stop) => stop.terminalRuntimeId));

@@ -1,11 +1,11 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
-import type { YuruUpdater } from "./yuru-updater.js";
+import type { YuruUpdate } from "./yuru-update.js";
 
-export function yuruUpdateHandlers(yuruUpdater: YuruUpdater): {
+export function yuruUpdateHandlers(yuruUpdate: YuruUpdate): {
   [K in "yuruUpdate:start" | "yuruUpdate:restart"]: IpcHandler<K>;
 } {
   return {
-    "yuruUpdate:start": () => yuruUpdater.start(),
-    "yuruUpdate:restart": () => yuruUpdater.restart(),
+    "yuruUpdate:start": () => yuruUpdate.start(),
+    "yuruUpdate:restart": () => yuruUpdate.restart(),
   };
 }

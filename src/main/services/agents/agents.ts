@@ -1,5 +1,5 @@
 import type { SessionProvider } from "../../../shared/sessions.js";
-import type { ProviderPlanUsage } from "../../../shared/usage.js";
+import type { ProviderPlanUsage } from "../../../shared/plan-usage.js";
 import type { Agent } from "./agent.js";
 import { resolveCommandPaths, type ResolvedAgentCommand } from "./command.js";
 import { exhaustedUntil, isRateLimitResetDue, nextResetDelayMs } from "./rate-limit-window.js";

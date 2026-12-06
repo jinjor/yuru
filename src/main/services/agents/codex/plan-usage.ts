@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "stream";
-import type { PlanUsageWindow } from "../../../../shared/usage.js";
+import type { PlanUsageWindow } from "../../../../shared/plan-usage.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
 import { withChildProcess } from "../../../infra/exec.js";

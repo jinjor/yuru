@@ -34,8 +34,8 @@ import {
   type IpcHandlers,
   type TopicTypes,
 } from "../shared/ipc.js";
-import { PlanUsageMonitor, usageTopics } from "./services/usage/index.js";
-import { YuruUpdater, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
+import { PlanUsage, planUsageTopics } from "./services/plan-usage/index.js";
+import { YuruUpdate, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
 import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
@@ -128,10 +128,10 @@ const changes = new Changes(
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
 // 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsageMonitor = new PlanUsageMonitor(
+const planUsage = new PlanUsage(
   {
     planUsageChanged: () => {
-      void live.invalidate("usage:planUsages");
+      void live.invalidate("planUsage:providers");
     },
   },
   { errors, agents },
@@ -164,7 +164,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, planUsageMonitor, agents, errors },
+  { repos, worktrees, planUsage, agents, errors },
 );
 
 const bookmarks = new Bookmarks(
@@ -185,7 +185,7 @@ const bookmarks = new Bookmarks(
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
 // Yuru.app 自身のときだけ (開発版は unavailable になる)。
-const yuruUpdater = new YuruUpdater(
+const yuruUpdate = new YuruUpdate(
   {
     runningApp: {
       platform: process.platform,
@@ -206,10 +206,10 @@ const live = new Live<TopicTypes>(
   topics,
   {
     ...errorsTopics(errors),
-    ...usageTopics(planUsageMonitor),
+    ...planUsageTopics(planUsage),
     ...worktreesTopics(worktrees),
     ...filesTopics(worktreeFiles),
-    ...yuruUpdateTopics(yuruUpdater),
+    ...yuruUpdateTopics(yuruUpdate),
     ...bookmarkTopics(bookmarks),
     ...sessionsTopics(sessions),
     ...changesTopics(changes, { saveEnergy }),
@@ -315,7 +315,7 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
 async function stopApplicationServices(): Promise<void> {
   // 使用量の取得を止めてから、実行や取得の途中で残った子プロセスを止める。特に kimi は
   // サーバとして起動するため、残ると常駐し続ける。
-  planUsageMonitor.stopForShutdown();
+  planUsage.stopForShutdown();
   await stopChildProcesses();
   worktrees.stopWatching();
   try {
@@ -341,7 +341,7 @@ function ipcHandlers(): IpcHandlers {
     ...previewHandlers(preview),
     ...githubHandlers(gitHub),
     ...errorsHandlers(errors),
-    ...yuruUpdateHandlers(yuruUpdater),
+    ...yuruUpdateHandlers(yuruUpdate),
     ...externalUrlHandlers(externalUrl),
     "live:subscribe": (subscriptionId, topic, params) =>
       live.subscribe(subscriptionId, topic, params),
@@ -426,24 +426,24 @@ app.whenReady().then(async () => {
     live.updateWindow({ focused: true });
     worktrees.startRefreshing();
     gitHubStatus.start();
-    planUsageMonitor.start();
+    planUsage.start();
   });
   app.on("browser-window-blur", () => {
     live.updateWindow({ focused: false });
     worktrees.stopRefreshing();
     gitHubStatus.stop();
-    planUsageMonitor.stop();
+    planUsage.stop();
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   if (mainWindow?.isFocused()) {
     worktrees.startRefreshing();
     gitHubStatus.start();
-    planUsageMonitor.start();
+    planUsage.start();
   } else {
     // 非フォーカスで起動した場合、blur イベントは来ないので start() すると
     // 定期取得が止まらなくなる。provider の一覧は必要なので 1 回だけ取る。
     live.updateWindow({ focused: false });
-    void planUsageMonitor.refreshOnce();
+    void planUsage.refreshOnce();
   }
 });
 

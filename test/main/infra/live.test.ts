@@ -173,7 +173,7 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
   });
   let calls = 0;
   const { live } = createLive({
-    "usage:planUsages": {
+    "planUsage:providers": {
       load: () => {
         calls += 1;
         return [];
@@ -182,7 +182,7 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
     },
   });
 
-  live.subscribe("s1", "usage:planUsages", []);
+  live.subscribe("s1", "planUsage:providers", []);
   vi.advanceTimersByTime(9000);
   await flush();
 

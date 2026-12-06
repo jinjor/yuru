@@ -11,7 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import type { AppErrorNotice } from "../shared/errors";
 import type { RepoListItem } from "../shared/worktrees";
 import type { RateLimitStop } from "../shared/sessions";
-import type { ProviderPlanUsage } from "../shared/usage";
+import type { ProviderPlanUsage } from "../shared/plan-usage";
 import { ErrorToast, type ErrorToastProps } from "./lib/ErrorToast";
 import { CreateWorktreeModal, type CreateWorktreeMode } from "./worktrees/CreateWorktreeModal";
 import { ErrorLogModal } from "./errors/ErrorLogModal";
@@ -49,7 +49,7 @@ export function App() {
   const repos = pendingRepos?.repos ?? liveRepos ?? noRepos;
   // main のポーリングが決めるプラン利用状況。ここに居る provider が
   // インストール済みの provider でもあるので、新規セッションの選択肢もこれで決まる。
-  const planUsages = useLive("usage:planUsages").value ?? noPlanUsages;
+  const planUsages = useLive("planUsage:providers").value ?? noPlanUsages;
   const rateLimitStops = useLive("sessions:rateLimitStops").value ?? noRateLimitStops;
   const [selection, setSelection] = useState<string | null>(null);
   // 選んだ worktree が一覧から消えていれば、選んでいないものとして扱う。

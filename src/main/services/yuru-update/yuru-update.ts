@@ -4,7 +4,7 @@ import { canUpdateYuru, type RunningAppContext } from "./can-update.js";
 import { createYuruUpdateRunner, type YuruUpdateRunner } from "./runner.js";
 import type { Errors } from "../errors/index.js";
 
-interface YuruUpdaterDeps {
+interface YuruUpdateDeps {
   // いま動いている Yuru。差し替え対象の Yuru.app 自身のときだけ更新できる。
   runningApp: RunningAppContext;
   stateChanged(state: YuruUpdateState): void;
@@ -13,15 +13,15 @@ interface YuruUpdaterDeps {
 
 // 画面から `yuru latest` 相当を実行する。更新は Yuru の終了を挟んで前半と後半に分かれ、
 // 前半が終わった `ready` の状態で止まる。いつ再起動するかはユーザーが決める。
-export class YuruUpdater {
-  private readonly deps: YuruUpdaterDeps;
+export class YuruUpdate {
+  private readonly deps: YuruUpdateDeps;
   // 更新は画面に出力を出さないので、失敗はここから error center へ渡す。
   private readonly errors: Errors;
   private readonly runner: YuruUpdateRunner;
   private state: YuruUpdateState;
   private restarting = false;
 
-  constructor(deps: YuruUpdaterDeps, services: { errors: Errors; agents: Agents }) {
+  constructor(deps: YuruUpdateDeps, services: { errors: Errors; agents: Agents }) {
     this.deps = deps;
     this.errors = services.errors;
     this.runner = createYuruUpdateRunner(services.agents);
