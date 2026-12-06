@@ -18,6 +18,7 @@ import {
 } from "./worktree-sessions.js";
 import { loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
+import { exhaustedUntil, isRateLimitResetDue, nextResetDelayMs } from "./rate-limit-window.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
 import type { PlanUsage } from "../plan-usage/index.js";
@@ -611,10 +612,10 @@ export class Sessions {
       if (usage.state !== "ok") {
         continue;
       }
-      const until = this.services.agents.exhaustedUntil(usage);
+      const until = exhaustedUntil(usage);
       // 過ぎたリセット時刻と 100% の組み合わせは、provider 側の表示が遅れている状態。
       // 古い停止を作り直さず、未来のリセットか時刻不明の停止だけを新規検出に使う。
-      if (until !== undefined && !this.services.agents.isRateLimitResetDue(until, now)) {
+      if (until !== undefined && !isRateLimitResetDue(until, now)) {
         resetsAtByProvider.set(usage.provider, until);
       }
     }
@@ -697,7 +698,7 @@ export class Sessions {
       clearTimeout(this.rateLimitResetTimer);
       this.rateLimitResetTimer = null;
     }
-    const delay = this.services.agents.nextResetDelayMs(
+    const delay = nextResetDelayMs(
       [...this.rateLimitStops.values()]
         .filter((stop) => stop.continueWhenReset)
         .map((stop) => stop.resetsAt),
@@ -731,7 +732,7 @@ export class Sessions {
   // 何度も送らず、指定していなかった session の古い表示も残さないため。
   private takeRateLimitStopsPastReset(now: number): RateLimitStop[] {
     const reset = [...this.rateLimitStops.values()].filter((stop) =>
-      this.services.agents.isRateLimitResetDue(stop.resetsAt, now),
+      isRateLimitResetDue(stop.resetsAt, now),
     );
     for (const stop of reset) {
       this.rateLimitStops.delete(stop.terminalRuntimeId);
