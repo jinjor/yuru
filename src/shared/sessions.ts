@@ -1,11 +1,6 @@
 import Type, { type Static } from "typebox";
-import { WorktreeId } from "./arg-names.js";
+import { SessionProvider, WorktreeId } from "./arg-names.js";
 import type { Result } from "./result.js";
-
-export const SESSION_PROVIDER_IDS = ["claude", "codex", "kimi", "devin", "antigravity"] as const;
-
-export const SessionProvider = Type.Enum(SESSION_PROVIDER_IDS);
-export type SessionProvider = Static<typeof SessionProvider>;
 
 // provider の表示名。main と renderer の両方が使う固定の値。
 export const SESSION_PROVIDER_LABELS: Record<SessionProvider, string> = {

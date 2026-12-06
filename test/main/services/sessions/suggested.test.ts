@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, test } from "vitest";
-import type { SessionProvider } from "../../../../src/shared/sessions.ts";
+import type { SessionProvider } from "../../../../src/shared/arg-names.ts";
 
 const previousHome = process.env.HOME;
 const previousKimiCodeHome = process.env.KIMI_CODE_HOME;

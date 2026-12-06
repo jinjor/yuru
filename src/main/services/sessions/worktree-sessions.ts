@@ -2,9 +2,9 @@ import type {
   PrimarySessionListItem,
   SuggestedSessionListItem,
   AgentActivityState,
-  SessionProvider,
   SuggestedWorktreeSession,
 } from "../../../shared/sessions.js";
+import type { SessionProvider } from "../../../shared/arg-names.js";
 import type { PrimarySessionMetadata } from "../../metadata.js";
 import { toSessionKey } from "../../session-identity.js";
 

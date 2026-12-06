@@ -1,10 +1,7 @@
 import { randomUUID } from "crypto";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
-import type {
-  AgentActivityState,
-  SessionProvider,
-  TerminalRuntimeId,
-} from "../../../../shared/sessions.js";
+import type { AgentActivityState, TerminalRuntimeId } from "../../../../shared/sessions.js";
+import type { SessionProvider } from "../../../../shared/arg-names.js";
 import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import {
   submitTerminalInput,

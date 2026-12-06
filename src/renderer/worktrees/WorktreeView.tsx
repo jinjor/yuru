@@ -10,7 +10,8 @@ import {
 import type { InvokeResult } from "../../shared/ipc";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
-import type { SessionProvider, TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/sessions";
+import type { SessionProvider } from "../../shared/arg-names";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import type { RateLimitStop } from "../../shared/sessions";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";

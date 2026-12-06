@@ -6,7 +6,7 @@ import { resolveCommandPaths } from "../../../../src/main/services/agents/comman
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
 import type { PlanUsage as AgentPlanUsage } from "../../../../src/main/services/agents/agent.ts";
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../../../src/shared/sessions.ts";
+import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../../../src/shared/arg-names.ts";
 import type { ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを

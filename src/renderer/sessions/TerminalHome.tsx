@@ -4,9 +4,9 @@ import {
   SESSION_PROVIDER_LABELS,
   type PrimarySessionListItem,
   type SuggestedSessionListItem,
-  type SessionProvider,
   type TerminalRuntimeId,
 } from "../../shared/sessions";
+import { type SessionProvider } from "../../shared/arg-names";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useLive } from "../lib/useLive";

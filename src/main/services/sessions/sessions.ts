@@ -34,10 +34,10 @@ import { TerminalRuntimes } from "./terminal/terminal-runtimes.js";
 import type {
   SuggestedSessionListItem,
   WorktreeSessionSelection,
-  SessionProvider,
   SuggestedWorktreeSession,
   WorktreeDetail,
 } from "../../../shared/sessions.js";
+import type { SessionProvider } from "../../../shared/arg-names.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
 import { SESSION_PROVIDER_LABELS, type RateLimitStop } from "../../../shared/sessions.js";

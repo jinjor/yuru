@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from "playwright/test";
-import type { SessionProvider } from "../../src/shared/sessions";
+import type { SessionProvider } from "../../src/shared/arg-names";
 import type { RepoListItem } from "../../src/shared/worktrees";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";

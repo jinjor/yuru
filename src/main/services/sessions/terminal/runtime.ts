@@ -1,4 +1,5 @@
-import type { AgentActivityState, SessionProvider } from "../../../../shared/sessions.js";
+import type { AgentActivityState } from "../../../../shared/sessions.js";
+import type { SessionProvider } from "../../../../shared/arg-names.js";
 import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import type { AgentTerminal } from "../../agents/index.js";
 

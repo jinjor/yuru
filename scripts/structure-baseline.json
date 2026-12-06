@@ -11,11 +11,6 @@
     "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
   ],
   "runtime-modules": ["main/index.ts: imports electron"],
-  "service-cycles": [
-    "main/services/sessions/rate-limit-window.ts: imports shared/plan-usage.ts, but plan-usage depends on sessions",
-    "main/services/sessions/sessions.ts: imports main/services/plan-usage/index.ts, but plan-usage depends on sessions",
-    "shared/plan-usage.ts: imports shared/sessions.ts, but sessions depends on plan-usage"
-  ],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
   ]

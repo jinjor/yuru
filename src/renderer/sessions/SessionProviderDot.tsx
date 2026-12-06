@@ -2,8 +2,8 @@ import {
   SESSION_PROVIDER_LABELS,
   type WorktreeSessionState,
   type AgentActivityState,
-  type SessionProvider,
 } from "../../shared/sessions";
+import { type SessionProvider } from "../../shared/arg-names";
 
 interface SessionProviderDotProps {
   kind: "primary" | "suggested";

@@ -1,5 +1,5 @@
 import Type from "typebox";
-import type { SessionProvider } from "./sessions.js";
+import type { SessionProvider } from "./arg-names.js";
 
 // プランのリミット 1 枠ぶんの使用状況。セッションが消費したトークン量ではなく、
 // provider 自身が「この枠を何 % 使ったか」として返してくる値。

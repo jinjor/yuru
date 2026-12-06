@@ -2,7 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { Result } from "../../shared/result.js";
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/sessions.js";
+import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/arg-names.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
 

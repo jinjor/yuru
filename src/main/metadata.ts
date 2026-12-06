@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../shared/sessions.js";
+import { SESSION_PROVIDER_IDS, type SessionProvider } from "../shared/arg-names.js";
 import { getYuruHome } from "./yuru-paths.js";
 
 // metadata.json の中身の形と、ファイル全体の読み書き。関心ごとの読み書きは、repo の記録を repos、
