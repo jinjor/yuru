@@ -1,12 +1,6 @@
 {
   "service-class": [
-    "main/services/github/index.ts: exports GitHubStatus, which is not the service class",
-    "main/services/preview/index.ts: exports HtmlPreviewGrants, which is not the service class",
-    "main/services/preview/index.ts: exports PdfPreviewGrants, which is not the service class"
-  ],
-  "service-construction": [
-    "main/services/preview/preview.ts: creates HtmlPreviewGrants",
-    "main/services/preview/preview.ts: creates PdfPreviewGrants"
+    "main/services/github/index.ts: exports GitHubStatus, which is not the service class"
   ],
   "hooks-in-lib": [
     "renderer/preview/Find.tsx: defines useFind",
