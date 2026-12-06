@@ -569,3 +569,85 @@ test("クラスの外から使われていない公開メソッドを違反に�
     "main/store.ts: makes Store.testedOnly public, but nothing outside the class uses it",
   ]);
 });
+
+test("shared のファイルが、service の名前でも共通のファイルでもなければ違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/code-search/index.ts": "export const a = 1;\n",
+    "shared/code-search.ts": "export const s = 1;\n",
+    "shared/ipc.ts": "export const i = 1;\n",
+    "shared/misc.ts": "export const m = 1;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "shared-files"), [
+    "shared/misc.ts: is not named after a service",
+  ]);
+});
+
+test("shared/<service>.ts の channel 名が service の名前で始まらなければ違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/code-search/index.ts": "export const a = 1;\n",
+    "shared/code-search.ts":
+      'export const contract = { invokes: { "codeSearch:search": {}, "search:cancel": {} } };\n',
+    "shared/ipc.ts": 'export const contract = { topics: { "live:subscribe": {} } };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "channel-names"), [
+    "shared/code-search.ts: names a channel search:cancel",
+  ]);
+});
+
+test("service の index.ts が、service の名前でないクラスを export すると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/github/github.ts": "export class GitHub {}\n",
+    "main/services/github/github-status.ts": "export class GitHubStatus {}\n",
+    "main/services/github/index.ts":
+      'export { GitHub } from "./github.js";\nexport { GitHubStatus } from "./github-status.js";\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "service-class"), [
+    "main/services/github/index.ts: exports GitHubStatus, which is not the service class",
+  ]);
+});
+
+test("service のクラスを main/index.ts の外で作ると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/code-search/code-search.ts": "export class CodeSearch {}\n",
+    "main/services/code-search/index.ts": 'export { CodeSearch } from "./code-search.js";\n',
+    "main/services/preview/preview.ts": [
+      'import { CodeSearch } from "../code-search/index.js";',
+      "export class Preview {",
+      "  private readonly codeSearch = new CodeSearch();",
+      "}",
+      "",
+    ].join("\n"),
+    "main/services/preview/index.ts": 'export { Preview } from "./preview.js";\n',
+    "main/index.ts": [
+      'import { CodeSearch } from "./services/code-search/index.js";',
+      'import { Preview } from "./services/preview/index.js";',
+      "export const made = [new CodeSearch(), new Preview()];",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "service-construction"), [
+    "main/services/preview/preview.ts: creates CodeSearch",
+  ]);
+});
+
+test("lazy で読み込まないファイルの export default を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/Panel.tsx": [
+      'import { lazy } from "react";',
+      'import Plain from "./Plain";',
+      'const Heavy = lazy(() => import("./Heavy"));',
+      "export const parts = [Heavy, Plain];",
+      "",
+    ].join("\n"),
+    "renderer/Heavy.tsx": "export default function Heavy() { return null; }\n",
+    "renderer/Plain.tsx": "export default function Plain() { return null; }\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "default-export-lazy"), [
+    "renderer/Plain.tsx: has a default export but is not loaded by lazy",
+  ]);
+});

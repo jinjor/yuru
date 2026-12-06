@@ -25,6 +25,9 @@ const FORBIDDEN_SERVICE_DEPENDENCIES = {
   repos: ["sessions", "bookmarks", "github", "changes", "worktree-files", "preview", "code-search"],
 };
 
+// shared のうち、どの service のものでもないファイル。
+const SHARED_COMMON_FILES = new Set(["ipc", "result", "arg-names"]);
+
 // 書いてあれば、その service を知っているとみなす語。preview・code-search・changes・worktree-files・
 // errors・yuru-update は一般の語としても使うので、import だけで調べる。
 const SERVICE_WORDS = {
@@ -95,6 +98,80 @@ function collectImports(parseResult) {
     }
   }
   return [...namesBySpecifier].map(([specifier, names]) => ({ specifier, names: [...names] }));
+}
+
+// main/services/<service> の <service> の一覧。
+function serviceNames(project) {
+  return new Set(
+    project.files
+      .map(({ file }) => file.match(/^main\/services\/([^/]+)\//)?.[1])
+      .filter((name) => name !== undefined),
+  );
+}
+
+// "worktree-files" → "worktreeFiles"。
+function toCamelCase(name) {
+  return name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
+}
+
+// そのファイルで export 付きで宣言された name が、クラス・関数・定数のどれか。無ければ null。
+function exportedKind(parseResult, name) {
+  for (const statement of parseResult.program.body) {
+    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : null;
+    if (!declaration) {
+      continue;
+    }
+    if (declaration.type === "ClassDeclaration" && declaration.id?.name === name) {
+      return "class";
+    }
+    if (declaration.type === "FunctionDeclaration" && declaration.id?.name === name) {
+      return "function";
+    }
+    if (declaration.type === "VariableDeclaration") {
+      const declarator = declaration.declarations.find(
+        (candidate) => candidate.id.type === "Identifier" && candidate.id.name === name,
+      );
+      if (declarator) {
+        const isFunction =
+          declarator.init?.type === "ArrowFunctionExpression" ||
+          declarator.init?.type === "FunctionExpression";
+        return declaration.kind === "const" && !isFunction ? "constant" : "function";
+      }
+    }
+  }
+  return null;
+}
+
+// main/services/<service>/index.ts が export する値（型を除く）と、その宣言の種類。
+function serviceIndexExports(project) {
+  const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
+  const exported = [];
+  for (const { file, parseResult, imports } of project.files) {
+    const service = file.match(/^main\/services\/([^/]+)\/index\.ts$/)?.[1];
+    if (!service) {
+      continue;
+    }
+    for (const declaration of parseResult.module.staticExports) {
+      for (const entry of declaration.entries) {
+        if (entry.isType || entry.exportName.kind !== "Name") {
+          continue;
+        }
+        const name = entry.exportName.name;
+        const sourceName = entry.importName.kind === "Name" ? entry.importName.name : name;
+        const target = entry.moduleRequest
+          ? imports.find(({ specifier }) => specifier === entry.moduleRequest.value)?.target
+          : file;
+        const source = target ? filesByPath.get(target) : undefined;
+        exported.push({
+          service,
+          file,
+          name,
+          kind: source ? exportedKind(source.parseResult, sourceName) : null,
+        });
+      }
+    }
+  }
+  return exported;
 }
 
 export function loadProject(rootDirectory) {
@@ -205,6 +282,52 @@ export const rules = [
     },
   },
   {
+    id: "shared-files",
+    rule: "shared のファイルは、契約を持つ service の名前にする (shared/worktree-files.ts など)。どの service のものでもないファイルは SHARED_COMMON_FILES に書く。",
+    reason:
+      "契約の置き場所を service の名前から決められるようにする。service と関係のない名前のファイルがあると、契約を探すことになる。",
+    fix: "その契約を持つ service の名前のファイルに移す。どの service のものでもないなら、scripts/structure-rules.mjs の SHARED_COMMON_FILES に足す。",
+    check(project) {
+      const services = serviceNames(project);
+      return project.files
+        .filter(({ file }) => isUnder(file, "shared"))
+        .filter(({ file }) => {
+          const name = file.split("/")[1].replace(/\.ts$/, "");
+          return !services.has(name) && !SHARED_COMMON_FILES.has(name);
+        })
+        .map(({ file }) => ({ file, detail: "is not named after a service" }));
+    },
+  },
+  {
+    id: "channel-names",
+    rule: "shared/<service>.ts に書く channel 名は、service の名前を camelCase にして : を付けたもので始める (worktree-files なら worktreeFiles:read)。",
+    reason: "channel 名から、その処理を持つ service と契約のファイルが分かるようにする。",
+    fix: "channel 名の前半を service の名前にそろえるか、契約をその channel の service のファイルに移す。",
+    check(project) {
+      const services = serviceNames(project);
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        const service = file.match(/^shared\/([^/]+)\.ts$/)?.[1];
+        if (!service || !services.has(service)) {
+          continue;
+        }
+        const prefix = `${toCamelCase(service)}:`;
+        visitNodes(parseResult.program, (node) => {
+          const key = node.type === "Property" && !node.computed ? node.key : null;
+          if (
+            key?.type === "Literal" &&
+            typeof key.value === "string" &&
+            key.value.includes(":") &&
+            !key.value.startsWith(prefix)
+          ) {
+            violations.push({ file, detail: `names a channel ${key.value}` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "generic-preload",
     rule: "preload は channel 名を持たない。ipcRenderer には、受け取った名前をそのまま渡す。",
     reason:
@@ -300,64 +423,65 @@ export const rules = [
       "ほかの service を使うには、そのクラスのインスタンスをコンストラクタで受け取るしかなくなる。コンストラクタを見れば、その service が依存する service が全部わかる。",
     fix: "公開していた関数は、その service のクラスのメソッドにする（中身は今の関数を呼ぶだけでよい）。使う側はインスタンスをコンストラクタで受け取る。",
     check(project) {
-      const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
-      const exportedKind = (parseResult, name) => {
-        for (const statement of parseResult.program.body) {
-          const declaration =
-            statement.type === "ExportNamedDeclaration" ? statement.declaration : null;
-          if (!declaration) {
-            continue;
-          }
-          if (declaration.type === "ClassDeclaration" && declaration.id?.name === name) {
-            return "class";
-          }
-          if (declaration.type === "FunctionDeclaration" && declaration.id?.name === name) {
-            return "function";
-          }
-          if (declaration.type === "VariableDeclaration") {
-            const declarator = declaration.declarations.find(
-              (candidate) => candidate.id.type === "Identifier" && candidate.id.name === name,
-            );
-            if (declarator) {
-              const isFunction =
-                declarator.init?.type === "ArrowFunctionExpression" ||
-                declarator.init?.type === "FunctionExpression";
-              return declaration.kind === "const" && !isFunction ? "constant" : "function";
-            }
-          }
-        }
-        return null;
-      };
-      const violations = [];
-      for (const { file, parseResult, imports } of project.files) {
-        if (!/^main\/services\/[^/]+\/index\.ts$/.test(file)) {
-          continue;
-        }
-        for (const declaration of parseResult.module.staticExports) {
-          for (const entry of declaration.entries) {
-            if (entry.isType || entry.exportName.kind !== "Name") {
-              continue;
-            }
-            const name = entry.exportName.name;
-            const sourceName = entry.importName.kind === "Name" ? entry.importName.name : name;
-            const target = entry.moduleRequest
-              ? imports.find(({ specifier }) => specifier === entry.moduleRequest.value)?.target
-              : file;
-            const source = target ? filesByPath.get(target) : undefined;
-            const kind = source ? exportedKind(source.parseResult, sourceName) : null;
-            if (
+      return serviceIndexExports(project)
+        .filter(
+          ({ name, kind }) =>
+            !(
               kind === "class" ||
               kind === "constant" ||
               (kind === "function" && /(Handlers|Topics)$/.test(name))
-            ) {
-              continue;
-            }
-            violations.push({
-              file,
-              detail: `exports ${name}, which is not a class or a constant`,
-            });
-          }
+            ),
+        )
+        .map(({ file, name }) => ({
+          file,
+          detail: `exports ${name}, which is not a class or a constant`,
+        }));
+    },
+  },
+  {
+    id: "service-class",
+    rule: "main/services/<service>/index.ts が export するクラスは、service の名前のクラス 1 つだけ (worktree-files なら WorktreeFiles)。大文字・小文字と - は問わない。",
+    reason:
+      "service の外から見えるのを、その service のクラスだけにする。クラスがいくつも出ていると、どれが service の入口で、どれが中身なのかが分からない。",
+    fix: "ほかのクラスは service の中に閉じ、service のクラスのメソッドを通して使わせる。独立したものなら、別の service にする。名前が違うだけなら、クラスか service の名前をそろえる。",
+    check(project) {
+      return serviceIndexExports(project)
+        .filter(
+          ({ service, name, kind }) =>
+            kind === "class" && name.toLowerCase() !== service.replaceAll("-", ""),
+        )
+        .map(({ file, name }) => ({
+          file,
+          detail: `exports ${name}, which is not the service class`,
+        }));
+    },
+  },
+  {
+    id: "service-construction",
+    rule: "service のクラス (main/services/<service>/index.ts が export するクラス) を作るのは、組み立て役の main/index.ts だけ。",
+    reason:
+      "service のインスタンスを 1 つにし、どの service がどの service を使うかを組み立て役だけで決める。ほかの場所で作ると、同じ service が 2 つできたり、依存が組み立て役から見えなくなったりする。",
+    fix: "main/index.ts で作り、使う service のコンストラクタに渡す。",
+    check(project) {
+      const serviceClasses = new Set(
+        serviceIndexExports(project)
+          .filter(({ kind }) => kind === "class")
+          .map(({ name }) => name),
+      );
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (file === "main/index.ts") {
+          continue;
         }
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "NewExpression" &&
+            node.callee.type === "Identifier" &&
+            serviceClasses.has(node.callee.name)
+          ) {
+            violations.push({ file, detail: `creates ${node.callee.name}` });
+          }
+        });
       }
       return violations;
     },
@@ -518,6 +642,44 @@ export const rules = [
     },
   },
   {
+    id: "default-export-lazy",
+    rule: "export default は、lazy で読み込むコンポーネントのファイルにだけ書く。ほかは名前を付けて export する。",
+    reason:
+      "React の lazy は、読み込んだモジュールの default export をコンポーネントとして使うので、そこでは default export が要る。それ以外で使うと、import する側が好きな名前を付けられ、同じものが場所によって違う名前で呼ばれる。",
+    fix: 'export function Foo のように名前を付けて export する。lazy で読み込むなら、読み込む側を lazy(() => import("./Foo")) にする。',
+    check(project) {
+      const lazyTargets = new Set();
+      for (const { parseResult, imports } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          const callee = node.type === "CallExpression" ? node.callee : null;
+          const isLazy =
+            callee?.type === "Identifier"
+              ? callee.name === "lazy"
+              : callee?.type === "MemberExpression" &&
+                !callee.computed &&
+                callee.property.name === "lazy";
+          const loader = isLazy ? node.arguments[0] : null;
+          const body = loader?.type === "ArrowFunctionExpression" ? loader.body : null;
+          if (body?.type === "ImportExpression" && body.source.type === "Literal") {
+            const target = imports.find(({ specifier }) => specifier === body.source.value)?.target;
+            if (target) {
+              lazyTargets.add(target);
+            }
+          }
+        });
+      }
+      return project.files
+        .filter(
+          ({ file, parseResult }) =>
+            !lazyTargets.has(file) &&
+            parseResult.module.staticExports.some((declaration) =>
+              declaration.entries.some((entry) => entry.exportName.kind === "Default"),
+            ),
+        )
+        .map(({ file }) => ({ file, detail: "has a default export but is not loaded by lazy" }));
+    },
+  },
+  {
     id: "runtime-modules",
     rule: "electron を import できるのは main/app・main/infra・preload だけ。child_process は main/infra/exec.ts だけ。",
     reason:
@@ -643,11 +805,7 @@ export const rules = [
       "service の名前を変えたり消したりしたときに古い名前が残ると、その決まりは何にも当たらないまま、黙って効かなくなる。",
     fix: "scripts/structure-rules.mjs の名前を、今の service の名前に直すか消す。",
     check(project) {
-      const services = new Set(
-        project.files
-          .map(({ file }) => file.match(/^main\/services\/([^/]+)\//)?.[1])
-          .filter((name) => name !== undefined),
-      );
+      const services = serviceNames(project);
       const names = new Set([
         ...Object.entries(FORBIDDEN_SERVICE_DEPENDENCIES).flat(2),
         ...Object.keys(SERVICE_WORDS),

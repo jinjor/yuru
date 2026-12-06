@@ -1,4 +1,15 @@
 {
+  "service-class": [
+    "main/services/github/index.ts: exports GitHubStatus, which is not the service class",
+    "main/services/preview/index.ts: exports HtmlPreviewGrants, which is not the service class",
+    "main/services/preview/index.ts: exports PdfPreviewGrants, which is not the service class",
+    "main/services/usage/index.ts: exports PlanUsageMonitor, which is not the service class",
+    "main/services/yuru-update/index.ts: exports YuruUpdater, which is not the service class"
+  ],
+  "service-construction": [
+    "main/services/preview/preview.ts: creates HtmlPreviewGrants",
+    "main/services/preview/preview.ts: creates PdfPreviewGrants"
+  ],
   "hooks-in-lib": [
     "renderer/preview/Find.tsx: defines useFind",
     "renderer/preview/MarkdownFind.tsx: defines useMarkdownFind",
@@ -10,8 +21,12 @@
     "renderer/worktrees/usePaneLayout.ts: defines usePaneLayout",
     "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
   ],
+  "default-export-lazy": [
+    "renderer/preview/TextDiffPreview.tsx: has a default export but is not loaded by lazy",
+    "renderer/preview/editor/CodeEditor.tsx: has a default export but is not loaded by lazy"
+  ],
+  "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
-  ],
-  "runtime-modules": ["main/index.ts: imports electron"]
+  ]
 }

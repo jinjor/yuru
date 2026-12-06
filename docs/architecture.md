@@ -610,7 +610,7 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 
 ## ディレクトリの役割
 
-- `src/shared`: main と renderer の間で渡す値の型・定数・スキーマ。関数は置かない。ファイルは service の名前で分ける
+- `src/shared`: main と renderer の間で渡す値の型・定数・スキーマ。関数は置かない
 - `src/shared/ipc.ts`: main と renderer の間の IPC の契約。invoke（返事を待つ要求）・send（返事を待たない通知）・event（main からの通知）・購読を channel 名で並べる。各 service の契約は `src/shared/<service>.ts` に書き、ここでは 1 つにまとめる。ここに直接書くのは、どの service のものでもない購読の配管と画面の通知だけ。preload は名前と引数をそのまま渡す汎用の橋（`window.yuru`）だけを持ち、renderer は `renderer/lib/ipc.ts` から呼ぶ。引数は TypeBox のスキーマとして書き、型はスキーマから作る。invoke の返事と購読の値も、型を運ぶだけのスキーマ（`Type.Unsafe`）としてチャンネルごとに引数と並べて書き、型を同じように作る。これらは main が自分で送るものなので検査には使わない。main の IPC と購読の配管（`src/main/infra/ipc.ts`・`src/main/infra/live.ts`）は契約を知らず、組み立て役の `src/main/index.ts` が契約と処理を渡す。配管は渡された処理だけを登録し、受け取った引数を契約のスキーマで検証してから処理に渡す。組み立て役は、契約から型を作った表（`IpcHandlers`）で処理の漏れを確かめる。invoke と send は同じ表に並べ、どちらで登録するかは契約で決まる。処理は引数だけを受け取り、送り元は登録する側が確かめる。HTML プレビューのリンクを開く send 以外は、メインフレームからしか受け付けない。入力の規則（branch 名に使える文字など）もスキーマとして契約に書き、renderer は入力中の表示に同じスキーマを使う
 - `src/main/infra`: Yuru の用語が出てこない外部の包み（git、コマンドの実行、ripgrep、ファイルの読み取り、IPC と購読の配管）
 - `src/renderer/lib`: renderer のうち Yuru の用語が出てこないもの（汎用のコンポーネント、汎用のフック、IPC の呼び出し）
