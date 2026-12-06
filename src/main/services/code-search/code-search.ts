@@ -19,11 +19,6 @@ export class CodeSearch {
   constructor(services: { errors: Errors; worktrees: Worktrees }) {
     this.errors = services.errors;
     this.worktrees = services.worktrees;
-    this.worktrees.addRemovalListener({
-      onRemoved: (worktreeId) => {
-        this.cancel(worktreeId);
-      },
-    });
   }
 
   async search(
