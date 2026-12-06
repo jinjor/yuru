@@ -56,6 +56,8 @@ import type { Errors } from "../errors/index.js";
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
 // 記録に残っているので、何をするかは伝え直さない。
 const RATE_LIMIT_RESUME_INPUT = "continue";
+// rate limit で止まった session を探す間隔。
+const RATE_LIMIT_CHECK_INTERVAL_MS = 1000;
 
 interface WorktreeSessionResumeTarget {
   provider: SessionProvider;
@@ -106,6 +108,7 @@ export class Sessions {
   // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
   private readonly rateLimitStops = new Map<string, RateLimitStop>();
   private rateLimitResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly rateLimitCheckTimer: ReturnType<typeof setInterval>;
   private readonly terminalRuntimes: TerminalRuntimes;
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
@@ -147,12 +150,12 @@ export class Sessions {
         onActivityOrPreviewChanged: (info) => {
           this.emitWorktreeDetailForRuntime(info);
         },
-        onSessionMonitorTicked: () => {
-          void this.refreshRateLimitStops();
-        },
       },
       { agents: services.agents, errors: services.errors },
     );
+    this.rateLimitCheckTimer = setInterval(() => {
+      void this.refreshRateLimitStops();
+    }, RATE_LIMIT_CHECK_INTERVAL_MS);
   }
 
   // rate limit で止まっている runtime の一覧。
@@ -752,6 +755,7 @@ export class Sessions {
   }
 
   async stop(): Promise<void> {
+    clearInterval(this.rateLimitCheckTimer);
     this.rateLimitStops.clear();
     this.events.rateLimitStopsChanged();
     this.scheduleRateLimitReset();

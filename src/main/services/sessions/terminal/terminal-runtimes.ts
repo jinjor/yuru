@@ -156,8 +156,6 @@ interface TerminalRuntimesEvents {
   onTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void;
   // 監視が、agent の runtime の活動状態か preview の変化を見つけた。
   onActivityOrPreviewChanged(info: TerminalRuntimeInfo): void;
-  // 監視の 1 回分の確認が済んだ。agent の runtime が動いている間だけ届く。
-  onSessionMonitorTicked(): void;
 }
 
 // 動いている端末 (terminal runtime) の一覧。PTY を起動して登録し、入出力と表示との接続を
@@ -435,9 +433,7 @@ export class TerminalRuntimes {
     }
     if (!hasAgentRuntime) {
       this.stopSessionMonitor();
-      return;
     }
-    this.events.onSessionMonitorTicked();
   }
 
   private async checkSessionPreview(
