@@ -441,44 +441,21 @@ test("Yuru のクラスを入れる名前がクラス名で終わらないと違
   ]);
 });
 
-test("禁じた service の import と語を違反にし、禁じていない service は許す", (t) => {
+test("service どうしの import が、型と shared の契約も含めて循環すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "shared/sessions.ts": "export type Session = { id: string };\n",
-    "main/services/worktrees/index.ts": "export const worktree = 1;\n",
-    "main/services/github/status.ts":
-      'import type { Session } from "../../../shared/sessions.js";\nimport { worktree } from "../worktrees/index.js";\n// Sessions\nexport type S = Session;\nexport const w = worktree;\n',
+    "main/services/sessions/sessions.ts":
+      'import type { Worktrees } from "../worktrees/index.js";\nexport type S = Worktrees;\n',
+    "main/services/worktrees/index.ts": "export class Worktrees {}\n",
+    "main/services/worktrees/hooks.ts":
+      'import type { Session } from "../../../shared/sessions.js";\nexport type H = Session;\n',
+    "main/services/github/github.ts":
+      'import type { Worktrees } from "../worktrees/index.js";\nexport type G = Worktrees;\n',
   });
 
-  assert.deepEqual(violationsOf(root, "forbidden-service-dependencies"), [
-    "main/services/github/status.ts: knows sessions: imports shared/sessions.ts",
-    "main/services/github/status.ts: knows sessions: mentions Session",
-    "main/services/github/status.ts: knows sessions: mentions Sessions",
-    "main/services/github/status.ts: knows sessions: mentions sessions",
-  ]);
-});
-
-test("構造ルールに書いた service の名前が main/services に無ければ違反にする", (t) => {
-  const services = [
-    "worktrees",
-    "bookmarks",
-    "changes",
-    "worktree-files",
-    "code-search",
-    "sessions",
-    "github",
-    "errors",
-    "yuru-update",
-    "repos",
-  ];
-  const root = createSourceTree(
-    t,
-    Object.fromEntries(
-      services.map((service) => [`main/services/${service}/index.ts`, "export const a = 1;\n"]),
-    ),
-  );
-
-  assert.deepEqual(violationsOf(root, "service-names"), [
-    "main/services: has no service named preview",
+  assert.deepEqual(violationsOf(root, "service-cycles"), [
+    "main/services/sessions/sessions.ts: imports main/services/worktrees/index.ts, but worktrees depends on sessions",
+    "main/services/worktrees/hooks.ts: imports shared/sessions.ts, but sessions depends on worktrees",
   ]);
 });
 

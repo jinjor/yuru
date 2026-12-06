@@ -13,29 +13,8 @@ import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./cla
 
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
 
-// service が知ってはいけない service。依存してよい向きの逆を禁じる。
-const FORBIDDEN_SERVICE_DEPENDENCIES = {
-  worktrees: ["bookmarks", "changes", "worktree-files", "preview", "code-search", "sessions"],
-  github: ["bookmarks", "sessions"],
-  changes: ["preview"],
-  "worktree-files": ["preview"],
-  errors: ["sessions", "yuru-update"],
-  // repos は worktree の path から repo を引くので「worktree」の語を使う。worktrees は語で
-  // 調べられないため、ここには入れない。
-  repos: ["sessions", "bookmarks", "github", "changes", "worktree-files", "preview", "code-search"],
-};
-
 // shared のうち、どの service のものでもないファイル。
 const SHARED_COMMON_FILES = new Set(["ipc", "result", "arg-names"]);
-
-// 書いてあれば、その service を知っているとみなす語。preview・code-search・changes・worktree-files・
-// errors・yuru-update は一般の語としても使うので、import だけで調べる。
-const SERVICE_WORDS = {
-  bookmarks: "bookmark",
-  github: "github",
-  sessions: "session",
-  worktrees: "worktree",
-};
 
 function isNode(value) {
   return value !== null && typeof value === "object" && typeof value.type === "string";
@@ -854,48 +833,54 @@ export const rules = [
     },
   },
   {
-    id: "forbidden-service-dependencies",
-    rule: "service (main/services/<service>) は、FORBIDDEN_SERVICE_DEPENDENCIES で禁じた service を知らない。知るとは、相手のファイル (main/services/<相手>/・shared/<相手>.ts) を import するか、SERVICE_WORDS にある相手の語を書くこと。",
+    id: "service-cycles",
+    rule: "service どうしの依存は循環しない。service A が B に依存するとは、A のファイル (main/services/A/・shared/A.ts) が B のファイルを import すること。型だけの import も数える。",
     reason:
       "service どうしが互いを知ると、片方を読むのにもう片方も読むことになる。依存は一方向にそろえる。",
-    fix: "相手を知る処理を、相手に依存してよい側の service に移す。",
+    fix: "相手を知る処理を、相手に依存している側の service に移す。依存されている側から知らせたいことは、相手が登録する口 (Worktrees.addRemovalListener など) を用意して、相手に登録してもらう。",
     check(project) {
-      const violations = [];
-      for (const { file, text, imports } of project.files) {
-        const service = file.match(/^main\/services\/([^/]+)\//)?.[1];
-        for (const forbidden of FORBIDDEN_SERVICE_DEPENDENCIES[service] ?? []) {
-          for (const { target } of imports) {
-            if (
-              target?.startsWith(`main/services/${forbidden}/`) ||
-              target === `shared/${forbidden}.ts`
-            ) {
-              violations.push({ file, detail: `knows ${forbidden}: imports ${target}` });
-            }
-          }
-          const word = SERVICE_WORDS[forbidden];
-          for (const match of word ? text.matchAll(new RegExp(`\\w*${word}\\w*`, "gi")) : []) {
-            violations.push({ file, detail: `knows ${forbidden}: mentions ${match[0]}` });
+      const services = serviceNames(project);
+      const serviceOf = (file) => {
+        const service =
+          file.match(/^main\/services\/([^/]+)\//)?.[1] ?? file.match(/^shared\/([^/]+)\.ts$/)?.[1];
+        return service && services.has(service) ? service : null;
+      };
+      const dependencies = new Map([...services].map((service) => [service, new Set()]));
+      const edges = [];
+      for (const { file, imports } of project.files) {
+        const from = serviceOf(file);
+        if (!from) {
+          continue;
+        }
+        for (const { target } of imports) {
+          const to = target ? serviceOf(target) : null;
+          if (to && to !== from) {
+            dependencies.get(from).add(to);
+            edges.push({ file, target, from, to });
           }
         }
       }
-      return violations;
-    },
-  },
-  {
-    id: "service-names",
-    rule: "FORBIDDEN_SERVICE_DEPENDENCIES と SERVICE_WORDS に書く名前は、main/services にある service の名前だけ。",
-    reason:
-      "service の名前を変えたり消したりしたときに古い名前が残ると、その決まりは何にも当たらないまま、黙って効かなくなる。",
-    fix: "scripts/structure-rules.mjs の名前を、今の service の名前に直すか消す。",
-    check(project) {
-      const services = serviceNames(project);
-      const names = new Set([
-        ...Object.entries(FORBIDDEN_SERVICE_DEPENDENCIES).flat(2),
-        ...Object.keys(SERVICE_WORDS),
-      ]);
-      return [...names]
-        .filter((name) => !services.has(name))
-        .map((name) => ({ file: "main/services", detail: `has no service named ${name}` }));
+      const reaches = (start, goal) => {
+        const seen = new Set();
+        const stack = [start];
+        while (stack.length > 0) {
+          const current = stack.pop();
+          if (current === goal) {
+            return true;
+          }
+          if (!seen.has(current)) {
+            seen.add(current);
+            stack.push(...dependencies.get(current));
+          }
+        }
+        return false;
+      };
+      return edges
+        .filter(({ from, to }) => reaches(to, from))
+        .map(({ file, target, from, to }) => ({
+          file,
+          detail: `imports ${target}, but ${to} depends on ${from}`,
+        }));
     },
   },
   {
