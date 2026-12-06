@@ -6,7 +6,7 @@ import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
 import { PreviewHeader } from "./PreviewHeader";
 import { EmptyState } from "../lib/EmptyState";
-import TextDiffPreview from "./TextDiffPreview";
+import { TextDiffPreview } from "./TextDiffPreview";
 
 const ImagePreview = lazy(() => import("./ImagePreview"));
 const MediaPreview = lazy(() => import("./MediaPreview"));

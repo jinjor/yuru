@@ -30,7 +30,7 @@ interface TextDiffPreviewProps {
   gitPathState?: GitPathState;
 }
 
-export default function TextDiffPreview({
+export function TextDiffPreview({
   mode,
   headSha,
   line,

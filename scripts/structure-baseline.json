@@ -21,10 +21,6 @@
     "renderer/worktrees/usePaneLayout.ts: defines usePaneLayout",
     "renderer/worktrees/useWorktreeDetail.ts: defines useWorktreeDetail"
   ],
-  "default-export-lazy": [
-    "renderer/preview/TextDiffPreview.tsx: has a default export but is not loaded by lazy",
-    "renderer/preview/editor/CodeEditor.tsx: has a default export but is not loaded by lazy"
-  ],
   "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"

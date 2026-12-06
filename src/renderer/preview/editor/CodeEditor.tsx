@@ -27,12 +27,7 @@ interface CodeEditorProps {
   onSave: (content: string) => void;
 }
 
-export default function CodeEditor({
-  path,
-  originalContent,
-  initialContent,
-  onSave,
-}: CodeEditorProps) {
+export function CodeEditor({ path, originalContent, initialContent, onSave }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [documentVersion, setDocumentVersion] = useState(0);
