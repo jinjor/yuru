@@ -1,4 +1,4 @@
-import type { ResolvedAgentCommand } from "./command.js";
+import type { ResolvedCommand } from "../../infra/command-paths.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 
 // Yuru が扱える agent の CLI。
@@ -102,7 +102,7 @@ export interface Agent {
   // 自分では扱わず、CLI に自分のログインを使わせる。agent の CLI は cwd を見て挙動を
   // 変える (Claude の CLAUDE.md 探索など) が、利用状況はアカウント
   // 全体の話で worktree とは無関係なので、どの worktree にも紐づかない一時ディレクトリで起動する。
-  loadPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage>;
+  loadPlanUsage(command: ResolvedCommand): Promise<PlanUsage>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
   createWorktreeLaunch(context: WorktreeContext): Promise<WorktreeLaunch>;
   // Prefer explicit titles or visible input prompts over output, which can

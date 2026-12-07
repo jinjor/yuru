@@ -9,5 +9,4 @@ export type {
   WorktreeContext,
 } from "./agent.js";
 export { Agents } from "./agents.js";
-export type { ResolvedAgentCommand } from "./command.js";
 export type { WorktreeSessionHint } from "./session-detection.js";

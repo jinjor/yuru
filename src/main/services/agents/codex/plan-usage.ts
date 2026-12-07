@@ -4,7 +4,7 @@ import type { PlanUsage } from "../agent.js";
 import os from "os";
 import { withChildProcess } from "../../../infra/exec.js";
 import { readJsonLines } from "../../../infra/json-lines.js";
-import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
+import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
 const TIMEOUT_MS = 10_000;
 const FIVE_HOUR_WINDOW_MINS = 300;
@@ -13,7 +13,7 @@ const WEEKLY_WINDOW_MINS = 10080;
 // Codex は app-server (stdio の JSON-RPC) にプランの利用状況を聞く口を持っている。
 // スレッドを作らないのでモデルは動かず、rollout ファイルも session_index も増えない。
 // app-server は Codex 側で experimental 扱い。
-export async function loadCodexPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
+export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const options = { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS };
   return withChildProcess(command.path, ["app-server"], os.tmpdir(), options, async (child) => {
     const appServerConnection = new AppServerConnection(child.stdin, child.stdout);

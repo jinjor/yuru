@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { loadAntigravityPlanUsage } from "../../../../../src/main/services/agents/antigravity/plan-usage.ts";
-import type { ResolvedAgentCommand } from "../../../../../src/main/services/agents/command.ts";
+import type { ResolvedCommand } from "../../../../../src/main/infra/command-paths.ts";
 
 async function withFakeAgy<T>(
   scriptBody: string,
-  run: (command: ResolvedAgentCommand) => Promise<T>,
+  run: (command: ResolvedCommand) => Promise<T>,
 ): Promise<T> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "yuru-antigravity-plan-usage-test-"));
   const commandPath = path.join(dir, "agy");

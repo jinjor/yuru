@@ -3,7 +3,7 @@ import path from "path";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
 import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
-import type { Agents } from "../agents/index.js";
+import { resolveCommandPaths } from "../../infra/command-paths.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
 
 // scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。
@@ -24,13 +24,13 @@ export interface YuruUpdateRunner {
   startAppReplacement(): Promise<Result<void, AppError>>;
 }
 
-export function createYuruUpdateRunner(agents: Agents): YuruUpdateRunner {
+export function createYuruUpdateRunner(): YuruUpdateRunner {
   const logPath = path.join(getYuruHome(), UPDATE_LOG_FILE);
   const cliPath = path.join(getManagedRepoDir(), "scripts", "yuru-cli", "index.mjs");
 
   return {
     updateCheckout: () =>
-      runUpdateCommand(agents, {
+      runUpdateCommand({
         cliArgs: [cliPath, "latest", UPDATE_CHECKOUT_FLAG],
         logPath,
         append: false,
@@ -38,7 +38,7 @@ export function createYuruUpdateRunner(agents: Agents): YuruUpdateRunner {
         failureMessage: "Updating Yuru failed.",
       }),
     startAppReplacement: () =>
-      runUpdateCommand(agents, {
+      runUpdateCommand({
         cliArgs: [cliPath, "latest", REPLACE_APP_FLAG],
         logPath,
         append: true,
@@ -57,20 +57,13 @@ interface UpdateCommandOptions {
   failureMessage: string;
 }
 
-async function runUpdateCommand(
-  agents: Agents,
-  options: UpdateCommandOptions,
-): Promise<Result<void, AppError>> {
+async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<void, AppError>> {
   // Finder から起動した Electron の PATH には node も npm も git も無い。agent の起動と
   // 同じように、ログインシェルに解決させたパスと PATH で起動する。
-  let node;
-  try {
-    node = (await agents.resolveCommandPaths(["node"])).get("node");
-  } catch (error) {
-    return failure(options, error instanceof Error ? error.message : String(error));
-  }
+  const { found, error } = await resolveCommandPaths(["node"]);
+  const node = found.get("node");
   if (!node) {
-    return failure(options, "Node.js was not found in your login shell.");
+    return failure(options, error?.message ?? "Node.js was not found in your login shell.");
   }
 
   let logFd: number;

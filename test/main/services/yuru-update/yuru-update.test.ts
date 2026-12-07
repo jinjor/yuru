@@ -8,7 +8,6 @@ import {
   type YuruUpdateRunner,
 } from "../../../../src/main/services/yuru-update/runner.ts";
 import { canUpdateYuru } from "../../../../src/main/services/yuru-update/can-update.ts";
-import { Agents } from "../../../../src/main/services/agents/index.ts";
 import type { AppError } from "../../../../src/main/services/errors/app-error.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
 
@@ -52,7 +51,7 @@ function createUpdater(
       stateChanged: (state) => pushed.push(state),
       quit: () => quits.push(true),
     },
-    { errors, agents: new Agents() },
+    { errors },
   );
   // error center に残った記録。
   const recorded = () =>
@@ -184,7 +183,7 @@ test("再起動は後半を起動してから終了する", async () => {
       stateChanged: () => {},
       quit: () => order.push("quit"),
     },
-    { errors: new Errors({ noticesChanged: () => {} }), agents: new Agents() },
+    { errors: new Errors({ noticesChanged: () => {} }) },
   );
 
   await yuruUpdate.start();

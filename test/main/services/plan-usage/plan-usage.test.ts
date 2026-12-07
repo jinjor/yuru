@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 
 import { Agents } from "../../../../src/main/services/agents/index.ts";
-import { resolveCommandPaths } from "../../../../src/main/services/agents/command.ts";
+import { resolveCommandPaths } from "../../../../src/main/infra/command-paths.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
 import type { PlanUsage as AgentPlanUsage } from "../../../../src/main/services/agents/agent.ts";
@@ -11,7 +11,7 @@ import type { ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
 // 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
-vi.mock("../../../../src/main/services/agents/command.ts", async (importOriginal) => ({
+vi.mock("../../../../src/main/infra/command-paths.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   resolveCommandPaths: vi.fn(),
 }));
@@ -21,14 +21,14 @@ const agents = new Agents();
 // providers の CLI だけが、ログインシェルで見つかる。
 function installOnly(...providers: SessionProvider[]) {
   const installed = providers.map((provider) => agents.get(provider).command);
-  vi.mocked(resolveCommandPaths).mockImplementation(
-    async (commands) =>
-      new Map(
-        commands
-          .filter((command) => installed.includes(command))
-          .map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" }]),
-      ),
-  );
+  vi.mocked(resolveCommandPaths).mockImplementation(async (commands) => ({
+    found: new Map(
+      commands
+        .filter((command) => installed.includes(command))
+        .map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin:/usr/bin" }]),
+    ),
+    error: null,
+  }));
 }
 
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
@@ -116,14 +116,20 @@ test("想定外の失敗は failed として返し error center に記録する"
   assert.match(notices[0].detail ?? notices[0].message, /app-server exploded/);
 });
 
-test("コマンド解決に失敗した tick は push せず、前回の一覧を消さない", async () => {
-  vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
+test("ログインシェルが途中で失敗したら、見つかった provider だけを返して失敗を記録する", async () => {
+  vi.mocked(resolveCommandPaths).mockResolvedValue({
+    found: new Map([["claude", { path: "/bin/claude", pathEnv: "/bin" }]]),
+    error: new Error("login shell exited before resolving commands"),
+  });
   const { planUsage, pushed } = createMonitor();
   planUsage.start();
   planUsage.stop();
   await flush();
 
-  assert.equal(pushed.length, 0);
+  assert.deepEqual(
+    pushed[0].map((usage) => usage.provider),
+    ["claude"],
+  );
   assert.equal(errors.listErrorNotices().length, 1);
 });
 
@@ -170,11 +176,12 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
     (commands) =>
       new Promise((resolve) => {
         resolvePaths = () =>
-          resolve(
-            new Map(
+          resolve({
+            found: new Map(
               commands.map((command) => [command, { path: `/bin/${command}`, pathEnv: "/bin" }]),
             ),
-          );
+            error: null,
+          });
       }),
   );
   let loaded = 0;
@@ -194,7 +201,7 @@ test("終了処理に入った後の tick は CLI を起動しない", async () 
   assert.equal(pushed.length, 0);
 });
 
-test("最後に取れた一覧を持ち、コマンド解決に失敗した tick ではそのまま残す", async () => {
+test("最後に取れた一覧を持つ", async () => {
   installOnly("claude");
   const { planUsage } = createMonitor();
 
@@ -205,8 +212,4 @@ test("最後に取れた一覧を持ち、コマンド解決に失敗した tick
     fetched.map((usage) => usage.provider),
     ["claude"],
   );
-
-  vi.mocked(resolveCommandPaths).mockRejectedValue(new Error("login shell is broken"));
-  await planUsage.refreshOnce();
-  assert.equal(planUsage.getPlanUsages(), fetched);
 });

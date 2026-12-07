@@ -1,5 +1,5 @@
 import type { Agent, AgentId } from "./agent.js";
-import { resolveCommandPaths, type ResolvedAgentCommand } from "./command.js";
+import { resolveCommandPaths, type ResolvedCommands } from "../../infra/command-paths.js";
 import { agents, getAgent } from "./registry.js";
 
 // agent CLI ごとの知識の入口。provider ごとの agent と、CLI の場所の解決。
@@ -13,7 +13,7 @@ export class Agents {
     return getAgent(provider);
   }
 
-  resolveCommandPaths(commands: readonly string[]): Promise<Map<string, ResolvedAgentCommand>> {
+  resolveCommandPaths(commands: readonly string[]): Promise<ResolvedCommands> {
     return resolveCommandPaths(commands);
   }
 }

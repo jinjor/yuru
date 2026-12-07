@@ -1,5 +1,4 @@
 import type { YuruUpdateState } from "../../../shared/yuru-update.js";
-import type { Agents } from "../agents/index.js";
 import { canUpdateYuru, type RunningAppContext } from "./can-update.js";
 import { createYuruUpdateRunner, type YuruUpdateRunner } from "./runner.js";
 import type { Errors } from "../errors/index.js";
@@ -21,10 +20,10 @@ export class YuruUpdate {
   private state: YuruUpdateState;
   private restarting = false;
 
-  constructor(deps: YuruUpdateDeps, services: { errors: Errors; agents: Agents }) {
+  constructor(deps: YuruUpdateDeps, services: { errors: Errors }) {
     this.deps = deps;
     this.errors = services.errors;
-    this.runner = createYuruUpdateRunner(services.agents);
+    this.runner = createYuruUpdateRunner();
     const canUpdate = canUpdateYuru(deps.runningApp);
     this.state = canUpdate.ok
       ? { phase: "idle" }

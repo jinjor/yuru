@@ -3,7 +3,7 @@ import type { PlanUsage } from "../agent.js";
 import os from "os";
 import { execAllowingFailure, isExitCode, withChildProcess } from "../../../infra/exec.js";
 import { readJsonLines } from "../../../infra/json-lines.js";
-import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
+import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
 const REQUEST_ID = "yuru-plan-usage";
 const TIMEOUT_MS = 10_000;
@@ -16,7 +16,7 @@ const TIMEOUT_MS = 10_000;
 // get_usage は Claude Code 側で experimental (応答の形が変わりうる) と明記されている。
 // 知っている形でなければ例外にして「取れなかった」に倒す。未ログインと取り違えて
 // 黙って表示すると、ユーザーは再ログインしても直らない原因不明の状態に置かれる。
-export async function loadClaudePlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
+export async function loadClaudePlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const usage = await requestUsage(command);
   if (!isRecord(usage) || typeof usage.rate_limits_available !== "boolean") {
     throw new Error("claude get_usage did not report rate_limits_available");
@@ -38,7 +38,7 @@ export async function loadClaudePlanUsage(command: ResolvedAgentCommand): Promis
   };
 }
 
-async function requestUsage(command: ResolvedAgentCommand): Promise<unknown> {
+async function requestUsage(command: ResolvedCommand): Promise<unknown> {
   return withChildProcess(
     command.path,
     [
@@ -83,7 +83,7 @@ async function requestUsage(command: ResolvedAgentCommand): Promise<unknown> {
   );
 }
 
-async function isLoggedIn(command: ResolvedAgentCommand): Promise<boolean> {
+async function isLoggedIn(command: ResolvedCommand): Promise<boolean> {
   // Claude Code は未ログイン時も判定可能な JSON を stdout に返すが、終了コードは 1 にする。
   // それ以外の非 0 終了は実行失敗として扱う。
   const { stdout, error } = await execAllowingFailure(

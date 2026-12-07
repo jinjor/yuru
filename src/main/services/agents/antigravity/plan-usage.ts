@@ -2,7 +2,7 @@ import type { PlanUsageWindow } from "../agent.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
 import { exec } from "../../../infra/exec.js";
-import { createCommandEnv, type ResolvedAgentCommand } from "../command.js";
+import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
 const TIMEOUT_MS = 15_000;
 const GEMINI_BUCKET_IDS = new Set(["gemini-5h", "gemini-weekly"]);
@@ -15,7 +15,7 @@ const GEMINI_GROUP_NAME = "Gemini Models";
 // Antigravity reports separate quota groups (Gemini Models, Claude and GPT
 // models, Gemini 4 Argon). Yuru currently displays one 5h/7d pair per
 // provider, so we pick the primary Gemini Models group here.
-export async function loadAntigravityPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage> {
+export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const raw = await exec(
     command.path,
     ["--print", "/usage", "--output-format", "json"],

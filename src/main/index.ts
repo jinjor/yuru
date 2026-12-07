@@ -194,7 +194,7 @@ const yuruUpdate = new YuruUpdate(
       app.quit();
     },
   },
-  { errors, agents },
+  { errors },
 );
 
 const live = new Live<TopicTypes>(

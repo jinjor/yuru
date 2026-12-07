@@ -1,5 +1,6 @@
 import type { ProviderPlanUsage } from "../../../shared/plan-usage.js";
-import type { Agent, Agents, ResolvedAgentCommand } from "../agents/index.js";
+import type { Agent, Agents } from "../agents/index.js";
+import type { ResolvedCommand } from "../../infra/command-paths.js";
 import type { Errors } from "../errors/index.js";
 
 // ウィンドウがフォーカスされている間だけ動くプラン利用状況のポーリング。
@@ -68,15 +69,12 @@ export class PlanUsage {
     this.ticking = true;
     try {
       const allAgents = this.agents.list();
-      let commands: Map<string, ResolvedAgentCommand>;
-      try {
-        commands = await this.agents.resolveCommandPaths(allAgents.map((agent) => agent.command));
-      } catch (error) {
-        // ログインシェルが起動しないのは想定外。ここで空の一覧を push すると
-        // 「どの provider も入っていない」ことになり、セッションを開始できなくなる。
-        // 前回の一覧を残したいので、この tick は何も push せずに終える。
+      const { found: commands, error } = await this.agents.resolveCommandPaths(
+        allAgents.map((agent) => agent.command),
+      );
+      // ログインシェルが途中で失敗したら、確かめられなかった provider は入っていないものとして扱う。
+      if (error) {
         this.errors.recordAppWarning(this.errors.toAppError(error, { command: "login shell" }));
-        return;
       }
       // 終了処理に入った後に取得を始めると、起動した CLI を止める人がいなくなる。
       if (this.shuttingDown) {
@@ -97,7 +95,7 @@ export class PlanUsage {
     }
   }
 
-  private async loadOne(agent: Agent, command: ResolvedAgentCommand): Promise<ProviderPlanUsage> {
+  private async loadOne(agent: Agent, command: ResolvedCommand): Promise<ProviderPlanUsage> {
     const provider = agent.id;
     try {
       const usage = await agent.loadPlanUsage(command);
