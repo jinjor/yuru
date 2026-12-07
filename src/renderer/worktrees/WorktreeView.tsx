@@ -11,7 +11,6 @@ import type { InvokeResult } from "../../shared/ipc";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import type { TerminalRuntimeId } from "../../shared/sessions";
-import type { SessionProvider } from "../../shared/arg-names";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import type { RateLimitStop } from "../../shared/sessions";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
@@ -30,7 +29,6 @@ import { useLive } from "../lib/useLive";
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
   onError: (error: ErrorToastProps["error"]) => void;
-  providers: SessionProvider[];
   rateLimitStops: RateLimitStop[];
   repo: RepoListItem;
   sidebarWidth: number;
@@ -52,7 +50,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   appRef,
   githubRepoSlug,
   onError,
-  providers,
   rateLimitStops,
   sidebarWidth,
   worktree,
@@ -290,7 +287,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
               isMainWorktree={isMainWorktree}
               primarySessions={detail.primarySessions}
               primarySessionsLoaded={isDetailLoaded}
-              providers={providers}
               worktreeId={worktreeId}
               onSelectPrimarySession={setSelectedTerminalRuntimeId}
               onResumePrimarySession={(agentSessionKey) => {

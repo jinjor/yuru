@@ -16,7 +16,7 @@ export interface ResolvedCommand {
   pathEnv: string;
 }
 
-export interface ResolvedCommands {
+interface ResolvedCommands {
   // 見つかったコマンド。シェルが途中で失敗したときは、それまでに見つかった分だけ。
   found: Map<string, ResolvedCommand>;
   // シェルが最後まで答えなかった理由。null なら、found に無いコマンドは入っていない。

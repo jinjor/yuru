@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import {
   SESSION_PROVIDER_LABELS,
@@ -10,8 +10,10 @@ import { type SessionProvider } from "../../shared/arg-names";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useLive } from "../lib/useLive";
+import { invoke } from "../lib/ipc";
 
 const noSuggestedSessions: SuggestedSessionListItem[] = [];
+const noInstalledAgents: SessionProvider[] = [];
 
 interface TerminalHomeProps {
   isMainWorktree: boolean;
@@ -19,7 +21,6 @@ interface TerminalHomeProps {
   // primarySessions が「まだ取得できていない」のか「1 件も無い」のかの区別。前者のうちに
   // suggested を探しに行くと、届いた後にもう一度同じ探索を走らせることになる。
   primarySessionsLoaded: boolean;
-  providers: SessionProvider[];
   worktreeId: string;
   onSelectPrimarySession: (terminalRuntimeId: TerminalRuntimeId) => void;
   onResumePrimarySession: (agentSessionKey: string) => void;
@@ -35,7 +36,6 @@ export function TerminalHome({
   isMainWorktree,
   primarySessions,
   primarySessionsLoaded,
-  providers,
   worktreeId,
   onSelectPrimarySession,
   onResumePrimarySession,
@@ -46,6 +46,20 @@ export function TerminalHome({
   onOpenWorktreeTerminal,
 }: TerminalHomeProps) {
   const homeRef = useRef<HTMLDivElement>(null);
+  // 新規 session で選べる agent。ホームを出すたびに main に聞く。main は見つけた結果を覚えて
+  // いて、探すのに失敗した回だけ探し直す。
+  const [installedAgents, setInstalledAgents] = useState(noInstalledAgents);
+  useEffect(() => {
+    let cancelled = false;
+    void invoke("agents:listInstalled").then((agentIds) => {
+      if (!cancelled) {
+        setInstalledAgents(agentIds);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const primarySessionKeys = primarySessions.flatMap((primarySession) =>
     primarySession.agentSessionKey === null ? [] : [primarySession.agentSessionKey],
   );
@@ -100,7 +114,7 @@ export function TerminalHome({
             <div className="action-surface-section">
               <div className="action-surface-label">New session</div>
               <div className="new-session-actions">
-                {providers.map((provider) => (
+                {installedAgents.map((provider) => (
                   <button
                     type="button"
                     key={provider}

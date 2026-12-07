@@ -23,7 +23,8 @@ const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-ag
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
-const agents = new Agents();
+const { Errors } = await import("../../../../../src/main/services/errors/errors.ts");
+const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 afterAll(() => {
   if (previousHome === undefined) {

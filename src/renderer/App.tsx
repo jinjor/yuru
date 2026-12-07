@@ -1,11 +1,4 @@
-import {
-  Activity,
-  type MouseEvent as ReactMouseEvent,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Activity, type MouseEvent as ReactMouseEvent, useCallback, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { AlertTriangle } from "lucide-react";
 import type { AppErrorNotice } from "../shared/errors";
@@ -69,8 +62,6 @@ export function App() {
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [toastError, setToastError] = useState<ErrorToastProps["error"] | null>(null);
   const removalTarget = findWorktree(repos, removalTargetId);
-  // インストールされている provider だけが利用状況に現れる。
-  const availableProviders = useMemo(() => planUsages.map((usage) => usage.provider), [planUsages]);
   const keepAliveWorktrees = collectKeepAliveWorktrees(
     repos,
     selectedWorktreeId,
@@ -252,7 +243,6 @@ export function App() {
         >
           <WorktreeView
             appRef={appRef}
-            providers={availableProviders}
             rateLimitStops={rateLimitStops}
             repo={repo}
             sidebarWidth={sidebarWidth}

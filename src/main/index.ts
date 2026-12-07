@@ -13,7 +13,7 @@ import { stopChildProcesses } from "./infra/exec.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { Changes, changesHandlers, changesTopics } from "./services/changes/index.js";
-import { Agents } from "./services/agents/index.js";
+import { Agents, agentsHandlers } from "./services/agents/index.js";
 import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
 import { Repos, reposHandlers } from "./services/repos/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./services/worktrees/index.js";
@@ -86,7 +86,7 @@ const errors = new Errors({
 });
 
 const externalUrl = new ExternalUrl();
-const agents = new Agents();
+const agents = new Agents({ errors });
 
 const repos = new Repos({ repoListChanged: () => live.invalidate("worktrees:repoList") });
 const gitHub = new GitHub({ errors, repos });
@@ -323,6 +323,7 @@ async function stopApplicationServices(): Promise<void> {
 
 function ipcHandlers(): IpcHandlers {
   return {
+    ...agentsHandlers(agents),
     ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
@@ -435,10 +436,7 @@ app.whenReady().then(async () => {
     gitHubStatus.start();
     planUsage.start();
   } else {
-    // 非フォーカスで起動した場合、blur イベントは来ないので start() すると
-    // 定期取得が止まらなくなる。provider の一覧は必要なので 1 回だけ取る。
     live.updateWindow({ focused: false });
-    void planUsage.refreshOnce();
   }
 });
 

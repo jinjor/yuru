@@ -16,7 +16,8 @@ vi.mock("../../../../src/main/infra/command-paths.ts", async (importOriginal) =>
   resolveCommandPaths: vi.fn(),
 }));
 
-const agents = new Agents();
+// agent の一覧を引くためだけに使う。CLI を探した結果を覚えるので、監視ごとには別に作る。
+const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 // providers の CLI だけが、ログインシェルで見つかる。
 function installOnly(...providers: SessionProvider[]) {
@@ -48,7 +49,7 @@ function createMonitor() {
   const pushed: ProviderPlanUsage[][] = [];
   const planUsage = new PlanUsage(
     { planUsageChanged: (usages) => pushed.push(usages) },
-    { errors, agents },
+    { errors, agents: new Agents({ errors }) },
   );
   return { planUsage, pushed };
 }
@@ -153,22 +154,6 @@ test("取得できた枠は取得時刻つきで返る", async () => {
   assert.ok(usage.fetchedAt >= before);
 });
 
-test("refreshOnce は 1 回取得するだけで定期取得を始めない", async () => {
-  installOnly("claude");
-  let ticks = 0;
-  answerPlanUsage(async () => {
-    ticks += 1;
-    return { state: "ok", fiveHour: null, weekly: null };
-  });
-  const { planUsage, pushed } = createMonitor();
-  await planUsage.refreshOnce();
-
-  assert.equal(ticks, 1);
-  assert.equal(pushed.length, 1);
-  // 定期取得が始まっていないので stop() は不要。始まっていれば以降も動き続ける。
-  planUsage.stop();
-});
-
 test("終了処理に入った後の tick は CLI を起動しない", async () => {
   let resolvePaths = () => {};
   // パスの解決中に終了が始まる状況を作る。
@@ -206,7 +191,9 @@ test("最後に取れた一覧を持つ", async () => {
   const { planUsage } = createMonitor();
 
   assert.deepEqual(planUsage.getPlanUsages(), []);
-  await planUsage.refreshOnce();
+  planUsage.start();
+  planUsage.stop();
+  await flush();
   const fetched = planUsage.getPlanUsages();
   assert.deepEqual(
     fetched.map((usage) => usage.provider),

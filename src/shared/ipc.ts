@@ -1,4 +1,5 @@
 import Type, { type Static, type TSchema } from "typebox";
+import { agentsContract } from "./agents.js";
 import { bookmarksContract } from "./bookmarks.js";
 import { changesContract } from "./changes.js";
 import { codeSearchContract } from "./code-search.js";
@@ -23,6 +24,7 @@ const SubscriptionId = Type.String();
 
 // invoke は renderer から main への要求で、main の返事を待つ。
 export const invokes = {
+  ...agentsContract.invokes,
   ...bookmarksContract.invokes,
   ...changesContract.invokes,
   ...codeSearchContract.invokes,

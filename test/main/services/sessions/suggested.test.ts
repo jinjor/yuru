@@ -39,7 +39,8 @@ fs.writeFileSync(
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
-const agents = new Agents();
+const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
+const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 const { agent: codexAgent } = await import("../../../../src/main/services/agents/codex/index.ts");
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
 
