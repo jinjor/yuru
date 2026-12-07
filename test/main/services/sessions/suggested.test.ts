@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, test } from "vitest";
+import type { Launch } from "../../../../src/main/services/agents/agent.ts";
 import type { SessionProvider } from "../../../../src/shared/arg-names.ts";
 
 const previousHome = process.env.HOME;
@@ -358,6 +359,11 @@ test("provider resume launch は session の記録場所 (target.cwd) で起動�
   );
 });
 
+// 端末で CLI を起動する仕方の部分だけ。
+function launchCommand({ cwd, args, worktreePath }: Launch): Launch {
+  return { cwd, args, worktreePath };
+}
+
 test("provider worktree launch は repo root で起動して hidden context を注入する", async () => {
   const repoPath = path.join(tempDir, "launch-repo");
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
@@ -376,7 +382,7 @@ test("provider worktree launch は repo root で起動して hidden context を�
     "This message is environment context injected by Yuru, not a task instruction from the user; do not start any work until the user explicitly instructs you to. " +
     "When referring to a GitHub issue or pull request, use either its full URL or `#123` for this repository and `owner/repository#123` for another repository.";
 
-  assert.deepEqual(await claudeAgent.createWorktreeLaunch(context), {
+  assert.deepEqual(launchCommand(await claudeAgent.createWorktreeLaunch(context)), {
     cwd: repoPath,
     args: ["--plugin-dir", path.join(tempDir, ".yuru", "plugin"), "--append-system-prompt", prompt],
     worktreePath,
@@ -391,15 +397,11 @@ test("provider worktree launch は repo root で起動して hidden context を�
     'tui.terminal_title=["status","activity","thread-name","project-name"]',
   ]);
   assert.equal(codexLaunch.worktreePath, worktreePath);
-  assert.ok(codexLaunch.existingAgentSessionIds instanceof Set);
 
   const kimiLaunch = await kimiAgent.createWorktreeLaunch(context);
   assert.equal(kimiLaunch.cwd, repoPath);
   assert.deepEqual(kimiLaunch.args, []);
   assert.equal(kimiLaunch.worktreePath, worktreePath);
-  assert.equal(kimiLaunch.initialInput, prompt);
-  assert.ok(kimiLaunch.existingAgentSessionIds instanceof Set);
-  assert.ok(kimiLaunch.existingAgentSessionIds.has(kimiSessionId));
 });
 
 test("provider worktree launch は initial prompt を最初の依頼として渡す", async () => {
@@ -424,7 +426,7 @@ test("provider worktree launch は initial prompt を最初の依頼として渡
     "This message is environment context injected by Yuru, not a task instruction from the user; do not start any work until the user explicitly instructs you to. " +
     "When referring to a GitHub issue or pull request, use either its full URL or `#123` for this repository and `owner/repository#123` for another repository.";
 
-  assert.deepEqual(await claudeAgent.createWorktreeLaunch(context), {
+  assert.deepEqual(launchCommand(await claudeAgent.createWorktreeLaunch(context)), {
     cwd: repoPath,
     args: [
       "--plugin-dir",
@@ -453,7 +455,6 @@ test("provider worktree launch は initial prompt を最初の依頼として渡
 
   const kimiLaunch = await kimiAgent.createWorktreeLaunch(context);
   assert.deepEqual(kimiLaunch.args, ["--model", "selected-model"]);
-  assert.equal(kimiLaunch.initialInput, worktreePrompt);
   assert.equal(kimiLaunch.initialPrompt, `User request:\n\n${initialPrompt}`);
 });
 

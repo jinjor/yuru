@@ -1,9 +1,9 @@
-import type { PendingSession } from "../../../../src/main/services/agents/agent.ts";
+import type { AgentTerminal, StartedAgent } from "../../../../src/main/services/agents/agent.ts";
 import { submitTerminalInput } from "../../../../src/main/infra/terminal/terminal-input.ts";
 
 // 本物の端末の代わり。入力の送信は本物と同じく submitTerminalInput で書き込み、書き込みは
 // write で見る。テストは exited を書き換えて終了させる。
-export type FakeAgentTerminal = PendingSession["terminal"] & {
+export type FakeAgentTerminal = AgentTerminal & {
   exited: boolean;
   write(data: string): void;
 };
@@ -33,16 +33,12 @@ export function fakeAgentTerminal(
   return fake;
 }
 
-// 起動した agent の CLI。
-export function fakePendingSession(fields: Partial<PendingSession> = {}): PendingSession {
+// 端末で起動した agent の CLI。
+export function fakeStartedAgent(fields: Partial<StartedAgent> = {}): StartedAgent {
   return {
     terminal: fakeAgentTerminal(),
     pid: 0,
-    launchCwd: "/",
-    worktreePath: "/",
     startedAt: Date.now(),
-    existingAgentSessionIds: new Set(),
-    initialInput: null,
     ...fields,
   };
 }

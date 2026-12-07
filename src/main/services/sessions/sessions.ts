@@ -24,10 +24,11 @@ import type { Worktrees } from "../worktrees/index.js";
 import type { PlanUsage } from "../plan-usage/index.js";
 import {
   type Agents,
-  type LaunchRequest,
-  type PendingSession,
+  type Launch,
+  type StartedAgent,
   type Agent,
   type WorktreeContext,
+  type WorktreeLaunch,
 } from "../agents/index.js";
 import type { StartedTerminal, TerminalRuntimeInfo } from "./terminal/runtime.js";
 import { TerminalRuntimes } from "./terminal/terminal-runtimes.js";
@@ -87,23 +88,6 @@ interface SessionsEvents {
 }
 
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
-
-// agent に渡すのは、自分の session ID を見つけるのに要る分だけ。
-function toPendingSession(
-  request: LaunchRequest,
-  started: StartedTerminal,
-  startedAt: number,
-): PendingSession {
-  return {
-    terminal: started.terminal,
-    pid: started.pid,
-    launchCwd: request.cwd,
-    worktreePath: request.worktreePath,
-    startedAt,
-    existingAgentSessionIds: request.existingAgentSessionIds ?? new Set<string>(),
-    initialInput: request.initialInput ?? null,
-  };
-}
 
 // worktree に結びつく agent の session。session を動かす端末は TerminalRuntimes に任せる。
 export class Sessions {
@@ -464,7 +448,7 @@ export class Sessions {
     const agent = this.services.agents.get(provider);
     try {
       upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
-      const request = await agent.createWorktreeLaunch(
+      const launch = await agent.createWorktreeLaunch(
         this.createContextForExistingWorktree(worktree, initialPrompt, model),
       );
       // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
@@ -472,22 +456,21 @@ export class Sessions {
       const info: TerminalRuntimeInfo = {
         provider: agent.id,
         agentSessionId: null,
-        launchWorktreePath: request.worktreePath,
+        launchWorktreePath: launch.worktreePath,
         startedAt: Date.now(),
       };
       const started = this.startProviderTerminal(
         agent,
-        request,
+        launch,
         "Failed to create worktree session",
         worktree.repoPath,
         info,
       );
-      void this.resolveSessionId(
-        agent,
-        started.terminalRuntimeId,
-        toPendingSession(request, started, info.startedAt),
-        request.initialPrompt ?? null,
-      );
+      void this.resolveSessionId(agent, started.terminalRuntimeId, launch, {
+        terminal: started.terminal,
+        pid: started.pid,
+        startedAt: info.startedAt,
+      });
       return ok({ worktreeId, terminalRuntimeId: started.terminalRuntimeId });
     } catch (error) {
       const appError = this.services.errors.toAppError(error, { command: agent.command });
@@ -804,28 +787,28 @@ export class Sessions {
   // agent の端末を起動し、runtime として登録する。
   private startProviderTerminal(
     agent: Agent,
-    request: LaunchRequest,
+    launch: Launch & Pick<WorktreeLaunch, "initialPrompt">,
     launchLabel: string,
     repoPath: string,
     info: TerminalRuntimeInfo,
   ): StartedTerminal {
     // 起動要求に入っている作業内容は、起動後にここで端末に打ち込む。打ち込めない文字を
     // 含むなら、起動する前に断る。
-    if (request.initialPrompt !== undefined && hasTerminalControlCharacter(request.initialPrompt)) {
+    if (launch.initialPrompt !== undefined && hasTerminalControlCharacter(launch.initialPrompt)) {
       throw new Error(
         "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
       );
     }
     const started = this.terminalRuntimes.start({
-      cwd: request.cwd,
+      cwd: launch.cwd,
       env: createTerminalEnv(process.env, this.services.agents.list(), {
         ...this.terminalEnv,
         repoPath,
-        worktreePath: request.worktreePath,
+        worktreePath: launch.worktreePath,
       }),
       startupCommand: {
         command: agent.command,
-        args: request.args,
+        args: launch.args,
         launchLabel,
       },
       info,
@@ -878,12 +861,12 @@ export class Sessions {
   private async resolveSessionId(
     agent: Agent,
     terminalRuntimeId: string,
-    pending: PendingSession,
-    initialPrompt: string | null,
+    launch: WorktreeLaunch,
+    started: StartedAgent,
   ): Promise<void> {
     let agentSessionId: string;
     try {
-      agentSessionId = await agent.waitForSessionId(pending);
+      agentSessionId = await launch.waitForSessionId(started);
     } catch (error) {
       // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。生きているのに
       // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
@@ -904,14 +887,19 @@ export class Sessions {
       // primary を先に attach し、runtime の ID 更新まで await を挟まない。一覧取得からは、
       // launch target 上の ID 未確定 runtime か、primary に結びついた既知 runtime の
       // どちらかとしてだけ観測される。
-      attachPrimarySessionByPath(pending.worktreePath, {
+      attachPrimarySessionByPath(launch.worktreePath, {
         provider: agent.id,
         agentSessionId,
-        cwd: pending.launchCwd,
+        cwd: launch.cwd,
       });
       this.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
-      void this.deliverInitialPrompt(agent, terminalRuntimeId, agentSessionId, initialPrompt);
-      this.emitWorktreeDetailForPath(pending.worktreePath);
+      void this.deliverInitialPrompt(
+        agent,
+        terminalRuntimeId,
+        agentSessionId,
+        launch.initialPrompt ?? null,
+      );
+      this.emitWorktreeDetailForPath(launch.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {
         terminalRuntimeId,
@@ -1048,16 +1036,16 @@ export class Sessions {
         return fail(appError);
       }
 
-      const request = await agent.createResumeLaunch(target);
+      const launch = await agent.createResumeLaunch(target);
       const { terminalRuntimeId } = this.startProviderTerminal(
         agent,
-        request,
+        launch,
         "Failed to resume session",
         target.repoPath,
         {
           provider: target.provider,
           agentSessionId: target.agentSessionId,
-          launchWorktreePath: request.worktreePath,
+          launchWorktreePath: launch.worktreePath,
           startedAt: Date.now(),
         },
       );

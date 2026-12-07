@@ -36,27 +36,29 @@ export interface AgentTerminal {
   submitInput(input: string, options?: { verify?: () => Promise<boolean> }): Promise<boolean>;
 }
 
-// 起動した agent の CLI。agent はこれを使って、自分の session ID を見つける。
-export interface PendingSession {
+// 端末で起動した agent の CLI。
+export interface StartedAgent {
   terminal: AgentTerminal;
   // 端末で起動したプロセスの ID。
   pid: number;
-  launchCwd: string;
-  worktreePath: string;
   startedAt: number;
-  existingAgentSessionIds: ReadonlySet<string>;
-  initialInput: string | null;
 }
 
-export interface LaunchRequest {
+// 端末で agent の CLI を起動する仕方。
+export interface Launch {
   cwd: string;
   args: string[];
   worktreePath: string;
-  existingAgentSessionIds?: ReadonlySet<string>;
-  // Startup context delivered by the provider during waitForSessionId.
-  initialInput?: string;
+}
+
+// worktree で新しい session を始める起動。session ID は、起動した CLI が作るまで分からない。
+export interface WorktreeLaunch extends Launch {
   // Requested task typed by the runtime after provider initialization.
   initialPrompt?: string;
+  // 起動した CLI を受け取り、この起動で作られた session の ID が分かるまで待つ。agent ごとの
+  // 初期化 (最初のメッセージの送信など) もここで済ませる。分かる前に CLI が終わったり、
+  // 初期化に失敗したりしたら例外。
+  waitForSessionId(started: StartedAgent): Promise<string>;
 }
 
 export interface WorktreeContext {
@@ -107,11 +109,8 @@ export interface Agent {
   // 変える (Claude の CLAUDE.md 探索、kimi の workspace 判定) が、利用状況はアカウント
   // 全体の話で worktree とは無関係なので、どの worktree にも紐づかない一時ディレクトリで起動する。
   loadPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage>;
-  createResumeLaunch(session: ResumeSessionTarget): Promise<LaunchRequest>;
-  createWorktreeLaunch(context: WorktreeContext): Promise<LaunchRequest>;
-  // Complete provider-specific initialization, including initialInput delivery,
-  // and return the session ID. The runtime owns registration and monitoring.
-  waitForSessionId(pending: PendingSession): Promise<string>;
+  createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
+  createWorktreeLaunch(context: WorktreeContext): Promise<WorktreeLaunch>;
   // Prefer explicit titles or visible input prompts over output, which can
   // include idle animations. Read the screen only when the provider needs it.
   // null means the provider does not expose a recognized state.

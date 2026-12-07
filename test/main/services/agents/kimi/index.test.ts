@@ -18,7 +18,9 @@ process.env.CHISEL_SESSION_DB = path.join(tempDir, "devin-sessions.db");
 process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravity-cli");
 
 const { agent: kimiAgent } = await import("../../../../../src/main/services/agents/kimi/index.ts");
-const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
+const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
+const { loadWorktreeContextPrompt } =
+  await import("../../../../../src/main/services/agents/worktree-context-prompt.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
@@ -101,6 +103,16 @@ function appendKimiUserMessage(sessionId: string, content: string): void {
   );
 }
 
+// workDir (repo root) で起動する、その下の worktree の起動に渡す情報。
+function worktreeContext(workDir: string) {
+  return {
+    repoPath: workDir,
+    worktreePath: path.join(workDir, ".yuru", "worktrees", "task"),
+    worktreeName: "task",
+    branchName: "task",
+  };
+}
+
 // このテストは fixture を書く他のテストより先に実行される必要がある
 // (kimi store が存在しない状態を検証するため)。
 test("kimi store が無くても空を返し他 provider の一覧を壊さない", async () => {
@@ -126,15 +138,10 @@ test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち
       return "Trust this folder?";
     },
   });
-  const pending = fakePendingSession({
-    launchCwd: workDir,
-    existingAgentSessionIds: new Set(),
-    initialInput: "startup context",
-    terminal,
-  });
+  const launch = await kimiAgent.createWorktreeLaunch(worktreeContext(workDir));
 
   const settled = await Promise.race([
-    kimiAgent.waitForSessionId(pending).then(
+    launch.waitForSessionId(fakeStartedAgent({ terminal })).then(
       () => "resolved",
       () => "rejected",
     ),
@@ -150,16 +157,15 @@ test("Kimi 初期化は入力可能になるまで何も書き込まず、待ち
 test("Kimi 初期化は入力準備後に context を一度送り、その記録を確認して ID を返す", async () => {
   const workDir = path.join(tempDir, "startup");
   fs.mkdirSync(workDir);
-  const initialInput = "Yuru startup context\nUse the task worktree.";
+  const context = worktreeContext(workDir);
+  const initialInput = await loadWorktreeContextPrompt(context);
+  const launch = await kimiAgent.createWorktreeLaunch(context);
   const screens = ["Trust this folder?", "No session yet"];
   let reads = 0;
   const writes: string[] = [];
 
-  const sessionId = await kimiAgent.waitForSessionId(
-    fakePendingSession({
-      launchCwd: workDir,
-      existingAgentSessionIds: new Set(),
-      initialInput,
+  const sessionId = await launch.waitForSessionId(
+    fakeStartedAgent({
       terminal: fakeAgentTerminal({
         write(data: string) {
           assert.equal(reads, 2, "trust prompt 中には書き込まない");
@@ -187,7 +193,10 @@ test("Kimi 初期化は入力準備後に context を一度送り、その記録
 test("Kimi 初期化は同じ workDir に他の新規 session があっても自分の session を返す", async () => {
   const workDir = path.join(tempDir, "concurrent");
   fs.mkdirSync(workDir);
-  const initialInput = "Yuru startup context for the second worktree";
+  const context = worktreeContext(workDir);
+  const initialInput = await loadWorktreeContextPrompt(context);
+  const launch = await kimiAgent.createWorktreeLaunch(context);
+  // 同時に走る別の起動が、この起動の後で、先に session を作る。
   writeKimiSession({
     sessionId: "session_other_launch",
     workDir,
@@ -203,12 +212,8 @@ test("Kimi 初期化は同じ workDir に他の新規 session があっても自
     ],
   });
 
-  const sessionId = await kimiAgent.waitForSessionId(
-    fakePendingSession({
-      launchCwd: workDir,
-      // 起動時点の snapshot なので、同時に走る別の起動が作った session は含まれない。
-      existingAgentSessionIds: new Set(),
-      initialInput,
+  const sessionId = await launch.waitForSessionId(
+    fakeStartedAgent({
       terminal: fakeAgentTerminal({
         write(data: string) {
           if (data === "\r") {
@@ -226,17 +231,45 @@ test("Kimi 初期化は同じ workDir に他の新規 session があっても自
   assert.equal(sessionId, "session_mine");
 });
 
+// 同じ worktree で前に起動した session も、同じ context を記録している。起動の前からある
+// session は、この起動で作られたものではない。
+test("Kimi 初期化は起動の前からある session を、同じ context を記録していても返さない", async () => {
+  const workDir = path.join(tempDir, "relaunch");
+  fs.mkdirSync(workDir);
+  const context = worktreeContext(workDir);
+  const initialInput = await loadWorktreeContextPrompt(context);
+  writeKimiSession({ sessionId: "session_previous", workDir, wireMessages: [] });
+  appendKimiUserMessage("session_previous", initialInput);
+  const launch = await kimiAgent.createWorktreeLaunch(context);
+
+  const sessionId = await launch.waitForSessionId(
+    fakeStartedAgent({
+      terminal: fakeAgentTerminal({
+        write(data: string) {
+          if (data === "\r") {
+            writeKimiSession({ sessionId: "session_relaunched", workDir, wireMessages: [] });
+            appendKimiUserMessage("session_relaunched", initialInput);
+          }
+        },
+        async serializeScreen() {
+          return "No session yet";
+        },
+      }),
+    }),
+  );
+
+  assert.equal(sessionId, "session_relaunched");
+});
+
 test("context が記録されなければ Kimi 初期化は失敗する", { timeout: 20_000 }, async () => {
   const workDir = path.join(tempDir, "context-record");
   fs.mkdirSync(workDir);
   const writes: string[] = [];
+  const launch = await kimiAgent.createWorktreeLaunch(worktreeContext(workDir));
 
   await assert.rejects(
-    kimiAgent.waitForSessionId(
-      fakePendingSession({
-        launchCwd: workDir,
-        existingAgentSessionIds: new Set(),
-        initialInput: "startup context that never gets recorded",
+    launch.waitForSessionId(
+      fakeStartedAgent({
         terminal: fakeAgentTerminal({
           async serializeScreen() {
             return "No session yet";

@@ -21,7 +21,7 @@ const dbPath = path.join(appDataDir, "conversation_summaries.db");
 
 const { agent: antigravityAgent } =
   await import("../../../../../src/main/services/agents/antigravity/index.ts");
-const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
+const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
@@ -133,11 +133,13 @@ function writeTranscript(id: string, entries: readonly object[]): void {
   fs.writeFileSync(path.join(logsDir, "transcript.jsonl"), content, "utf-8");
 }
 
-function fakePending(fields: Parameters<typeof fakePendingSession>[0]) {
-  return fakePendingSession({
-    launchCwd: tempDir,
-    worktreePath: tempDir,
-    ...fields,
+// workDir で起動する、worktreePath の worktree での起動。
+function launchWorktree(workDir: string, worktreePath: string) {
+  return antigravityAgent.createWorktreeLaunch({
+    repoPath: workDir,
+    worktreePath,
+    worktreeName: path.basename(worktreePath),
+    branchName: path.basename(worktreePath),
   });
 }
 
@@ -387,11 +389,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
   fs.mkdirSync(workDir, { recursive: true });
   fs.mkdirSync(worktreePath, { recursive: true });
 
-  const pending = fakePending({
-    launchCwd: workDir,
-    worktreePath,
-    existingAgentSessionIds: new Set(["conv-main"]),
-  });
+  const launch = await launchWorktree(workDir, worktreePath);
   setTimeout(100).then(() => {
     writeAntigravitySession({
       id: "conv-fresh",
@@ -407,7 +405,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
     });
   });
 
-  assert.equal(await antigravityAgent.waitForSessionId(pending), "conv-fresh");
+  assert.equal(await launch.waitForSessionId(fakeStartedAgent()), "conv-fresh");
 });
 
 test("waitForSessionId は同じ cwd の他の新規 session ではなく自分の session を返す", async () => {
@@ -416,6 +414,8 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
   const otherWorktreePath = path.join(tempDir, "wt-other");
   fs.mkdirSync(workDir, { recursive: true });
   fs.mkdirSync(worktreePath, { recursive: true });
+  const launch = await launchWorktree(workDir, worktreePath);
+  // 同時に走る別 worktree 向けの起動が、この起動の後で、先に session を作る。
   writeAntigravitySession({
     id: "conv-other-launch",
     workDirs: [workDir],
@@ -429,7 +429,6 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     ],
   });
 
-  const pending = fakePending({ launchCwd: workDir, worktreePath });
   setTimeout(100).then(() => {
     writeAntigravitySession({
       id: "conv-mine",
@@ -445,21 +444,17 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     ]);
   });
 
-  assert.equal(await antigravityAgent.waitForSessionId(pending), "conv-mine");
+  assert.equal(await launch.waitForSessionId(fakeStartedAgent()), "conv-mine");
 });
 
 test("waitForSessionId は process が終了すると失敗する", async () => {
   const terminal = fakeAgentTerminal();
-  const pending = fakePending({
-    launchCwd: path.join(tempDir, "launch-c"),
-    worktreePath: "/wt/c",
-    terminal,
-  });
+  const launch = await launchWorktree(path.join(tempDir, "launch-c"), "/wt/c");
   setTimeout(200).then(() => {
     terminal.exited = true;
   });
 
-  await assert.rejects(antigravityAgent.waitForSessionId(pending), {
+  await assert.rejects(launch.waitForSessionId(fakeStartedAgent({ terminal })), {
     message: "Antigravity exited before creating a session",
   });
 });

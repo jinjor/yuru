@@ -2,7 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
 import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
-import type { Agent, PendingSession, SessionPreview, SessionSnapshot } from "../agent.js";
+import type { Agent, Launch, StartedAgent, SessionPreview, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import {
   normalizeRealPath,
@@ -207,26 +207,30 @@ async function hasWorktreeMentionInTranscript(
 // Because the context names the worktree, concurrent launches for different
 // worktrees of the same repo never match each other's session. The wait has no
 // deadline of its own so login/trust screens remain answerable until exit.
-async function waitForSessionId(pending: PendingSession): Promise<string> {
-  const launchWorkDir = normalizeRealPath(pending.launchCwd);
+async function waitForSessionId(
+  launch: Launch,
+  existingSessionIds: ReadonlySet<string>,
+  started: StartedAgent,
+): Promise<string> {
+  const launchWorkDir = normalizeRealPath(launch.cwd);
   for (;;) {
     const candidates = withAntigravityStore(
       (db) =>
         readSessionRows(db).filter(
           (row) =>
-            !pending.existingAgentSessionIds.has(row.agentSessionId) &&
+            !existingSessionIds.has(row.agentSessionId) &&
             (row.lastModifiedAt === 0 ||
-              row.lastModifiedAt >= pending.startedAt - SESSION_STARTED_MARGIN_MS) &&
+              row.lastModifiedAt >= started.startedAt - SESSION_STARTED_MARGIN_MS) &&
             row.workspaceDirs.some((dir) => normalizeRealPath(dir) === launchWorkDir),
         ),
       [],
     );
     for (const candidate of candidates) {
-      if (await hasWorktreeMentionInTranscript(candidate.agentSessionId, pending.worktreePath)) {
+      if (await hasWorktreeMentionInTranscript(candidate.agentSessionId, launch.worktreePath)) {
         return candidate.agentSessionId;
       }
     }
-    if (pending.terminal.hasExited()) {
+    if (started.terminal.hasExited()) {
       throw new Error("Antigravity exited before creating a session");
     }
     await setTimeout(SESSION_POLL_INTERVAL_MS);
@@ -275,12 +279,11 @@ export const agent: Agent = {
       args.push("--model", context.model);
     }
     args.push("--prompt-interactive", toFirstUserMessage(prompt, context.initialPrompt));
+    const launch = { cwd: context.repoPath, args, worktreePath: context.worktreePath };
+    const existingSessionIds = withAntigravityStore((db) => listSessionIds(db), new Set<string>());
     return {
-      cwd: context.repoPath,
-      args,
-      worktreePath: context.worktreePath,
-      existingAgentSessionIds: withAntigravityStore((db) => listSessionIds(db), new Set<string>()),
+      ...launch,
+      waitForSessionId: (started) => waitForSessionId(launch, existingSessionIds, started),
     };
   },
-  waitForSessionId,
 };

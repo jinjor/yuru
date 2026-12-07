@@ -2,7 +2,13 @@ import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
 import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
-import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
+import type {
+  AgentTerminal,
+  StartedAgent,
+  SessionPreview,
+  Agent,
+  SessionSnapshot,
+} from "../agent.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyKimiSessionLogLine } from "./rate-limit-stop.js";
 import { parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
@@ -239,24 +245,32 @@ async function loadWorktreeSessionHints(
   return hints;
 }
 
-async function waitForSessionId(pending: PendingSession): Promise<string> {
-  const initialInput = pending.initialInput;
-  if (initialInput === null) {
-    throw new Error("Kimi session initialization requires worktree context");
-  }
-  await waitForInitialInputReady(pending);
+// launchCwd で起動した CLI に worktree の文脈 (initialInput) を最初のメッセージとして送り、
+// それで作られた session の ID を返す。起動前からあった existingSessionIds は除く。
+async function waitForSessionId(
+  launchCwd: string,
+  existingSessionIds: ReadonlySet<string>,
+  initialInput: string,
+  started: StartedAgent,
+): Promise<string> {
+  const { terminal } = started;
+  await waitForInitialInputReady(terminal);
 
   // The first message is what creates the session, so sending the worktree
   // context and finding the session it produced are one step. Delivery counts
   // as done only once that context is recorded, which also lets the runtime
   // send the requested task afterwards without resending the context.
   let createdAgentSessionId: string | null = null;
-  const delivered = await pending.terminal.submitInput(initialInput, {
+  const delivered = await terminal.submitInput(initialInput, {
     verify: async () => {
-      if (pending.terminal.hasExited()) {
+      if (terminal.hasExited()) {
         throw new Error("Kimi exited before creating a session");
       }
-      createdAgentSessionId = await findSessionRecordingInput(pending, initialInput);
+      createdAgentSessionId = await findSessionRecordingInput(
+        launchCwd,
+        existingSessionIds,
+        initialInput,
+      );
       return createdAgentSessionId !== null;
     },
   });
@@ -271,14 +285,15 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
 // the repository root, so two launches can create a session under the same
 // workDir at once; the recorded context is what tells them apart.
 async function findSessionRecordingInput(
-  pending: PendingSession,
+  launchCwd: string,
+  existingSessionIds: ReadonlySet<string>,
   initialInput: string,
 ): Promise<string | null> {
   // The index records workDir realpath-resolved; compare normalized paths.
-  const launchWorkDir = normalizeRealPath(pending.launchCwd);
+  const launchWorkDir = normalizeRealPath(launchCwd);
   for (const entry of await readKimiSessionIndex()) {
     if (
-      pending.existingAgentSessionIds.has(entry.agentSessionId) ||
+      existingSessionIds.has(entry.agentSessionId) ||
       normalizeRealPath(entry.workDir) !== launchWorkDir
     ) {
       continue;
@@ -294,12 +309,12 @@ async function findSessionRecordingInput(
 // for the user to answer it, so this wait has no deadline of its own; only the
 // process exiting ends it. Waiting for the notice also keeps the worktree
 // context out of those screens.
-async function waitForInitialInputReady(pending: PendingSession): Promise<void> {
+async function waitForInitialInputReady(terminal: AgentTerminal): Promise<void> {
   for (;;) {
-    if (pending.terminal.hasExited()) {
+    if (terminal.hasExited()) {
       throw new Error("Kimi exited before accepting initial input");
     }
-    const screen = await pending.terminal.serializeScreen();
+    const screen = await terminal.serializeScreen();
     if (screen.includes(KIMI_TUI_READY_MARKER)) {
       return;
     }
@@ -350,16 +365,17 @@ export const agent: Agent = {
   async createWorktreeLaunch(context) {
     // kimi has no --append-system-prompt equivalent, so the worktree context
     // prompt is delivered as the first user message typed into the PTY.
+    const contextPrompt = await loadWorktreeContextPrompt(context);
+    const existingSessionIds = await listExistingSessionIds();
     return {
       cwd: context.repoPath,
       args: context.model === undefined ? [] : ["--model", context.model],
       worktreePath: context.worktreePath,
-      initialInput: await loadWorktreeContextPrompt(context),
       initialPrompt:
         context.initialPrompt === undefined ? undefined : toKimiUserMessage(context.initialPrompt),
-      existingAgentSessionIds: await listExistingSessionIds(),
+      waitForSessionId: (started) =>
+        waitForSessionId(context.repoPath, existingSessionIds, contextPrompt, started),
     };
   },
-  waitForSessionId,
   hasRecordedInitialInput,
 };

@@ -2,7 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
 import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
-import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
+import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
 import { type WorktreeSessionHint } from "../session-detection.js";
@@ -230,8 +230,8 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
   return (await findClaudeSessionFile(agentSessionId)) !== null;
 }
 
-async function waitForSessionId(pending: PendingSession): Promise<string> {
-  const sessionFile = pidFilePath(pending.pid);
+async function waitForSessionId(started: StartedAgent): Promise<string> {
+  const sessionFile = pidFilePath(started.pid);
   for (;;) {
     if (fs.existsSync(sessionFile)) {
       try {
@@ -243,7 +243,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
         // Ignore partial writes while Claude is still initializing the session file.
       }
     }
-    if (pending.terminal.hasExited()) {
+    if (started.terminal.hasExited()) {
       throw new Error("Claude exited before creating a session");
     }
     await setTimeout(200);
@@ -298,7 +298,7 @@ export const agent: Agent = {
       cwd: context.repoPath,
       args,
       worktreePath: context.worktreePath,
+      waitForSessionId,
     };
   },
-  waitForSessionId,
 };

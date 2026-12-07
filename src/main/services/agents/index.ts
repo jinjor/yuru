@@ -3,8 +3,9 @@
 export type {
   Agent,
   AgentTerminal,
-  LaunchRequest,
-  PendingSession,
+  Launch,
+  StartedAgent,
+  WorktreeLaunch,
   WorktreeContext,
 } from "./agent.js";
 export { Agents } from "./agents.js";

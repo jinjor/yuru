@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import type { AgentActivityState } from "../agent.js";
-import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
+import type { Launch, StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import {
   normalizeRealPath,
   normalizeWorktreePaths,
@@ -137,17 +137,21 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
 // all run devin in the repository root. The wait has no deadline of its own —
 // a trust or login screen can hold the launch before the session exists, and
 // only the process exiting ends it.
-async function waitForSessionId(pending: PendingSession): Promise<string> {
-  const launchWorkDir = normalizeRealPath(pending.launchCwd);
+async function waitForSessionId(
+  launch: Launch,
+  existingSessionIds: ReadonlySet<string>,
+  started: StartedAgent,
+): Promise<string> {
+  const launchWorkDir = normalizeRealPath(launch.cwd);
   for (;;) {
     const found = withDevinStore((db) => {
       const candidates = readSessionRows(db).filter(
         (row) =>
-          !pending.existingAgentSessionIds.has(row.agentSessionId) &&
+          !existingSessionIds.has(row.agentSessionId) &&
           // A row whose created_at failed to read (e.g. schema drift) reports
           // 0; that alone can't disqualify it — the launch-time id snapshot
           // and the recorded context still tell new sessions apart.
-          (row.createdAt === 0 || row.createdAt >= pending.startedAt - SESSION_STARTED_MARGIN_MS) &&
+          (row.createdAt === 0 || row.createdAt >= started.startedAt - SESSION_STARTED_MARGIN_MS) &&
           normalizeRealPath(row.workDir) === launchWorkDir,
       );
       const contentsBySession = readUserMessageContents(
@@ -157,7 +161,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
       return (
         candidates.find((candidate) =>
           (contentsBySession.get(candidate.agentSessionId) ?? []).some(
-            (content) => resolveMentionedWorktreePaths(content, [pending.worktreePath]).length > 0,
+            (content) => resolveMentionedWorktreePaths(content, [launch.worktreePath]).length > 0,
           ),
         )?.agentSessionId ?? null
       );
@@ -165,7 +169,7 @@ async function waitForSessionId(pending: PendingSession): Promise<string> {
     if (found !== null) {
       return found;
     }
-    if (pending.terminal.hasExited()) {
+    if (started.terminal.hasExited()) {
       throw new Error("Devin exited before creating a session");
     }
     await setTimeout(SESSION_POLL_INTERVAL_MS);
@@ -203,13 +207,12 @@ export const agent: Agent = {
       args.push("--model", context.model);
     }
     args.push("--", toFirstUserMessage(prompt, context.initialPrompt));
+    const launch = { cwd: context.repoPath, args, worktreePath: context.worktreePath };
+    const existingSessionIds = withDevinStore((db) => listSessionIds(db), new Set<string>());
     return {
-      cwd: context.repoPath,
-      args,
-      worktreePath: context.worktreePath,
-      existingAgentSessionIds: withDevinStore((db) => listSessionIds(db), new Set<string>()),
+      ...launch,
+      waitForSessionId: (started) => waitForSessionId(launch, existingSessionIds, started),
     };
   },
-  waitForSessionId,
   detectActivityState,
 };

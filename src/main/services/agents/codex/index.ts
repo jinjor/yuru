@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import readline from "readline";
 import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
-import type { PendingSession, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
+import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { listFilesRecursive, parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
 import type { WorktreeSessionHint } from "../session-detection.js";
@@ -343,17 +343,18 @@ async function findSessionForLaunch(
   return match?.agentSessionId ?? null;
 }
 
-async function waitForSessionId(pending: PendingSession): Promise<string> {
+// launchCwd で起動した CLI が作った session。起動前からあった existingSessionIds は除く。
+async function waitForSessionId(
+  launchCwd: string,
+  existingSessionIds: ReadonlySet<string>,
+  started: StartedAgent,
+): Promise<string> {
   for (;;) {
-    const launched = await findSessionForLaunch(
-      pending.launchCwd,
-      pending.startedAt,
-      pending.existingAgentSessionIds,
-    );
+    const launched = await findSessionForLaunch(launchCwd, started.startedAt, existingSessionIds);
     if (launched) {
       return launched;
     }
-    if (pending.terminal.hasExited()) {
+    if (started.terminal.hasExited()) {
       throw new Error("Codex exited before creating a session");
     }
     await setTimeout(1000);
@@ -391,14 +392,15 @@ export const agent: Agent = {
     if (context.initialPrompt !== undefined) {
       args.push("--", context.initialPrompt);
     }
+    const existingSessionIds = await listExistingSessionIds();
     return {
       cwd: context.repoPath,
       args,
       worktreePath: context.worktreePath,
-      existingAgentSessionIds: await listExistingSessionIds(),
+      waitForSessionId: (started) =>
+        waitForSessionId(context.repoPath, existingSessionIds, started),
     };
   },
-  waitForSessionId,
   detectActivityState,
   isStoppedByRateLimit,
 };

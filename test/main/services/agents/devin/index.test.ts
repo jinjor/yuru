@@ -17,7 +17,7 @@ process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravit
 
 const { agent: devinAgent } =
   await import("../../../../../src/main/services/agents/devin/index.ts");
-const { fakePendingSession, fakeAgentTerminal } = await import("../fake-pending-session.ts");
+const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
 const { loadSuggestedWorktreeSessions } =
   await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
@@ -136,11 +136,13 @@ function appendDevinUserMessage(id: string, content: string): void {
   });
 }
 
-function fakePending(fields: Parameters<typeof fakePendingSession>[0]) {
-  return fakePendingSession({
-    launchCwd: tempDir,
-    worktreePath: tempDir,
-    ...fields,
+// workDir で起動する、worktreePath の worktree での起動。
+function launchWorktree(workDir: string, worktreePath: string) {
+  return devinAgent.createWorktreeLaunch({
+    repoPath: workDir,
+    worktreePath,
+    worktreeName: path.basename(worktreePath),
+    branchName: path.basename(worktreePath),
   });
 }
 
@@ -403,11 +405,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
   fs.mkdirSync(workDir, { recursive: true });
   fs.mkdirSync(worktreePath, { recursive: true });
 
-  const pending = fakePending({
-    launchCwd: workDir,
-    worktreePath,
-    existingAgentSessionIds: new Set(["quiet-river"]),
-  });
+  const launch = await launchWorktree(workDir, worktreePath);
   setTimeout(100).then(() => {
     writeDevinSession({
       id: "fresh-newt",
@@ -422,7 +420,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
     });
   });
 
-  assert.equal(await devinAgent.waitForSessionId(pending), "fresh-newt");
+  assert.equal(await launch.waitForSessionId(fakeStartedAgent()), "fresh-newt");
 });
 
 test("waitForSessionId は同じ cwd の他の新規 session ではなく自分の session を返す", async () => {
@@ -431,7 +429,8 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
   const otherWorktreePath = path.join(tempDir, "wt-other");
   fs.mkdirSync(workDir, { recursive: true });
   fs.mkdirSync(worktreePath, { recursive: true });
-  // 同時に走る別 worktree 向けの起動が先に session を作る。
+  const launch = await launchWorktree(workDir, worktreePath);
+  // 同時に走る別 worktree 向けの起動が、この起動の後で、先に session を作る。
   writeDevinSession({
     id: "other-launch",
     workDir,
@@ -444,7 +443,6 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     ],
   });
 
-  const pending = fakePending({ launchCwd: workDir, worktreePath });
   setTimeout(100).then(() => {
     writeDevinSession({ id: "mine", workDir, createdAt: Date.now(), messages: [] });
     appendDevinUserMessage(
@@ -453,21 +451,17 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     );
   });
 
-  assert.equal(await devinAgent.waitForSessionId(pending), "mine");
+  assert.equal(await launch.waitForSessionId(fakeStartedAgent()), "mine");
 });
 
 test("waitForSessionId は process が終了すると失敗する", async () => {
   const terminal = fakeAgentTerminal();
-  const pending = fakePending({
-    launchCwd: path.join(tempDir, "launch-c"),
-    worktreePath: "/wt/c",
-    terminal,
-  });
+  const launch = await launchWorktree(path.join(tempDir, "launch-c"), "/wt/c");
   setTimeout(200).then(() => {
     terminal.exited = true;
   });
 
-  await assert.rejects(devinAgent.waitForSessionId(pending), {
+  await assert.rejects(launch.waitForSessionId(fakeStartedAgent({ terminal })), {
     message: "Devin exited before creating a session",
   });
 });
