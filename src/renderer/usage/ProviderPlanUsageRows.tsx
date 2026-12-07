@@ -1,5 +1,5 @@
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/plan-usage";
-import { SESSION_PROVIDER_LABELS } from "../../shared/sessions";
+import { AGENT_LABELS } from "../../shared/agents";
 import { formatRemaining } from "./planUsageRemaining";
 import { useNow } from "../lib/useNow";
 
@@ -33,7 +33,7 @@ export function ProviderPlanUsageRows({ usages }: ProviderPlanUsageRowsProps) {
               className={`session-provider-dot provider-${usage.provider}`}
               aria-hidden="true"
             />
-            {SESSION_PROVIDER_LABELS[usage.provider]}
+            {AGENT_LABELS[usage.provider]}
           </span>
           {usage.state === "ok" ? (
             <>
@@ -90,7 +90,7 @@ function unavailableLabel(
 
 function rowTitle(usage: ProviderPlanUsage): string {
   if (usage.state !== "ok") {
-    return `${SESSION_PROVIDER_LABELS[usage.provider]} · ${unavailableLabel(usage.state)}`;
+    return `${AGENT_LABELS[usage.provider]} · ${unavailableLabel(usage.state)}`;
   }
   const parts = [
     resetTitle("5h", usage.fiveHour),

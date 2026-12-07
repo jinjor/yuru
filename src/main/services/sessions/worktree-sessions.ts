@@ -4,14 +4,14 @@ import type {
   AgentActivityState,
   SuggestedWorktreeSession,
 } from "../../../shared/sessions.js";
-import type { SessionProvider } from "../../../shared/arg-names.js";
+import type { AgentId } from "../../../shared/agents.js";
 import type { PrimarySessionMetadata } from "../../metadata.js";
 import { toSessionKey } from "../../session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の
 // worktree にだけ現れる。
 interface UnresolvedTerminalRuntime {
-  provider: SessionProvider;
+  provider: AgentId;
   terminalRuntimeId: string;
 }
 

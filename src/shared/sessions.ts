@@ -1,14 +1,7 @@
 import Type, { type Static } from "typebox";
-import { SessionProvider, WorktreeId } from "./arg-names.js";
+import { WorktreeId } from "./arg-names.js";
+import { AgentId } from "./agents.js";
 import type { Result } from "./result.js";
-
-// provider の表示名。main と renderer の両方が使う固定の値。
-export const SESSION_PROVIDER_LABELS: Record<SessionProvider, string> = {
-  claude: "Claude",
-  codex: "Codex",
-  devin: "Devin",
-  antigravity: "Antigravity",
-};
 
 export const TerminalRuntimeId = Type.String();
 export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
@@ -16,7 +9,7 @@ export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
 export type AgentActivityState = "working" | "waiting";
 
 export interface SuggestedWorktreeSession {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   // Directory the session was created in (where the agent stores it). Carried
   // so promoting the session can record where to resume it.
@@ -29,7 +22,7 @@ export type WorktreeSessionState = "active" | "inactive";
 type PrimarySessionState = WorktreeSessionState;
 
 export interface PrimarySessionListItem {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionKey: string | null;
   activeTerminalRuntimeId: string | null;
   state: PrimarySessionState;
@@ -38,7 +31,7 @@ export interface PrimarySessionListItem {
 }
 
 export interface SuggestedSessionListItem {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionKey: string;
   activeTerminalRuntimeId: string | null;
   state: WorktreeSessionState;
@@ -67,7 +60,7 @@ export interface WorktreeSessionSelection {
 // 端末の上部にその表示と「解除されたら続きを実行する」指定を出す。
 export interface RateLimitStop {
   terminalRuntimeId: TerminalRuntimeId;
-  provider: SessionProvider;
+  provider: AgentId;
   // 使い切っている枠が最後にリセットされる時刻 (epoch ms)。
   // provider がリセット時刻を返さない場合だけ null。
   resetsAt: number | null;
@@ -112,7 +105,7 @@ export const sessionsContract = {
       result: Type.Unsafe<Result<void>>({}),
     },
     "sessions:create": {
-      args: Type.Tuple([WorktreeId, SessionProvider]),
+      args: Type.Tuple([WorktreeId, AgentId]),
       result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
         {},
       ),

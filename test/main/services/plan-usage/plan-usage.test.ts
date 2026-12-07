@@ -6,7 +6,7 @@ import { resolveCommandPaths } from "../../../../src/main/infra/command-paths.ts
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
 import type { PlanUsage as AgentPlanUsage } from "../../../../src/main/services/agents/agent.ts";
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../../../src/shared/arg-names.ts";
+import { AGENT_IDS, type AgentId } from "../../../../src/shared/agents.ts";
 import type { ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
@@ -20,7 +20,7 @@ vi.mock("../../../../src/main/infra/command-paths.ts", async (importOriginal) =>
 const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 // providers の CLI だけが、ログインシェルで見つかる。
-function installOnly(...providers: SessionProvider[]) {
+function installOnly(...providers: AgentId[]) {
   const installed = providers.map((provider) => agents.get(provider).command);
   vi.mocked(resolveCommandPaths).mockImplementation(async (commands) => ({
     found: new Map(
@@ -33,7 +33,7 @@ function installOnly(...providers: SessionProvider[]) {
 }
 
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
-function answerPlanUsage(load: (provider: SessionProvider) => Promise<AgentPlanUsage>) {
+function answerPlanUsage(load: (provider: AgentId) => Promise<AgentPlanUsage>) {
   for (const agent of agents.list()) {
     vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.id));
   }
@@ -56,7 +56,7 @@ function createMonitor() {
 
 beforeEach(() => {
   errors = new Errors({ noticesChanged: () => {} });
-  installOnly(...SESSION_PROVIDER_IDS);
+  installOnly(...AGENT_IDS);
   answerPlanUsage(async () => ({ state: "ok", fiveHour: null, weekly: null }));
 });
 
@@ -76,7 +76,7 @@ test("見つからなかった provider は結果に現れない", async () => {
 
 test("未ログインとプラン外はエラーにせずそのまま状態として返す", async () => {
   installOnly("claude", "codex", "devin");
-  const usages: Partial<Record<SessionProvider, AgentPlanUsage>> = {
+  const usages: Partial<Record<AgentId, AgentPlanUsage>> = {
     claude: { state: "logged-out" },
     codex: { state: "no-plan-limits" },
     devin: { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null },

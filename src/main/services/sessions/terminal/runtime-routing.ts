@@ -1,12 +1,12 @@
 import type { TaskWorktreeMetadata } from "../../../metadata.js";
-import type { SessionProvider } from "../../../../shared/arg-names.js";
+import type { AgentId } from "../../../../shared/agents.js";
 import { toSessionKey } from "../../../session-identity.js";
 import { toWorktreePathKey } from "../../../worktree-identity.js";
 import type { TerminalRuntimeInfo } from "./runtime.js";
 
 export function isUnresolvedProviderRuntime(
   runtime: TerminalRuntimeInfo,
-): runtime is TerminalRuntimeInfo & { provider: SessionProvider; agentSessionId: null } {
+): runtime is TerminalRuntimeInfo & { provider: AgentId; agentSessionId: null } {
   return runtime.provider !== null && runtime.agentSessionId === null;
 }
 

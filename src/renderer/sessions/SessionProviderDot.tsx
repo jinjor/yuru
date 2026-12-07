@@ -1,13 +1,9 @@
-import {
-  SESSION_PROVIDER_LABELS,
-  type WorktreeSessionState,
-  type AgentActivityState,
-} from "../../shared/sessions";
-import { type SessionProvider } from "../../shared/arg-names";
+import { type WorktreeSessionState, type AgentActivityState } from "../../shared/sessions";
+import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 
 interface SessionProviderDotProps {
   kind: "primary" | "suggested";
-  provider: SessionProvider;
+  provider: AgentId;
   state: WorktreeSessionState;
   activityState: AgentActivityState;
 }
@@ -20,7 +16,7 @@ export function SessionProviderDot({
 }: SessionProviderDotProps) {
   const activityClass = state === "active" ? `activity-${activityState}` : "";
   const stateLabel = state === "active" ? `${state} · ${activityState}` : state;
-  const providerName = SESSION_PROVIDER_LABELS[provider];
+  const providerName = AGENT_LABELS[provider];
   const kindLabel = kind === "suggested" ? "suggested session" : "primary session";
   const title =
     kind === "suggested"

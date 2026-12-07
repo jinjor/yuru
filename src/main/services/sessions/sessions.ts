@@ -38,7 +38,7 @@ import type {
   SuggestedWorktreeSession,
   WorktreeDetail,
 } from "../../../shared/sessions.js";
-import type { SessionProvider } from "../../../shared/arg-names.js";
+import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
 import type { RateLimitStop } from "../../../shared/sessions.js";
@@ -62,7 +62,7 @@ const RATE_LIMIT_RESUME_INPUT = "continue";
 const RATE_LIMIT_CHECK_INTERVAL_MS = 5000;
 
 interface WorktreeSessionResumeTarget {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   cwd: string;
   project: string;
@@ -258,7 +258,7 @@ export class Sessions {
   }
 
   private async loadSessionDisplaySource(
-    sessions: readonly { provider: SessionProvider; agentSessionId: string }[],
+    sessions: readonly { provider: AgentId; agentSessionId: string }[],
   ): Promise<SessionDisplaySource> {
     const previews = await Promise.all(
       sessions.map(async (session) => {
@@ -418,7 +418,7 @@ export class Sessions {
 
   async createSessionForWorktree(
     worktreeId: string,
-    provider: SessionProvider,
+    provider: AgentId,
     initialPrompt?: string,
     model?: string,
   ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
@@ -430,7 +430,7 @@ export class Sessions {
 
   private async createWorktreeSession(
     worktreeId: string,
-    provider: SessionProvider,
+    provider: AgentId,
     initialPrompt?: string,
     model?: string,
   ): Promise<Result<WorktreeSessionSelection, AppError>> {
@@ -480,14 +480,14 @@ export class Sessions {
 
   async createSessionForWorktreePath(
     worktreePath: string,
-    provider: SessionProvider,
+    provider: AgentId,
     initialPrompt?: string,
     model?: string,
   ): Promise<
     Result<
       {
         worktreePath: string;
-        provider: SessionProvider;
+        provider: AgentId;
         agentSessionId: string | null;
       },
       { message: string }
@@ -589,7 +589,7 @@ export class Sessions {
     const now = Date.now();
     const reset = this.takeRateLimitStopsPastReset(now);
     const resetIds = new Set(reset.map((stop) => stop.terminalRuntimeId));
-    const resetsAtByProvider = new Map<SessionProvider, number | null>();
+    const resetsAtByProvider = new Map<AgentId, number | null>();
     for (const usage of usages) {
       if (usage.state !== "ok") {
         continue;
@@ -765,11 +765,11 @@ export class Sessions {
 
   private getUnresolvedTerminalRuntimesByLaunchWorktreePath(): Map<
     string,
-    { provider: SessionProvider; terminalRuntimeId: string }
+    { provider: AgentId; terminalRuntimeId: string }
   > {
     const terminalRuntimesByWorktreePath = new Map<
       string,
-      { provider: SessionProvider; terminalRuntimeId: string }
+      { provider: AgentId; terminalRuntimeId: string }
     >();
     for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
       if (!isUnresolvedProviderRuntime(info)) {

@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from "playwright/test";
-import type { SessionProvider } from "../../src/shared/arg-names";
+import type { AgentId } from "../../src/shared/agents";
 import type { RepoListItem } from "../../src/shared/worktrees";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -25,7 +25,7 @@ export interface E2eContext {
 export interface TaskWorktreeMetadataSeed {
   worktreePath: string;
   primarySessions?: Array<{
-    provider: SessionProvider;
+    provider: AgentId;
     agentSessionId: string;
     cwd?: string;
   }>;
@@ -41,7 +41,7 @@ export interface MetadataSeed {
     repoId: string;
     worktreePath: string;
     primarySessions: Array<{
-      provider: SessionProvider;
+      provider: AgentId;
       agentSessionId: string;
       cwd?: string;
     }>;

@@ -1,5 +1,5 @@
 import Type from "typebox";
-import type { SessionProvider } from "./arg-names.js";
+import type { AgentId } from "./agents.js";
 
 // プランのリミット 1 枠ぶんの使用状況。セッションが消費したトークン量ではなく、
 // provider 自身が「この枠を何 % 使ったか」として返してくる値。
@@ -11,7 +11,7 @@ export interface PlanUsageWindow {
 
 // provider ごとのプラン利用状況。インストールされていない provider は
 // そもそもこの値を持たない (一覧に現れない) ので、ここには状態として現れない。
-export type ProviderPlanUsage = { provider: SessionProvider } & (
+export type ProviderPlanUsage = { provider: AgentId } & (
   | {
       state: "ok";
       // その provider がその枠を持たないときは null。Codex の 5 時間枠がこれ。

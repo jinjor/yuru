@@ -2,7 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { Result } from "../../shared/result.js";
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../../shared/arg-names.js";
+import { AGENT_IDS, type AgentId } from "../../shared/agents.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
 
@@ -27,14 +27,14 @@ interface ApiService {
   ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>>;
   createSessionForWorktreePath(
     worktreePath: string,
-    provider: SessionProvider,
+    provider: AgentId,
     initialPrompt?: string,
     model?: string,
   ): Promise<
     Result<
       {
         worktreePath: string;
-        provider: SessionProvider;
+        provider: AgentId;
         agentSessionId: string | null;
       },
       { message: string }
@@ -57,8 +57,8 @@ function fail(message: string): Result<never, { message: string }> {
   };
 }
 
-function isSessionProvider(value: unknown): value is SessionProvider {
-  return SESSION_PROVIDER_IDS.some((provider) => provider === value);
+function isAgentId(value: unknown): value is AgentId {
+  return AGENT_IDS.some((provider) => provider === value);
 }
 
 function parseRequest(line: string): ApiRequest | Result<never, { message: string }> {
@@ -162,7 +162,7 @@ export function createApiRequestHandler(service: ApiService): ApiRequestHandler 
       if (
         typeof worktreePath !== "string" ||
         !path.isAbsolute(worktreePath) ||
-        !isSessionProvider(provider) ||
+        !isAgentId(provider) ||
         (prompt !== undefined && typeof prompt !== "string") ||
         (model !== undefined && (typeof model !== "string" || model.length === 0))
       ) {

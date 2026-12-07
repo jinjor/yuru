@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import {
-  SESSION_PROVIDER_LABELS,
   type PrimarySessionListItem,
   type SuggestedSessionListItem,
   type TerminalRuntimeId,
 } from "../../shared/sessions";
-import { type SessionProvider } from "../../shared/arg-names";
+import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useLive } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
 
 const noSuggestedSessions: SuggestedSessionListItem[] = [];
-const noInstalledAgents: SessionProvider[] = [];
+const noInstalledAgents: AgentId[] = [];
 
 interface TerminalHomeProps {
   isMainWorktree: boolean;
@@ -27,7 +26,7 @@ interface TerminalHomeProps {
   onDetachPrimarySession: (agentSessionKey: string) => void;
   onReorderPrimarySessions: (agentSessionKeys: string[]) => void;
   onResumeSuggestedSession: (agentSessionKey: string) => void;
-  onCreateSessionForWorktree: (provider: SessionProvider) => void;
+  onCreateSessionForWorktree: (provider: AgentId) => void;
   onOpenWorktreeTerminal: () => void;
 }
 
@@ -120,15 +119,13 @@ export function TerminalHome({
                     key={provider}
                     className="action-surface-row new-session-action"
                     onClick={() => onCreateSessionForWorktree(provider)}
-                    title={`Start new ${SESSION_PROVIDER_LABELS[provider]} session`}
+                    title={`Start new ${AGENT_LABELS[provider]} session`}
                   >
                     <span
                       className={`session-provider-dot provider-${provider}`}
                       aria-hidden="true"
                     />
-                    <span className="action-surface-row-main">
-                      {SESSION_PROVIDER_LABELS[provider]}
-                    </span>
+                    <span className="action-surface-row-main">{AGENT_LABELS[provider]}</span>
                   </button>
                 ))}
               </div>
@@ -177,7 +174,7 @@ function PrimarySessionAction({
   onDetach,
 }: PrimarySessionActionProps) {
   const preview = primarySession.preview || "(no messages)";
-  const providerName = SESSION_PROVIDER_LABELS[primarySession.provider];
+  const providerName = AGENT_LABELS[primarySession.provider];
   const agentSessionKey = primarySession.agentSessionKey;
   const terminalRuntimeId = primarySession.activeTerminalRuntimeId;
   const canSelect =
@@ -254,7 +251,7 @@ interface SuggestedSessionActionProps {
 
 function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSessionActionProps) {
   const preview = suggestedSession.preview || "(no messages)";
-  const providerName = SESSION_PROVIDER_LABELS[suggestedSession.provider];
+  const providerName = AGENT_LABELS[suggestedSession.provider];
   const isActive = suggestedSession.state === "active";
   const activityState = suggestedSession.activityState;
   const timestamp = formatSessionTimestamp(suggestedSession.timestamp);

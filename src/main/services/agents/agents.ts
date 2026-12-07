@@ -1,4 +1,5 @@
-import type { Agent, AgentId } from "./agent.js";
+import type { Agent } from "./agent.js";
+import type { AgentId } from "../../../shared/agents.js";
 import { resolveCommandPaths, type ResolvedCommand } from "../../infra/command-paths.js";
 import type { Errors } from "../errors/index.js";
 import { agents, getAgent } from "./registry.js";

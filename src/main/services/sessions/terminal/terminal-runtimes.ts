@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import type { AgentActivityState, TerminalRuntimeId } from "../../../../shared/sessions.js";
-import type { SessionProvider } from "../../../../shared/arg-names.js";
+import type { AgentId } from "../../../../shared/agents.js";
 import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import { submitTerminalInput } from "../../../infra/terminal/terminal-input.js";
 import type { Agents } from "../../agents/index.js";
@@ -417,7 +417,7 @@ export class TerminalRuntimes {
 
   private async checkSessionPreview(
     terminalRuntimeId: string,
-    provider: SessionProvider,
+    provider: AgentId,
     agentSessionId: string | null,
     state: SessionMonitorState,
   ): Promise<void> {

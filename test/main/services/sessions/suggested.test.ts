@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, test } from "vitest";
 import type { Launch } from "../../../../src/main/services/agents/agent.ts";
-import type { SessionProvider } from "../../../../src/shared/arg-names.ts";
+import type { AgentId } from "../../../../src/shared/agents.ts";
 
 const previousHome = process.env.HOME;
 const previousSessionsDb = process.env.CHISEL_SESSION_DB;
@@ -45,7 +45,7 @@ const { agent: codexAgent } = await import("../../../../src/main/services/agents
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
 
 async function loadLastMessage(
-  provider: SessionProvider,
+  provider: AgentId,
   agentSessionId: string,
 ): Promise<string | null> {
   return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;

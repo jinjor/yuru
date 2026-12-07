@@ -1,4 +1,5 @@
-import type { Agent, AgentId } from "./agent.js";
+import type { Agent } from "./agent.js";
+import type { AgentId } from "../../../shared/agents.js";
 import { agent as antigravityAgent } from "./antigravity/index.js";
 import { agent as claudeAgent } from "./claude/index.js";
 import { agent as codexAgent } from "./codex/index.js";

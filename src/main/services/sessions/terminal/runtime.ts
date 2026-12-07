@@ -1,9 +1,9 @@
 import type { AgentActivityState } from "../../../../shared/sessions.js";
-import type { SessionProvider } from "../../../../shared/arg-names.js";
+import type { AgentId } from "../../../../shared/agents.js";
 import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import type { AgentTerminal } from "../../agents/index.js";
 
-export type TerminalRuntimeKind = SessionProvider | "standalone";
+export type TerminalRuntimeKind = AgentId | "standalone";
 
 interface TerminalRuntimeBase {
   launchWorktreePath: string;
@@ -12,8 +12,8 @@ interface TerminalRuntimeBase {
 
 export type TerminalRuntimeInfo =
   | (TerminalRuntimeBase & { provider: null; agentSessionId: null })
-  | (TerminalRuntimeBase & { provider: SessionProvider; agentSessionId: null })
-  | (TerminalRuntimeBase & { provider: SessionProvider; agentSessionId: string });
+  | (TerminalRuntimeBase & { provider: AgentId; agentSessionId: null })
+  | (TerminalRuntimeBase & { provider: AgentId; agentSessionId: string });
 
 // 動いている端末 1 つ分。端末本体と、それで何が動いているか。session ID が分かった時は info を
 // 丸ごと差し替える。

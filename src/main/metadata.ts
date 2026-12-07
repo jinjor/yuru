@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-import { SESSION_PROVIDER_IDS, type SessionProvider } from "../shared/arg-names.js";
+import { AGENT_IDS, type AgentId } from "../shared/agents.js";
 import { getYuruHome } from "./yuru-paths.js";
 
 // metadata.json の中身の形と、ファイル全体の読み書き。関心ごとの読み書きは、repo の記録を repos、
@@ -15,7 +15,7 @@ export interface RepoMetadata {
 }
 
 export interface PrimarySessionMetadata {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   // Directory to resume the session in (where the agent stored it). Optional
   // for backward compatibility with metadata written before this was recorded;
@@ -136,19 +136,16 @@ function parsePrimarySession(value: unknown): PrimarySessionMetadata {
   // 旧 schema の providerSessionId は読み込み時に agentSessionId として扱い、
   // 以後の書き込みは agentSessionId だけを使う。
   const agentSessionId = maybe.agentSessionId ?? maybe.providerSessionId;
-  if (
-    !SESSION_PROVIDER_IDS.includes(maybe.provider as SessionProvider) ||
-    typeof agentSessionId !== "string"
-  ) {
+  if (!AGENT_IDS.includes(maybe.provider as AgentId) || typeof agentSessionId !== "string") {
     throw new Error(
-      `Yuru metadata primarySession must have provider ${SESSION_PROVIDER_IDS.join("|")} and string agentSessionId.`,
+      `Yuru metadata primarySession must have provider ${AGENT_IDS.join("|")} and string agentSessionId.`,
     );
   }
   if (maybe.cwd !== undefined && typeof maybe.cwd !== "string") {
     throw new Error("Yuru metadata primarySession cwd must be a string.");
   }
   const primarySession: PrimarySessionMetadata = {
-    provider: maybe.provider as SessionProvider,
+    provider: maybe.provider as AgentId,
     agentSessionId,
   };
   if (maybe.cwd !== undefined) {

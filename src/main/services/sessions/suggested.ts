@@ -1,11 +1,11 @@
 import type { Agents, WorktreeSessionHint } from "../agents/index.js";
 import type { SuggestedWorktreeSession } from "../../../shared/sessions.js";
-import type { SessionProvider } from "../../../shared/arg-names.js";
+import type { AgentId } from "../../../shared/agents.js";
 import { toSessionKey } from "../../session-identity.js";
 import { toWorktreePathKey } from "../../worktree-identity.js";
 
 interface WorktreeSessionScore {
-  provider: SessionProvider;
+  provider: AgentId;
   agentSessionId: string;
   worktreePath: string;
   worktreeRank: number;

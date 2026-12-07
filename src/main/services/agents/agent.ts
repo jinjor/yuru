@@ -1,8 +1,6 @@
 import type { ResolvedCommand } from "../../infra/command-paths.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
-
-// Yuru が扱える agent の CLI。
-export type AgentId = "claude" | "codex" | "devin" | "antigravity";
+import type { AgentId } from "../../../shared/agents.js";
 
 // 端末の様子から見た、agent が作業中か、入力を待っているか。
 export type AgentActivityState = "working" | "waiting";
