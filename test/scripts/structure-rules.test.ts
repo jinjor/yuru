@@ -266,14 +266,14 @@ test("agents の外で agent の名前を比べると違反にする", (t) => {
     "main/services/agents/claude/index.ts":
       'export const isClaude = (id: string) => id === "claude";\n',
     "main/services/agents/codex/index.ts": "export const codex = 1;\n",
-    "main/services/agents/kimi/index.ts": "export const kimi = 1;\n",
+    "main/services/agents/devin/index.ts": "export const devin = 1;\n",
     "renderer/label.ts":
-      'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "kimi" ? "Kimi" : id;\n}\n',
+      'export function label(id: string) {\n  switch (id) {\n    case "codex":\n      return "Codex";\n  }\n  return id === "devin" ? "Devin" : id;\n}\n',
   });
 
   assert.deepEqual(violationsOf(root, "agent-name-branching"), [
     'renderer/label.ts: branches on "codex"',
-    'renderer/label.ts: branches on "kimi"',
+    'renderer/label.ts: branches on "devin"',
   ]);
 });
 

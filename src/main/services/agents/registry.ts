@@ -3,12 +3,10 @@ import { agent as antigravityAgent } from "./antigravity/index.js";
 import { agent as claudeAgent } from "./claude/index.js";
 import { agent as codexAgent } from "./codex/index.js";
 import { agent as devinAgent } from "./devin/index.js";
-import { agent as kimiAgent } from "./kimi/index.js";
 
 export const agents: Record<AgentId, Agent> = {
   claude: claudeAgent,
   codex: codexAgent,
-  kimi: kimiAgent,
   devin: devinAgent,
   antigravity: antigravityAgent,
 };

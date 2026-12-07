@@ -3,10 +3,7 @@ import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import type { AgentActivityState, TerminalRuntimeId } from "../../../../shared/sessions.js";
 import type { SessionProvider } from "../../../../shared/arg-names.js";
 import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
-import {
-  submitTerminalInput,
-  type SubmitTerminalInputOptions,
-} from "../../../infra/terminal/terminal-input.js";
+import { submitTerminalInput } from "../../../infra/terminal/terminal-input.js";
 import type { Agents } from "../../agents/index.js";
 import type { AppError, Errors } from "../../errors/index.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
@@ -312,20 +309,6 @@ export class TerminalRuntimes {
       runtime.ptyTerminal.resize(cols, rows);
       runtime.lastInputAt = Date.now();
     }
-  }
-
-  // 入力を送信する。runtime が無ければ送らずに false を返す。
-  async submitInput(
-    terminalRuntimeId: string,
-    input: string,
-    options: SubmitTerminalInputOptions,
-  ): Promise<boolean> {
-    const runtime = this.runtimes.get(terminalRuntimeId);
-    if (!runtime) {
-      return false;
-    }
-    runtime.lastInputAt = Date.now();
-    return runtime.ptyTerminal.submitInput(input, options);
   }
 
   // 選択肢が出ている可能性があるので、まず Esc で閉じてから送る。Esc はどの agent でも

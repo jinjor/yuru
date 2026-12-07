@@ -74,11 +74,11 @@ test("見つからなかった provider は結果に現れない", async () => {
 });
 
 test("未ログインとプラン外はエラーにせずそのまま状態として返す", async () => {
-  installOnly("claude", "codex", "kimi");
+  installOnly("claude", "codex", "devin");
   const usages: Partial<Record<SessionProvider, AgentPlanUsage>> = {
     claude: { state: "logged-out" },
     codex: { state: "no-plan-limits" },
-    kimi: { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null },
+    devin: { state: "ok", fiveHour: { usedPercent: 50, resetsAt: 1000 }, weekly: null },
   };
   answerPlanUsage(async (provider) => usages[provider] ?? { state: "unavailable" });
   const { planUsage, pushed } = createMonitor();
@@ -91,7 +91,7 @@ test("未ログインとプラン外はエラーにせずそのまま状態と�
     [
       ["claude", "logged-out"],
       ["codex", "no-plan-limits"],
-      ["kimi", "ok"],
+      ["devin", "ok"],
     ],
   );
   assert.equal(errors.listErrorNotices().length, 0);

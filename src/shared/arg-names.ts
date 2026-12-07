@@ -9,6 +9,6 @@ export const Url = Type.String();
 export const FilePath = Type.String();
 
 // session を動かす agent の CLI。
-export const SESSION_PROVIDER_IDS = ["claude", "codex", "kimi", "devin", "antigravity"] as const;
+export const SESSION_PROVIDER_IDS = ["claude", "codex", "devin", "antigravity"] as const;
 export const SessionProvider = Type.Enum(SESSION_PROVIDER_IDS);
 export type SessionProvider = Static<typeof SessionProvider>;

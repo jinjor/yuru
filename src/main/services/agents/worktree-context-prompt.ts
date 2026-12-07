@@ -29,9 +29,9 @@ export const WORKTREE_CONTEXT_PROMPT_MARKER = "Yuru opened this session for the 
 // their worktree by that path mention. A custom template without
 // {worktreePath} loses the mention-based detection path too.
 
-// Providers without a context-injection channel (kimi types into the PTY,
-// devin takes a launch prompt) put the user's request in a user message
-// alongside the worktree context; this prefix separates the two.
+// Providers without a context-injection channel (devin and antigravity take a
+// launch prompt) put the user's request in a user message alongside the
+// worktree context; this prefix separates the two.
 export const USER_REQUEST_PREFIX = "User request:\n\n";
 
 function worktreeContextPromptPath(): string {

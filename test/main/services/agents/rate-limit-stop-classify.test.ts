@@ -3,7 +3,6 @@ import { test } from "vitest";
 
 import { classifyClaudeTranscriptLine } from "../../../../src/main/services/agents/claude/rate-limit-stop.ts";
 import { classifyCodexRolloutLine } from "../../../../src/main/services/agents/codex/rate-limit-stop.ts";
-import { classifyKimiSessionLogLine } from "../../../../src/main/services/agents/kimi/rate-limit-stop.ts";
 
 // 実際の記録から写した形。付き合わせた元の記録は F58 の調査時のもの。
 const claude = {
@@ -128,35 +127,4 @@ test("codex: the next turn starting means the session moved on", () => {
 
 test("codex: conversation items alone do not decide", () => {
   assert.equal(classifyCodexRolloutLine(codex.responseItem), null);
-});
-
-const kimi = {
-  refused:
-    "2026-08-15T15:15:49.889Z WARN  llm request failed  turnStep=0.4 attempt=1/10 model=k3 " +
-    'errorName=APIStatusError errorMessage="403 You\'ve reached your usage limit for this billing cycle." statusCode=403',
-  refusedInSubagent:
-    "2026-08-15T15:15:49.149Z WARN  llm request failed  turnStep=0.1 attempt=1/10 model=k3 " +
-    'errorName=APIStatusError errorMessage="403 ..." statusCode=403 agentId=agent-0',
-  turnFailed: "2026-08-15T15:15:49.892Z ERROR turn failed  turnId=0",
-  resume: "2026-08-15T15:24:59.987Z INFO  session resume  app_version=0.29.2",
-  request: "2026-08-15T15:38:54.880Z INFO  llm request  turnStep=1.1",
-  response: "2026-08-15T15:39:01.791Z INFO  llm response  turnStep=1/1 ttftMs=3945",
-};
-
-test("kimi: a refused request is a stop", () => {
-  assert.equal(classifyKimiSessionLogLine(kimi.refused), "stopped");
-});
-
-test("kimi: a subagent's refusal is not the main agent stopping", () => {
-  assert.equal(classifyKimiSessionLogLine(kimi.refusedInSubagent), null);
-});
-
-test("kimi: the lines written around the refusal are ignored", () => {
-  assert.equal(classifyKimiSessionLogLine(kimi.turnFailed), null);
-  assert.equal(classifyKimiSessionLogLine(kimi.resume), null);
-  assert.equal(classifyKimiSessionLogLine(kimi.response), null);
-});
-
-test("kimi: a new request means the session moved on", () => {
-  assert.equal(classifyKimiSessionLogLine(kimi.request), "moved-on");
 });

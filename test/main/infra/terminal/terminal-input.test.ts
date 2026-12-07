@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 
 import { submitTerminalInput } from "../../../../src/main/infra/terminal/terminal-input.ts";
 
-// Enter の前と verify の間の待ちは、偽の時計で進める。
+// Enter の前の待ちは、偽の時計で進める。
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -12,41 +12,17 @@ afterEach(() => {
 });
 
 // 送り終わるまで時計を進める。
-async function submit(...args: Parameters<typeof submitTerminalInput>): Promise<boolean> {
+async function submit(...args: Parameters<typeof submitTerminalInput>): Promise<void> {
   const submitting = submitTerminalInput(...args);
   await vi.runAllTimersAsync();
-  return submitting;
+  await submitting;
 }
 
 test("テキストと Enter を別 write で送る", async () => {
   const writes: string[] = [];
-  const submitted = await submit({ write: (data) => writes.push(data) }, "hello");
+  await submit({ write: (data) => writes.push(data) }, "hello");
 
-  assert.equal(submitted, true);
   assert.deepEqual(writes, ["\u001b[200~hello\u001b[201~", "\r"]);
-});
-
-test("verify が記録を確認できれば true を返す", async () => {
-  const writes: string[] = [];
-  let verifyCalls = 0;
-  const submitted = await submit({ write: (data) => writes.push(data) }, "hello", {
-    verify: async () => {
-      verifyCalls += 1;
-      return verifyCalls >= 2;
-    },
-  });
-
-  assert.equal(submitted, true);
-  assert.ok(verifyCalls >= 2);
-  assert.deepEqual(writes, ["\u001b[200~hello\u001b[201~", "\r"]);
-});
-
-test("verify が timeout すれば false を返す", async () => {
-  const submitted = await submit({ write: () => {} }, "hello", {
-    verify: async () => false,
-  });
-
-  assert.equal(submitted, false);
 });
 
 test("複数行 Markdown は一つの bracketed paste として送る", async () => {

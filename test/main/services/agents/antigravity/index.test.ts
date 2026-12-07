@@ -9,12 +9,10 @@ import { DatabaseSync } from "node:sqlite";
 
 const previousHome = process.env.HOME;
 const previousSessionsDb = process.env.CHISEL_SESSION_DB;
-const previousKimiCodeHome = process.env.KIMI_CODE_HOME;
 const previousAntigravityAppDataDir = process.env.ANTIGRAVITY_APP_DATA_DIR;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-antigravity-test-"));
 process.env.HOME = tempDir;
 process.env.CHISEL_SESSION_DB = path.join(tempDir, "devin-sessions.db");
-process.env.KIMI_CODE_HOME = path.join(tempDir, ".kimi-code");
 const appDataDir = path.join(tempDir, ".gemini", "antigravity-cli");
 process.env.ANTIGRAVITY_APP_DATA_DIR = appDataDir;
 const dbPath = path.join(appDataDir, "conversation_summaries.db");
@@ -37,11 +35,6 @@ afterAll(() => {
     delete process.env.CHISEL_SESSION_DB;
   } else {
     process.env.CHISEL_SESSION_DB = previousSessionsDb;
-  }
-  if (previousKimiCodeHome === undefined) {
-    delete process.env.KIMI_CODE_HOME;
-  } else {
-    process.env.KIMI_CODE_HOME = previousKimiCodeHome;
   }
   if (previousAntigravityAppDataDir === undefined) {
     delete process.env.ANTIGRAVITY_APP_DATA_DIR;

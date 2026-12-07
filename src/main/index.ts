@@ -306,8 +306,7 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
 }
 
 async function stopApplicationServices(): Promise<void> {
-  // 使用量の取得を止めてから、実行や取得の途中で残った子プロセスを止める。特に kimi は
-  // サーバとして起動するため、残ると常駐し続ける。
+  // 使用量の取得を止めてから、実行や取得の途中で残った子プロセスを止める。
   planUsage.stopForShutdown();
   await stopChildProcesses();
   worktrees.stopWatching();

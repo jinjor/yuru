@@ -2,7 +2,7 @@ import type { ResolvedAgentCommand } from "./command.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 
 // Yuru が扱える agent の CLI。
-export type AgentId = "claude" | "codex" | "kimi" | "devin" | "antigravity";
+export type AgentId = "claude" | "codex" | "devin" | "antigravity";
 
 // 端末の様子から見た、agent が作業中か、入力を待っているか。
 export type AgentActivityState = "working" | "waiting";
@@ -28,12 +28,9 @@ export interface SessionPreview {
   timestamp: number;
 }
 
-// 起動直後の初期化で agent が使う、端末の面。
+// session ID を待つ間に agent が見る、端末の面。
 export interface AgentTerminal {
   hasExited(): boolean;
-  serializeScreen(): Promise<string>;
-  // 入力を送信する。verify を渡すと、それが true を返すまで待ち、受け取られたかを返す。
-  submitInput(input: string, options?: { verify?: () => Promise<boolean> }): Promise<boolean>;
 }
 
 // 端末で起動した agent の CLI。
@@ -53,11 +50,8 @@ export interface Launch {
 
 // worktree で新しい session を始める起動。session ID は、起動した CLI が作るまで分からない。
 export interface WorktreeLaunch extends Launch {
-  // Requested task typed by the runtime after provider initialization.
-  initialPrompt?: string;
-  // 起動した CLI を受け取り、この起動で作られた session の ID が分かるまで待つ。agent ごとの
-  // 初期化 (最初のメッセージの送信など) もここで済ませる。分かる前に CLI が終わったり、
-  // 初期化に失敗したりしたら例外。
+  // 起動した CLI を受け取り、この起動で作られた session の ID が分かるまで待つ。分かる前に
+  // CLI が終わったら例外。
   waitForSessionId(started: StartedAgent): Promise<string>;
 }
 
@@ -106,7 +100,7 @@ export interface Agent {
   hasStoredSession(agentSessionId: string): Promise<boolean>;
   // command はログインシェルで解決した CLI の絶対パスと PATH。Yuru は認証情報を
   // 自分では扱わず、CLI に自分のログインを使わせる。agent の CLI は cwd を見て挙動を
-  // 変える (Claude の CLAUDE.md 探索、kimi の workspace 判定) が、利用状況はアカウント
+  // 変える (Claude の CLAUDE.md 探索など) が、利用状況はアカウント
   // 全体の話で worktree とは無関係なので、どの worktree にも紐づかない一時ディレクトリで起動する。
   loadPlanUsage(command: ResolvedAgentCommand): Promise<PlanUsage>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
@@ -122,7 +116,4 @@ export interface Agent {
   // rate limiting. Reads the agent's own record of the refusal; agents that do
   // not record one leave this out and never auto-continue.
   isStoppedByRateLimit?(agentSessionId: string): Promise<boolean>;
-  // Whether the agent recorded a terminal-submitted message into its session
-  // store. The runtime uses this to verify delivery of initialPrompt.
-  hasRecordedInitialInput?(agentSessionId: string, initialInput: string): Promise<boolean>;
 }

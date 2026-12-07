@@ -40,7 +40,7 @@ test("default worktree context は GitHub Issue / PR の表記を指示する", 
   assert.match(prompt, /`owner\/repository#123` for another repository/);
 });
 
-// プロンプトを user message として記録する provider (kimi, devin) は、
+// プロンプトを user message として記録する provider (devin, antigravity) は、
 // マーカーと worktree path の言及で session を worktree に紐づけている。
 // テンプレートの変更でどちらかが欠けると、その検出経路が静かに壊れる。
 test("default worktree context は検出に使うマーカーと worktree path を含む", async () => {

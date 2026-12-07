@@ -7,7 +7,6 @@ import type { Launch } from "../../../../src/main/services/agents/agent.ts";
 import type { SessionProvider } from "../../../../src/shared/arg-names.ts";
 
 const previousHome = process.env.HOME;
-const previousKimiCodeHome = process.env.KIMI_CODE_HOME;
 const previousSessionsDb = process.env.CHISEL_SESSION_DB;
 const previousAntigravityAppDataDir = process.env.ANTIGRAVITY_APP_DATA_DIR;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-sessions-test-"));
@@ -18,8 +17,6 @@ process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravit
 
 const claudeDir = path.join(tempDir, ".claude");
 const codexDir = path.join(tempDir, ".codex");
-const kimiDir = path.join(tempDir, ".kimi-code");
-process.env.KIMI_CODE_HOME = kimiDir;
 const staleProject = path.join(tempDir, "missing-worktree");
 const missingClaudeSessionId = "claude-missing-file";
 fs.mkdirSync(claudeDir, { recursive: true });
@@ -45,7 +42,6 @@ const { Agents } = await import("../../../../src/main/services/agents/agents.ts"
 const agents = new Agents();
 const { agent: codexAgent } = await import("../../../../src/main/services/agents/codex/index.ts");
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
-const { agent: kimiAgent } = await import("../../../../src/main/services/agents/kimi/index.ts");
 
 async function loadLastMessage(
   provider: SessionProvider,
@@ -142,58 +138,11 @@ fs.writeFileSync(
   ),
 );
 
-const kimiSessionId = "session_kimi-1";
-const kimiSessionDir = path.join(
-  kimiDir,
-  "sessions",
-  "wd_missing-worktree_000000000000",
-  kimiSessionId,
-);
-fs.mkdirSync(path.join(kimiSessionDir, "agents", "main"), { recursive: true });
-fs.writeFileSync(
-  path.join(kimiDir, "session_index.jsonl"),
-  `${JSON.stringify({
-    sessionId: kimiSessionId,
-    sessionDir: kimiSessionDir,
-    workDir: staleProject,
-  })}\n`,
-);
-fs.writeFileSync(
-  path.join(kimiSessionDir, "state.json"),
-  JSON.stringify({
-    createdAt: "2026-05-24T00:00:00.000Z",
-    updatedAt: "2026-05-24T00:00:02.000Z",
-    title: "kimi session title",
-    lastPrompt: "kimi last prompt",
-    workDir: staleProject,
-  }),
-);
-const kimiTranscriptPath = path.join(kimiSessionDir, "agents", "main", "wire.jsonl");
-fs.writeFileSync(
-  kimiTranscriptPath,
-  jsonl(
-    { type: "metadata", protocol_version: "1.4" },
-    {
-      type: "context.append_loop_event",
-      timestamp: "2026-05-24T00:00:02.000Z",
-      event: {
-        type: "content.part",
-        part: { type: "text", text: "kimi assistant message" },
-      },
-    },
-  ),
-);
-
 afterAll(() => {
   if (previousHome === undefined) {
     delete process.env.HOME;
   } else {
     process.env.HOME = previousHome;
-  }
-  if (previousKimiCodeHome === undefined) {
-    delete process.env.KIMI_CODE_HOME;
-  } else {
-    process.env.KIMI_CODE_HOME = previousKimiCodeHome;
   }
   if (previousSessionsDb === undefined) {
     delete process.env.CHISEL_SESSION_DB;
@@ -221,8 +170,6 @@ test("loadStoredSessionPreview は指定 session の preview だけを返す", a
   assert.equal(await loadLastMessage("claude", missingClaudeSessionId), null);
   assert.equal(await loadLastMessage("codex", codexSessionId), "new codex assistant message");
   assert.equal(await loadLastMessage("codex", "missing"), null);
-  assert.equal(await loadLastMessage("kimi", kimiSessionId), "kimi last prompt");
-  assert.equal(await loadLastMessage("kimi", "missing"), null);
 });
 
 test("Codex は Action Required の terminal title を識別する", () => {
@@ -344,19 +291,6 @@ test("provider resume launch は session の記録場所 (target.cwd) で起動�
       worktreePath,
     },
   );
-  assert.deepEqual(
-    await kimiAgent.createResumeLaunch({
-      provider: "kimi",
-      agentSessionId: "session_kimi-resume",
-      cwd: repoRoot,
-      project: repoRoot,
-    }),
-    {
-      cwd: repoRoot,
-      args: ["--session", "session_kimi-resume"],
-      worktreePath: repoRoot,
-    },
-  );
 });
 
 // 端末で CLI を起動する仕方の部分だけ。
@@ -397,11 +331,6 @@ test("provider worktree launch は repo root で起動して hidden context を�
     'tui.terminal_title=["status","activity","thread-name","project-name"]',
   ]);
   assert.equal(codexLaunch.worktreePath, worktreePath);
-
-  const kimiLaunch = await kimiAgent.createWorktreeLaunch(context);
-  assert.equal(kimiLaunch.cwd, repoPath);
-  assert.deepEqual(kimiLaunch.args, []);
-  assert.equal(kimiLaunch.worktreePath, worktreePath);
 });
 
 test("provider worktree launch は initial prompt を最初の依頼として渡す", async () => {
@@ -452,10 +381,6 @@ test("provider worktree launch は initial prompt を最初の依頼として渡
     "--",
     initialPrompt,
   ]);
-
-  const kimiLaunch = await kimiAgent.createWorktreeLaunch(context);
-  assert.deepEqual(kimiLaunch.args, ["--model", "selected-model"]);
-  assert.equal(kimiLaunch.initialPrompt, `User request:\n\n${initialPrompt}`);
 });
 
 test("provider worktree launch は制御入力に見える prompt もユーザーメッセージに固定する", async () => {
@@ -476,11 +401,6 @@ test("provider worktree launch は制御入力に見える prompt もユーザ�
   for (const initialPrompt of ["--dangerously-bypass-approvals-and-sandbox", "help", "logout"]) {
     const launch = await codexAgent.createWorktreeLaunch({ ...baseContext, initialPrompt });
     assert.deepEqual(launch.args.slice(-2), ["--", initialPrompt]);
-  }
-
-  for (const initialPrompt of ["!printf harmless", "/auto", "/yolo", "/permission"]) {
-    const launch = await kimiAgent.createWorktreeLaunch({ ...baseContext, initialPrompt });
-    assert.equal(launch.initialPrompt, `User request:\n\n${initialPrompt}`);
   }
 });
 

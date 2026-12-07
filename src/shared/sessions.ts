@@ -6,7 +6,6 @@ import type { Result } from "./result.js";
 export const SESSION_PROVIDER_LABELS: Record<SessionProvider, string> = {
   claude: "Claude",
   codex: "Codex",
-  kimi: "Kimi",
   devin: "Devin",
   antigravity: "Antigravity",
 };

@@ -83,7 +83,7 @@ test("primary session は runtime の活動状態と保存済み preview を載�
 });
 
 test("session ID 未確定の runtime は primary が 1 件も無い時だけ行になる", () => {
-  const unresolved = { provider: "kimi" as const, terminalRuntimeId: "runtime-pending" };
+  const unresolved = { provider: "devin" as const, terminalRuntimeId: "runtime-pending" };
 
   assert.deepEqual(
     toPrimarySessionListItems(
@@ -93,7 +93,7 @@ test("session ID 未確定の runtime は primary が 1 件も無い時だけ行
     ),
     [
       {
-        provider: "kimi",
+        provider: "devin",
         agentSessionKey: null,
         activeTerminalRuntimeId: "runtime-pending",
         state: "active",

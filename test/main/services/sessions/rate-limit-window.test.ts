@@ -12,7 +12,7 @@ function ok({
   fiveHour = null,
   weekly = null,
 }: { fiveHour?: PlanUsageWindow | null; weekly?: PlanUsageWindow | null } = {}): ProviderPlanUsage {
-  return { provider: "kimi", state: "ok", fiveHour, weekly, fetchedAt: 0 };
+  return { provider: "codex", state: "ok", fiveHour, weekly, fetchedAt: 0 };
 }
 
 function window(usedPercent: number, resetsAt: number | null = null): PlanUsageWindow {

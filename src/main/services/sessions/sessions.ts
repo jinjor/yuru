@@ -41,10 +41,9 @@ import type {
 import type { SessionProvider } from "../../../shared/arg-names.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
-import { SESSION_PROVIDER_LABELS, type RateLimitStop } from "../../../shared/sessions.js";
+import type { RateLimitStop } from "../../../shared/sessions.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
-import { hasTerminalControlCharacter } from "../../infra/terminal/terminal-input.js";
 import type { Repos } from "../repos/index.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
@@ -787,18 +786,11 @@ export class Sessions {
   // agent の端末を起動し、runtime として登録する。
   private startProviderTerminal(
     agent: Agent,
-    launch: Launch & Pick<WorktreeLaunch, "initialPrompt">,
+    launch: Launch,
     launchLabel: string,
     repoPath: string,
     info: TerminalRuntimeInfo,
   ): StartedTerminal {
-    // 起動要求に入っている作業内容は、起動後にここで端末に打ち込む。打ち込めない文字を
-    // 含むなら、起動する前に断る。
-    if (launch.initialPrompt !== undefined && hasTerminalControlCharacter(launch.initialPrompt)) {
-      throw new Error(
-        "Initial prompts sent through a terminal may contain tabs and line feeds, but no other terminal control characters.",
-      );
-    }
     const started = this.terminalRuntimes.start({
       cwd: launch.cwd,
       env: createTerminalEnv(process.env, this.services.agents.list(), {
@@ -893,12 +885,6 @@ export class Sessions {
         cwd: launch.cwd,
       });
       this.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
-      void this.deliverInitialPrompt(
-        agent,
-        terminalRuntimeId,
-        agentSessionId,
-        launch.initialPrompt ?? null,
-      );
       this.emitWorktreeDetailForPath(launch.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {
@@ -1114,45 +1100,5 @@ export class Sessions {
 
     this.promotePrimarySession(worktree, suggestedSession);
     return this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
-  }
-
-  private async deliverInitialPrompt(
-    agent: Agent,
-    terminalRuntimeId: string,
-    agentSessionId: string,
-    initialPrompt: string | null,
-  ): Promise<void> {
-    if (initialPrompt === null) {
-      return;
-    }
-    const hasRecordedInitialInput = agent.hasRecordedInitialInput;
-    const verify = hasRecordedInitialInput
-      ? () => hasRecordedInitialInput(agentSessionId, initialPrompt)
-      : undefined;
-    try {
-      const verified = await this.terminalRuntimes.submitInput(terminalRuntimeId, initialPrompt, {
-        verify,
-      });
-      if (verified) {
-        return;
-      }
-      console.warn("[Yuru] initial input was not recorded by the provider", {
-        terminalRuntimeId,
-        provider: agent.id,
-        agentSessionId,
-      });
-      this.services.errors.recordAppWarning({
-        code: "unknown",
-        message: `The initial prompt may not have been delivered to the ${SESSION_PROVIDER_LABELS[agent.id]} session.`,
-        detail:
-          "The session started without the requested first task. Confirm its conversation before relying on it, or send the prompt again.",
-      });
-    } catch (error) {
-      console.warn("[Yuru] failed to deliver initial input", {
-        terminalRuntimeId,
-        provider: agent.id,
-        error,
-      });
-    }
   }
 }

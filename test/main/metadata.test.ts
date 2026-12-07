@@ -121,14 +121,14 @@ test("loadMetadata は taskWorktrees の primarySessions を読み取る", () =>
         worktreePath: "/tmp/wt",
         primarySessions: [
           { provider: "claude", agentSessionId: "abc" },
-          { provider: "kimi", agentSessionId: "session_def" },
+          { provider: "codex", agentSessionId: "session_def" },
         ],
       },
     ],
   });
   assert.deepEqual(result.taskWorktrees[0].primarySessions, [
     { provider: "claude", agentSessionId: "abc" },
-    { provider: "kimi", agentSessionId: "session_def" },
+    { provider: "codex", agentSessionId: "session_def" },
   ]);
 });
 
@@ -925,7 +925,7 @@ test("attachPrimarySessionByPath は同じ provider session を別の worktree �
       {
         repoId: "repo-1",
         worktreePath: "/tmp/wt-b",
-        primarySessions: [{ provider: "kimi", agentSessionId: "keep-b" }],
+        primarySessions: [{ provider: "devin", agentSessionId: "keep-b" }],
       },
     ],
   });
@@ -937,7 +937,7 @@ test("attachPrimarySessionByPath は同じ provider session を別の worktree �
   const b = taskWorktrees.find((entry) => entry.worktreePath === "/tmp/wt-b");
   assert.deepEqual(a?.primarySessions, [{ provider: "codex", agentSessionId: "keep-a" }]);
   assert.deepEqual(b?.primarySessions, [
-    { provider: "kimi", agentSessionId: "keep-b" },
+    { provider: "devin", agentSessionId: "keep-b" },
     { provider: "claude", agentSessionId: "abc" },
   ]);
 });

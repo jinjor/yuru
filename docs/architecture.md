@@ -7,7 +7,7 @@ Last updated: 2026-11-18
 
 ## Core entities
 
-Yuru の中では、Claude Code / Codex CLI / Kimi CLI / Devin CLI / Antigravity CLI そのものを `agent` と呼ぶ。
+Yuru の中では、Claude Code / Codex CLI / Devin CLI / Antigravity CLI そのものを `agent` と呼ぶ。
 `provider` は agent の提供元を指し、session store の形式や resume command のように
 提供元ごとに処理が分岐する所にだけ現れる。分岐を隠した抽象の側は agent と呼ぶ。
 
@@ -75,7 +75,7 @@ Claude / Codex / Antigravity の会話ログは、共有の `SessionLogWatcher`
 末尾から最新の assistant message までを読み、以後はその位置から追記された record だけを読む。
 preview に不要な過去の tool result などを走査しないため、ログ全体のサイズは初回表示の
 読み取り量に影響しない。provider adapter が assistant message を抽出し、watcher が
-preview を更新する。Kimi の preview は `state.json` の `lastPrompt` / `title` から読む。
+preview を更新する。
 
 ブックマークの登録経路は、ターミナルで URL または GitHub の Issue / PR 参照をクリックしたとき、
 Terminal ヘッダの PR バッジをクリックしたとき、および Bookmarks の入力欄からの手動登録。
@@ -224,13 +224,12 @@ worktree の外部 rename は自動追跡しない。
 
 ## Agent sessions
 
-対応 provider は Claude と Codex と Kimi と Devin と Antigravity である。
+対応 provider は Claude と Codex と Devin と Antigravity である。
 provider ごとの session store や resume command の違いは agent の実装 (`src/main/services/agents/`) に閉じ込める。
 
 Claude / Codex / Antigravity の session preview は、初回に JSONL の末尾から最新の assistant message までを
 読み、以後はその位置から追記された record だけを読む。preview に不要な過去の tool result などを
-走査しないため、ログ全体のサイズは初回表示の読み取り量に影響しない。Kimi の preview は
-`state.json` の `lastPrompt` / `title` から読む。Devin の store は JSONL ではなく
+走査しないため、ログ全体のサイズは初回表示の読み取り量に影響しない。Devin の store は JSONL ではなく
 SQLite (`sessions.db`) なので、session の `message_nodes` から最新の assistant message を
 読む。Antigravity は会話一覧を SQLite (`conversation_summaries.db`) で管理し、会話ログを
 `brain/<conversationId>/.system_generated/logs/transcript.jsonl` に記録する。どちらの SQLite
@@ -251,7 +250,6 @@ GitHub の Issue / PR を参照するときは、現在の repository なら `#1
 
 - Claude: `--append-system-prompt`
 - Codex: `-c developer_instructions=...`
-- Kimi: system prompt を起動ごとに追加する CLI option がないため、PTY に最初の user message として入力
 - Devin: `-- <prompt>` の positional prompt として最初の user message にする。ユーザーの
   初期依頼があるときは同じ message に `User request:` プレフィックス付きで連結する
 - Antigravity: `--prompt-interactive <prompt>` で最初の user message にする。ユーザーの
@@ -262,18 +260,8 @@ Devin と Antigravity は session 一覧を SQLite に記録する。起動で�
 特定する。同じ repo root での同時起動でも、context が worktree ごとに異なるため取り違えない。
 Antigravity ではサブエージェントの会話や終了済み会話 (`parent_conversation_id` / `nesting_depth` / `killed`) を一覧対象から除く。
 
-Kimi は最初の message を受け取るまで session を作らない（CLI 0.40.1 で確認）。
-そのため session id 未確定のまま runtime を開始し、editor が入力可能になってからこの message を送り、
-それで作られた session id を後から attach する。入力準備・context 送信・保存確認は
-provider の `waitForSessionId` 内で完了する。共通の service は返された ID の登録と監視開始を担当し、
-その後にユーザーの初期依頼を送る。
-
-初期化中の trust/login 画面を操作できるよう、Kimi の端末は ID 確定前に表示する。
-入力可能になるのを待つ間は期限を設けない。この待ちは人間の操作待ちでもあり、
-期限で打ち切ると trust/login に答えている最中の端末を消してしまう。
-context を送った後に保存を確認できなかったときだけ、エラー通知して起動プロセスを終了する。
-Kimi の起動 cwd は worktree ではなく repo root なので、context の届いていない session を
-生かしておくと repo root を作業対象だと思い込んだまま動いてしまう。
+session id が分かるのを待つ間は期限を設けず、CLI のプロセスが終わったときだけ待ちをやめる。
+この待ちは trust/login 画面での人間の操作待ちでもあり、期限で打ち切ると答えている最中の端末を消してしまう。
 
 resume 時には worktree context を再注入しない。
 Codex は repo root から保存済み session を再開するため、resume command に `--all` を付ける。
@@ -309,7 +297,7 @@ Yuru の Terminal link 規則なので、custom template にかかわらず末�
     移行せず、そのまま Git worktree として扱う
 - start session for worktree
   - task worktree の Terminal ホームには、primary session 全件、既存 session (suggested)、
-    新規 session (Claude / Codex / Kimi / Devin / Antigravity) の選択肢が常に出る
+    新規 session (Claude / Codex / Devin / Antigravity) の選択肢が常に出る
   - 新規作成した worktree も既存の Git worktree も、この同じ flow で session を開始する
   - session の起動に失敗しても worktree は削除しない
 - resume primary session
@@ -363,7 +351,7 @@ session lifecycle の操作は選択中 worktree の Terminal が担う。Termin
 `[ホーム] [live terminal runtime...]` のタブ列で、runtime の生成・終了から一覧を導出する。
 ホームは常設で、session の一覧と開始操作を表示する。
 
-- task worktree: primary session 全件、suggested session 全件、新規 session (Claude / Codex / Kimi / Devin / Antigravity)
+- task worktree: primary session 全件、suggested session 全件、新規 session (Claude / Codex / Devin / Antigravity)
   を primary の有無に関わらず表示する
 - active な primary 行: 対応する runtime タブを選択する
 - inactive な primary 行: agent session を resume する。detach は行の副操作として表示し、

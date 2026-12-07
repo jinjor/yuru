@@ -56,9 +56,8 @@ function detectActivityState(
     : null;
 }
 
-// devin takes the whole request as its first user message. kimi, which has to
-// type both messages into the PTY, separates the context from the task with
-// USER_REQUEST_PREFIX; devin joins them into the single launch prompt instead.
+// devin takes the whole request as its first user message: the worktree
+// context, then the user's task after USER_REQUEST_PREFIX.
 function toFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
   return initialPrompt === undefined
     ? contextPrompt

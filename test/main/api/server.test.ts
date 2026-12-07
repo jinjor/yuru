@@ -186,8 +186,8 @@ test("createApiRequestHandler は session.create を service に渡す", async (
       command: "session.create",
       args: {
         worktreePath: "/repo/.yuru/worktrees/child-task",
-        provider: "kimi",
-        model: "kimi-code/k3",
+        provider: "devin",
+        model: "selected-model",
         prompt: "Continue from the parent session.\nImplement step 3.",
       },
     }),
@@ -195,7 +195,7 @@ test("createApiRequestHandler は session.create を service に渡す", async (
       ok: true,
       data: {
         worktreePath: "/repo/.yuru/worktrees/child-task",
-        provider: "kimi",
+        provider: "devin",
         agentSessionId: "provider-session-id",
       },
     },
@@ -203,9 +203,9 @@ test("createApiRequestHandler は session.create を service に渡す", async (
   assert.deepEqual(calls, [
     {
       worktreePath: "/repo/.yuru/worktrees/child-task",
-      provider: "kimi",
+      provider: "devin",
       initialPrompt: "Continue from the parent session.\nImplement step 3.",
-      model: "kimi-code/k3",
+      model: "selected-model",
     },
   ]);
 });
