@@ -142,11 +142,11 @@ const sessions = new Sessions(
     },
     // 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
     // どの worktree が変わっても読み直す。
-    worktreeDetailChanged: async (worktreeId) => {
+    worktreeSessionsChanged: async (worktreeId) => {
       await Promise.all([
         live.invalidate(
-          "sessions:worktreeDetail",
-          (detailWorktreeId) => detailWorktreeId === worktreeId,
+          "sessions:worktreeSessions",
+          (watchedWorktreeId) => watchedWorktreeId === worktreeId,
         ),
         live.invalidate("sessions:suggested"),
       ]);

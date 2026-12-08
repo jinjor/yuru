@@ -4,13 +4,13 @@ import type { Sessions } from "./sessions.js";
 
 export function sessionsTopics(sessions: Sessions): {
   "sessions:rateLimitStops": TopicSource<TopicTypes["sessions:rateLimitStops"]>;
-  "sessions:worktreeDetail": TopicSource<TopicTypes["sessions:worktreeDetail"]>;
+  "sessions:worktreeSessions": TopicSource<TopicTypes["sessions:worktreeSessions"]>;
   "sessions:suggested": TopicSource<TopicTypes["sessions:suggested"]>;
 } {
   return {
     "sessions:rateLimitStops": { load: () => sessions.getRateLimitStops() },
-    "sessions:worktreeDetail": {
-      load: (worktreeId) => sessions.getWorktreeDetail(worktreeId),
+    "sessions:worktreeSessions": {
+      load: (worktreeId) => sessions.getWorktreeSessions(worktreeId),
       warnOnChangeFailure: true,
     },
     "sessions:suggested": {

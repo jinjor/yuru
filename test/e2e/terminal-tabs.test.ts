@@ -17,7 +17,7 @@ import {
   findTaskWorktreeId,
   readLiveValue,
 } from "./helpers";
-import type { WorktreeDetail } from "../../src/shared/sessions";
+import type { WorktreeSessions } from "../../src/shared/sessions";
 
 const execFileAsync = promisify(execFile);
 const FIRST_SESSION_ID = "019e5862-8776-7723-8de9-3460e9600119";
@@ -215,10 +215,12 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
       throw new Error("No concurrent resume request succeeded");
     }
 
-    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
-      worktreeId,
-    ]);
-    expect(detail.activeTerminalRuntimeIds).toEqual([started.data.terminalRuntimeId]);
+    const worktreeSessions = await readLiveValue<WorktreeSessions>(
+      window,
+      "sessions:worktreeSessions",
+      [worktreeId],
+    );
+    expect(worktreeSessions.activeTerminalRuntimeIds).toEqual([started.data.terminalRuntimeId]);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -279,20 +281,22 @@ test("Codex の session ID 確定中も runtime タブは worktree から消え�
             if (id !== subscriptionId) {
               return;
             }
-            const detail = value as WorktreeDetail;
+            const worktreeSessions = value as WorktreeSessions;
             snapshots.push({
-              activeTerminalRuntimeIds: detail.activeTerminalRuntimeIds,
-              primarySessionKeys: detail.primarySessions.map((session) => session.agentSessionKey),
+              activeTerminalRuntimeIds: worktreeSessions.activeTerminalRuntimeIds,
+              primarySessionKeys: worktreeSessions.primarySessions.map(
+                (session) => session.agentSessionKey,
+              ),
             });
             if (
-              detail.primarySessions.some(
+              worktreeSessions.primarySessions.some(
                 (session) => session.agentSessionKey === resolvedSessionKey,
               )
             ) {
               finish(true);
             }
           });
-          void window.yuru.invoke("live:subscribe", subscriptionId, "sessions:worktreeDetail", [
+          void window.yuru.invoke("live:subscribe", subscriptionId, "sessions:worktreeSessions", [
             targetWorktreeId,
           ]);
         }),
@@ -368,11 +372,11 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
-    const readDetail = async (name: string): Promise<WorktreeDetail> =>
-      readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
+    const readWorktreeSessions = async (name: string): Promise<WorktreeSessions> =>
+      readLiveValue<WorktreeSessions>(window, "sessions:worktreeSessions", [
         await findTaskWorktreeId(window, name),
       ]);
-    const runtimeId = (await readDetail("session-route-a")).primarySessions[0]
+    const runtimeId = (await readWorktreeSessions("session-route-a")).primarySessions[0]
       ?.activeTerminalRuntimeId;
     if (!runtimeId) {
       throw new Error("The primary session runtime was not active");
@@ -416,8 +420,8 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     ).toHaveClass(/selected/);
 
     const detailsAfterPromote = {
-      a: await readDetail("session-route-a"),
-      b: await readDetail("session-route-b"),
+      a: await readWorktreeSessions("session-route-a"),
+      b: await readWorktreeSessions("session-route-b"),
     };
     expect(detailsAfterPromote.a.activeTerminalRuntimeIds).not.toContain(runtimeId);
     expect(detailsAfterPromote.a.primarySessions).toHaveLength(0);
@@ -633,10 +637,12 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
       })}\n`,
     );
     const worktreeId = await findTaskWorktreeId(window, "session-tabs");
-    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
-      worktreeId,
-    ]);
-    const firstRuntimeId = detail.primarySessions[0]?.activeTerminalRuntimeId;
+    const worktreeSessions = await readLiveValue<WorktreeSessions>(
+      window,
+      "sessions:worktreeSessions",
+      [worktreeId],
+    );
+    const firstRuntimeId = worktreeSessions.primarySessions[0]?.activeTerminalRuntimeId;
     if (!firstRuntimeId) {
       throw new Error("First runtime was not active");
     }

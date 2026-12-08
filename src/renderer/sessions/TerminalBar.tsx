@@ -11,7 +11,7 @@ interface TerminalBarProps extends TerminalTabsProps {
 
 export function TerminalBar({
   currentBranch,
-  detail,
+  worktreeSessions,
   selectedTerminalRuntimeId,
   worktreeId,
   onKillTerminalRuntime,
@@ -22,7 +22,7 @@ export function TerminalBar({
   return (
     <div className="panel-header terminal-bar">
       <TerminalTabs
-        detail={detail}
+        worktreeSessions={worktreeSessions}
         selectedTerminalRuntimeId={selectedTerminalRuntimeId}
         onSelectTerminalRuntime={onSelectTerminalRuntime}
         onKillTerminalRuntime={onKillTerminalRuntime}

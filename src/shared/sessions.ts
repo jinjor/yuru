@@ -42,7 +42,7 @@ export interface SuggestedSessionListItem {
 
 // worktree 1 件ぶんの session の表示状態。カードと WorktreeView がそれぞれ worktreeId で
 // 取得・購読する。worktree の一覧と違い、session の開始・終了や最新メッセージの更新で頻繁に変わる。
-export interface WorktreeDetail {
+export interface WorktreeSessions {
   worktreeId: string;
   primarySessions: PrimarySessionListItem[];
   // この worktree に現在結びつく全 terminal runtime。provider session は primary link、
@@ -148,9 +148,9 @@ export const sessionsContract = {
       value: Type.Unsafe<RateLimitStop[]>({}),
     },
     // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
-    "sessions:worktreeDetail": {
+    "sessions:worktreeSessions": {
       params: Type.Tuple([WorktreeId]),
-      value: Type.Unsafe<WorktreeDetail>({}),
+      value: Type.Unsafe<WorktreeSessions>({}),
     },
     // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
     // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の

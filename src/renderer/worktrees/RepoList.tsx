@@ -304,9 +304,9 @@ function WorktreeCard({
   onRequestRemoveWorktree,
 }: WorktreeCardProps) {
   // カードが受け取るのは worktree の骨組みだけで、session と PR は自分で取得・購読する。
-  const detail = useLive("sessions:worktreeDetail", worktree.worktreeId).value;
+  const worktreeSessions = useLive("sessions:worktreeSessions", worktree.worktreeId).value;
   const pullRequest = useLive("worktrees:pullRequest", worktree.worktreeId).value ?? null;
-  const primarySession = detail?.primarySessions[0];
+  const primarySession = worktreeSessions?.primarySessions[0];
   const isSelected = selectedWorktreeId === worktree.worktreeId;
   const isPrimarySessionActive = primarySession?.state === "active";
   // main worktree は削除対象外。task worktree にだけ ︙ メニューを出す。

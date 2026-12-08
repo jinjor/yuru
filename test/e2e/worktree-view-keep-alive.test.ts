@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import path from "node:path";
-import type { WorktreeDetail } from "../../src/shared/sessions";
+import type { WorktreeSessions } from "../../src/shared/sessions";
 import type { RepoListItem } from "../../src/shared/worktrees";
 import {
   closeYuru,
@@ -76,12 +76,17 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     const ids = await readKeepAliveIds(window);
     await resetRenderCounts(window, [ids.main, ids.idle, ids.active]);
     const marker = "HIDDEN_PUSH_REACHED_SIDEBAR";
-    const detail = await readLiveValue<WorktreeDetail>(window, "sessions:worktreeDetail", [
-      ids.active,
-    ]);
-    await pushLiveValue(app, "sessions:worktreeDetail", [ids.active], {
-      ...detail,
-      primarySessions: detail.primarySessions.map((session) => ({ ...session, preview: marker })),
+    const worktreeSessions = await readLiveValue<WorktreeSessions>(
+      window,
+      "sessions:worktreeSessions",
+      [ids.active],
+    );
+    await pushLiveValue(app, "sessions:worktreeSessions", [ids.active], {
+      ...worktreeSessions,
+      primarySessions: worktreeSessions.primarySessions.map((session) => ({
+        ...session,
+        preview: marker,
+      })),
     });
 
     // 値は購読している active worktree のカードにだけ届く。WorktreeView は表示中の

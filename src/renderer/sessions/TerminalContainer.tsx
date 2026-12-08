@@ -35,17 +35,20 @@ export function TerminalContainer({
   onPathLinkActivate,
 }: TerminalContainerProps) {
   const { worktreeId } = worktree;
-  const detail = useLive("sessions:worktreeDetail", worktreeId).value;
+  const worktreeSessions = useLive("sessions:worktreeSessions", worktreeId).value;
   // 並び替えた primary session の並び。書き込みの返事が届くまで、タブとホームの両方で
   // 届いている並びの代わりに描く。
   const [pendingOrder, setPendingOrder] = useState<{ token: object; keys: string[] } | null>(null);
-  const displayedWorktreeDetail =
-    detail && pendingOrder
+  const displayedWorktreeSessions =
+    worktreeSessions && pendingOrder
       ? {
-          ...detail,
-          primarySessions: sortPrimarySessionsByKeys(detail.primarySessions, pendingOrder.keys),
+          ...worktreeSessions,
+          primarySessions: sortPrimarySessionsByKeys(
+            worktreeSessions.primarySessions,
+            pendingOrder.keys,
+          ),
         }
-      : detail;
+      : worktreeSessions;
   // この worktree で明示的に選んだ terminal runtime。null はホームを表す。
   const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
     useState<TerminalRuntimeId | null>(null);
@@ -54,7 +57,7 @@ export function TerminalContainer({
   // exit も漏れない (復帰時に取り直す)。
   const displayedTerminalRuntimeId =
     selectedTerminalRuntimeId &&
-    displayedWorktreeDetail?.activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
+    displayedWorktreeSessions?.activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
       ? selectedTerminalRuntimeId
       : null;
   // 表示中の session が rate limit で止まっているときだけ帯を出す。
@@ -169,7 +172,7 @@ export function TerminalContainer({
     <main className="terminal-container">
       <TerminalBar
         currentBranch={worktree.branch}
-        detail={displayedWorktreeDetail}
+        worktreeSessions={displayedWorktreeSessions}
         worktreeId={worktreeId}
         selectedTerminalRuntimeId={displayedTerminalRuntimeId}
         onKillTerminalRuntime={(terminalRuntimeId) => {
@@ -204,7 +207,7 @@ export function TerminalContainer({
       ) : (
         <TerminalHome
           isMainWorktree={isMainWorktree}
-          primarySessions={displayedWorktreeDetail?.primarySessions}
+          primarySessions={displayedWorktreeSessions?.primarySessions}
           worktreeId={worktreeId}
           onSelectPrimarySession={setSelectedTerminalRuntimeId}
           onResumePrimarySession={(agentSessionKey) => {

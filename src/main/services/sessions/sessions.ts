@@ -36,7 +36,7 @@ import type {
   SuggestedSessionListItem,
   WorktreeSessionSelection,
   SuggestedWorktreeSession,
-  WorktreeDetail,
+  WorktreeSessions,
 } from "../../../shared/sessions.js";
 import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
@@ -70,7 +70,7 @@ interface WorktreeSessionResumeTarget {
   worktreeId: string;
 }
 
-function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
+function emptyWorktreeSessions(worktreeId: string): WorktreeSessions {
   return {
     worktreeId,
     primarySessions: [],
@@ -81,8 +81,8 @@ function emptyWorktreeDetail(worktreeId: string): WorktreeDetail {
 interface SessionsEvents {
   ptyData(terminalRuntimeId: string, data: string): void;
   terminalRuntimeExited(terminalRuntimeId: string): void;
-  // worktree 1 件ぶんの表示状態が変わった。読み直した値を送り終えてから解決する。
-  worktreeDetailChanged(worktreeId: string): Promise<void>;
+  // worktree 1 件ぶんの session の表示状態が変わった。読み直した値を送り終えてから解決する。
+  worktreeSessionsChanged(worktreeId: string): Promise<void>;
   rateLimitStopsChanged(): void;
 }
 
@@ -133,7 +133,7 @@ export class Sessions {
           this.handleTerminalRuntimeExited(terminalRuntimeId, info);
         },
         onActivityOrPreviewChanged: (info) => {
-          this.emitWorktreeDetailForRuntime(info);
+          this.emitWorktreeSessionsForRuntime(info);
         },
       },
       { agents: services.agents, errors: services.errors },
@@ -154,12 +154,12 @@ export class Sessions {
     return [...this.rateLimitStops.values()];
   }
 
-  // worktree 1 件ぶんの表示状態。Git には行かず、metadata と動いている runtime、
+  // worktree 1 件ぶんの session の表示状態。Git には行かず、metadata と動いている runtime、
   // それに primary session の preview だけを読む。
-  async getWorktreeDetail(worktreeId: string): Promise<WorktreeDetail> {
+  async getWorktreeSessions(worktreeId: string): Promise<WorktreeSessions> {
     const worktreePath = toWorktreePath(worktreeId);
     if (!worktreePath) {
-      return emptyWorktreeDetail(worktreeId);
+      return emptyWorktreeSessions(worktreeId);
     }
     const worktreePathKey = toWorktreePathKey(worktreePath);
     const taskWorktrees = loadTaskWorktrees();
@@ -242,7 +242,7 @@ export class Sessions {
     for (const primaryWorktreeId of primaryWorktreeIds) {
       patched = applyPrimarySessionState(
         patched,
-        (await this.getWorktreeDetail(primaryWorktreeId)).primarySessions,
+        (await this.getWorktreeSessions(primaryWorktreeId)).primarySessions,
       );
     }
     return patched;
@@ -281,27 +281,27 @@ export class Sessions {
   // renderer から頼まれた session の操作は、その worktree の表示状態を送り終えてから返す。
   // 返事を受けた renderer は、読み直しを待たずに操作の結果を表示できる。
   private async afterDetailSent<T>(worktreeId: string, result: T): Promise<T> {
-    await this.events.worktreeDetailChanged(worktreeId);
+    await this.events.worktreeSessionsChanged(worktreeId);
     return result;
   }
 
   // runtime の状態が変わった時の push 先。primary link を持つ runtime はその primary の
   // worktree、持たない runtime は起動対象の worktree に出ている。
-  private emitWorktreeDetailForRuntime(runtime: TerminalRuntimeInfo): void {
+  private emitWorktreeSessionsForRuntime(runtime: TerminalRuntimeInfo): void {
     const worktreePath = resolveTerminalRuntimeTaskWorktreePath(
       runtime,
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees()),
     );
     if (worktreePath) {
-      this.emitWorktreeDetailForPath(worktreePath);
+      this.emitWorktreeSessionsForPath(worktreePath);
     }
   }
 
-  private emitWorktreeDetailForPath(worktreePath: string): void {
+  private emitWorktreeSessionsForPath(worktreePath: string): void {
     void this.findWorktreeIdForPath(worktreePath)
       .then((worktreeId) => {
         if (worktreeId) {
-          void this.events.worktreeDetailChanged(worktreeId);
+          void this.events.worktreeSessionsChanged(worktreeId);
         }
       })
       .catch((error: unknown) => {
@@ -362,7 +362,7 @@ export class Sessions {
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
       return fail(null);
     }
-    await this.events.worktreeDetailChanged(worktreeId);
+    await this.events.worktreeSessionsChanged(worktreeId);
     return ok(undefined);
   }
 
@@ -400,7 +400,7 @@ export class Sessions {
       provider: target.provider,
       agentSessionId: target.agentSessionId,
     });
-    await this.events.worktreeDetailChanged(worktreeId);
+    await this.events.worktreeSessionsChanged(worktreeId);
     return ok(undefined);
   }
 
@@ -565,7 +565,7 @@ export class Sessions {
         }),
         info,
       });
-      this.emitWorktreeDetailForRuntime(info);
+      this.emitWorktreeSessionsForRuntime(info);
       return ok({ worktreeId, terminalRuntimeId });
     } catch (error) {
       const appError = this.services.errors.toAppError(error);
@@ -805,7 +805,7 @@ export class Sessions {
       },
       info,
     });
-    this.emitWorktreeDetailForRuntime(info);
+    this.emitWorktreeSessionsForRuntime(info);
     return started;
   }
 
@@ -815,7 +815,7 @@ export class Sessions {
       this.events.rateLimitStopsChanged();
     }
     this.events.terminalRuntimeExited(terminalRuntimeId);
-    this.emitWorktreeDetailForRuntime(info);
+    this.emitWorktreeSessionsForRuntime(info);
   }
 
   // この task worktree に現在結びつく provider runtime / standalone terminal を止める。
@@ -885,7 +885,7 @@ export class Sessions {
         cwd: launch.cwd,
       });
       this.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
-      this.emitWorktreeDetailForPath(launch.worktreePath);
+      this.emitWorktreeSessionsForPath(launch.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {
         terminalRuntimeId,
@@ -984,9 +984,9 @@ export class Sessions {
       agentSessionId: session.agentSessionId,
       cwd: session.cwd,
     });
-    void this.events.worktreeDetailChanged(toWorktreeId(worktree.repoId, worktree.worktreePath));
+    void this.events.worktreeSessionsChanged(toWorktreeId(worktree.repoId, worktree.worktreePath));
     if (previousWorktreePath && previousWorktreePath !== toWorktreePathKey(worktree.worktreePath)) {
-      this.emitWorktreeDetailForPath(previousWorktreePath);
+      this.emitWorktreeSessionsForPath(previousWorktreePath);
     }
   }
 
@@ -1011,7 +1011,7 @@ export class Sessions {
             provider: target.provider,
             agentSessionId: target.agentSessionId,
           });
-          void this.events.worktreeDetailChanged(target.worktreeId);
+          void this.events.worktreeSessionsChanged(target.worktreeId);
         }
         const appError: AppError = {
           code: "command_failed",
