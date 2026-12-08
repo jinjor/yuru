@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { toPrimarySessionOrder } from "../../../src/renderer/sessions/primarySessionOrder.ts";
+import type { PrimarySessionListItem } from "../../../src/shared/sessions.ts";
+import {
+  sortPrimarySessionsByKeys,
+  toPrimarySessionOrder,
+} from "../../../src/renderer/sessions/primarySessionOrder.ts";
 
 // 全体は A B C D E で、タブに出ているのは runtime を持つ A C E だけ。
 const primarySessionKeys = ["A", "B", "C", "D", "E"];
@@ -35,4 +39,27 @@ test("toPrimarySessionOrder は右端に落としても最後のタブの直後�
     "A",
     "D",
   ]);
+});
+
+function primarySession(agentSessionKey: string | null): PrimarySessionListItem {
+  return {
+    provider: "claude",
+    agentSessionKey,
+    activeTerminalRuntimeId: null,
+    state: "inactive",
+    activityState: "waiting",
+    preview: "",
+  };
+}
+
+test("sortPrimarySessionsByKeys は並びに無い session を末尾に残す", () => {
+  // C はドラッグ中に増えた session、null は key がまだ決まっていない session。
+  const sorted = sortPrimarySessionsByKeys(
+    [primarySession("A"), primarySession(null), primarySession("B"), primarySession("C")],
+    ["B", "A"],
+  );
+  assert.deepEqual(
+    sorted.map((session) => session.agentSessionKey),
+    ["B", "A", null, "C"],
+  );
 });

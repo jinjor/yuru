@@ -1,31 +1,28 @@
 import { GitBranch } from "lucide-react";
-import type { GitHubPullRequest } from "../../shared/github";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { TerminalTabs, type TerminalTabsProps } from "./TerminalTabs";
 import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface TerminalBarProps extends TerminalTabsProps {
   currentBranch: string | null;
-  currentGitHub: GitHubPullRequest | null;
   worktreeId: string;
 }
 
 export function TerminalBar({
-  activeTerminalRuntimeIds,
   currentBranch,
-  currentGitHub,
+  detail,
+  selectedTerminalRuntimeId,
+  worktreeId,
   onKillTerminalRuntime,
   onReorderPrimarySessions,
   onSelectTerminalRuntime,
-  primarySessions,
-  selectedTerminalRuntimeId,
-  worktreeId,
 }: TerminalBarProps) {
+  const currentGitHub = useLive("worktrees:pullRequest", worktreeId).value ?? null;
   return (
     <div className="panel-header terminal-bar">
       <TerminalTabs
-        activeTerminalRuntimeIds={activeTerminalRuntimeIds}
-        primarySessions={primarySessions}
+        detail={detail}
         selectedTerminalRuntimeId={selectedTerminalRuntimeId}
         onSelectTerminalRuntime={onSelectTerminalRuntime}
         onKillTerminalRuntime={onKillTerminalRuntime}

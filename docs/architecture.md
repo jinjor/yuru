@@ -187,8 +187,8 @@ metadata にない Git worktree も task worktree として表示する。
 一覧が持つのは、この顔ぶれと並び、それに worktree ごとの `worktreeId` / path / branch /
 HEAD までである (P22)。session や PR のように頻繁に変わる表示状態は一覧に載せない。
 
-worktree 1 件ぶんの表示状態は、左ペインのカードと右ペイン (WorktreeView) が `worktreeId`
-だけを受け取り、それぞれ worktree ごとに購読する。session の表示状態 (`sessions:worktreeDetail`) は
+worktree 1 件ぶんの表示状態は、左ペインのカードと、WorktreeView の中のターミナルの欄 (TerminalContainer) が
+`worktreeId` だけを受け取り、それぞれ worktree ごとに購読する。session の表示状態 (`sessions:worktreeDetail`) は
 `Sessions` が持ち、中身は次の 2 つで、どれも Git には行かず main のメモリと agent store から組み立てる。
 
 - metadata の `primarySessions` を、対応する terminal runtime の有無で active / inactive に、

@@ -16,10 +16,8 @@ const noInstalledAgents: AgentId[] = [];
 
 interface TerminalHomeProps {
   isMainWorktree: boolean;
-  primarySessions: PrimarySessionListItem[];
-  // primarySessions が「まだ取得できていない」のか「1 件も無い」のかの区別。前者のうちに
-  // suggested を探しに行くと、届いた後にもう一度同じ探索を走らせることになる。
-  primarySessionsLoaded: boolean;
+  // まだ届いていなければ undefined。
+  primarySessions: PrimarySessionListItem[] | undefined;
   worktreeId: string;
   onSelectPrimarySession: (terminalRuntimeId: TerminalRuntimeId) => void;
   onResumePrimarySession: (agentSessionKey: string) => void;
@@ -34,7 +32,6 @@ interface TerminalHomeProps {
 export function TerminalHome({
   isMainWorktree,
   primarySessions,
-  primarySessionsLoaded,
   worktreeId,
   onSelectPrimarySession,
   onResumePrimarySession,
@@ -59,14 +56,15 @@ export function TerminalHome({
       cancelled = true;
     };
   }, []);
-  const primarySessionKeys = primarySessions.flatMap((primarySession) =>
+  const primarySessionKeys = (primarySessions ?? []).flatMap((primarySession) =>
     primarySession.agentSessionKey === null ? [] : [primarySession.agentSessionKey],
   );
   // 走査し直すのは primary session の顔ぶれが変わった時 (detach で 1 件増え、昇格で 1 件減る) だけ。
+  // primary session が届く前に探すと、届いた後にもう一度同じ探索を走らせることになる。
   const suggestedSessions =
     useLive(
       "sessions:suggested",
-      isMainWorktree || !primarySessionsLoaded ? null : worktreeId,
+      isMainWorktree || primarySessions === undefined ? null : worktreeId,
       primarySessionKeys.join("\n"),
     ).value ?? noSuggestedSessions;
   // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
@@ -83,7 +81,7 @@ export function TerminalHome({
           <OpenTerminalSection onOpen={onOpenWorktreeTerminal} />
         ) : (
           <>
-            {primarySessions.length > 0 && (
+            {primarySessions && primarySessions.length > 0 && (
               <div className="action-surface-section">
                 <div className="action-surface-label">Sessions</div>
                 {primarySessions.map((primarySession) => (

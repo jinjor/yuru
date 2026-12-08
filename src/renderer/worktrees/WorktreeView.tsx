@@ -1,29 +1,14 @@
-import {
-  memo,
-  type CSSProperties,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import type { InvokeResult } from "../../shared/ipc";
+import { memo, type CSSProperties, type RefObject, useCallback, useRef, useState } from "react";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
-import type { TerminalRuntimeId } from "../../shared/sessions";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
-import type { RateLimitStop } from "../../shared/sessions";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";
-import { TerminalBar } from "../sessions/TerminalBar";
-import { TerminalPanel } from "../sessions/TerminalPanel";
-import { RateLimitStopBar } from "../sessions/RateLimitStopBar";
-import { TerminalHome } from "../sessions/TerminalHome";
+import { TerminalContainer } from "../sessions/TerminalContainer";
 import { usePaneLayout } from "./usePaneLayout";
-import { useWorktreeDetail } from "./useWorktreeDetail";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { invoke, subscribe } from "../lib/ipc";
+import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
@@ -40,7 +25,6 @@ interface WorktreeViewContentProps extends Omit<WorktreeViewProps, "repo"> {
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noGitPathStates: GitPathState[] = [];
-const noRateLimitStops: RateLimitStop[] = [];
 
 export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
   return <WorktreeViewContent {...props} githubRepoSlug={repo.githubRepoSlug ?? null} />;
@@ -62,28 +46,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   window.__yuruWorktreeViewRenderCounts[worktreeId] =
     (window.__yuruWorktreeViewRenderCounts[worktreeId] ?? 0) + 1;
 
-  // props で受け取るのは worktree の骨組みだけ。session と PR は自分で取得・購読する。
-  const {
-    detail,
-    isLoaded: isDetailLoaded,
-    reorderPrimarySessions,
-  } = useWorktreeDetail(worktreeId);
   const worktreeViewColumnRef = useRef<HTMLDivElement>(null);
-  // この worktree で明示的に選んだ terminal runtime。null はホームを表す。
-  const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
-    useState<TerminalRuntimeId | null>(null);
-  const activeTerminalRuntimeIds = detail.activeTerminalRuntimeIds;
-  // 選択した runtime が生きている間だけ表示する。fresh mount、ホーム選択、表示中 runtime
-  // の exit はすべてホームになる。生死は取得した表示状態から導出するため、hidden 中の
-  // exit も漏れない (復帰時に取り直す)。
-  const displayedTerminalRuntimeId =
-    selectedTerminalRuntimeId && activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
-      ? selectedTerminalRuntimeId
-      : null;
-  // 表示中の session が rate limit で止まっているときだけ帯を出す。
-  const rateLimitStops = useLive("sessions:rateLimitStops").value ?? noRateLimitStops;
-  const displayedRateLimitStop =
-    rateLimitStops.find((stop) => stop.terminalRuntimeId === displayedTerminalRuntimeId) ?? null;
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
   const gitState = useLive("changes:gitState", worktreeId).value;
@@ -95,97 +58,9 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     sidebarWidth,
     worktreeViewColumnRef,
   });
-  const currentBranch = worktree.branch;
-  const currentGitHub = useLive("worktrees:pullRequest", worktreeId).value ?? null;
   const resetPreviewState = useCallback((): void => {
     setPreviewSelection(null);
   }, []);
-
-  // resume / promote / 新規 session / standalone terminal 開始 / detach の共通ガード。
-  // 実行中は後続の session 操作を無視して、二重起動や開始と解除の競合を防ぐ。
-  // worktree ごとに instance が worktree の訪問中ずっと生きているため、hidden 中に完了した
-  // 結果も自分自身にしか届かず、別の worktree の表示を引き戻さない。
-  const isStartingRef = useRef(false);
-  const startTerminalRuntime = useCallback(
-    async (
-      start: () => Promise<
-        InvokeResult<
-          | "sessions:create"
-          | "sessions:resumePrimary"
-          | "sessions:resumeSuggested"
-          | "sessions:openTerminal"
-        >
-      >,
-    ): Promise<void> => {
-      if (isStartingRef.current) {
-        return;
-      }
-      isStartingRef.current = true;
-      try {
-        const result = await start();
-        if (!result.ok) {
-          onError(result.error);
-          return;
-        }
-        // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
-        // ガードを外さず、その間の再クリックを無視して二重起動を防ぐ。
-        setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
-      } finally {
-        isStartingRef.current = false;
-      }
-    },
-    [onError],
-  );
-
-  const detachPrimarySession = useCallback(
-    async (agentSessionKey: string): Promise<void> => {
-      if (isStartingRef.current) {
-        return;
-      }
-      isStartingRef.current = true;
-      try {
-        // 返事が届いた時点で、表示状態から primary はもう消えていて、Terminal は既存 / 新規
-        // session の選択肢に切り替わっている。返事を待つ間はガードを外さず、古い Resume /
-        // Detach への再操作を無視する。
-        await invoke("sessions:detachPrimary", worktreeId, agentSessionKey);
-      } finally {
-        isStartingRef.current = false;
-      }
-    },
-    [worktreeId],
-  );
-
-  const killingTerminalRuntimeIdsRef = useRef(new Set<TerminalRuntimeId>());
-  const killTerminalRuntime = useCallback(async (terminalRuntimeId: TerminalRuntimeId) => {
-    if (killingTerminalRuntimeIdsRef.current.has(terminalRuntimeId)) {
-      return;
-    }
-    killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
-    try {
-      await invoke("sessions:killTerminalRuntime", terminalRuntimeId);
-    } catch (error) {
-      console.error("Failed to kill terminal runtime.", error);
-    } finally {
-      killingTerminalRuntimeIdsRef.current.delete(terminalRuntimeId);
-    }
-  }, []);
-
-  useEffect(() => {
-    return subscribe("sessions:terminalRuntimeExited", (exitedTerminalRuntimeId) => {
-      setSelectedTerminalRuntimeId((prev) => (prev === exitedTerminalRuntimeId ? null : prev));
-    });
-  }, []);
-
-  // main worktree は選択しただけで standalone terminal を開く (生きている runtime の再利用は
-  // openWorktreeTerminal の IPC 側が行う)。terminal の exit 後に自動で開き直すことはせず、
-  // session start surface の Open Terminal から開く。
-  const isMainWorktree = worktree.isMainWorktree === true;
-  useEffect(() => {
-    if (!isMainWorktree) {
-      return;
-    }
-    void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
-  }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   const handlePathLinkActivate = useCallback(
     async (targetPath: string, line?: number): Promise<void> => {
@@ -243,75 +118,17 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
             aria-hidden="true"
           />
         )}
-        <main className="terminal-container">
-          <TerminalBar
-            activeTerminalRuntimeIds={activeTerminalRuntimeIds}
-            currentBranch={currentBranch}
-            currentGitHub={currentGitHub}
-            worktreeId={worktreeId}
-            primarySessions={detail.primarySessions}
-            selectedTerminalRuntimeId={displayedTerminalRuntimeId}
-            onKillTerminalRuntime={(terminalRuntimeId) => {
-              void killTerminalRuntime(terminalRuntimeId);
-            }}
-            onReorderPrimarySessions={reorderPrimarySessions}
-            onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
-          />
-          {displayedRateLimitStop && (
-            <RateLimitStopBar
-              stop={displayedRateLimitStop}
-              onContinueWhenResetChange={(continueWhenReset) => {
-                void invoke(
-                  "sessions:setContinueWhenRateLimitResets",
-                  displayedRateLimitStop.terminalRuntimeId,
-                  continueWhenReset,
-                );
-              }}
-            />
-          )}
-          {displayedTerminalRuntimeId ? (
-            <TerminalPanel
-              key={displayedTerminalRuntimeId}
-              changesPanelWidth={paneLayout.changesPanelWidth}
-              currentGitHubRepoSlug={githubRepoSlug}
-              isPreviewOpen={previewSelection !== null}
-              onPathLinkActivate={(targetPath, line) => {
-                void handlePathLinkActivate(targetPath, line);
-              }}
-              previewRatio={paneLayout.previewRatio}
-              terminalRuntimeId={displayedTerminalRuntimeId}
-              worktreeId={worktreeId}
-            />
-          ) : (
-            <TerminalHome
-              isMainWorktree={isMainWorktree}
-              primarySessions={detail.primarySessions}
-              primarySessionsLoaded={isDetailLoaded}
-              worktreeId={worktreeId}
-              onSelectPrimarySession={setSelectedTerminalRuntimeId}
-              onResumePrimarySession={(agentSessionKey) => {
-                void startTerminalRuntime(() =>
-                  invoke("sessions:resumePrimary", worktreeId, agentSessionKey),
-                );
-              }}
-              onDetachPrimarySession={(agentSessionKey) => {
-                void detachPrimarySession(agentSessionKey);
-              }}
-              onReorderPrimarySessions={reorderPrimarySessions}
-              onResumeSuggestedSession={(agentSessionKey) => {
-                void startTerminalRuntime(() =>
-                  invoke("sessions:resumeSuggested", worktreeId, agentSessionKey),
-                );
-              }}
-              onCreateSessionForWorktree={(provider) => {
-                void startTerminalRuntime(() => invoke("sessions:create", worktreeId, provider));
-              }}
-              onOpenWorktreeTerminal={() => {
-                void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
-              }}
-            />
-          )}
-        </main>
+        <TerminalContainer
+          worktree={worktree}
+          githubRepoSlug={githubRepoSlug}
+          isPreviewOpen={previewSelection !== null}
+          changesPanelWidth={paneLayout.changesPanelWidth}
+          previewRatio={paneLayout.previewRatio}
+          onError={onError}
+          onPathLinkActivate={(targetPath, line) => {
+            void handlePathLinkActivate(targetPath, line);
+          }}
+        />
       </div>
       <div
         className="pane-resize-handle vertical"

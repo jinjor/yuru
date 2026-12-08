@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { House, X } from "lucide-react";
-import type { PrimarySessionListItem, TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId, WorktreeDetail } from "../../shared/sessions";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { IconButton } from "../lib/IconButton";
 import { Tab } from "../lib/Tab";
@@ -8,8 +8,8 @@ import { useReorderDrag } from "../lib/useReorderDrag";
 import { toPrimarySessionOrder } from "./primarySessionOrder";
 
 export interface TerminalTabsProps {
-  activeTerminalRuntimeIds: readonly TerminalRuntimeId[];
-  primarySessions: readonly PrimarySessionListItem[];
+  // まだ届いていなければ undefined。
+  detail: WorktreeDetail | undefined;
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
   onKillTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId) => void;
@@ -18,13 +18,16 @@ export interface TerminalTabsProps {
 }
 
 export function TerminalTabs({
-  activeTerminalRuntimeIds,
-  primarySessions,
+  detail,
   selectedTerminalRuntimeId,
   onSelectTerminalRuntime,
   onKillTerminalRuntime,
   onReorderPrimarySessions,
 }: TerminalTabsProps) {
+  // 届くまでは、どの runtime が動いているか分からないので、Home タブだけを出す。
+  const activeTerminalRuntimeIds = detail?.activeTerminalRuntimeIds ?? [];
+  const primarySessions = detail?.primarySessions ?? [];
+
   const activeTerminalRuntimeIdSet = new Set(activeTerminalRuntimeIds);
   const primaryTerminalRuntimeIds = primarySessions.flatMap((session) => {
     const terminalRuntimeId = session.activeTerminalRuntimeId;
