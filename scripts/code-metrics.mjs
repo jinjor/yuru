@@ -43,10 +43,12 @@ const REACT_HOOKS = [
   "useCallback",
 ];
 const CLASS_FIELDS_THRESHOLD = 7;
-// コンポーネントは、中に書いたハンドラなども含めて 1 つの関数として数えるので、認知的複雑度の基準を
-// ほかの関数と分ける。
+// コンポーネントは、JSX と中に書いたハンドラなども含めて 1 つの関数として数えるので、認知的複雑度と
+// 行数の基準をほかの関数と分ける。
 const COGNITIVE_THRESHOLD = 15;
 const COMPONENT_COGNITIVE_THRESHOLD = 30;
+const FUNCTION_LINES_THRESHOLD = 50;
+const COMPONENT_LINES_THRESHOLD = 150;
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 // lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
@@ -1209,8 +1211,12 @@ export function summarize(metrics) {
       300,
     ),
     functionLines: distribution(
-      functions.map((fn) => fn.lines),
-      50,
+      functions.filter((fn) => !fn.component).map((fn) => fn.lines),
+      FUNCTION_LINES_THRESHOLD,
+    ),
+    componentLines: distribution(
+      functions.filter((fn) => fn.component).map((fn) => fn.lines),
+      COMPONENT_LINES_THRESHOLD,
     ),
     cognitive: distribution(
       functions.filter((fn) => !fn.component).map((fn) => fn.cognitive),
@@ -1292,7 +1298,8 @@ function printReport(metrics) {
     `ファイル ${summary.files} / 行 ${summary.lines} / 関数 ${summary.functions}`,
     `複雑度の合計: 認知的 ${summary.cognitiveTotal} / 循環的 ${summary.cyclomaticTotal}`,
     `ファイルの行数（基準 300）: ${dist(summary.fileLines)}`,
-    `関数の行数（基準 50）: ${dist(summary.functionLines)}`,
+    `関数の行数（コンポーネント以外、基準 ${FUNCTION_LINES_THRESHOLD}）: ${dist(summary.functionLines)}`,
+    `コンポーネントの行数（基準 ${COMPONENT_LINES_THRESHOLD}）: ${dist(summary.componentLines)}`,
     `認知的複雑度（コンポーネント以外、基準 ${COGNITIVE_THRESHOLD}）: ${dist(summary.cognitive)}`,
     `コンポーネントの認知的複雑度（基準 ${COMPONENT_COGNITIVE_THRESHOLD}）: ${dist(summary.componentCognitive)}`,
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,

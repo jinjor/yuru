@@ -354,6 +354,25 @@ test("認知的複雑度の基準は、大文字で始まるコンポーネン�
   assert.equal(summary.componentCognitive.overThreshold, 1);
 });
 
+test("行数の基準は、大文字で始まるコンポーネントを 150、ほかの関数を 50 とする", (t) => {
+  const body = (count: number) => "  const a = 1;\n".repeat(count);
+  const root = createSourceTree(t, {
+    "a.tsx": [
+      `export function SmallView() {\n${body(100)}  return null;\n}`,
+      `export function LargeView() {\n${body(200)}  return null;\n}`,
+      `export function helper() {\n${body(100)}  return null;\n}`,
+      "",
+    ].join("\n"),
+  });
+
+  const summary = summarize(measure(root));
+
+  assert.equal(summary.functionLines.overThreshold, 1);
+  assert.equal(summary.functionLines.max, 103);
+  assert.equal(summary.componentLines.overThreshold, 1);
+  assert.equal(summary.componentLines.max, 203);
+});
+
 test("関数の数と複雑度の合計を出す", (t) => {
   const root = createSourceTree(t, {
     "a.ts": [
