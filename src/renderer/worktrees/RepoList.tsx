@@ -1,5 +1,6 @@
 import { GitBranch, LoaderCircle, MoreVertical, Plus, Trash2 } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -19,36 +20,117 @@ import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
 import { useWorktreeDetail } from "./useWorktreeDetail";
+import { CreateWorktreeModal } from "./CreateWorktreeModal";
+import { WorktreeRemovalDialog } from "./WorktreeRemovalDialog";
+import { findWorktree, sortReposByIds, sortTaskWorktreesByPaths } from "./repoListState";
+import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 
 interface RepoListProps {
+  // 購読している一覧。
   repos: RepoListItem[];
   selectedWorktreeId: string | null;
-  removingWorktreeIds: ReadonlySet<string>;
-  onCreateWorktree: (repoPath: string) => void;
-  onSelectWorktree: (worktree: WorktreeListItem) => void;
-  onRequestRemoveWorktree: (worktreeId: string) => void;
-  onReorderRepos: (repoIds: string[]) => void;
-  onReorderWorktrees: (repoId: string, worktreePaths: string[]) => void;
+  onSelectWorktree: (worktreeId: string) => void;
+  onWorktreeRemoved: (worktreeId: string) => void;
 }
 
+// 左ペインの repo と worktree の一覧。並び替え・作成・削除はこの中で完結させる。
 export function RepoList({
-  repos,
+  repos: liveRepos,
   selectedWorktreeId,
-  removingWorktreeIds,
-  onCreateWorktree,
   onSelectWorktree,
-  onRequestRemoveWorktree,
-  onReorderRepos,
-  onReorderWorktrees,
+  onWorktreeRemoved,
 }: RepoListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [openMenuWorktreeId, setOpenMenuWorktreeId] = useState<string | null>(null);
+  // 並び替えた一覧。書き込みの返事が届くまで、購読している一覧の代わりに描く。
+  const [pendingRepos, setPendingRepos] = useState<{
+    token: object;
+    repos: RepoListItem[];
+  } | null>(null);
+  const repos = pendingRepos?.repos ?? liveRepos;
+  const [creationRepoPath, setCreationRepoPath] = useState<string | null>(null);
+  const [removalTargetId, setRemovalTargetId] = useState<string | null>(null);
+  const [removingWorktreeIds, setRemovingWorktreeIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const removalTarget = findWorktree(repos, removalTargetId);
+
+  // 一覧を update で描き替え、返す関数が呼ばれたら購読している一覧に戻す。返す関数は書き込みの
+  // 返事を受けてから呼ぶ。そのときには、書き込みの結果を反映した一覧がもう届いている。
+  const showReposUntilSettled = useCallback(
+    (update: (current: RepoListItem[]) => RepoListItem[]): (() => void) => {
+      const token = {};
+      setPendingRepos((prev) => ({ token, repos: update(prev?.repos ?? liveRepos) }));
+      return () => {
+        setPendingRepos((prev) => (prev?.token === token ? null : prev));
+      };
+    },
+    [liveRepos],
+  );
+
+  const handleReorderRepos = useCallback(
+    (repoIds: string[]): void => {
+      const settle = showReposUntilSettled((current) => sortReposByIds(current, repoIds));
+      invoke("repos:reorder", repoIds)
+        .then(settle)
+        .catch((error) => {
+          // 書き込みは main が error center に残す。ここでは一覧を実態に戻すだけ。
+          console.error("Failed to reorder repos.", error);
+          settle();
+        });
+    },
+    [showReposUntilSettled],
+  );
+
+  const handleReorderWorktrees = useCallback(
+    (repoId: string, worktreePaths: string[]): void => {
+      const settle = showReposUntilSettled((current) =>
+        sortTaskWorktreesByPaths(current, repoId, worktreePaths),
+      );
+      // ドラッグ中に worktree が増減していた場合、並びは書かれない。どちらでも購読している一覧に戻す。
+      invoke("worktrees:reorder", repoId, worktreePaths)
+        .then(settle)
+        .catch((error) => {
+          // 書き込みの失敗は main が error center に残す。ここでは一覧を実態に戻すだけ。
+          console.error("Failed to reorder worktrees.", error);
+          settle();
+        });
+    },
+    [showReposUntilSettled],
+  );
+
+  const handleWorktreeRemovalReady = useCallback(
+    (worktreeId: string, force: boolean): void => {
+      setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
+      setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
+
+      // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
+      void invoke("worktrees:executeRemoval", worktreeId, force)
+        .then((result) => {
+          if (result.ok) {
+            onWorktreeRemoved(worktreeId);
+          }
+        })
+        .catch((error) => {
+          console.error("Failed to remove worktree.", error);
+        })
+        .finally(() => {
+          setRemovingWorktreeIds((prev) => {
+            const next = new Set(prev);
+            next.delete(worktreeId);
+            return next;
+          });
+        });
+    },
+    [onWorktreeRemoved],
+  );
+
   // 掴むのは repo のヘッダ行だけで、動くのは配下の worktree を含む repo group 全体。
   const reorder = useReorderDrag({
     itemIds: repos.map((repo) => repo.id),
     containerRef: listRef,
-    onReorder: onReorderRepos,
+    onReorder: handleReorderRepos,
   });
 
   useEffect(() => {
@@ -74,24 +156,44 @@ export function RepoList({
   }
 
   return (
-    <div ref={listRef} className="repo-list" onClick={() => setOpenMenuWorktreeId(null)}>
-      {repos.map((repo) => (
-        <RepoGroup
-          key={repo.id}
-          repo={repo}
-          listRef={listRef}
-          repoReorder={reorder}
-          selectedWorktreeId={selectedWorktreeId}
-          removingWorktreeIds={removingWorktreeIds}
-          openMenuWorktreeId={openMenuWorktreeId}
-          setOpenMenuWorktreeId={setOpenMenuWorktreeId}
-          onCreateWorktree={onCreateWorktree}
-          onSelectWorktree={onSelectWorktree}
-          onRequestRemoveWorktree={onRequestRemoveWorktree}
-          onReorderWorktrees={onReorderWorktrees}
+    <>
+      <div ref={listRef} className="repo-list" onClick={() => setOpenMenuWorktreeId(null)}>
+        {repos.map((repo) => (
+          <RepoGroup
+            key={repo.id}
+            repo={repo}
+            listRef={listRef}
+            repoReorder={reorder}
+            selectedWorktreeId={selectedWorktreeId}
+            removingWorktreeIds={removingWorktreeIds}
+            openMenuWorktreeId={openMenuWorktreeId}
+            setOpenMenuWorktreeId={setOpenMenuWorktreeId}
+            onCreateWorktree={setCreationRepoPath}
+            onSelectWorktree={onSelectWorktree}
+            onRequestRemoveWorktree={setRemovalTargetId}
+            onReorderWorktrees={handleReorderWorktrees}
+          />
+        ))}
+      </div>
+      {creationRepoPath && (
+        <CreateWorktreeModal
+          repoPath={creationRepoPath}
+          onCancel={() => setCreationRepoPath(null)}
+          onCreated={(worktreeId) => {
+            setCreationRepoPath(null);
+            onSelectWorktree(worktreeId);
+          }}
         />
-      ))}
-    </div>
+      )}
+      {removalTarget && (
+        <WorktreeRemovalDialog
+          worktree={removalTarget}
+          topOffset={120}
+          onClose={() => setRemovalTargetId(null)}
+          onReady={handleWorktreeRemovalReady}
+        />
+      )}
+    </>
   );
 }
 
@@ -105,7 +207,7 @@ interface RepoGroupProps {
   openMenuWorktreeId: string | null;
   setOpenMenuWorktreeId: Dispatch<SetStateAction<string | null>>;
   onCreateWorktree: (repoPath: string) => void;
-  onSelectWorktree: (worktree: WorktreeListItem) => void;
+  onSelectWorktree: (worktreeId: string) => void;
   onRequestRemoveWorktree: (worktreeId: string) => void;
   onReorderWorktrees: (repoId: string, worktreePaths: string[]) => void;
 }
@@ -187,7 +289,7 @@ interface WorktreeCardProps {
   reorder: ReorderDrag | null;
   onCloseMenu: () => void;
   onToggleMenu: () => void;
-  onSelectWorktree: (worktree: WorktreeListItem) => void;
+  onSelectWorktree: (worktreeId: string) => void;
   onRequestRemoveWorktree: (worktreeId: string) => void;
 }
 
@@ -216,7 +318,7 @@ function WorktreeCard({
       return;
     }
     onCloseMenu();
-    onSelectWorktree(worktree);
+    onSelectWorktree(worktree.worktreeId);
   };
 
   const handleCardClick = (event: MouseEvent<HTMLDivElement>) => {

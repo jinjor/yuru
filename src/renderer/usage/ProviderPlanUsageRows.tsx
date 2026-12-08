@@ -2,19 +2,19 @@ import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/plan-usage
 import { AGENT_LABELS } from "../../shared/agents";
 import { formatRemaining } from "./planUsageRemaining";
 import { useNow } from "../lib/useNow";
+import { useLive } from "../lib/useLive";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;
 
-interface ProviderPlanUsageRowsProps {
-  usages: ProviderPlanUsage[];
-}
+// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
+const noPlanUsages: ProviderPlanUsage[] = [];
 
 // sidebar のフッタに出す、provider ごとのプラン利用状況。worktree にも repo にも
 // 紐づかないアプリ全体の情報なので、Errors 行と並べて置く。
-// インストールされていない provider は usages に現れないため、行ごと出ない。
-export function ProviderPlanUsageRows({ usages }: ProviderPlanUsageRowsProps) {
-  // 残り時間の再計算だけのために App 全体を再描画したくないので、時計はここで持つ。
+// インストールされていない provider は一覧に現れないため、行ごと出ない。
+export function ProviderPlanUsageRows() {
+  const usages = useLive("planUsage:providers").value ?? noPlanUsages;
   const now = useNow(CLOCK_INTERVAL_MS);
   if (usages.length === 0) {
     return null;

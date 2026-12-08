@@ -29,7 +29,6 @@ import { useLive } from "../lib/useLive";
 interface WorktreeViewProps {
   appRef: RefObject<HTMLDivElement | null>;
   onError: (error: ErrorToastProps["error"]) => void;
-  rateLimitStops: RateLimitStop[];
   repo: RepoListItem;
   sidebarWidth: number;
   worktree: WorktreeListItem;
@@ -39,8 +38,9 @@ interface WorktreeViewContentProps extends Omit<WorktreeViewProps, "repo"> {
   githubRepoSlug: string | null;
 }
 
-// git の状態が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
+// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noGitPathStates: GitPathState[] = [];
+const noRateLimitStops: RateLimitStop[] = [];
 
 export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
   return <WorktreeViewContent {...props} githubRepoSlug={repo.githubRepoSlug ?? null} />;
@@ -50,7 +50,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   appRef,
   githubRepoSlug,
   onError,
-  rateLimitStops,
   sidebarWidth,
   worktree,
 }: WorktreeViewContentProps) {
@@ -82,6 +81,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       ? selectedTerminalRuntimeId
       : null;
   // 表示中の session が rate limit で止まっているときだけ帯を出す。
+  const rateLimitStops = useLive("sessions:rateLimitStops").value ?? noRateLimitStops;
   const displayedRateLimitStop =
     rateLimitStops.find((stop) => stop.terminalRuntimeId === displayedTerminalRuntimeId) ?? null;
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
