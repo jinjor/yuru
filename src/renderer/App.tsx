@@ -106,16 +106,12 @@ export function App() {
           />
         </Activity>
       ))}
-      {!selectedWorktreeId && <SessionPlaceholder />}
+      {!selectedWorktreeId && (
+        <main className="terminal-container">
+          <EmptyState>Select a worktree</EmptyState>
+        </main>
+      )}
       {toastError && <ErrorToast error={toastError} onDismiss={dismissToast} />}
     </div>
-  );
-}
-
-function SessionPlaceholder() {
-  return (
-    <main className="terminal-container">
-      <EmptyState>Select a worktree</EmptyState>
-    </main>
   );
 }
