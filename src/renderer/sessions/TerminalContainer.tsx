@@ -14,10 +14,6 @@ import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
 interface TerminalContainerProps {
   worktree: WorktreeListItem;
   githubRepoSlug: string | null;
-  // ペインの配置。変わったら、ターミナルを枠の大きさに合わせ直す。
-  isPreviewOpen: boolean;
-  changesPanelWidth: number;
-  previewRatio: number;
   onError: (error: ErrorToastProps["error"]) => void;
   onPathLinkActivate: (targetPath: string, line?: number) => void;
 }
@@ -28,9 +24,6 @@ const noRateLimitStops: RateLimitStop[] = [];
 export function TerminalContainer({
   worktree,
   githubRepoSlug,
-  isPreviewOpen,
-  changesPanelWidth,
-  previewRatio,
   onError,
   onPathLinkActivate,
 }: TerminalContainerProps) {
@@ -196,11 +189,8 @@ export function TerminalContainer({
       {displayedTerminalRuntimeId ? (
         <TerminalPanel
           key={displayedTerminalRuntimeId}
-          changesPanelWidth={changesPanelWidth}
           currentGitHubRepoSlug={githubRepoSlug}
-          isPreviewOpen={isPreviewOpen}
           onPathLinkActivate={onPathLinkActivate}
-          previewRatio={previewRatio}
           terminalRuntimeId={displayedTerminalRuntimeId}
           worktreeId={worktreeId}
         />

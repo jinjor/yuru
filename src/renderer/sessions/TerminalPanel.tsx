@@ -6,12 +6,9 @@ import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import { invoke, send, subscribe } from "../lib/ipc";
 
 interface TerminalPanelProps {
-  changesPanelWidth: number;
   currentGitHubRepoSlug: string | null;
-  isPreviewOpen: boolean;
   // ファイルまたはディレクトリへのパスリンクのクリック。行き先の判定は受け取る側が行う。
   onPathLinkActivate: (targetPath: string, line?: number) => void;
-  previewRatio: number;
   terminalRuntimeId: string;
   worktreeId: string;
 }
@@ -31,11 +28,8 @@ interface PastePathDropTarget {
 }
 
 export function TerminalPanel({
-  changesPanelWidth,
   currentGitHubRepoSlug,
-  isPreviewOpen,
   onPathLinkActivate,
-  previewRatio,
   terminalRuntimeId,
   worktreeId,
 }: TerminalPanelProps) {
@@ -233,23 +227,19 @@ export function TerminalPanel({
     };
   }, [currentGitHubRepoSlug, fitTerminal, registerUrlBookmark, terminalRuntimeId]);
 
+  // 枠の大きさが変わったら、端末を合わせ直す。
   useEffect(() => {
-    if (!terminalRef.current) {
+    const container = containerRef.current;
+    if (!container) {
       return;
     }
-
-    requestAnimationFrame(() => {
+    const observer = new ResizeObserver(() => {
       fitTerminal();
     });
-  }, [changesPanelWidth, fitTerminal, isPreviewOpen, previewRatio]);
-
-  useEffect(() => {
-    const handleResize = (): void => {
-      fitTerminal();
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
     };
-
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
   }, [fitTerminal]);
 
   return (

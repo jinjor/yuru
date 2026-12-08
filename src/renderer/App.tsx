@@ -97,13 +97,7 @@ export function App() {
           key={worktree.worktreeId}
           mode={worktree.worktreeId === selectedWorktreeId ? "visible" : "hidden"}
         >
-          <WorktreeView
-            appRef={appRef}
-            repo={repo}
-            sidebarWidth={sidebarWidth}
-            worktree={worktree}
-            onError={setToastError}
-          />
+          <WorktreeView repo={repo} worktree={worktree} onError={setToastError} />
         </Activity>
       ))}
       {!selectedWorktreeId && (

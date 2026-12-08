@@ -1,4 +1,11 @@
-import { memo, type CSSProperties, type RefObject, useCallback, useRef, useState } from "react";
+import {
+  memo,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
@@ -6,16 +13,14 @@ import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";
 import { TerminalContainer } from "../sessions/TerminalContainer";
-import { usePaneLayout } from "./usePaneLayout";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
+import { clamp, runPointerDrag } from "../lib/layout";
 import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
-  appRef: RefObject<HTMLDivElement | null>;
   onError: (error: ErrorToastProps["error"]) => void;
   repo: RepoListItem;
-  sidebarWidth: number;
   worktree: WorktreeListItem;
 }
 
@@ -31,10 +36,8 @@ export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
 }
 
 const WorktreeViewContent = memo(function WorktreeViewContent({
-  appRef,
   githubRepoSlug,
   onError,
-  sidebarWidth,
   worktree,
 }: WorktreeViewContentProps) {
   const { worktreeId } = worktree;
@@ -53,11 +56,40 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const gitPathStates = gitState?.pathStates ?? noGitPathStates;
   const reviewState = gitState?.reviewState ?? null;
   const headSha = gitState?.headSha ?? null;
-  const paneLayout = usePaneLayout({
-    appRef,
-    sidebarWidth,
-    worktreeViewColumnRef,
-  });
+  // 右ペインの幅と、中央の列でプレビューが占める高さの割合。どちらも仕切りをドラッグして変える。
+  const [changesPanelWidth, setChangesPanelWidth] = useState(375);
+  const [previewRatio, setPreviewRatio] = useState(0.6);
+
+  const handleChangesResizeStart = (event: ReactMouseEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    const columnWidth = worktreeViewColumnRef.current?.clientWidth ?? 0;
+    if (columnWidth === 0) {
+      return;
+    }
+    const startX = event.clientX;
+    const startWidth = changesPanelWidth;
+    // 中央の列に 520px を残せるところまで、右ペインを広げられる。
+    const maxWidth = Math.max(220, columnWidth + startWidth - 520);
+    runPointerDrag("col-resize", (moveEvent) => {
+      setChangesPanelWidth(clamp(startWidth - (moveEvent.clientX - startX), 220, maxWidth));
+    });
+  };
+
+  const handlePreviewResizeStart = (event: ReactMouseEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    const columnHeight = worktreeViewColumnRef.current?.clientHeight ?? 0;
+    if (columnHeight === 0) {
+      return;
+    }
+    const startY = event.clientY;
+    const startPreviewHeight = columnHeight * previewRatio;
+    runPointerDrag("row-resize", (moveEvent) => {
+      const minRatio = Math.min(0.75, 180 / columnHeight);
+      const maxRatio = Math.max(minRatio, 1 - 140 / columnHeight);
+      const nextRatio = (startPreviewHeight + moveEvent.clientY - startY) / columnHeight;
+      setPreviewRatio(clamp(nextRatio, minRatio, maxRatio));
+    });
+  };
   const resetPreviewState = useCallback((): void => {
     setPreviewSelection(null);
   }, []);
@@ -94,7 +126,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         className={`worktree-view-column ${previewSelection ? "has-preview" : ""}`}
         style={
           previewSelection
-            ? ({ "--preview-size": `${paneLayout.previewRatio * 100}%` } as CSSProperties)
+            ? ({ "--preview-size": `${previewRatio * 100}%` } as CSSProperties)
             : undefined
         }
       >
@@ -114,16 +146,13 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         {previewSelection && (
           <div
             className="pane-resize-handle horizontal worktree-view-split-handle"
-            onMouseDown={paneLayout.handlePreviewResizeStart}
+            onMouseDown={handlePreviewResizeStart}
             aria-hidden="true"
           />
         )}
         <TerminalContainer
           worktree={worktree}
           githubRepoSlug={githubRepoSlug}
-          isPreviewOpen={previewSelection !== null}
-          changesPanelWidth={paneLayout.changesPanelWidth}
-          previewRatio={paneLayout.previewRatio}
           onError={onError}
           onPathLinkActivate={(targetPath, line) => {
             void handlePathLinkActivate(targetPath, line);
@@ -132,7 +161,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       </div>
       <div
         className="pane-resize-handle vertical"
-        onMouseDown={paneLayout.handleChangesResizeStart}
+        onMouseDown={handleChangesResizeStart}
         aria-hidden="true"
       />
       <ExplorerPanel
@@ -142,7 +171,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         previewSelection={previewSelection}
         ref={explorerPanelRef}
         reviewState={reviewState}
-        width={paneLayout.changesPanelWidth}
+        width={changesPanelWidth}
         worktreeId={worktreeId}
         worktreePath={worktree.worktreePath}
       />
