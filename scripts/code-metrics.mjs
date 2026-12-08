@@ -1018,6 +1018,43 @@ function filesPulledElsewhere(links) {
   return pulled;
 }
 
+// renderer の画面の場所のフォルダ (lib を除く) どうしで、import をたどると互いに相手へ
+// 届く組。フォルダの依存は「どの画面がどの画面を中に置くか」を表し、画面の入れ子は木の形
+// なので、組があれば入れ子が崩れている。
+function rendererFolderCycles(areaEdges) {
+  const isScreenArea = (area) =>
+    (area === "renderer" || area.startsWith("renderer/")) && area !== "renderer/lib";
+  const next = new Map();
+  for (const { from, to } of areaEdges) {
+    if (isScreenArea(from) && isScreenArea(to)) {
+      next.set(from, [...(next.get(from) ?? []), to]);
+    }
+  }
+  const reachable = (start) => {
+    const seen = new Set();
+    const stack = [...(next.get(start) ?? [])];
+    while (stack.length > 0) {
+      const area = stack.pop();
+      if (!seen.has(area)) {
+        seen.add(area);
+        stack.push(...(next.get(area) ?? []));
+      }
+    }
+    return seen;
+  };
+  const areas = [...next.keys()].sort();
+  const reach = new Map(areas.map((area) => [area, reachable(area)]));
+  const cycles = [];
+  for (const [index, a] of areas.entries()) {
+    for (const b of areas.slice(index + 1)) {
+      if (reach.get(a).has(b) && reach.get(b)?.has(a)) {
+        cycles.push([a, b]);
+      }
+    }
+  }
+  return cycles;
+}
+
 export function measure(rootDirectory, importerDirectories = []) {
   const root = path.resolve(rootDirectory);
   const measuredFiles = listSourceFiles(root);
@@ -1124,6 +1161,7 @@ export function measure(rootDirectory, importerDirectories = []) {
   return {
     files,
     areaEdges: [...areaEdges.values()],
+    rendererFolderCycles: rendererFolderCycles([...areaEdges.values()]),
     directoryModularity: directoryModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
     structureExceptions: structureExceptions(root),
@@ -1189,6 +1227,7 @@ export function summarize(metrics) {
       CLASS_FIELDS_THRESHOLD,
     ),
     areaEdges: metrics.areaEdges.length,
+    rendererFolderCycles: metrics.rendererFolderCycles.length,
     directoryModularity: Number(metrics.directoryModularity.toFixed(4)),
     exports: sum(files.map((file) => file.exports)),
     unusedExports: sum(files.map((file) => file.unusedExports.length)),
@@ -1250,6 +1289,7 @@ function printReport(metrics) {
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
     `クラスのフィールドの数（基準 ${CLASS_FIELDS_THRESHOLD}）: ${dist(summary.classFields)}`,
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
+    `renderer のフォルダどうしで、import をたどると互いに届く組: ${summary.rendererFolderCycles}`,
     `ディレクトリのモジュール性（-0.5〜1、高いほど import し合うファイルが同じディレクトリにある）: ${summary.directoryModularity}`,
     `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
     `自分のクラスでも使われている公開メソッド ${summary.publicMethodsUsedInClass}`,
@@ -1393,6 +1433,9 @@ if (invokedUrl === import.meta.url) {
       from: path.join(prefix, edge.from),
       to: path.join(prefix, edge.to),
     })),
+    rendererFolderCycles: measured.rendererFolderCycles.map((pair) =>
+      pair.map((area) => path.join(prefix, area)),
+    ),
     directoryModularity: measured.directoryModularity,
     filesPulledElsewhere: measured.filesPulledElsewhere.map((file) => ({
       ...file,

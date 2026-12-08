@@ -244,6 +244,29 @@ test("ディレクトリ間の import を数える", (t) => {
   );
 });
 
+test("renderer の画面の場所のフォルダどうしで、import をたどると互いに届く組を数える", (t) => {
+  const root = createSourceTree(t, {
+    // worktrees → sessions → github → worktrees の循環。lib はどこからも使われてよい。
+    "renderer/worktrees/View.tsx":
+      'import { Bar } from "../sessions/Bar.js";\nexport const View = Bar;\n',
+    "renderer/sessions/Bar.tsx":
+      'import { Badge } from "../github/Badge.js";\nexport const Bar = Badge;\n',
+    "renderer/github/Badge.tsx":
+      'import type { View } from "../worktrees/View.js";\nimport { id } from "../lib/id.js";\nexport const Badge: typeof View | typeof id = id;\n',
+    "renderer/lib/id.ts": "export const id = 1;\n",
+    "renderer/preview/Panel.tsx": 'import { id } from "../lib/id.js";\nexport const Panel = id;\n',
+  });
+
+  const metrics = measure(root);
+
+  assert.deepEqual(metrics.rendererFolderCycles, [
+    ["renderer/github", "renderer/sessions"],
+    ["renderer/github", "renderer/worktrees"],
+    ["renderer/sessions", "renderer/worktrees"],
+  ]);
+  assert.equal(summarize(metrics).rendererFolderCycles, 3);
+});
+
 test("import し合うファイルが同じディレクトリにあるほど、ディレクトリのモジュール性が高い", (t) => {
   // a1・a2 と b1・b2 が、それぞれ import し合っている。
   const grouped = createSourceTree(t, {
