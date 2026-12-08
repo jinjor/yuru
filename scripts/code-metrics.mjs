@@ -43,6 +43,10 @@ const REACT_HOOKS = [
   "useCallback",
 ];
 const CLASS_FIELDS_THRESHOLD = 7;
+// コンポーネントは、中に書いたハンドラなども含めて 1 つの関数として数えるので、認知的複雑度の基準を
+// ほかの関数と分ける。
+const COGNITIVE_THRESHOLD = 15;
+const COMPONENT_COGNITIVE_THRESHOLD = 30;
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 // lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
@@ -404,6 +408,8 @@ function measureFunctions(program, starts) {
         const name = node.id?.name ?? context.nameHint ?? "(anonymous)";
         const unit = {
           name: context.className ? `${context.className}.${name}` : name,
+          // React は大文字で始まる名前をコンポーネントとして扱う (小文字は DOM の要素になる)。
+          component: !context.className && /^[A-Z]/.test(name),
           startLine: lineOf(starts, node.start),
           endLine: lineOf(starts, node.end),
           cognitive: 0,
@@ -1207,8 +1213,12 @@ export function summarize(metrics) {
       50,
     ),
     cognitive: distribution(
-      functions.map((fn) => fn.cognitive),
-      15,
+      functions.filter((fn) => !fn.component).map((fn) => fn.cognitive),
+      COGNITIVE_THRESHOLD,
+    ),
+    componentCognitive: distribution(
+      functions.filter((fn) => fn.component).map((fn) => fn.cognitive),
+      COMPONENT_COGNITIVE_THRESHOLD,
     ),
     cyclomatic: distribution(
       functions.map((fn) => fn.cyclomatic),
@@ -1283,7 +1293,8 @@ function printReport(metrics) {
     `複雑度の合計: 認知的 ${summary.cognitiveTotal} / 循環的 ${summary.cyclomaticTotal}`,
     `ファイルの行数（基準 300）: ${dist(summary.fileLines)}`,
     `関数の行数（基準 50）: ${dist(summary.functionLines)}`,
-    `認知的複雑度（基準 15）: ${dist(summary.cognitive)}`,
+    `認知的複雑度（コンポーネント以外、基準 ${COGNITIVE_THRESHOLD}）: ${dist(summary.cognitive)}`,
+    `コンポーネントの認知的複雑度（基準 ${COMPONENT_COGNITIVE_THRESHOLD}）: ${dist(summary.componentCognitive)}`,
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,
     `ネストの深さ（基準 4）: ${dist(summary.nesting)}`,
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,

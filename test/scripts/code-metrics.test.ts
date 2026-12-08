@@ -333,6 +333,27 @@ test("フックの呼び出しと型の断定を数える", (t) => {
   assert.equal(file.looseness.nonNullAssertion, 1);
 });
 
+test("認知的複雑度の基準は、大文字で始まるコンポーネントを 30、ほかの関数を 15 とする", (t) => {
+  // 分岐 1 つにつき 1 ずつ増える関数を、20 と 35 の 2 通り作る。
+  const body = (count: number) =>
+    Array.from({ length: count }, (_, i) => `  if (a > ${i}) {\n    return ${i};\n  }\n`).join("");
+  const root = createSourceTree(t, {
+    "a.tsx": [
+      `export function SmallView(a: number) {\n${body(20)}  return -1;\n}`,
+      `export function LargeView(a: number) {\n${body(35)}  return -1;\n}`,
+      `export function helper(a: number) {\n${body(20)}  return -1;\n}`,
+      `export class Store {\n  Read(a: number) {\n${body(20)}    return -1;\n  }\n}`,
+      "",
+    ].join("\n"),
+  });
+
+  const summary = summarize(measure(root));
+
+  // helper と、クラスのメソッドの Store.Read はコンポーネントではない。
+  assert.equal(summary.cognitive.overThreshold, 2);
+  assert.equal(summary.componentCognitive.overThreshold, 1);
+});
+
 test("関数の数と複雑度の合計を出す", (t) => {
   const root = createSourceTree(t, {
     "a.ts": [
