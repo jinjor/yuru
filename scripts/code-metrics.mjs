@@ -1018,69 +1018,6 @@ function filesPulledElsewhere(links) {
   return pulled;
 }
 
-// 文字列の値を並べた一覧。string literal の union 型、文字列だけの配列、typebox の
-// Type.Union([Type.Literal(...)]) を、値の組として集める。同じ組が別の場所にもあれば、
-// 一覧を二重に定義しているかもしれない。順序は問わず、2 つ以上の別々の値を持つものだけ。
-// 関数の引数に直接書いた文字列の配列は、コマンドの引数のような順序のある並びなので数えない。
-function valueLists(program, starts) {
-  const lists = [];
-  const add = (values, node, form) => {
-    if (values.length < 2 || new Set(values).size !== values.length) {
-      return;
-    }
-    lists.push({ values: [...values].sort(), form, line: lineOf(starts, node.start) });
-  };
-  const stringLiteralType = (type) =>
-    type.type === "TSLiteralType" && typeof type.literal?.value === "string"
-      ? type.literal.value
-      : null;
-  const typeboxLiteral = (node) =>
-    node?.type === "CallExpression" &&
-    calleeName(node.callee) === "Literal" &&
-    node.arguments.length === 1 &&
-    isStringLiteral(node.arguments[0])
-      ? node.arguments[0].value
-      : null;
-  const visit = (node, parent) => {
-    if (node.type === "TSUnionType" && parent?.type !== "TSUnionType") {
-      const values = node.types.map(stringLiteralType);
-      if (values.every((value) => value !== null)) {
-        add(values, node, "union");
-      }
-    } else if (node.type === "ArrayExpression") {
-      const values = node.elements.map((element) =>
-        element && isStringLiteral(element) ? element.value : null,
-      );
-      const literals = node.elements.map(typeboxLiteral);
-      const isCallArgument = parent?.type === "CallExpression" && parent.arguments.includes(node);
-      if (values.every((value) => value !== null) && !isCallArgument) {
-        add(values, node, "array");
-      } else if (literals.every((value) => value !== null)) {
-        add(literals, node, "typebox");
-      }
-    }
-    for (const [, child] of childEntries(node)) {
-      visit(child, node);
-    }
-  };
-  visit(program, null);
-  return lists;
-}
-
-// 同じ値の組が 2 か所以上にある一覧。
-function duplicatedValueLists(files) {
-  const byValues = new Map();
-  for (const file of files) {
-    for (const list of file.valueLists) {
-      const key = list.values.join("\0");
-      const group = byValues.get(key) ?? { values: list.values, places: [] };
-      group.places.push({ path: file.path, line: list.line, form: list.form });
-      byValues.set(key, group);
-    }
-  }
-  return [...byValues.values()].filter((group) => group.places.length > 1);
-}
-
 export function measure(rootDirectory, importerDirectories = []) {
   const root = path.resolve(rootDirectory);
   const measuredFiles = listSourceFiles(root);
@@ -1176,7 +1113,6 @@ export function measure(rootDirectory, importerDirectories = []) {
       looseness,
       reactLintExceptions: reactLintExceptions(parseResult.comments),
       stringFormats: stringFormats(parseResult.program, starts),
-      valueLists: valueLists(parseResult.program, starts),
       // ほかのファイルから import される数。全ファイルを見終えてから数える。
       fanIn: 0,
     });
@@ -1191,7 +1127,6 @@ export function measure(rootDirectory, importerDirectories = []) {
     directoryModularity: directoryModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
     structureExceptions: structureExceptions(root),
-    duplicatedValueLists: duplicatedValueLists(files),
   };
 }
 
@@ -1271,8 +1206,6 @@ export function summarize(metrics) {
     reactLintExceptions: sum(files.map((file) => file.reactLintExceptions)),
     structureExceptions: metrics.structureExceptions,
     stringFormats: stringFormatCounts(files),
-    // 同じ値の組を持つ一覧が 2 か所以上あるとき、1 か所を残して消せる定義の数。
-    duplicatedValueLists: sum(metrics.duplicatedValueLists.map((group) => group.places.length - 1)),
   };
 }
 
@@ -1327,7 +1260,6 @@ function printReport(metrics) {
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
     `例外: React のルールを止めるコメント ${summary.reactLintExceptions} / 構造ルールの baseline ${summary.structureExceptions}`,
-    `二重に定義された値の一覧 ${summary.duplicatedValueLists}`,
     `文字列: 区切りで組み立てる ${summary.stringFormats.builds} / 区切りで読む ${summary.stringFormats.separatorParses} / 正規表現で読む ${summary.stringFormats.regexParses} / それがあるファイル ${summary.stringFormats.files}`,
   ]);
   section(
@@ -1418,13 +1350,6 @@ function printReport(metrics) {
       ),
   );
   section(
-    "同じ値の組を持つ一覧",
-    metrics.duplicatedValueLists.map(
-      (group) =>
-        `${group.values.join(" | ")}\t${group.places.map((place) => `${place.path}:${place.line} (${place.form})`).join(", ")}`,
-    ),
-  );
-  section(
     "区切りで組み立てる・読む文字列（区切りの記号ごと）",
     metrics.files
       .flatMap((file) =>
@@ -1475,10 +1400,6 @@ if (invokedUrl === import.meta.url) {
       otherDirectory: path.join(prefix, file.otherDirectory),
     })),
     structureExceptions: measured.structureExceptions,
-    duplicatedValueLists: measured.duplicatedValueLists.map((group) => ({
-      ...group,
-      places: group.places.map((place) => ({ ...place, path: path.join(prefix, place.path) })),
-    })),
   };
   if (jsonPath) {
     fs.writeFileSync(

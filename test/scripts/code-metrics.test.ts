@@ -455,39 +455,3 @@ test("区切りで組み立てる・読む箇所と、それがあるファイ�
     files: 2,
   });
 });
-
-test("同じ値の組を持つ一覧を、union・配列・typebox の書き方をまたいで見つける", (t) => {
-  const root = createSourceTree(t, {
-    "a.ts": [
-      'export type Id = "a" | "b" | "c";',
-      'export const order = ["x", "y"];',
-      'export const stdio = ["ignore", "pipe", "pipe"];',
-      "",
-    ].join("\n"),
-    "b.ts": [
-      'import Type from "typebox";',
-      'export const ids = ["c", "a", "b"] as const;',
-      'export const Id = Type.Union([Type.Literal("b"), Type.Literal("a"), Type.Literal("c")]);',
-      // 関数の引数に直接書いた配列は、コマンドの引数のような並びなので数えない。
-      'run(["x", "y"]);',
-      // 同じ値を繰り返す配列は、値の一覧ではない。
-      'export const stdio = ["ignore", "pipe", "pipe"];',
-      "",
-    ].join("\n"),
-  });
-
-  const metrics = measure(root);
-
-  assert.deepEqual(
-    metrics.duplicatedValueLists.map((group) => ({
-      values: group.values,
-      places: group.places.map(
-        (place: { path: string; line: number; form: string }) =>
-          `${place.path}:${place.line} ${place.form}`,
-      ),
-    })),
-    [{ values: ["a", "b", "c"], places: ["a.ts:1 union", "b.ts:2 array", "b.ts:3 typebox"] }],
-  );
-  assert.equal(summarize(metrics).duplicatedValueLists, 2);
-});
-
