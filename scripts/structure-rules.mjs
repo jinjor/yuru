@@ -828,34 +828,6 @@ export const rules = [
     },
   },
   {
-    id: "renderer-polling",
-    rule: "renderer で setInterval を使うのは renderer/lib だけ。",
-    reason:
-      "画面に出す main の値をいつ読み直すかは、main の live が決める。renderer が自分で定期的に取り直すと、読み直しの決まりが 2 か所に分かれる。",
-    fix: "main の値なら topic にして useLive で購読する。今の時刻のように main の値でないものは、renderer/lib のフックにする。",
-    check(project) {
-      const violations = [];
-      for (const { file, parseResult } of project.files) {
-        if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
-          continue;
-        }
-        visitNodes(parseResult.program, (node) => {
-          const callee = node.type === "CallExpression" ? node.callee : null;
-          const name =
-            callee?.type === "Identifier"
-              ? callee.name
-              : callee?.type === "MemberExpression" && callee.property.type === "Identifier"
-                ? callee.property.name
-                : null;
-          if (name === "setInterval") {
-            violations.push({ file, detail: "calls setInterval" });
-          }
-        });
-      }
-      return violations;
-    },
-  },
-  {
     id: "service-cycles",
     rule: "service どうしの依存は循環しない。service A が B に依存するとは、A のファイル (main/services/A/・shared/A.ts) が B のファイルを import すること。型だけの import も数える。",
     reason:

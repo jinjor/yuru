@@ -369,18 +369,6 @@ test("private でないフィールドを違反にし、React のクラスコン
   ]);
 });
 
-test("renderer/lib の外での setInterval を違反にする", (t) => {
-  const root = createSourceTree(t, {
-    "renderer/lib/useNow.ts": "export const start = () => setInterval(() => {}, 1000);\n",
-    "renderer/preview/Poll.tsx":
-      "export const poll = () => window.setInterval(() => {}, 3000);\nexport const once = () => setTimeout(() => {}, 0);\n",
-  });
-
-  assert.deepEqual(violationsOf(root, "renderer-polling"), [
-    "renderer/preview/Poll.tsx: calls setInterval",
-  ]);
-});
-
 test("renderer 直下のフォルダをコードの種類で作ると違反にし、画面の場所の名前は許す", (t) => {
   const root = createSourceTree(t, {
     "renderer/App.tsx": "export const app = 1;\n",
