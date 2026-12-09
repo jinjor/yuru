@@ -1,7 +1,7 @@
+import { useEffect, useState } from "react";
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/plan-usage";
 import { AGENT_LABELS } from "../../shared/agents";
 import { formatRemaining } from "./planUsageRemaining";
-import { useNow } from "../lib/useNow";
 import { useLive } from "../lib/useLive";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
@@ -15,7 +15,15 @@ const noPlanUsages: ProviderPlanUsage[] = [];
 // インストールされていない provider は一覧に現れないため、行ごと出ない。
 export function ProviderPlanUsageRows() {
   const usages = useLive("planUsage:providers").value ?? noPlanUsages;
-  const now = useNow(CLOCK_INTERVAL_MS);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, CLOCK_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
   if (usages.length === 0) {
     return null;
   }
