@@ -4,8 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
 
-import type { FetchedGitHubItem } from "../../../../src/main/services/github/github-status.ts";
-import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/services/github/api.ts";
+import {
+  fetchGitHubItems,
+  gitHubTargetKey,
+  type FetchedGitHubItem,
+} from "../../../../src/main/services/github/api.ts";
 
 // GitHub への問い合わせ (gh) は偽物にする。
 vi.mock("../../../../src/main/services/github/api.ts", async (importOriginal) => ({

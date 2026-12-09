@@ -1,5 +1,9 @@
-import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
-import { fetchGitHubItems, gitHubTargetKey } from "./api.js";
+import {
+  fetchGitHubItems,
+  gitHubTargetKey,
+  type FetchedGitHubItem,
+  type GitHubTarget,
+} from "./api.js";
 import type { Errors } from "../errors/index.js";
 
 // 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。

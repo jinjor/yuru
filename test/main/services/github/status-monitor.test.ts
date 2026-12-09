@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
 import { GitHubStatusMonitor } from "../../../../src/main/services/github/status-monitor.ts";
-import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/services/github/api.ts";
+import {
+  fetchGitHubItems,
+  gitHubTargetKey,
+  type FetchedGitHubItem,
+  type GitHubTarget,
+} from "../../../../src/main/services/github/api.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
-import type {
-  FetchedGitHubItem,
-  GitHubTarget,
-} from "../../../../src/main/services/github/github-status.ts";
 import type { GitHubItem, GitHubPullRequest } from "../../../../src/shared/github.ts";
 
 // GitHub への問い合わせは偽物にする。本物は gh で GitHub に問い合わせる。

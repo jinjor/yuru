@@ -12,12 +12,10 @@ import {
   gitHubTargetKey,
   parseGitHubItemUrl,
   toBranchPullRequest,
+  type FetchedGitHubItem,
+  type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
 import type { GitHubItem, GitHubPullRequest } from "../../../../src/shared/github.ts";
-import type {
-  FetchedGitHubItem,
-  GitHubTarget,
-} from "../../../../src/main/services/github/github-status.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { execAllowingFailure } from "../../../../src/main/infra/exec.ts";
 

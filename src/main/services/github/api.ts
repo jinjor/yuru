@@ -1,10 +1,24 @@
 import os from "os";
-import type { PullRequestSummary, GitHubPullRequest } from "../../../shared/github.js";
+import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
 import type { Result } from "../../../shared/result.js";
-import type { FetchedGitHubItem, GitHubTarget } from "./github-status.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
 import { ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
+
+// 問い合わせる単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
+// どちらも 1 回の問い合わせにまとめて取る。
+export type GitHubTarget =
+  | { kind: "branch"; repoSlug: string; branch: string }
+  | { kind: "number"; repoSlug: string; number: number };
+
+// GitHub から取れた 1 件。status は renderer にそのまま渡す分で、残りは main だけが使う。
+export interface FetchedGitHubItem {
+  status: GitHubItem;
+  title: string;
+  // PR の head コミット。その branch の PR かどうかの判定に使う。
+  // issue は null。
+  headRefOid: string | null;
+}
 
 interface TimedValue<T> {
   expiresAt: number;

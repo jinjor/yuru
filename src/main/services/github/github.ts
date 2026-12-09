@@ -1,7 +1,12 @@
 import type { PullRequestSummary } from "../../../shared/github.js";
 import type { Result } from "../../../shared/result.js";
-import { findPullRequestsContainingCommit, getGitHubRepoSlug, parseGitHubItemUrl } from "./api.js";
-import { GitHubStatus, type GitHubTarget } from "./github-status.js";
+import {
+  findPullRequestsContainingCommit,
+  getGitHubRepoSlug,
+  parseGitHubItemUrl,
+  type GitHubTarget,
+} from "./api.js";
+import { GitHubStatus } from "./github-status.js";
 import type { Errors } from "../errors/index.js";
 import type { Repos } from "../repos/index.js";
 import { ok } from "../../result.js";

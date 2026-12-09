@@ -7,12 +7,13 @@ vi.mock("../../../../src/main/services/github/api.ts", async (importOriginal) =>
   ...(await importOriginal()),
   fetchGitHubItems: vi.fn(),
 }));
-import { fetchGitHubItems, gitHubTargetKey } from "../../../../src/main/services/github/api.ts";
+import {
+  fetchGitHubItems,
+  gitHubTargetKey,
+  type FetchedGitHubItem,
+  type GitHubTarget,
+} from "../../../../src/main/services/github/api.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
-import type {
-  FetchedGitHubItem,
-  GitHubTarget,
-} from "../../../../src/main/services/github/github-status.ts";
 
 const branchTarget = (branch: string): GitHubTarget => ({
   kind: "branch",

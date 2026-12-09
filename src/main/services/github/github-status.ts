@@ -1,22 +1,12 @@
-import type { GitHubItem, GitHubPullRequest } from "../../../shared/github.js";
-import { gitHubTargetKey, toBranchPullRequest } from "./api.js";
+import type { GitHubPullRequest } from "../../../shared/github.js";
+import {
+  gitHubTargetKey,
+  toBranchPullRequest,
+  type FetchedGitHubItem,
+  type GitHubTarget,
+} from "./api.js";
 import { GitHubStatusMonitor } from "./status-monitor.js";
 import type { Errors } from "../errors/index.js";
-
-// 巡回を頼む単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
-// どちらも 1 回の問い合わせにまとめて取る。
-export type GitHubTarget =
-  | { kind: "branch"; repoSlug: string; branch: string }
-  | { kind: "number"; repoSlug: string; number: number };
-
-// GitHub から取れた 1 件。status は renderer にそのまま渡す分で、残りは main だけが使う。
-export interface FetchedGitHubItem {
-  status: GitHubItem;
-  title: string;
-  // PR の head コミット。その branch の PR かどうかの判定に使う。
-  // issue は null。
-  headRefOid: string | null;
-}
 
 // 巡回を頼んだもの。setTargets で巡回する対象を差し替え、dispose で頼むのをやめる。
 export interface GitHubSubscription {
