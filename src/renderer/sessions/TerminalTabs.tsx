@@ -1,10 +1,10 @@
-import { useRef } from "react";
+import { Fragment } from "react";
 import { House, X } from "lucide-react";
 import type { TerminalRuntimeId, WorktreeSessions } from "../../shared/sessions";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { IconButton } from "../lib/IconButton";
+import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { Tab } from "../lib/Tab";
-import { useReorderDrag } from "../lib/useReorderDrag";
 import { toPrimarySessionOrder } from "./primarySessionOrder";
 
 export interface TerminalTabsProps {
@@ -43,7 +43,6 @@ export function TerminalTabs({
     ),
   ];
 
-  const tabsRef = useRef<HTMLDivElement>(null);
   // 並び替えの ID はホームと同じ agentSessionKey。掴めるのは primary session のタブだけで、
   // Home タブと primary でない runtime のタブは掴めず、落とす先にもならない。
   const tabKeys = primarySessions.flatMap((session) =>
@@ -53,67 +52,71 @@ export function TerminalTabs({
       ? [session.agentSessionKey]
       : [],
   );
-  const tabReorder = useReorderDrag({
-    itemIds: tabKeys,
-    containerRef: tabsRef,
-    axis: "horizontal",
-    onReorder: (nextTabKeys, movedKey) => {
-      const primarySessionKeys = primarySessions.flatMap((session) =>
-        session.agentSessionKey === null ? [] : [session.agentSessionKey],
-      );
-      onReorderPrimarySessions(toPrimarySessionOrder(primarySessionKeys, nextTabKeys, movedKey));
-    },
-  });
+  const handleReorderTabs = (nextTabKeys: string[], movedKey: string): void => {
+    const primarySessionKeys = primarySessions.flatMap((session) =>
+      session.agentSessionKey === null ? [] : [session.agentSessionKey],
+    );
+    onReorderPrimarySessions(toPrimarySessionOrder(primarySessionKeys, nextTabKeys, movedKey));
+  };
 
   return (
-    <div className="session-tabs" ref={tabsRef}>
-      <Tab
-        className="session-tab session-tab-home"
-        label="Home"
-        selected={selectedTerminalRuntimeId === null}
-        onSelect={() => onSelectTerminalRuntime(null)}
-      >
-        <House size={14} strokeWidth={2} aria-hidden="true" />
-      </Tab>
-      {orderedTerminalRuntimeIds.map((terminalRuntimeId) => {
-        const session = primarySessions.find(
-          (candidate) => candidate.activeTerminalRuntimeId === terminalRuntimeId,
-        );
-        const label = session?.preview || (session ? "(no messages)" : "Terminal");
-        const selected = selectedTerminalRuntimeId === terminalRuntimeId;
-        const agentSessionKey = session?.agentSessionKey;
-        return (
-          <Tab
-            key={terminalRuntimeId}
-            className="session-tab"
-            label={label}
-            reorder={agentSessionKey ? { itemId: agentSessionKey, drag: tabReorder } : undefined}
-            selected={selected}
-            onSelect={() => onSelectTerminalRuntime(terminalRuntimeId)}
-            trailing={
-              <IconButton
-                className="session-tab-close"
-                label={`Kill runtime: ${label}`}
-                title="Kill runtime"
-                size="sm"
-                onClick={() => onKillTerminalRuntime(terminalRuntimeId)}
-              >
-                <X size={12} strokeWidth={2} aria-hidden="true" />
-              </IconButton>
-            }
-          >
-            {session && (
-              <SessionProviderDot
-                kind="primary"
-                provider={session.provider}
-                state={session.state}
-                activityState={session.activityState}
-              />
-            )}
-            <span className="session-tab-label">{label}</span>
-          </Tab>
-        );
-      })}
-    </div>
+    <ReorderGroup itemIds={tabKeys} axis="horizontal" onReorder={handleReorderTabs}>
+      <div className="session-tabs">
+        <Tab
+          className="session-tab session-tab-home"
+          label="Home"
+          selected={selectedTerminalRuntimeId === null}
+          onSelect={() => onSelectTerminalRuntime(null)}
+        >
+          <House size={14} strokeWidth={2} aria-hidden="true" />
+        </Tab>
+        {orderedTerminalRuntimeIds.map((terminalRuntimeId) => {
+          const session = primarySessions.find(
+            (candidate) => candidate.activeTerminalRuntimeId === terminalRuntimeId,
+          );
+          const label = session?.preview || (session ? "(no messages)" : "Terminal");
+          const selected = selectedTerminalRuntimeId === terminalRuntimeId;
+          const agentSessionKey = session?.agentSessionKey;
+          const tab = (
+            <Tab
+              className="session-tab"
+              label={label}
+              selected={selected}
+              onSelect={() => onSelectTerminalRuntime(terminalRuntimeId)}
+              trailing={
+                <ReorderIgnore>
+                  <IconButton
+                    className="session-tab-close"
+                    label={`Kill runtime: ${label}`}
+                    title="Kill runtime"
+                    size="sm"
+                    onClick={() => onKillTerminalRuntime(terminalRuntimeId)}
+                  >
+                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                  </IconButton>
+                </ReorderIgnore>
+              }
+            >
+              {session && (
+                <SessionProviderDot
+                  kind="primary"
+                  provider={session.provider}
+                  state={session.state}
+                  activityState={session.activityState}
+                />
+              )}
+              <span className="session-tab-label">{label}</span>
+            </Tab>
+          );
+          return agentSessionKey ? (
+            <ReorderItem key={terminalRuntimeId} id={agentSessionKey}>
+              {tab}
+            </ReorderItem>
+          ) : (
+            <Fragment key={terminalRuntimeId}>{tab}</Fragment>
+          );
+        })}
+      </div>
+    </ReorderGroup>
   );
 }

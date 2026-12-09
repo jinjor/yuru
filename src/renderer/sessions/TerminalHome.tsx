@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import {
   type PrimarySessionListItem,
@@ -7,7 +7,7 @@ import {
 } from "../../shared/sessions";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 import { SessionProviderDot } from "./SessionProviderDot";
-import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
+import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { useLive } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
 
@@ -41,7 +41,6 @@ export function TerminalHome({
   onCreateSessionForWorktree,
   onOpenWorktreeTerminal,
 }: TerminalHomeProps) {
-  const homeRef = useRef<HTMLDivElement>(null);
   // 新規 session で選べる agent。ホームを出すたびに main に聞く。main は見つけた結果を覚えて
   // いて、探すのに失敗した回だけ探し直す。
   const [installedAgents, setInstalledAgents] = useState(noInstalledAgents);
@@ -67,35 +66,44 @@ export function TerminalHome({
       isMainWorktree || primarySessions === undefined ? null : worktreeId,
       primarySessionKeys.join("\n"),
     ).value ?? noSuggestedSessions;
-  // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
-  // 落とす先にもならない。
-  const sessionReorder = useReorderDrag({
-    itemIds: primarySessionKeys,
-    containerRef: homeRef,
-    onReorder: onReorderPrimarySessions,
-  });
   return (
-    <div className="terminal-session-start" ref={homeRef}>
+    <div className="terminal-session-start">
       <div className="terminal-session-start-panel">
         {isMainWorktree ? (
           <OpenTerminalSection onOpen={onOpenWorktreeTerminal} />
         ) : (
           <>
-            {primarySessions && primarySessions.length > 0 && (
-              <div className="action-surface-section">
-                <div className="action-surface-label">Sessions</div>
-                {primarySessions.map((primarySession) => (
-                  <PrimarySessionAction
-                    key={primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId}
-                    primarySession={primarySession}
-                    reorder={sessionReorder}
-                    onSelectRuntime={onSelectPrimarySession}
-                    onResume={onResumePrimarySession}
-                    onDetach={onDetachPrimarySession}
-                  />
-                ))}
-              </div>
-            )}
+            {primarySessions &&
+              primarySessions.length > 0 && (
+                // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
+                // 落とす先にもならない。
+                <ReorderGroup itemIds={primarySessionKeys} onReorder={onReorderPrimarySessions}>
+                  <div className="action-surface-section">
+                    <div className="action-surface-label">Sessions</div>
+                    {primarySessions.map((primarySession) => {
+                      const key =
+                        primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId;
+                      const row = (
+                        <PrimarySessionAction
+                          primarySession={primarySession}
+                          onSelectRuntime={onSelectPrimarySession}
+                          onResume={onResumePrimarySession}
+                          onDetach={onDetachPrimarySession}
+                        />
+                      );
+                      // agentSessionKey が並び替えでの ID。起動直後の、まだ session id が決まっていない
+                      // 行だけは持たないので掴めないが、その時この worktree の行はそれ 1 つしかない。
+                      return primarySession.agentSessionKey !== null ? (
+                        <ReorderItem key={key} id={primarySession.agentSessionKey}>
+                          {row}
+                        </ReorderItem>
+                      ) : (
+                        <Fragment key={key}>{row}</Fragment>
+                      );
+                    })}
+                  </div>
+                </ReorderGroup>
+              )}
             {suggestedSessions.length > 0 && (
               <div className="action-surface-section">
                 <div className="action-surface-label">Suggested</div>
@@ -158,7 +166,6 @@ function OpenTerminalSection({ onOpen }: OpenTerminalSectionProps) {
 
 interface PrimarySessionActionProps {
   primarySession: PrimarySessionListItem;
-  reorder: ReorderDrag;
   onSelectRuntime: (terminalRuntimeId: TerminalRuntimeId) => void;
   onResume: (agentSessionKey: string) => void;
   onDetach: (agentSessionKey: string) => void;
@@ -166,7 +173,6 @@ interface PrimarySessionActionProps {
 
 function PrimarySessionAction({
   primarySession,
-  reorder,
   onSelectRuntime,
   onResume,
   onDetach,
@@ -179,25 +185,11 @@ function PrimarySessionAction({
     primarySession.state === "active" ? terminalRuntimeId !== null : agentSessionKey !== null;
   return (
     <div
-      className={[
-        "action-surface-row primary-session-action session-home-row",
-        primarySession.state,
-        // agentSessionKey が並び替えでの ID。起動直後の、まだ session id が決まっていない
-        // 行だけは持たないので掴めないが、その時この worktree の行はそれ 1 つしかない。
-        agentSessionKey === null ? "" : reorder.itemClassName(agentSessionKey),
-      ].join(" ")}
-      style={agentSessionKey === null ? undefined : reorder.itemStyle(agentSessionKey)}
-      data-reorder-id={agentSessionKey ?? undefined}
-      onPointerDown={(event) => {
-        if (agentSessionKey !== null) {
-          reorder.onItemPointerDown(agentSessionKey, event);
-        }
-      }}
+      className={`action-surface-row primary-session-action session-home-row ${primarySession.state}`}
     >
       <button
         type="button"
         className="session-home-select resume-primary-action"
-        data-reorder-grab=""
         disabled={!canSelect}
         onClick={() => {
           if (primarySession.state === "active" && terminalRuntimeId) {
@@ -228,15 +220,17 @@ function PrimarySessionAction({
         </span>
       </button>
       {primarySession.state === "inactive" && agentSessionKey !== null && (
-        <button
-          type="button"
-          className="session-detach-action detach-primary-action"
-          onClick={() => onDetach(agentSessionKey)}
-          title={`Detach this ${providerName} session from the worktree. History is kept.`}
-        >
-          <Unlink size={12} strokeWidth={2} aria-hidden="true" />
-          <span>Detach</span>
-        </button>
+        <ReorderIgnore>
+          <button
+            type="button"
+            className="session-detach-action detach-primary-action"
+            onClick={() => onDetach(agentSessionKey)}
+            title={`Detach this ${providerName} session from the worktree. History is kept.`}
+          >
+            <Unlink size={12} strokeWidth={2} aria-hidden="true" />
+            <span>Detach</span>
+          </button>
+        </ReorderIgnore>
       )}
     </div>
   );

@@ -8,7 +8,6 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
-  type RefObject,
   type SetStateAction,
 } from "react";
 import type { PrimarySessionListItem } from "../../shared/sessions";
@@ -18,7 +17,7 @@ import { GitHubBadge } from "../github/GitHubBadge";
 import { SessionProviderDot } from "../sessions/SessionProviderDot";
 import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
-import { useReorderDrag, type ReorderDrag } from "../lib/useReorderDrag";
+import { ReorderGroup, ReorderHandle, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { CreateWorktreeModal } from "./CreateWorktreeModal";
 import { WorktreeRemovalDialog } from "./WorktreeRemovalDialog";
 import { findWorktree, sortReposByIds, sortTaskWorktreesByPaths } from "./repoListState";
@@ -125,13 +124,6 @@ export function RepoList({
     [onWorktreeRemoved],
   );
 
-  // 掴むのは repo のヘッダ行だけで、動くのは配下の worktree を含む repo group 全体。
-  const reorder = useReorderDrag({
-    itemIds: repos.map((repo) => repo.id),
-    containerRef: listRef,
-    onReorder: handleReorderRepos,
-  });
-
   useEffect(() => {
     if (!openMenuWorktreeId) {
       return;
@@ -156,24 +148,25 @@ export function RepoList({
 
   return (
     <>
-      <div ref={listRef} className="repo-list" onClick={() => setOpenMenuWorktreeId(null)}>
-        {repos.map((repo) => (
-          <RepoGroup
-            key={repo.id}
-            repo={repo}
-            listRef={listRef}
-            repoReorder={reorder}
-            selectedWorktreeId={selectedWorktreeId}
-            removingWorktreeIds={removingWorktreeIds}
-            openMenuWorktreeId={openMenuWorktreeId}
-            setOpenMenuWorktreeId={setOpenMenuWorktreeId}
-            onCreateWorktree={setCreationRepoPath}
-            onSelectWorktree={onSelectWorktree}
-            onRequestRemoveWorktree={setRemovalTargetId}
-            onReorderWorktrees={handleReorderWorktrees}
-          />
-        ))}
-      </div>
+      <ReorderGroup itemIds={repos.map((repo) => repo.id)} onReorder={handleReorderRepos}>
+        <div ref={listRef} className="repo-list" onClick={() => setOpenMenuWorktreeId(null)}>
+          {repos.map((repo) => (
+            <ReorderItem key={repo.id} id={repo.id}>
+              <RepoGroup
+                repo={repo}
+                selectedWorktreeId={selectedWorktreeId}
+                removingWorktreeIds={removingWorktreeIds}
+                openMenuWorktreeId={openMenuWorktreeId}
+                setOpenMenuWorktreeId={setOpenMenuWorktreeId}
+                onCreateWorktree={setCreationRepoPath}
+                onSelectWorktree={onSelectWorktree}
+                onRequestRemoveWorktree={setRemovalTargetId}
+                onReorderWorktrees={handleReorderWorktrees}
+              />
+            </ReorderItem>
+          ))}
+        </div>
+      </ReorderGroup>
       {creationRepoPath && (
         <CreateWorktreeModal
           repoPath={creationRepoPath}
@@ -198,9 +191,6 @@ export function RepoList({
 
 interface RepoGroupProps {
   repo: RepoListItem;
-  // worktree の並び替えもサイドバー全体をスクロールするので、repo と同じコンテナで測る。
-  listRef: RefObject<HTMLDivElement | null>;
-  repoReorder: ReorderDrag;
   selectedWorktreeId: string | null;
   removingWorktreeIds: ReadonlySet<string>;
   openMenuWorktreeId: string | null;
@@ -213,8 +203,6 @@ interface RepoGroupProps {
 
 function RepoGroup({
   repo,
-  listRef,
-  repoReorder,
   selectedWorktreeId,
   removingWorktreeIds,
   openMenuWorktreeId,
@@ -224,57 +212,58 @@ function RepoGroup({
   onRequestRemoveWorktree,
   onReorderWorktrees,
 }: RepoGroupProps) {
-  // 並び替えは repo をまたがないので、掴めるのはこの repo の task worktree だけ。
-  const worktreeReorder = useReorderDrag({
-    itemIds: repo.taskWorktrees.map((worktree) => worktree.worktreePath),
-    containerRef: listRef,
-    onReorder: (worktreePaths) => onReorderWorktrees(repo.id, worktreePaths),
-  });
+  const renderCard = (worktree: WorktreeListItem) => (
+    <WorktreeCard
+      worktree={worktree}
+      selectedWorktreeId={selectedWorktreeId}
+      isRemoving={removingWorktreeIds.has(worktree.worktreeId)}
+      isMenuOpen={openMenuWorktreeId === worktree.worktreeId}
+      onCloseMenu={() => setOpenMenuWorktreeId(null)}
+      onToggleMenu={() => {
+        setOpenMenuWorktreeId((prev) =>
+          prev === worktree.worktreeId ? null : worktree.worktreeId,
+        );
+      }}
+      onSelectWorktree={onSelectWorktree}
+      onRequestRemoveWorktree={onRequestRemoveWorktree}
+    />
+  );
 
   return (
-    <div
-      className={["repo-group", repoReorder.itemClassName(repo.id)].join(" ").trim()}
-      style={repoReorder.itemStyle(repo.id)}
-      data-reorder-id={repo.id}
-    >
-      <div
-        className="repo-row"
-        title={repo.repoPath}
-        onPointerDown={(event) => repoReorder.onItemPointerDown(repo.id, event)}
-      >
-        <div className="repo-row-text">
-          <span className="repo-name">{repo.repoPath.split("/").pop() || repo.repoPath}</span>
-          <span className="repo-path">{repo.repoPath}</span>
+    <div className="repo-group">
+      {/* 掴むのは repo のヘッダ行だけで、動くのは配下の worktree を含む repo group 全体。 */}
+      <ReorderHandle>
+        <div className="repo-row" title={repo.repoPath}>
+          <div className="repo-row-text">
+            <span className="repo-name">{repo.repoPath.split("/").pop() || repo.repoPath}</span>
+            <span className="repo-path">{repo.repoPath}</span>
+          </div>
+          <ReorderIgnore>
+            <IconButton
+              className="repo-row-new-btn"
+              label="New worktree"
+              onClick={() => onCreateWorktree(repo.repoPath)}
+            >
+              <Plus size={15} strokeWidth={2} aria-hidden="true" />
+            </IconButton>
+          </ReorderIgnore>
         </div>
-        <IconButton
-          className="repo-row-new-btn"
-          label="New worktree"
-          onClick={() => onCreateWorktree(repo.repoPath)}
-        >
-          <Plus size={15} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-      </div>
-      <div className="repo-task-worktrees">
-        {[repo.mainWorktree, ...repo.taskWorktrees].map((worktree) => (
-          <WorktreeCard
-            key={worktree.worktreeId}
-            worktree={worktree}
-            selectedWorktreeId={selectedWorktreeId}
-            isRemoving={removingWorktreeIds.has(worktree.worktreeId)}
-            isMenuOpen={openMenuWorktreeId === worktree.worktreeId}
-            // main worktree は常に先頭なので掴めず、落とす先にもならない。
-            reorder={worktree.isMainWorktree === true ? null : worktreeReorder}
-            onCloseMenu={() => setOpenMenuWorktreeId(null)}
-            onToggleMenu={() => {
-              setOpenMenuWorktreeId((prev) =>
-                prev === worktree.worktreeId ? null : worktree.worktreeId,
-              );
-            }}
-            onSelectWorktree={onSelectWorktree}
-            onRequestRemoveWorktree={onRequestRemoveWorktree}
-          />
-        ))}
-      </div>
+      </ReorderHandle>
+      {/* 並び替えは repo をまたがないので、掴めるのはこの repo の task worktree だけ。 */}
+      <ReorderGroup
+        itemIds={repo.taskWorktrees.map((worktree) => worktree.worktreePath)}
+        onReorder={(worktreePaths) => onReorderWorktrees(repo.id, worktreePaths)}
+      >
+        <div className="repo-task-worktrees">
+          {/* main worktree は常に先頭なので掴めず、落とす先にもならない。 */}
+          {renderCard(repo.mainWorktree)}
+          {repo.taskWorktrees.map((worktree) => (
+            <ReorderItem key={worktree.worktreeId} id={worktree.worktreePath}>
+              {renderCard(worktree)}
+            </ReorderItem>
+          ))}
+        </div>
+      </ReorderGroup>
     </div>
   );
 }
@@ -284,8 +273,6 @@ interface WorktreeCardProps {
   selectedWorktreeId: string | null;
   isRemoving: boolean;
   isMenuOpen: boolean;
-  // 並び替えられないカード (main worktree) では null。
-  reorder: ReorderDrag | null;
   onCloseMenu: () => void;
   onToggleMenu: () => void;
   onSelectWorktree: (worktreeId: string) => void;
@@ -297,7 +284,6 @@ function WorktreeCard({
   selectedWorktreeId,
   isRemoving,
   isMenuOpen,
-  reorder,
   onCloseMenu,
   onToggleMenu,
   onSelectWorktree,
@@ -342,38 +328,38 @@ function WorktreeCard({
         isSelected ? "selected" : "",
         isMenuOpen ? "action-open" : "",
         isRemoving ? "removing" : "",
-        reorder?.itemClassName(worktree.worktreePath) ?? "",
       ].join(" ")}
-      style={reorder?.itemStyle(worktree.worktreePath)}
-      data-reorder-id={reorder ? worktree.worktreePath : undefined}
       title={worktree.worktreePath}
       role="button"
       aria-disabled={isRemoving}
       tabIndex={isRemoving ? -1 : 0}
-      onPointerDown={(event) => reorder?.onItemPointerDown(worktree.worktreePath, event)}
       onClick={handleCardClick}
       onKeyDown={handleCardKeyDown}
     >
       {showOverflowMenu && (
-        <IconButton
-          className="task-worktree-overflow"
-          label="More actions"
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleMenu();
-          }}
-        >
-          <MoreVertical size={15} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
+        <ReorderIgnore>
+          <IconButton
+            className="task-worktree-overflow"
+            label="More actions"
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleMenu();
+            }}
+          >
+            <MoreVertical size={15} strokeWidth={2} aria-hidden="true" />
+          </IconButton>
+        </ReorderIgnore>
       )}
       {isMenuOpen && (
-        <WorktreeCardMenu
-          onRemove={() => {
-            onCloseMenu();
-            onRequestRemoveWorktree(worktree.worktreeId);
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
+        <ReorderIgnore>
+          <WorktreeCardMenu
+            onRemove={() => {
+              onCloseMenu();
+              onRequestRemoveWorktree(worktree.worktreeId);
+            }}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </ReorderIgnore>
       )}
       <div className="task-worktree-summary">
         <span className="task-worktree-heading">

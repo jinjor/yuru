@@ -573,9 +573,22 @@ body,
 }
 
 /* 並び替え (drag & drop) */
+.reorder-item {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.reorder-item-horizontal {
+  display: flex;
+  flex-shrink: 1;
+}
+
 .reorder-dragging {
   position: relative;
   z-index: 3;
+}
+
+.reorder-dragging > * {
   opacity: 0.95;
   box-shadow:
     0 0 0 1px var(--border-strong),
@@ -610,20 +623,20 @@ body,
 }
 
 /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える */
-.session-tab.reorder-dragging {
+.reorder-dragging > .session-tab {
   background: var(--bg-panel);
   border-color: var(--border-strong);
 }
 
 /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる */
-.repo-group.reorder-dragging {
+.reorder-dragging > .repo-group {
   background: #1d2532;
   border-radius: 10px;
   border-bottom-color: transparent;
 }
 
 /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
-.repo-group.reorder-dragging .repo-task-worktrees {
+.reorder-dragging > .repo-group .repo-task-worktrees {
   opacity: 0.35;
 }
 
@@ -665,16 +678,11 @@ body,
   box-shadow: 0 0 0 2px rgba(123, 193, 255, 0.18);
 }
 
-/* カードは選択中の枠と自前の transition を持つので、並び替え中の見た目はそれより
-   後で上書きする。掴んだ側は浮かせ、どく側だけ transform を滑らせる。 */
-.task-worktree-card.reorder-dragging {
+/* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。 */
+.reorder-dragging > .task-worktree-card {
   box-shadow:
     0 0 0 1px var(--border-strong),
     0 14px 28px rgba(0, 0, 0, 0.55);
-}
-
-.task-worktree-card.reorder-shift {
-  transition: transform 140ms ease;
 }
 
 .task-worktree-card.removing,
@@ -2994,7 +3002,7 @@ button.github-badge {
 }
 
 /* 掴んでいる間はホバーで出る副操作を隠す */
-.task-worktree-card.reorder-dragging .task-worktree-overflow {
+.reorder-dragging > .task-worktree-card .task-worktree-overflow {
   opacity: 0;
   pointer-events: none;
 }
