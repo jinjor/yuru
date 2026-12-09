@@ -669,3 +669,33 @@ test("React の lazy の使用を違反にする", (t) => {
     "renderer/Namespace.tsx: uses R.lazy",
   ]);
 });
+
+test("同じ data-* 属性を複数ファイルに跨って使うと違反にし、1 ファイル内に閉じるものは許す", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/List.tsx": [
+      "export function List({ id }: { id: string }) {",
+      '  return <div data-item-id={id} data-only-here="1" />;',
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/Drag.ts": [
+      "export function read(el: HTMLElement) {",
+      '  return [el.querySelector("[data-item-id]"), el.dataset.otherFlag];',
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/Other.tsx": [
+      "export function Other(el: HTMLElement | null) {",
+      '  return <div data-other-flag="1">{el?.dataset.localOnly}</div>;',
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "no-cross-file-data-attribute"), [
+    "renderer/Drag.ts: uses data-item-id shared across files",
+    "renderer/Drag.ts: uses data-other-flag shared across files",
+    "renderer/List.tsx: uses data-item-id shared across files",
+    "renderer/Other.tsx: uses data-other-flag shared across files",
+  ]);
+});

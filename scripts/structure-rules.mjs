@@ -1207,6 +1207,66 @@ export const rules = [
       return violations;
     },
   },
+  {
+    id: "no-cross-file-data-attribute",
+    rule: "同じ data-* 属性を複数のファイルに跨って使わない。",
+    reason: "data-* 属性の文字列は型検査が効かず、ファイルを跨ぐと暗黙の契約になる。",
+    fix: "要素の受け渡しは ref や props にするか、data-* 属性の読み書きを 1 つのファイルの中に閉じる。",
+    check(project) {
+      const filesByAttribute = new Map();
+      const add = (attribute, file) => {
+        const files = filesByAttribute.get(attribute) ?? new Set();
+        files.add(file);
+        filesByAttribute.set(attribute, files);
+      };
+      for (const { file, parseResult } of project.files) {
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "JSXAttribute" &&
+            node.name?.type === "JSXIdentifier" &&
+            /^data-[a-z][a-z0-9-]*$/.test(node.name.name)
+          ) {
+            add(node.name.name, file);
+            return;
+          }
+          if (node.type === "Literal" && typeof node.value === "string") {
+            for (const match of node.value.matchAll(/\bdata-[a-z][a-z0-9-]*\b/g)) {
+              add(match[0], file);
+            }
+            return;
+          }
+          if (node.type === "TemplateElement" && typeof node.value?.raw === "string") {
+            for (const match of node.value.raw.matchAll(/\bdata-[a-z][a-z0-9-]*\b/g)) {
+              add(match[0], file);
+            }
+            return;
+          }
+          if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            node.property?.type === "Identifier" &&
+            node.object?.type === "MemberExpression" &&
+            !node.object.computed &&
+            node.object.property?.type === "Identifier" &&
+            node.object.property.name === "dataset"
+          ) {
+            const kebab = node.property.name.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
+            add(`data-${kebab}`, file);
+          }
+        });
+      }
+      const violations = [];
+      for (const [attribute, files] of filesByAttribute) {
+        if (files.size < 2) {
+          continue;
+        }
+        for (const file of files) {
+          violations.push({ file, detail: `uses ${attribute} shared across files` });
+        }
+      }
+      return violations;
+    },
+  },
 ];
 
 export function violationKey(violation) {

@@ -2,5 +2,14 @@
   "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
+  ],
+  "no-cross-file-data-attribute": [
+    "renderer/lib/Tab.tsx: uses data-reorder-grab shared across files",
+    "renderer/lib/Tab.tsx: uses data-reorder-id shared across files",
+    "renderer/lib/useReorderDrag.ts: uses data-reorder-grab shared across files",
+    "renderer/lib/useReorderDrag.ts: uses data-reorder-id shared across files",
+    "renderer/sessions/TerminalHome.tsx: uses data-reorder-grab shared across files",
+    "renderer/sessions/TerminalHome.tsx: uses data-reorder-id shared across files",
+    "renderer/worktrees/RepoList.tsx: uses data-reorder-id shared across files"
   ]
 }
