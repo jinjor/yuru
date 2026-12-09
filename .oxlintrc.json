@@ -1,0 +1,7 @@
+{
+  "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
+  "rules": {
+    "curly": "error",
+    "import/no-cycle": ["error", { "ignoreTypes": false }]
+  }
+}
