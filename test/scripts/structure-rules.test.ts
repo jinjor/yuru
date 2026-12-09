@@ -245,6 +245,7 @@ test("handleProtocol の scheme は、service の中で yuru-<service>- で始�
 
 test("electron と child_process を決まった場所の外で import すると違反にする", (t) => {
   const root = createSourceTree(t, {
+    "main/index.ts": 'import { app } from "electron";\nexport const i = app;\n',
     "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',
     "main/infra/ripgrep.ts": 'import { spawn } from "child_process";\nexport const r = spawn;\n',
     "main/infra/electron/window.ts": 'import { app } from "electron";\nexport const w = app;\n',

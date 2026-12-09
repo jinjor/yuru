@@ -766,7 +766,7 @@ export const rules = [
   },
   {
     id: "runtime-modules",
-    rule: "electron を import できるのは main/infra/electron と preload だけ。child_process は main/infra/exec.ts だけ。",
+    rule: "electron を import できるのは main/index.ts・main/infra/electron・preload だけ。child_process は main/infra/exec.ts だけ。",
     reason:
       "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の service のコードから切り離す。子プロセスを exec.ts からだけ起動すれば、アプリの終了時に残さず止められる。",
     fix: "Electron の API は main/infra/electron の関数で、Yuru の用語を出さずに包む。Yuru としての判断は、その関数を呼ぶ側（service・main 直下・組み立て役の main/index.ts）に書く。外部コマンドは main/infra/exec.ts の関数で起動する。",
@@ -775,9 +775,9 @@ export const rules = [
       for (const { file, imports } of project.files) {
         for (const { specifier } of imports) {
           const name = bareModuleName(specifier);
-          const electronAllowed = ["main/infra/electron", "preload"].some((directory) =>
-            isUnder(file, directory),
-          );
+          const electronAllowed =
+            file === "main/index.ts" ||
+            ["main/infra/electron", "preload"].some((directory) => isUnder(file, directory));
           if (name === "electron" && !electronAllowed) {
             violations.push({ file, detail: "imports electron" });
           }
