@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import type { GitDiffScope, GitPathState, GitReviewState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { buildIgnoredPathSet, isIgnoredPath } from "../lib/gitStatus";
@@ -7,10 +7,9 @@ import type { FileViewMode } from "./fileViewMode";
 import { PreviewHeader } from "./PreviewHeader";
 import { EmptyState } from "../lib/EmptyState";
 import { TextDiffPreview } from "./TextDiffPreview";
-
-const ImagePreview = lazy(() => import("./ImagePreview"));
-const MediaPreview = lazy(() => import("./MediaPreview"));
-const PdfPreview = lazy(() => import("./PdfPreview"));
+import { ImagePreview } from "./ImagePreview";
+import { MediaPreview } from "./MediaPreview";
+import { PdfPreview } from "./PdfPreview";
 
 function isPathChanged(states: readonly GitPathState[], path: string): boolean {
   return states.some(
@@ -162,28 +161,26 @@ export function DiffPreviewPanel({
         onClose={onClose}
       />
       <div className="preview-body">
-        <Suspense fallback={<EmptyState>Loading preview…</EmptyState>}>
-          {isBinaryPreview ? (
-            mode !== "preview" ? (
-              <EmptyState>Binary preview is not available</EmptyState>
-            ) : previewKind === "image" ? (
-              <ImagePreview {...contentProps} />
-            ) : previewKind === "pdf" ? (
-              <PdfPreview key={JSON.stringify([worktreeId, path, scope])} {...contentProps} />
-            ) : (
-              <MediaPreview {...contentProps} />
-            )
+        {isBinaryPreview ? (
+          mode !== "preview" ? (
+            <EmptyState>Binary preview is not available</EmptyState>
+          ) : previewKind === "image" ? (
+            <ImagePreview {...contentProps} />
+          ) : previewKind === "pdf" ? (
+            <PdfPreview key={JSON.stringify([worktreeId, path, scope])} {...contentProps} />
           ) : (
-            <TextDiffPreview
-              key={JSON.stringify([worktreeId, path, scope])}
-              {...contentProps}
-              mode={mode}
-              headSha={headSha}
-              line={line}
-              gitPathState={pathState}
-            />
-          )}
-        </Suspense>
+            <MediaPreview {...contentProps} />
+          )
+        ) : (
+          <TextDiffPreview
+            key={JSON.stringify([worktreeId, path, scope])}
+            {...contentProps}
+            mode={mode}
+            headSha={headSha}
+            line={line}
+            gitPathState={pathState}
+          />
+        )}
       </div>
     </div>
   );

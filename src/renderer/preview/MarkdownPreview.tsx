@@ -12,7 +12,7 @@ interface MarkdownPreviewProps {
   hunks: readonly DiffHunk[];
 }
 
-export default function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
+export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const highlighter = useHighlighter();

@@ -14,7 +14,7 @@ type PreviewState =
   | { status: "unavailable" }
   | { status: "ready"; grant: HtmlPreviewGrant };
 
-export default function HtmlPreview({ content, path, worktreeId }: HtmlPreviewProps) {
+export function HtmlPreview({ content, path, worktreeId }: HtmlPreviewProps) {
   const [state, setState] = useState<PreviewState>({ status: "loading" });
 
   useEffect(() => {

@@ -23,7 +23,7 @@ type LoadState =
 
 // 編集は常に作業ツリーの実ファイルが対象。閲覧の diff (scope 依存) を seed に使わず、
 // 作業ツリー内容と unstaged base をバックエンドから取り直す。
-export default function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
+export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {

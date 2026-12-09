@@ -15,7 +15,7 @@ interface PdfPreviewProps {
 
 type LoadState = { status: "loading" | "unavailable" } | { status: "ready"; source: PreviewSide };
 
-export default function PdfPreview({ path, scope, worktreeId, poll }: PdfPreviewProps) {
+export function PdfPreview({ path, scope, worktreeId, poll }: PdfPreviewProps) {
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
   const document = live.value === undefined ? null : resultDataOrNull(live.value);
   // 差分比較はしない。削除された PDF では削除前の版を表示する。

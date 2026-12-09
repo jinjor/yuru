@@ -31,7 +31,7 @@ interface MeasuredMedia {
 
 // 再生は <audio> / <video> のコントロールに任せ、ここは「どの中身を渡すか」だけを持つ。
 // 中身は URL から要素が直接読むので、poll で運ぶのはパス・大きさ・版の識別子だけ。
-export default function MediaPreview({ path, scope, worktreeId, poll }: MediaPreviewProps) {
+export function MediaPreview({ path, scope, worktreeId, poll }: MediaPreviewProps) {
   // ファイルや scope が変わったら、新しい中身が届くまで前のメディアを残さない。ヘッダの
   // ファイル名と Reviewed は新しい選択に進むので、古いメディアを出したままにすると
   // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。

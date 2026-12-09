@@ -32,7 +32,7 @@ type LoadState =
   | { status: "unavailable" }
   | { status: "ready"; original: ImageLayer | null; current: ImageLayer | null };
 
-export default function ImagePreview({ path, scope, worktreeId, poll }: ImagePreviewProps) {
+export function ImagePreview({ path, scope, worktreeId, poll }: ImagePreviewProps) {
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
   const document = live.value === undefined ? null : resultDataOrNull(live.value);
   // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
 import { getPreviewInfo } from "./previewInfo";
 import type { GitDiffScope, GitPathState } from "../../shared/changes";
@@ -12,11 +12,10 @@ import { resultDataOrNull } from "../lib/result";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
-
-const EditModeEditor = lazy(() => import("./editor/EditModeEditor"));
-const HtmlPreview = lazy(() => import("./HtmlPreview"));
-const ImagePreview = lazy(() => import("./ImagePreview"));
-const MarkdownPreview = lazy(() => import("./MarkdownPreview"));
+import { EditModeEditor } from "./editor/EditModeEditor";
+import { HtmlPreview } from "./HtmlPreview";
+import { ImagePreview } from "./ImagePreview";
+import { MarkdownPreview } from "./MarkdownPreview";
 
 interface TextDiffPreviewProps {
   mode: FileViewMode;
@@ -127,20 +126,16 @@ export function TextDiffPreview({
       {body === "empty" ? (
         <EmptyState>{isLoadingDiff ? "Loading..." : "Preview is not available"}</EmptyState>
       ) : body === "edit" ? (
-        <Suspense fallback={<EmptyState>Loading editor…</EmptyState>}>
-          <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
-        </Suspense>
+        <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
       ) : body === "preview" ? (
-        <Suspense fallback={<EmptyState>Loading preview…</EmptyState>}>
-          {displayPreviewKind === "html" ? (
-            <HtmlPreview content={currentContent ?? ""} path={path} worktreeId={worktreeId} />
-          ) : displayPreviewKind === "image" ? (
-            // SVG はプレビューでは画像、閲覧・編集ではテキストとして扱う。
-            <ImagePreview path={path} scope={scope} worktreeId={worktreeId} poll={poll} />
-          ) : (
-            <MarkdownPreview content={currentContent ?? ""} hunks={diff.hunks} />
-          )}
-        </Suspense>
+        displayPreviewKind === "html" ? (
+          <HtmlPreview content={currentContent ?? ""} path={path} worktreeId={worktreeId} />
+        ) : displayPreviewKind === "image" ? (
+          // SVG はプレビューでは画像、閲覧・編集ではテキストとして扱う。
+          <ImagePreview path={path} scope={scope} worktreeId={worktreeId} poll={poll} />
+        ) : (
+          <MarkdownPreview content={currentContent ?? ""} hunks={diff.hunks} />
+        )
       ) : body === "binary" ? (
         <EmptyState>Binary preview is not available</EmptyState>
       ) : (

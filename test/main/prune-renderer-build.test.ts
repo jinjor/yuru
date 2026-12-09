@@ -64,10 +64,8 @@ test("build manifest がなければ build を先に実行するよう明示す�
 test("通常 build は起動中の画面が参照する前世代の動的 chunk を残す", async () => {
   const rendererDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-vite-generations-"));
   const configFile = path.resolve(import.meta.dirname, "../../vite.config.mts");
-  const markdownChunks = () =>
-    fs
-      .readdirSync(path.join(rendererDir, "assets"))
-      .filter((file) => file.startsWith("MarkdownPreview-"));
+  const readManifest = (): Record<string, { file: string; isDynamicEntry?: boolean }> =>
+    JSON.parse(fs.readFileSync(path.join(rendererDir, ".vite", "manifest.json"), "utf8"));
 
   try {
     await build({
@@ -75,18 +73,20 @@ test("通常 build は起動中の画面が参照する前世代の動的 chunk 
       logLevel: "silent",
       build: { outDir: rendererDir, minify: true },
     });
-    const [previousChunk] = markdownChunks();
-    assert.ok(previousChunk);
+    const [dynamicEntryKey, previousChunk] =
+      Object.entries(readManifest()).find(([, chunk]) => chunk.isDynamicEntry) ?? [];
+    assert.ok(dynamicEntryKey && previousChunk);
 
     await build({
       configFile,
       logLevel: "silent",
       build: { outDir: rendererDir, minify: false },
     });
-    const chunksAfterRebuild = markdownChunks();
+    const currentChunk = readManifest()[dynamicEntryKey];
 
-    assert.equal(chunksAfterRebuild.length, 2);
-    assert.ok(chunksAfterRebuild.includes(previousChunk));
+    assert.notEqual(currentChunk.file, previousChunk.file);
+    assert.ok(fs.existsSync(path.join(rendererDir, currentChunk.file)));
+    assert.ok(fs.existsSync(path.join(rendererDir, previousChunk.file)));
   } finally {
     fs.rmSync(rendererDir, { recursive: true, force: true });
   }
