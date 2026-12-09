@@ -2,9 +2,7 @@
   "hooks-in-lib": [
     "renderer/preview/Find.tsx: exports useFind",
     "renderer/preview/MarkdownFind.tsx: exports useMarkdownFind",
-    "renderer/preview/SourceFind.tsx: exports useSourceFind",
-    "renderer/preview/blame/useBlame.ts: exports useBlame",
-    "renderer/preview/blame/useCommitDetails.ts: exports useCommitDetails"
+    "renderer/preview/SourceFind.tsx: exports useSourceFind"
   ],
   "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [

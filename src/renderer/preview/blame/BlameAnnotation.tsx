@@ -1,13 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import type { GitBlameCommit } from "../../../shared/preview";
+import type { PullRequestSummary } from "../../../shared/github";
+import type { GitBlame, GitBlameCommit } from "../../../shared/preview";
 import { GitHubBadge } from "../../github/GitHubBadge";
 import { formatRelativeTime } from "../../lib/format";
-import type { BlameLoad } from "./useBlame";
-import type { CommitDetails } from "./useCommitDetails";
 import { invoke } from "../../lib/ipc";
 
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;
+
+// 表示中のファイルの blame の読み込み状態。
+export type BlameLoad =
+  | { status: "loading" }
+  // blame が null なのは、表示側にファイルが無いとき。
+  | { status: "ready"; blame: GitBlame | null }
+  | { status: "failed" };
+
+// カードの中身。undefined は取得中、null は取れなかったこと。
+export interface CommitDetails {
+  message: string | null | undefined;
+  pullRequests: PullRequestSummary[] | null | undefined;
+}
 
 interface BlameAnnotationProps {
   load: BlameLoad;
