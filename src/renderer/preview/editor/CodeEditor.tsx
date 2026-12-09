@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Compartment, EditorState } from "@codemirror/state";
 import {
   EditorView,
@@ -8,7 +8,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { useFind } from "../Find";
+import { FindBar, type FindState } from "../FindBar";
 import { changeTracker, setOriginalEffect } from "./changeGutter";
 import { editorFind, findEditorMatches, setEditorFindEffect } from "./find";
 import { loadLanguageExtension } from "./language";
@@ -31,17 +31,25 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [documentVersion, setDocumentVersion] = useState(0);
+  const [find, setFind] = useState<FindState | null>(null);
   const [findMatchCount, setFindMatchCount] = useState(0);
-  const { isOpen: isFindOpen, query, activeIndex, findBar } = useFind(findMatchCount);
+  const query = find?.query ?? "";
+  const requestedActiveIndex = find?.activeIndex ?? 0;
   const hasFindQueryRef = useRef(query.length > 0);
   const previousFindTargetRef = useRef({ query: "", activeIndex: 0 });
-  const wasFindOpenRef = useRef(false);
   // seed 値とコールバックは「最新を読むが再マウントの引き金にはしない」ので ref に逃がす。
   const latestRef = useRef({ initialContent, originalContent, onSave });
   useLayoutEffect(() => {
     hasFindQueryRef.current = query.length > 0;
     latestRef.current = { initialContent, originalContent, onSave };
   }, [query, initialContent, originalContent, onSave]);
+
+  const handleFindChange = useCallback((next: FindState | null): void => {
+    setFind(next);
+    if (next === null) {
+      viewRef.current?.focus();
+    }
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -140,6 +148,7 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
 
     const matches = findEditorMatches(view.state.doc, query);
     setFindMatchCount(matches.length);
+    const activeIndex = Math.min(requestedActiveIndex, Math.max(matches.length - 1, 0));
 
     const previousTarget = previousFindTargetRef.current;
     const targetChanged =
@@ -154,18 +163,11 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
           ? [findEffect, EditorView.scrollIntoView(activeMatch.from, { y: "center" })]
           : findEffect,
     });
-  }, [activeIndex, documentVersion, query]);
-
-  useEffect(() => {
-    if (wasFindOpenRef.current && !isFindOpen) {
-      viewRef.current?.focus();
-    }
-    wasFindOpenRef.current = isFindOpen;
-  }, [isFindOpen]);
+  }, [requestedActiveIndex, documentVersion, query]);
 
   return (
     <div className="code-editor-wrap">
-      {findBar}
+      <FindBar value={find} matchCount={findMatchCount} onChange={handleFindChange} />
       <div ref={hostRef} className="code-editor" />
     </div>
   );

@@ -1,7 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import type { ThemedToken } from "shiki";
-import { useFind } from "./Find";
+import { FindBar, type FindState } from "./FindBar";
 
 export interface SourceLine {
   tokens: ThemedToken[];
@@ -30,12 +30,11 @@ export function SourceViewer({
   focusedLineEnd,
 }: SourceViewerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { query, activeIndex, findBar } = useFind(
-    (nextQuery) => computeFindMatches(lines, nextQuery).length,
-  );
+  const [find, setFind] = useState<FindState | null>(null);
+  const query = find?.query ?? "";
   const matches = useMemo(() => computeFindMatches(lines, query), [lines, query]);
   const matchesByLine = useMemo(() => groupMatchesByLine(matches), [matches]);
-  const activeMatch = matches[activeIndex] ?? null;
+  const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
   // Attached to the active match span. Stable identity, so it fires only when
   // the active highlight moves to a different element, scrolling it into view.
   const activeMatchRef = useCallback((element: HTMLSpanElement | null) => {
@@ -78,7 +77,7 @@ export function SourceViewer({
 
   return (
     <div className="source-viewer-wrap">
-      {findBar}
+      <FindBar value={find} matchCount={matches.length} onChange={setFind} />
       <div ref={scrollRef} className={`source-viewer ${className ?? ""}`}>
         <div className="source-viewer-content" onClick={handleClick}>
           {lines.map((line, index) => (

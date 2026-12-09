@@ -1,35 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { IconButton } from "../lib/IconButton";
 
-interface Find {
-  /** 検索バーを表示しているか。 */
-  isOpen: boolean;
-  /** 検索文字列。バーを閉じている間は "" (どこも検索していない状態)。 */
+export interface FindState {
   query: string;
-  /** 前後移動で選んでいるマッチの番号 (0-based)。1 件も見つかっていなければ 0。 */
+  // 前後移動で選んでいるマッチの番号 (0-based)。件数が縮んで範囲外になりうるので、使う側でも丸める。
   activeIndex: number;
-  /** 検索バー。閉じている間は null。 */
-  findBar: ReactNode;
+}
+
+interface FindBarProps {
+  // 検索バーの状態。閉じているときは null。
+  value: FindState | null;
+  matchCount: number;
+  onChange: (next: FindState | null) => void;
 }
 
 /**
- * Cmd+F で開くファイル内検索のバー。何をマッチとするかは表示の作り (行のトークンか、
- * 描画後の DOM か) で違うので、呼び出し側が件数、または query から件数を計算する関数を渡す。
- * 件数表示と前後移動はこの hook が受け持つ。
+ * Cmd+F で開くファイル内検索のバー。検索文字列の入力、件数表示、前後移動と開閉を受け持つ。
+ * 何をマッチとするかは表示の作りで違うため、検索とハイライトは使う側が行う。
  */
-export function useFind(countMatches: number | ((query: string) => number)): Find {
+export function FindBar({ value, matchCount, onChange }: FindBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const matchCount =
-    typeof countMatches === "number" ? countMatches : countMatches(isOpen ? query : "");
+  const lastQueryRef = useRef("");
   // Cmd+F を押すたびに増やす。開いたままでも入力を選び直せるようにするため。
   const [focusRequest, setFocusRequest] = useState(0);
-  // 何番目のマッチを選んでいるか。件数は入力より遅れて減ることがあるので、表示に使う前に丸める。
-  const [cursor, setCursor] = useState(0);
-  const activeIndex = Math.min(cursor, Math.max(matchCount - 1, 0));
+  const isOpen = value !== null;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -43,14 +39,16 @@ export function useFind(countMatches: number | ((query: string) => number)): Fin
       }
       event.preventDefault();
       event.stopPropagation();
-      setIsOpen(true);
+      if (!isOpen) {
+        onChange({ query: lastQueryRef.current, activeIndex: 0 });
+      }
       setFocusRequest((prev) => prev + 1);
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, []);
+  }, [isOpen, onChange]);
 
   useEffect(() => {
     if (focusRequest === 0) {
@@ -60,14 +58,23 @@ export function useFind(countMatches: number | ((query: string) => number)): Fin
     inputRef.current?.select();
   }, [focusRequest]);
 
+  if (value === null) {
+    return null;
+  }
+
+  const activeIndex = Math.min(value.activeIndex, Math.max(matchCount - 1, 0));
+
   const goToMatch = (delta: number): void => {
     if (matchCount === 0) {
       return;
     }
-    setCursor((activeIndex + delta + matchCount) % matchCount);
+    onChange({
+      query: value.query,
+      activeIndex: (activeIndex + delta + matchCount) % matchCount,
+    });
   };
 
-  const handleFindKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+  const handleFindKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "Enter") {
       event.preventDefault();
       goToMatch(event.shiftKey ? -1 : 1);
@@ -75,26 +82,26 @@ export function useFind(countMatches: number | ((query: string) => number)): Fin
     }
     if (event.key === "Escape") {
       event.preventDefault();
-      setIsOpen(false);
+      onChange(null);
     }
   };
 
-  const findBar = isOpen ? (
+  return (
     <div className="find-bar">
       <input
         ref={inputRef}
         autoFocus
         className="find-input"
         onChange={(event) => {
-          setQuery(event.target.value);
-          setCursor(0);
+          lastQueryRef.current = event.target.value;
+          onChange({ query: event.target.value, activeIndex: 0 });
         }}
         onKeyDown={handleFindKeyDown}
         placeholder="Find"
-        value={query}
+        value={value.query}
       />
       <span className="find-count">
-        {query.length === 0 ? "" : `${matchCount === 0 ? 0 : activeIndex + 1}/${matchCount}`}
+        {value.query.length === 0 ? "" : `${matchCount === 0 ? 0 : activeIndex + 1}/${matchCount}`}
       </span>
       <IconButton
         size="sm"
@@ -116,14 +123,12 @@ export function useFind(countMatches: number | ((query: string) => number)): Fin
       </IconButton>
       <IconButton
         size="sm"
-        onClick={() => setIsOpen(false)}
+        onClick={() => onChange(null)}
         label="Close find"
         title="Close find (Escape)"
       >
         <X size={14} strokeWidth={2.4} />
       </IconButton>
     </div>
-  ) : null;
-
-  return { isOpen, query: isOpen ? query : "", activeIndex, findBar };
+  );
 }

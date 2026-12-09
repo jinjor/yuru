@@ -1,10 +1,15 @@
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Highlighter } from "shiki";
-import { MarkdownFind } from "./MarkdownFind";
+import { FindBar, type FindState } from "./FindBar";
 import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
+import { findTextRanges } from "./markdownFind";
 import { renderMarkdown } from "./markdownRender";
 import { invoke } from "../lib/ipc";
+
+// CSS Custom Highlight API に登録する名前。style.css の ::highlight() と対で使う。
+const matchHighlightName = "markdown-find";
+const activeMatchHighlightName = "markdown-find-active";
 
 interface MarkdownPreviewProps {
   content: string;
@@ -22,6 +27,61 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
     () => ({ __html: renderMarkdown(content, hunks, highlighter) }),
     [content, hunks, highlighter],
   );
+  const [find, setFind] = useState<FindState | null>(null);
+  const [matches, setMatches] = useState<Range[]>([]);
+  const query = find?.query ?? "";
+  const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
+
+  // 描画後の DOM から Range を作るので、innerHTML が差し替わったら (= renderedHtml が
+  // 変わったら) 前の Range は無効になる。描画のたびに探し直す。
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) {
+      return;
+    }
+    setMatches(findTextRanges(body, query));
+  }, [renderedHtml, query]);
+
+  useEffect(() => {
+    if (matches.length === 0) {
+      return;
+    }
+    // マッチ数だけ引数を並べる new Highlight(...matches) は、一致が数万件あると
+    // 引数の上限を超えて落ちる。1 件ずつ足す。
+    const highlight = new Highlight();
+    for (const match of matches) {
+      highlight.add(match);
+    }
+    CSS.highlights.set(matchHighlightName, highlight);
+    return () => {
+      CSS.highlights.delete(matchHighlightName);
+    };
+  }, [matches]);
+
+  useEffect(() => {
+    if (activeMatch === null) {
+      return;
+    }
+    const highlight = new Highlight(activeMatch);
+    // 選択中のマッチは全体の塗りと重なるので、そちらより優先して塗る。
+    highlight.priority = 1;
+    CSS.highlights.set(activeMatchHighlightName, highlight);
+    return () => {
+      CSS.highlights.delete(activeMatchHighlightName);
+    };
+  }, [activeMatch]);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || activeMatch === null) {
+      return;
+    }
+    // Range には scrollIntoView がないので、スクロール量を出して中央に寄せる。
+    const rect = activeMatch.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    container.scrollTop +=
+      rect.top - containerRect.top - (container.clientHeight - rect.height) / 2;
+  }, [activeMatch]);
 
   // リンクは BrowserWindow をその URL に遷移させてアプリを壊すので、既定の遷移を必ず止める。
   // 開けるスキーム (http/https/chrome) だけ OS 側のブラウザに渡す。相対リンクやアンカーは
@@ -42,7 +102,7 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
 
   return (
     <div className="markdown-preview-wrap">
-      <MarkdownFind scrollRef={scrollRef} bodyRef={bodyRef} renderedHtml={renderedHtml.__html} />
+      <FindBar value={find} matchCount={matches.length} onChange={setFind} />
       <div ref={scrollRef} className="markdown-preview" onClick={handleClick}>
         <div
           ref={bodyRef}
