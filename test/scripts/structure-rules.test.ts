@@ -645,20 +645,39 @@ test("service のクラスを main/index.ts の外で作ると違反にする", 
   ]);
 });
 
-test("lazy で読み込まないファイルの export default を違反にする", (t) => {
+test("export default を違反にする", (t) => {
   const root = createSourceTree(t, {
-    "renderer/Panel.tsx": [
-      'import { lazy } from "react";',
-      'import Plain from "./Plain";',
-      'const Heavy = lazy(() => import("./Heavy"));',
-      "export const parts = [Heavy, Plain];",
-      "",
-    ].join("\n"),
-    "renderer/Heavy.tsx": "export default function Heavy() { return null; }\n",
     "renderer/Plain.tsx": "export default function Plain() { return null; }\n",
+    "renderer/Named.tsx": "export function Named() { return null; }\n",
   });
 
-  assert.deepEqual(violationsOf(root, "default-export-lazy"), [
-    "renderer/Plain.tsx: has a default export but is not loaded by lazy",
+  assert.deepEqual(violationsOf(root, "no-default-export"), [
+    "renderer/Plain.tsx: has a default export",
+  ]);
+});
+
+test("React の lazy の使用を違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/Named.tsx": [
+      'import { lazy as load } from "react";',
+      'export const Heavy = load(() => import("./Heavy"));',
+      "",
+    ].join("\n"),
+    "renderer/Namespace.tsx": [
+      'import * as R from "react";',
+      'export const Heavy = R.lazy(() => import("./Heavy"));',
+      "",
+    ].join("\n"),
+    "renderer/Plain.tsx": [
+      'import { useState } from "react";',
+      "const other = { lazy: 1 };",
+      "export const value = [useState, other.lazy];",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "no-lazy"), [
+    "renderer/Named.tsx: imports lazy",
+    "renderer/Namespace.tsx: uses R.lazy",
   ]);
 });

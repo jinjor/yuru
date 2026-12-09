@@ -710,41 +710,58 @@ export const rules = [
     },
   },
   {
-    id: "default-export-lazy",
-    rule: "export default は、lazy で読み込むコンポーネントのファイルにだけ書く。ほかは名前を付けて export する。",
+    id: "no-default-export",
+    rule: "export default を書かない。名前を付けて export する。",
     reason:
-      "React の lazy は、読み込んだモジュールの default export をコンポーネントとして使うので、そこでは default export が要る。それ以外で使うと、import する側が好きな名前を付けられ、同じものが場所によって違う名前で呼ばれる。",
-    fix: 'export function Foo のように名前を付けて export する。lazy で読み込むなら、読み込む側を lazy(() => import("./Foo")) にする。',
+      "default export は、import する側が好きな名前を付けられるので、同じものが場所によって違う名前で呼ばれる。",
+    fix: "export function Foo のように名前を付けて export し、import する側も同じ名前で import する。",
     check(project) {
-      const lazyTargets = new Set();
-      for (const { parseResult, imports } of project.files) {
-        visitNodes(parseResult.program, (node) => {
-          const callee = node.type === "CallExpression" ? node.callee : null;
-          const isLazy =
-            callee?.type === "Identifier"
-              ? callee.name === "lazy"
-              : callee?.type === "MemberExpression" &&
-                !callee.computed &&
-                callee.property.name === "lazy";
-          const loader = isLazy ? node.arguments[0] : null;
-          const body = loader?.type === "ArrowFunctionExpression" ? loader.body : null;
-          if (body?.type === "ImportExpression" && body.source.type === "Literal") {
-            const target = imports.find(({ specifier }) => specifier === body.source.value)?.target;
-            if (target) {
-              lazyTargets.add(target);
+      return project.files
+        .filter(({ parseResult }) =>
+          parseResult.module.staticExports.some((declaration) =>
+            declaration.entries.some((entry) => entry.exportName.kind === "Default"),
+          ),
+        )
+        .map(({ file }) => ({ file, detail: "has a default export" }));
+    },
+  },
+  {
+    id: "no-lazy",
+    rule: "React の lazy を使わない。",
+    reason:
+      "Electron の画面のコードはローカルのディスクから読み込むので、遅延して読み込んでも、起動時に減るのはコードを解釈する時間くらいでほとんど変わらない。その代わりに、読み込み中の表示 (Suspense) と default export が要る。",
+    fix: "コンポーネントを普通に import する。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        // react を default や名前空間で取り込んだときの、ローカルの名前 (React.lazy の React)。
+        const reactObjects = new Set();
+        for (const declaration of parseResult.module.staticImports) {
+          if (declaration.moduleRequest.value !== "react") {
+            continue;
+          }
+          for (const entry of declaration.entries) {
+            if (entry.importName.kind === "Name" && entry.importName.name === "lazy") {
+              violations.push({ file, detail: "imports lazy" });
             }
+            if (entry.importName.kind !== "Name") {
+              reactObjects.add(entry.localName.value);
+            }
+          }
+        }
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            node.object.type === "Identifier" &&
+            reactObjects.has(node.object.name) &&
+            node.property.name === "lazy"
+          ) {
+            violations.push({ file, detail: `uses ${node.object.name}.lazy` });
           }
         });
       }
-      return project.files
-        .filter(
-          ({ file, parseResult }) =>
-            !lazyTargets.has(file) &&
-            parseResult.module.staticExports.some((declaration) =>
-              declaration.entries.some((entry) => entry.exportName.kind === "Default"),
-            ),
-        )
-        .map(({ file }) => ({ file, detail: "has a default export but is not loaded by lazy" }));
+      return violations;
     },
   },
   {
