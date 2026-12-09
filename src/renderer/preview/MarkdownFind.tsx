@@ -6,6 +6,12 @@ import { useFind } from "./Find";
 const matchHighlightName = "markdown-find";
 const activeMatchHighlightName = "markdown-find-active";
 
+interface MarkdownFindProps {
+  scrollRef: RefObject<HTMLElement | null>;
+  bodyRef: RefObject<HTMLElement | null>;
+  renderedHtml: string;
+}
+
 /**
  * Markdown プレビューのファイル内検索。プレビューは markdown-it が作った HTML を
  * innerHTML で流し込んでいるので、マッチは描画後の DOM をテキストで辿って探し、
@@ -13,11 +19,7 @@ const activeMatchHighlightName = "markdown-find-active";
  *
  * scrollRef はスクロールする要素、bodyRef は検索対象のテキストを含む要素。
  */
-export function useMarkdownFind(
-  scrollRef: RefObject<HTMLElement | null>,
-  bodyRef: RefObject<HTMLElement | null>,
-  renderedHtml: string,
-): ReactNode {
+export function MarkdownFind({ scrollRef, bodyRef, renderedHtml }: MarkdownFindProps): ReactNode {
   const [matches, setMatches] = useState<Range[]>([]);
   const { query, activeIndex, findBar } = useFind(matches.length);
   const activeMatch = matches[activeIndex] ?? null;
@@ -113,7 +115,7 @@ const inlineTagNames = new Set([
   "WBR",
 ]);
 
-// 大文字小文字を無視した部分一致。SourceFind (閲覧モード) の検索と同じ扱いにする。
+// 大文字小文字を無視した部分一致。閲覧モードの検索と同じ扱いにする。
 // 改行や連続する空白は DOM にある通りに扱う (表示上は空白 1 個に見えるので、そこをまたぐ
 // 語句は探せない)。
 function findTextRanges(root: HTMLElement, query: string): Range[] {

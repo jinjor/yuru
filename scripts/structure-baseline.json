@@ -1,9 +1,5 @@
 {
-  "hooks-in-lib": [
-    "renderer/preview/Find.tsx: exports useFind",
-    "renderer/preview/MarkdownFind.tsx: exports useMarkdownFind",
-    "renderer/preview/SourceFind.tsx: exports useSourceFind"
-  ],
+  "hooks-in-lib": ["renderer/preview/Find.tsx: exports useFind"],
   "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"

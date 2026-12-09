@@ -1,6 +1,6 @@
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Highlighter } from "shiki";
-import { useMarkdownFind } from "./MarkdownFind";
+import { MarkdownFind } from "./MarkdownFind";
 import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
 import { renderMarkdown } from "./markdownRender";
@@ -22,7 +22,6 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
     () => ({ __html: renderMarkdown(content, hunks, highlighter) }),
     [content, hunks, highlighter],
   );
-  const findBar = useMarkdownFind(scrollRef, bodyRef, renderedHtml.__html);
 
   // リンクは BrowserWindow をその URL に遷移させてアプリを壊すので、既定の遷移を必ず止める。
   // 開けるスキーム (http/https/chrome) だけ OS 側のブラウザに渡す。相対リンクやアンカーは
@@ -43,7 +42,7 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
 
   return (
     <div className="markdown-preview-wrap">
-      {findBar}
+      <MarkdownFind scrollRef={scrollRef} bodyRef={bodyRef} renderedHtml={renderedHtml.__html} />
       <div ref={scrollRef} className="markdown-preview" onClick={handleClick}>
         <div
           ref={bodyRef}
