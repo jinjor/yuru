@@ -1,12 +1,10 @@
 {
   "hooks-in-lib": [
-    "renderer/preview/Find.tsx: defines useFind",
-    "renderer/preview/MarkdownFind.tsx: defines useMarkdownFind",
-    "renderer/preview/MarkdownPreview.tsx: defines useHighlighter",
-    "renderer/preview/SourceFind.tsx: defines useSourceFind",
-    "renderer/preview/blame/useBlame.ts: defines useBlame",
-    "renderer/preview/blame/useCommitDetails.ts: defines useCommitDetails",
-    "renderer/sessions/TerminalPanel.tsx: defines usePastePathDrop"
+    "renderer/preview/Find.tsx: exports useFind",
+    "renderer/preview/MarkdownFind.tsx: exports useMarkdownFind",
+    "renderer/preview/SourceFind.tsx: exports useSourceFind",
+    "renderer/preview/blame/useBlame.ts: exports useBlame",
+    "renderer/preview/blame/useCommitDetails.ts: exports useCommitDetails"
   ],
   "runtime-modules": ["main/index.ts: imports electron"],
   "no-unused-public-methods": [

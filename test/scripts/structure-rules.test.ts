@@ -398,16 +398,19 @@ test("renderer 直下のフォルダをコードの種類で作ると違反に�
   ]);
 });
 
-test("renderer/lib の外でのフックの定義を違反にする", (t) => {
+test("renderer/lib の外で export するフックを違反にし、同じファイルの中だけのフックは許す", (t) => {
   const root = createSourceTree(t, {
     "renderer/lib/useNow.ts": "export function useNow() {\n  return 0;\n}\n",
     "renderer/worktrees/useDetail.ts":
       "export function useDetail() {\n  return 0;\n}\nconst useLocal = () => 0;\nexport const user = 1;\n",
+    "renderer/worktrees/View.tsx":
+      "function useLater() {\n  return 0;\n}\nexport { useLater };\nconst useShared = () => 0;\nexport default useShared;\n",
   });
 
   assert.deepEqual(violationsOf(root, "hooks-in-lib"), [
-    "renderer/worktrees/useDetail.ts: defines useDetail",
-    "renderer/worktrees/useDetail.ts: defines useLocal",
+    "renderer/worktrees/View.tsx: exports useLater",
+    "renderer/worktrees/View.tsx: exports useShared",
+    "renderer/worktrees/useDetail.ts: exports useDetail",
   ]);
 });
 

@@ -664,40 +664,46 @@ export const rules = [
   },
   {
     id: "hooks-in-lib",
-    rule: "renderer のフック（use で始まる関数）は renderer/lib にだけ定義する。",
+    rule: "renderer で export するフック（use で始まる関数）は renderer/lib にだけ定義する。",
     reason:
-      "機能ごとのフックは、取得・購読・状態の持ち方を機能ごとに作り直す入口になる。値の取得は useLive、状態はコンポーネントの中に置けば足りる。",
-    fix: "main の値は useLive で購読する。コンポーネントの状態はコンポーネントの中に書く。Yuru の用語が出てこない汎用のフックなら renderer/lib に置く。",
+      "ほかのファイルから使える機能ごとのフックは、取得・購読・状態の持ち方を機能ごとに作り直し、コンポーネントの間で持ち回る入口になる。値の取得は useLive、状態はコンポーネントの中に置けば足りる。1 つのファイルの中で、そこのコンポーネントのために切り出すのは構わない。",
+    fix: "main の値は useLive で購読する。コンポーネントの状態はコンポーネントの中に書くか、同じファイルの中で export せずに切り出す。Yuru の用語が出てこない汎用のフックなら renderer/lib に置く。",
     check(project) {
       const violations = [];
       const isHookName = (name) => /^use[A-Z0-9]/.test(name);
+      const declaredNames = (declaration) => {
+        if (declaration?.type === "FunctionDeclaration" && declaration.id) {
+          return [declaration.id.name];
+        }
+        if (declaration?.type === "VariableDeclaration") {
+          return declaration.declarations.flatMap((declarator) =>
+            declarator.id.type === "Identifier" ? [declarator.id.name] : [],
+          );
+        }
+        return [];
+      };
       for (const { file, parseResult } of project.files) {
         if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
           continue;
         }
+        const exported = [];
         for (const statement of parseResult.program.body) {
-          const declaration =
-            statement.type === "ExportNamedDeclaration" ||
-            statement.type === "ExportDefaultDeclaration"
-              ? statement.declaration
-              : statement;
-          if (!declaration) {
-            continue;
-          }
-          const names = [];
-          if (declaration.type === "FunctionDeclaration" && declaration.id) {
-            names.push(declaration.id.name);
-          }
-          if (declaration.type === "VariableDeclaration") {
-            for (const declarator of declaration.declarations) {
-              if (declarator.id.type === "Identifier") {
-                names.push(declarator.id.name);
-              }
+          if (statement.type === "ExportNamedDeclaration") {
+            exported.push(...declaredNames(statement.declaration));
+            if (!statement.source) {
+              exported.push(...statement.specifiers.map((specifier) => specifier.local.name));
             }
           }
-          for (const name of names.filter(isHookName)) {
-            violations.push({ file, detail: `defines ${name}` });
+          if (statement.type === "ExportDefaultDeclaration") {
+            exported.push(
+              ...(statement.declaration.type === "Identifier"
+                ? [statement.declaration.name]
+                : declaredNames(statement.declaration)),
+            );
           }
+        }
+        for (const name of exported.filter(isHookName)) {
+          violations.push({ file, detail: `exports ${name}` });
         }
       }
       return violations;
