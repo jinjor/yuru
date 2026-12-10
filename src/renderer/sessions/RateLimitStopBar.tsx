@@ -1,9 +1,10 @@
-import { type RateLimitStop } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/sessions";
 import { AGENT_LABELS } from "../../shared/agents";
+import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface RateLimitStopBarProps {
-  stop: RateLimitStop;
-  onContinueWhenResetChange: (continueWhenReset: boolean) => void;
+  terminalRuntimeId: TerminalRuntimeId;
 }
 
 // 使い切っている枠がリセットされる時刻。今日中なら時刻だけ、日をまたぐなら日付も出す。
@@ -17,7 +18,11 @@ function formatResetsAt(resetsAt: number): string {
 
 // rate limit で断られた所で止まっている session に出す。止まっている間だけ存在し、
 // 解除されると消える。閉じる操作は無い。
-export function RateLimitStopBar({ stop, onContinueWhenResetChange }: RateLimitStopBarProps) {
+export function RateLimitStopBar({ terminalRuntimeId }: RateLimitStopBarProps) {
+  const stop = useLive("rateLimit:stop", terminalRuntimeId).value ?? null;
+  if (!stop) {
+    return null;
+  }
   return (
     <div className="rate-limit-stop-bar">
       <span className="rate-limit-stop-bar-state">
@@ -31,7 +36,13 @@ export function RateLimitStopBar({ stop, onContinueWhenResetChange }: RateLimitS
           <input
             type="checkbox"
             checked={stop.continueWhenReset}
-            onChange={(event) => onContinueWhenResetChange(event.target.checked)}
+            onChange={(event) => {
+              void invoke(
+                "rateLimit:setContinueWhenReset",
+                terminalRuntimeId,
+                event.target.checked,
+              );
+            }}
           />
           Continue when the limit resets
         </label>

@@ -30,6 +30,7 @@ import {
   type TopicTypes,
 } from "../shared/ipc.js";
 import { PlanUsage, planUsageTopics } from "./services/plan-usage/index.js";
+import { RateLimit, rateLimitHandlers, rateLimitTopics } from "./services/rate-limit/index.js";
 import { YuruUpdate, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
 import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js";
 import {
@@ -151,15 +152,21 @@ const sessions = new Sessions(
         live.invalidate("sessions:suggested"),
       ]);
     },
-    rateLimitStopsChanged: () => {
-      void live.invalidate("sessions:rateLimitStops");
-    },
   },
   {
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, planUsage, agents, errors },
+  { repos, worktrees, agents, errors },
+);
+
+const rateLimit = new RateLimit(
+  {
+    stopsChanged: () => {
+      void live.invalidate("rateLimit:stop");
+    },
+  },
+  { sessions, planUsage, agents },
 );
 
 const bookmarks = new Bookmarks(
@@ -207,6 +214,7 @@ const live = new Live<TopicTypes>(
     ...yuruUpdateTopics(yuruUpdate),
     ...bookmarkTopics(bookmarks),
     ...sessionsTopics(sessions),
+    ...rateLimitTopics(rateLimit),
     ...changesTopics(changes, { saveEnergy }),
     ...previewTopics(preview),
   },
@@ -317,6 +325,7 @@ async function stopApplicationServices(): Promise<void> {
     live.unsubscribeAll();
     worktrees.stopRefreshing();
     gitHubStatus.stop();
+    rateLimit.stop();
     await sessions.stop();
   }
 }
@@ -327,6 +336,7 @@ function ipcHandlers(): IpcHandlers {
     ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
+    ...rateLimitHandlers(rateLimit),
     ...bookmarkHandlers(bookmarks),
     ...changesHandlers(changes),
     ...filesHandlers(worktreeFiles),

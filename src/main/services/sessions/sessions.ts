@@ -18,10 +18,8 @@ import {
 } from "./worktree-sessions.js";
 import { loadSuggestedWorktreeSessions } from "./suggested.js";
 import { applyPrimarySessionState } from "./suggested-state.js";
-import { exhaustedUntil, isRateLimitResetDue, nextResetDelayMs } from "./rate-limit-window.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
-import type { PlanUsage } from "../plan-usage/index.js";
 import {
   type Agents,
   type Launch,
@@ -41,7 +39,6 @@ import type {
 import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
 import type { AppError } from "../errors/index.js";
-import type { RateLimitStop } from "../../../shared/sessions.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import type { Repos } from "../repos/index.js";
@@ -53,13 +50,6 @@ import {
 } from "./terminal/runtime-routing.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
-
-// rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
-// 記録に残っているので、何をするかは伝え直さない。
-const RATE_LIMIT_RESUME_INPUT = "continue";
-// rate limit で止まった session を探す間隔。止まった表示が数秒遅れても困らない。解除時に
-// 続きを送るのは、リセット時刻ちょうどに動く別のタイマーが受け持つ。
-const RATE_LIMIT_CHECK_INTERVAL_MS = 5000;
 
 interface WorktreeSessionResumeTarget {
   provider: AgentId;
@@ -83,29 +73,24 @@ interface SessionsEvents {
   terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの session の表示状態が変わった。読み直した値を送り終えてから解決する。
   worktreeSessionsChanged(worktreeId: string): Promise<void>;
-  rateLimitStopsChanged(): void;
 }
 
 type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPath">;
 
 // worktree に結びつく agent の session。session を動かす端末は TerminalRuntimes に任せる。
 export class Sessions {
-  // rate limit で断られた所で止まっている runtime と、解除時に続きを実行する指定。
-  private readonly rateLimitStops = new Map<string, RateLimitStop>();
-  private rateLimitResetTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly rateLimitCheckTimer: ReturnType<typeof setInterval>;
   private readonly terminalRuntimes: TerminalRuntimes;
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
   // primary session の顔ぶれの組ごとに 1 回だけ走査する。
   private readonly suggestedSessionScans = new Map<string, Promise<SuggestedSessionListItem[]>>();
+  private readonly terminalRuntimeExitListeners: Array<(terminalRuntimeId: string) => void> = [];
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
   private readonly services: {
     repos: Repos;
     worktrees: Worktrees;
-    planUsage: PlanUsage;
     agents: Agents;
     errors: Errors;
   };
@@ -116,7 +101,6 @@ export class Sessions {
     services: {
       repos: Repos;
       worktrees: Worktrees;
-      planUsage: PlanUsage;
       agents: Agents;
       errors: Errors;
     },
@@ -138,9 +122,6 @@ export class Sessions {
       },
       { agents: services.agents, errors: services.errors },
     );
-    this.rateLimitCheckTimer = setInterval(() => {
-      void this.refreshRateLimitStops();
-    }, RATE_LIMIT_CHECK_INTERVAL_MS);
     services.worktrees.addRemovalListener({
       stopProcesses: (worktreePath) => this.stopTerminalRuntimesForWorktree(worktreePath),
       onRemoved: (_worktreeId, worktreePath) => {
@@ -149,9 +130,8 @@ export class Sessions {
     });
   }
 
-  // rate limit で止まっている runtime の一覧。
-  getRateLimitStops(): RateLimitStop[] {
-    return [...this.rateLimitStops.values()];
+  addTerminalRuntimeExitListener(listener: (terminalRuntimeId: string) => void): void {
+    this.terminalRuntimeExitListeners.push(listener);
   }
 
   // worktree 1 件ぶんの session の表示状態。Git には行かず、metadata と動いている runtime、
@@ -582,163 +562,8 @@ export class Sessions {
     this.terminalRuntimes.write(terminalRuntimeId, data);
   }
 
-  // どの session が rate limit で止まっているかを、最後に取れた利用状況で取り直す。停止を
-  // 一度見つけた後は、利用率が下がっても解除とは見なさず、記録したリセット時刻まで待つ。
-  private async refreshRateLimitStops(): Promise<void> {
-    const usages = this.services.planUsage.getPlanUsages();
-    const now = Date.now();
-    const reset = this.takeRateLimitStopsPastReset(now);
-    const resetIds = new Set(reset.map((stop) => stop.terminalRuntimeId));
-    const resetsAtByProvider = new Map<AgentId, number | null>();
-    for (const usage of usages) {
-      if (usage.state !== "ok") {
-        continue;
-      }
-      const until = exhaustedUntil(usage);
-      // 過ぎたリセット時刻と 100% の組み合わせは、provider 側の表示が遅れている状態。
-      // 古い停止を作り直さず、未来のリセットか時刻不明の停止だけを新規検出に使う。
-      if (until !== undefined && !isRateLimitResetDue(until, now)) {
-        resetsAtByProvider.set(usage.provider, until);
-      }
-    }
-
-    // agent の記録を読んでいる間にも、チェック操作や解除タイマーで現在の停止記録は
-    // 変わりうる。読み始めた時の値を書き戻さず、確認結果だけを後で差分反映する。
-    const noLongerStopped = new Set(this.rateLimitStops.keys());
-    const newStops: RateLimitStop[] = [];
-    await Promise.all(
-      [...this.terminalRuntimes.getInfos()].map(async ([terminalRuntimeId, info]) => {
-        if (info.provider === null || info.agentSessionId === null) {
-          return;
-        }
-        const previous = this.rateLimitStops.get(terminalRuntimeId);
-        if (
-          resetIds.has(terminalRuntimeId) ||
-          (previous === undefined && !resetsAtByProvider.has(info.provider))
-        ) {
-          return;
-        }
-        const agent = this.services.agents.get(info.provider);
-        if (!(await agent.isStoppedByRateLimit?.(info.agentSessionId))) {
-          return;
-        }
-        if (previous !== undefined) {
-          // Map 上の現在値には触れず、チェック中に入った指定をそのまま残す。
-          noLongerStopped.delete(terminalRuntimeId);
-          return;
-        }
-        newStops.push({
-          terminalRuntimeId,
-          provider: info.provider,
-          resetsAt: resetsAtByProvider.get(info.provider) ?? null,
-          continueWhenReset: false,
-        });
-      }),
-    );
-
-    for (const terminalRuntimeId of noLongerStopped) {
-      this.rateLimitStops.delete(terminalRuntimeId);
-    }
-    const runningInfos = this.terminalRuntimes.getInfos();
-    for (const stop of newStops) {
-      // 別の refresh が先に追加していた場合も、その現在値を上書きしない。記録を読んでいる間に
-      // 終わった runtime には、停止を残さない。
-      if (
-        !this.rateLimitStops.has(stop.terminalRuntimeId) &&
-        runningInfos.has(stop.terminalRuntimeId)
-      ) {
-        this.rateLimitStops.set(stop.terminalRuntimeId, stop);
-      }
-    }
-    this.events.rateLimitStopsChanged();
-    this.scheduleRateLimitReset();
-    await Promise.all(
-      reset
-        .filter((stop) => stop.continueWhenReset)
-        .map((stop) => this.sendRateLimitResumeInput(stop)),
-    );
-  }
-
-  setContinueWhenRateLimitResets(terminalRuntimeId: string, continueWhenReset: boolean): void {
-    const stop = this.rateLimitStops.get(terminalRuntimeId);
-    if (
-      !stop ||
-      (continueWhenReset && stop.resetsAt === null) ||
-      stop.continueWhenReset === continueWhenReset
-    ) {
-      return;
-    }
-    this.rateLimitStops.set(terminalRuntimeId, { ...stop, continueWhenReset });
-    this.events.rateLimitStopsChanged();
-    this.scheduleRateLimitReset();
-  }
-
-  // 利用状況の取得とは別に、続きを待っている session の最初の解除時刻へタイマーを張る。
-  // provider からその時刻に利用率を取得できなくても、時刻だけで解除処理を進める。
-  private scheduleRateLimitReset(): void {
-    if (this.rateLimitResetTimer !== null) {
-      clearTimeout(this.rateLimitResetTimer);
-      this.rateLimitResetTimer = null;
-    }
-    const delay = nextResetDelayMs(
-      [...this.rateLimitStops.values()]
-        .filter((stop) => stop.continueWhenReset)
-        .map((stop) => stop.resetsAt),
-      Date.now(),
-    );
-    if (delay === null) {
-      return;
-    }
-    this.rateLimitResetTimer = setTimeout(() => {
-      this.rateLimitResetTimer = null;
-      void this.handleRateLimitResetTime();
-    }, delay);
-  }
-
-  private async handleRateLimitResetTime(): Promise<void> {
-    const reset = this.takeRateLimitStopsPastReset(Date.now());
-    if (reset.length === 0) {
-      this.scheduleRateLimitReset();
-      return;
-    }
-    this.events.rateLimitStopsChanged();
-    this.scheduleRateLimitReset();
-    await Promise.all(
-      reset
-        .filter((stop) => stop.continueWhenReset)
-        .map((stop) => this.sendRateLimitResumeInput(stop)),
-    );
-  }
-
-  // リセット時刻を過ぎた停止は、送信の成否にかかわらずここで外す。同じ session へ
-  // 何度も送らず、指定していなかった session の古い表示も残さないため。
-  private takeRateLimitStopsPastReset(now: number): RateLimitStop[] {
-    const reset = [...this.rateLimitStops.values()].filter((stop) =>
-      isRateLimitResetDue(stop.resetsAt, now),
-    );
-    for (const stop of reset) {
-      this.rateLimitStops.delete(stop.terminalRuntimeId);
-    }
-    return reset;
-  }
-
-  private async sendRateLimitResumeInput(stop: RateLimitStop): Promise<void> {
-    const agentSessionId = this.terminalRuntimes
-      .getInfos()
-      .get(stop.terminalRuntimeId)?.agentSessionId;
-    if (!agentSessionId) {
-      return;
-    }
-    // 止まっていることが分かったのは最後に記録を読んだ時点なので、その後に人が自分で
-    // 続きを始めていることがある。動いているターンに Esc を送ると中断させてしまうため、
-    // 送る直前に読み直して、まだ止まったままの時だけ送る。
-    if (!(await this.services.agents.get(stop.provider).isStoppedByRateLimit?.(agentSessionId))) {
-      return;
-    }
-    await this.terminalRuntimes.clearAndSubmitInput(
-      stop.terminalRuntimeId,
-      RATE_LIMIT_RESUME_INPUT,
-    );
+  clearAndSubmitInput(terminalRuntimeId: string, text: string): Promise<void> {
+    return this.terminalRuntimes.clearAndSubmitInput(terminalRuntimeId, text);
   }
 
   ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
@@ -746,11 +571,20 @@ export class Sessions {
   }
 
   async stop(): Promise<void> {
-    clearInterval(this.rateLimitCheckTimer);
-    this.rateLimitStops.clear();
-    this.events.rateLimitStopsChanged();
-    this.scheduleRateLimitReset();
     await this.terminalRuntimes.stop();
+  }
+
+  getRunningAgentSessions(): Map<string, { provider: AgentId; agentSessionId: string }> {
+    const sessions = new Map<string, { provider: AgentId; agentSessionId: string }>();
+    for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
+      if (info.provider !== null && info.agentSessionId !== null) {
+        sessions.set(terminalRuntimeId, {
+          provider: info.provider,
+          agentSessionId: info.agentSessionId,
+        });
+      }
+    }
+    return sessions;
   }
 
   private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {
@@ -809,10 +643,10 @@ export class Sessions {
     return started;
   }
 
-  // runtime が終わった。止まっていた記録を外し、その runtime が出ていた worktree を送り直す。
+  // runtime が終わった。その runtime が出ていた worktree を送り直す。
   private handleTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void {
-    if (this.rateLimitStops.delete(terminalRuntimeId)) {
-      this.events.rateLimitStopsChanged();
+    for (const listener of this.terminalRuntimeExitListeners) {
+      listener(terminalRuntimeId);
     }
     this.events.terminalRuntimeExited(terminalRuntimeId);
     this.emitWorktreeSessionsForRuntime(info);

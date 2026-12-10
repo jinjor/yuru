@@ -7,6 +7,7 @@ import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
 import { gitHubContract } from "./github.js";
 import { previewContract } from "./preview.js";
+import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
 import { sessionsContract, type SessionsEvents } from "./sessions.js";
 import { planUsageContract } from "./plan-usage.js";
@@ -32,6 +33,7 @@ export const invokes = {
   ...externalUrlContract.invokes,
   ...gitHubContract.invokes,
   ...previewContract.invokes,
+  ...rateLimitContract.invokes,
   ...reposContract.invokes,
   ...sessionsContract.invokes,
   ...worktreeFilesContract.invokes,
@@ -66,6 +68,7 @@ export const topics = {
   ...changesContract.topics,
   ...errorsContract.topics,
   ...previewContract.topics,
+  ...rateLimitContract.topics,
   ...sessionsContract.topics,
   ...planUsageContract.topics,
   ...worktreeFilesContract.topics,

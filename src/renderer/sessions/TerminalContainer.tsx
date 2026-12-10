@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvokeResult } from "../../shared/ipc";
-import type { RateLimitStop, TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/sessions";
 import type { WorktreeListItem } from "../../shared/worktrees";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
@@ -17,8 +17,6 @@ interface TerminalContainerProps {
   onError: (error: ErrorToastProps["error"]) => void;
   onPathLinkActivate: (targetPath: string, line?: number) => void;
 }
-
-const noRateLimitStops: RateLimitStop[] = [];
 
 // worktree のターミナルの欄。タブの下で、選んだ runtime のターミナルとホームを切り替える。
 export function TerminalContainer({
@@ -53,10 +51,6 @@ export function TerminalContainer({
     displayedWorktreeSessions?.activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
       ? selectedTerminalRuntimeId
       : null;
-  // 表示中の session が rate limit で止まっているときだけ帯を出す。
-  const rateLimitStops = useLive("sessions:rateLimitStops").value ?? noRateLimitStops;
-  const displayedRateLimitStop =
-    rateLimitStops.find((stop) => stop.terminalRuntimeId === displayedTerminalRuntimeId) ?? null;
 
   // 渡すのはこの worktree の全 primary session の key。ドラッグ中に session が増減していた
   // 場合、並びは書かれない。どちらでも、返事が届いたら届いている並びに戻す。
@@ -174,26 +168,16 @@ export function TerminalContainer({
         onReorderPrimarySessions={reorderPrimarySessions}
         onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
       />
-      {displayedRateLimitStop && (
-        <RateLimitStopBar
-          stop={displayedRateLimitStop}
-          onContinueWhenResetChange={(continueWhenReset) => {
-            void invoke(
-              "sessions:setContinueWhenRateLimitResets",
-              displayedRateLimitStop.terminalRuntimeId,
-              continueWhenReset,
-            );
-          }}
-        />
-      )}
       {displayedTerminalRuntimeId ? (
-        <TerminalPanel
-          key={displayedTerminalRuntimeId}
-          currentGitHubRepoSlug={githubRepoSlug}
-          onPathLinkActivate={onPathLinkActivate}
-          terminalRuntimeId={displayedTerminalRuntimeId}
-          worktreeId={worktreeId}
-        />
+        <Fragment key={displayedTerminalRuntimeId}>
+          <RateLimitStopBar terminalRuntimeId={displayedTerminalRuntimeId} />
+          <TerminalPanel
+            currentGitHubRepoSlug={githubRepoSlug}
+            onPathLinkActivate={onPathLinkActivate}
+            terminalRuntimeId={displayedTerminalRuntimeId}
+            worktreeId={worktreeId}
+          />
+        </Fragment>
       ) : (
         <TerminalHome
           isMainWorktree={isMainWorktree}

@@ -3,12 +3,10 @@ import type { TopicSource } from "../../infra/live.js";
 import type { Sessions } from "./sessions.js";
 
 export function sessionsTopics(sessions: Sessions): {
-  "sessions:rateLimitStops": TopicSource<TopicTypes["sessions:rateLimitStops"]>;
   "sessions:worktreeSessions": TopicSource<TopicTypes["sessions:worktreeSessions"]>;
   "sessions:suggested": TopicSource<TopicTypes["sessions:suggested"]>;
 } {
   return {
-    "sessions:rateLimitStops": { load: () => sessions.getRateLimitStops() },
     "sessions:worktreeSessions": {
       load: (worktreeId) => sessions.getWorktreeSessions(worktreeId),
       warnOnChangeFailure: true,

@@ -5,7 +5,7 @@ import {
   exhaustedUntil,
   isRateLimitResetDue,
   nextResetDelayMs,
-} from "../../../../src/main/services/sessions/rate-limit-window.ts";
+} from "../../../../src/main/services/rate-limit/window.ts";
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
 function ok({

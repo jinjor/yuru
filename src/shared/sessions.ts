@@ -56,17 +56,6 @@ export interface WorktreeSessionSelection {
   terminalRuntimeId: TerminalRuntimeId;
 }
 
-// rate limit で断られた所で止まっている session。解除されるまでの間だけ存在し、
-// 端末の上部にその表示と「解除されたら続きを実行する」指定を出す。
-export interface RateLimitStop {
-  terminalRuntimeId: TerminalRuntimeId;
-  provider: AgentId;
-  // 使い切っている枠が最後にリセットされる時刻 (epoch ms)。
-  // provider がリセット時刻を返さない場合だけ null。
-  resetsAt: number | null;
-  continueWhenReset: boolean;
-}
-
 const AgentSessionKey = Type.String();
 // pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
 const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
@@ -83,10 +72,6 @@ export const sessionsContract = {
     "sessions:reorderPrimary": {
       args: Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
       result: Type.Unsafe<Result<void>>({}),
-    },
-    "sessions:setContinueWhenRateLimitResets": {
-      args: Type.Tuple([TerminalRuntimeId, Type.Boolean() /* continueWhenReset */]),
-      result: Type.Unsafe<void>({}),
     },
     "sessions:resumePrimary": {
       args: Type.Tuple([WorktreeId, AgentSessionKey]),
@@ -142,11 +127,6 @@ export const sessionsContract = {
     },
   },
   topics: {
-    // rate limit で止まっている session。
-    "sessions:rateLimitStops": {
-      params: Type.Tuple([]),
-      value: Type.Unsafe<RateLimitStop[]>({}),
-    },
     // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
     "sessions:worktreeSessions": {
       params: Type.Tuple([WorktreeId]),

@@ -8,7 +8,6 @@ type SessionsChannel =
   | "sessions:detachPty"
   | "sessions:writePty"
   | "sessions:resizePty"
-  | "sessions:setContinueWhenRateLimitResets"
   | "sessions:resumePrimary"
   | "sessions:resumeSuggested"
   | "sessions:reorderPrimary"
@@ -31,8 +30,6 @@ export function sessionsHandlers(sessions: Sessions): {
     "sessions:resizePty": (terminalRuntimeId, cols, rows) => {
       sessions.ptyResize(terminalRuntimeId, cols, rows);
     },
-    "sessions:setContinueWhenRateLimitResets": (terminalRuntimeId, continueWhenReset) =>
-      sessions.setContinueWhenRateLimitResets(terminalRuntimeId, continueWhenReset),
     "sessions:resumePrimary": (worktreeId, agentSessionKey) =>
       sessions.resumePrimarySession(worktreeId, agentSessionKey),
     "sessions:resumeSuggested": (worktreeId, agentSessionKey) =>
