@@ -518,3 +518,34 @@ test("区切りで組み立てる・読む箇所と、それがあるファイ�
     files: 2,
   });
 });
+
+test("関数とコンポーネントそれぞれでコールバック引数・props の数を数える", (t) => {
+  const root = createSourceTree(t, {
+    "service.ts": [
+      "type Notify = () => void;",
+      "interface BaseEvents { onStart(): void; }",
+      "interface Events extends BaseEvents { onDone: Notify; onFail?: (e: unknown) => void; }",
+      "export class Runner {",
+      "  constructor(events: Events, fallback: () => void) { void events; void fallback; }",
+      "}",
+      "export function plain(a: number, b: () => void) { return [a, b]; }",
+      "",
+    ].join("\n"),
+    "View.tsx": [
+      'import type { Dispatch, SetStateAction } from "react";',
+      "interface ViewProps {",
+      "  label: string;",
+      "  onA: () => void;",
+      "  onB: () => void;",
+      "  onC: () => void;",
+      "  setOpen: Dispatch<SetStateAction<boolean>>;",
+      "}",
+      "export function View(props: ViewProps) { return <div>{props.label}</div>; }",
+      "",
+    ].join("\n"),
+  });
+
+  const summary = summarize(measure(root));
+  assert.deepEqual(summary.functionCallbacks, { max: 4, p90: 1, overThreshold: 1 });
+  assert.deepEqual(summary.componentCallbacks, { max: 4, p90: 4, overThreshold: 1 });
+});

@@ -49,6 +49,8 @@ const COGNITIVE_THRESHOLD = 15;
 const COMPONENT_COGNITIVE_THRESHOLD = 30;
 const FUNCTION_LINES_THRESHOLD = 50;
 const COMPONENT_LINES_THRESHOLD = 150;
+const FUNCTION_CALLBACKS_THRESHOLD = 3;
+const COMPONENT_CALLBACKS_THRESHOLD = 3;
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 // lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
@@ -370,10 +372,133 @@ function calleeName(callee) {
   return null;
 }
 
+// 同じファイルのトップレベルにある interface と type の定義。引数のオブジェクト型を展開し、
+// コールバックの数（関数型のプロパティ・メソッド）を数えるのに使う。
+function collectLocalTypeDefs(program) {
+  const defs = new Map();
+  for (const statement of program.body) {
+    const declaration = declarationOf(statement);
+    if (declaration?.type === "TSInterfaceDeclaration" && declaration.id) {
+      defs.set(declaration.id.name, declaration);
+    } else if (declaration?.type === "TSTypeAliasDeclaration" && declaration.id) {
+      defs.set(declaration.id.name, declaration);
+    }
+  }
+  return defs;
+}
+
+function isFunctionTypeNode(node, typeDefs, seen = new Set()) {
+  if (!node) {
+    return false;
+  }
+  if (node.type === "TSFunctionType") {
+    return true;
+  }
+  if (node.type === "TSParenthesizedType") {
+    return isFunctionTypeNode(node.typeAnnotation, typeDefs, seen);
+  }
+  if (node.type === "TSUnionType") {
+    return node.types.some((member) => isFunctionTypeNode(member, typeDefs, seen));
+  }
+  if (node.type === "TSTypeReference" && node.typeName?.type === "Identifier") {
+    const name = node.typeName.name;
+    if (name === "Dispatch") {
+      return true;
+    }
+    if (seen.has(name)) {
+      return false;
+    }
+    const def = typeDefs.get(name);
+    if (def?.type === "TSTypeAliasDeclaration") {
+      return isFunctionTypeNode(def.typeAnnotation, typeDefs, new Set([...seen, name]));
+    }
+  }
+  return false;
+}
+
+function countMemberCallbacks(members, typeDefs, seen) {
+  let count = 0;
+  for (const member of members) {
+    if (member.type === "TSMethodSignature") {
+      count += 1;
+    } else if (
+      member.type === "TSPropertySignature" &&
+      isFunctionTypeNode(member.typeAnnotation?.typeAnnotation, typeDefs, seen)
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function countTypeCallbacks(node, typeDefs, seen = new Set()) {
+  if (!node) {
+    return 0;
+  }
+  if (isFunctionTypeNode(node, typeDefs, seen)) {
+    return 1;
+  }
+  if (node.type === "TSParenthesizedType") {
+    return countTypeCallbacks(node.typeAnnotation, typeDefs, seen);
+  }
+  if (node.type === "TSIntersectionType") {
+    return sum(node.types.map((member) => countTypeCallbacks(member, typeDefs, seen)));
+  }
+  if (node.type === "TSTypeLiteral") {
+    return countMemberCallbacks(node.members, typeDefs, seen);
+  }
+  if (node.type === "TSTypeReference" && node.typeName?.type === "Identifier") {
+    const name = node.typeName.name;
+    if (seen.has(name)) {
+      return 0;
+    }
+    const def = typeDefs.get(name);
+    if (!def) {
+      return 0;
+    }
+    const nextSeen = new Set([...seen, name]);
+    if (def.type === "TSInterfaceDeclaration") {
+      let count = countMemberCallbacks(def.body.body, typeDefs, nextSeen);
+      for (const heritage of def.extends ?? []) {
+        if (heritage.expression?.type === "Identifier") {
+          const base = typeDefs.get(heritage.expression.name);
+          if (base?.type === "TSInterfaceDeclaration" && !nextSeen.has(heritage.expression.name)) {
+            count += countTypeCallbacks(
+              { type: "TSTypeReference", typeName: heritage.expression },
+              typeDefs,
+              nextSeen,
+            );
+          }
+        }
+      }
+      return count;
+    }
+    if (def.type === "TSTypeAliasDeclaration") {
+      return countTypeCallbacks(def.typeAnnotation, typeDefs, nextSeen);
+    }
+  }
+  return 0;
+}
+
+function countCallbackParams(params, typeDefs) {
+  let count = 0;
+  for (const param of params ?? []) {
+    const pattern =
+      param.type === "AssignmentPattern"
+        ? param.left
+        : param.type === "TSParameterProperty"
+          ? param.parameter
+          : param;
+    count += countTypeCallbacks(pattern?.typeAnnotation?.typeAnnotation, typeDefs);
+  }
+  return count;
+}
+
 // 認知的複雑度（SonarSource の定義を簡略化したもの）と循環的複雑度を、関数を単位に数える。
 // 関数の中で定義された関数（コールバックなど）は、外側の関数の一部として深さを 1 つ増やして数える。
 function measureFunctions(program, starts) {
   const functions = [];
+  const typeDefs = collectLocalTypeDefs(program);
 
   function addStructure(context, increment) {
     context.unit.cognitive += increment;
@@ -417,6 +542,7 @@ function measureFunctions(program, starts) {
           cognitive: 0,
           cyclomatic: 1,
           maxNesting: 0,
+          callbacks: countCallbackParams(node.params, typeDefs),
         };
         unit.lines = unit.endLine - unit.startLine + 1;
         functions.push(unit);
@@ -1218,6 +1344,14 @@ export function summarize(metrics) {
       functions.filter((fn) => fn.component).map((fn) => fn.lines),
       COMPONENT_LINES_THRESHOLD,
     ),
+    functionCallbacks: distribution(
+      functions.filter((fn) => !fn.component).map((fn) => fn.callbacks),
+      FUNCTION_CALLBACKS_THRESHOLD,
+    ),
+    componentCallbacks: distribution(
+      functions.filter((fn) => fn.component).map((fn) => fn.callbacks),
+      COMPONENT_CALLBACKS_THRESHOLD,
+    ),
     cognitive: distribution(
       functions.filter((fn) => !fn.component).map((fn) => fn.cognitive),
       COGNITIVE_THRESHOLD,
@@ -1300,6 +1434,8 @@ function printReport(metrics) {
     `ファイルの行数（基準 300）: ${dist(summary.fileLines)}`,
     `関数の行数（コンポーネント以外、基準 ${FUNCTION_LINES_THRESHOLD}）: ${dist(summary.functionLines)}`,
     `コンポーネントの行数（基準 ${COMPONENT_LINES_THRESHOLD}）: ${dist(summary.componentLines)}`,
+    `関数のコールバック引数の数（コンポーネント以外、基準 ${FUNCTION_CALLBACKS_THRESHOLD}）: ${dist(summary.functionCallbacks)}`,
+    `コンポーネントのコールバック props の数（基準 ${COMPONENT_CALLBACKS_THRESHOLD}）: ${dist(summary.componentCallbacks)}`,
     `認知的複雑度（コンポーネント以外、基準 ${COGNITIVE_THRESHOLD}）: ${dist(summary.cognitive)}`,
     `コンポーネントの認知的複雑度（基準 ${COMPONENT_COGNITIVE_THRESHOLD}）: ${dist(summary.componentCognitive)}`,
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,
@@ -1336,6 +1472,20 @@ function printReport(metrics) {
   section(
     "長い関数",
     top(functions, (fn) => fn.lines).map((fn) => `${fn.lines}\t${where(fn)}`),
+  );
+  section(
+    "コールバック引数の多い関数（コンポーネント以外）",
+    top(
+      functions.filter((fn) => !fn.component && fn.callbacks > 0),
+      (fn) => fn.callbacks,
+    ).map((fn) => `${fn.callbacks}\t${where(fn)}`),
+  );
+  section(
+    "コールバック props の多いコンポーネント",
+    top(
+      functions.filter((fn) => fn.component && fn.callbacks > 0),
+      (fn) => fn.callbacks,
+    ).map((fn) => `${fn.callbacks}\t${where(fn)}`),
   );
   section(
     "認知的複雑度の高い関数（循環的複雑度・ネスト）",
