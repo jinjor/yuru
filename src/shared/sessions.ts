@@ -133,14 +133,10 @@ export const sessionsContract = {
       value: Type.Unsafe<WorktreeSessions>({}),
     },
     // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
-    // 走査が必要なので、一覧にも worktree の表示状態にも含めない。params は worktree と、今の
-    // primary session の key を改行でつないだもの。走査はその顔ぶれが変わったときだけ行う。
-    // worktree が null なら何も提案しない。
+    // 走査が必要なので、一覧にも worktree の表示状態にも含めない。worktree が null なら
+    // 何も提案しない。
     "sessions:suggested": {
-      params: Type.Tuple([
-        Type.Union([WorktreeId, Type.Null()]),
-        Type.String() /* primarySessionKeys */,
-      ]),
+      params: Type.Tuple([Type.Union([WorktreeId, Type.Null()])]),
       value: Type.Unsafe<SuggestedSessionListItem[]>({}),
     },
   },

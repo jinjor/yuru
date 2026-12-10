@@ -141,8 +141,8 @@ const sessions = new Sessions(
     terminalRuntimeExited: (terminalRuntimeId) => {
       sendToRenderer("sessions:terminalRuntimeExited", terminalRuntimeId);
     },
-    // 提案する session の行は、その session が primary になっている worktree の表示状態から写すので、
-    // どの worktree が変わっても読み直す。
+    // 提案する session の一覧は、対象 worktree の primary 除外や、他 worktree で動いている
+    // 同じ session の実行状態・preview にも連動するので、どの worktree が変わっても読み直す。
     worktreeSessionsChanged: async (worktreeId) => {
       await Promise.all([
         live.invalidate(

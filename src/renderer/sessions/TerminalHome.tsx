@@ -58,14 +58,8 @@ export function TerminalHome({
   const primarySessionKeys = (primarySessions ?? []).flatMap((primarySession) =>
     primarySession.agentSessionKey === null ? [] : [primarySession.agentSessionKey],
   );
-  // 走査し直すのは primary session の顔ぶれが変わった時 (detach で 1 件増え、昇格で 1 件減る) だけ。
-  // primary session が届く前に探すと、届いた後にもう一度同じ探索を走らせることになる。
   const suggestedSessions =
-    useLive(
-      "sessions:suggested",
-      isMainWorktree || primarySessions === undefined ? null : worktreeId,
-      primarySessionKeys.join("\n"),
-    ).value ?? noSuggestedSessions;
+    useLive("sessions:suggested", isMainWorktree ? null : worktreeId).value ?? noSuggestedSessions;
   return (
     <div className="terminal-session-start">
       <div className="terminal-session-start-panel">

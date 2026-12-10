@@ -17,7 +17,6 @@ import {
   type SessionDisplaySource,
 } from "./worktree-sessions.js";
 import { loadSuggestedWorktreeSessions } from "./suggested.js";
-import { applyPrimarySessionState } from "./suggested-state.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
@@ -81,9 +80,9 @@ type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPa
 export class Sessions {
   private readonly terminalRuntimes: TerminalRuntimes;
   private readonly activatingSessionKeys = new Set<string>();
-  // 提案する session の走査の結果。agent store 全体の走査になるので、worktree と、その時点の
-  // primary session の顔ぶれの組ごとに 1 回だけ走査する。
-  private readonly suggestedSessionScans = new Map<string, Promise<SuggestedSessionListItem[]>>();
+  // 提案する session の走査結果。agent store 全体の走査になるので、購読中は worktree ごとに
+  // 1 回だけ走査して素の候補をキャッシュする。
+  private readonly suggestedSessionScans = new Map<string, Promise<SuggestedWorktreeSession[]>>();
   private readonly terminalRuntimeExitListeners: Array<(terminalRuntimeId: string) => void> = [];
 
   private readonly events: SessionsEvents;
@@ -164,22 +163,20 @@ export class Sessions {
     };
   }
 
-  // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体を
-  // 走査するため、一覧にも表示状態にも載せず、Terminal のホームが必要とした時だけ取る。
-  private async getSuggestedSessions(worktreeId: string): Promise<SuggestedSessionListItem[]> {
+  // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
+  // 走査は worktree ごとに 1 回だけキャッシュし、primary の除外や実行状態・preview は
+  // 呼び出し時点の最新から組み立て直す。
+  async getSuggestedSessions(worktreeId: string): Promise<SuggestedSessionListItem[]> {
     const worktreePath = toWorktreePath(worktreeId);
     if (!worktreePath) {
       return [];
     }
     const worktreePathKey = toWorktreePathKey(worktreePath);
+    const suggestedSessions = await this.scanSuggestedSessions(worktreeId, worktreePath);
     const primarySessions =
       loadTaskWorktrees().find(
         (taskWorktree) => toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
-    const suggestedSessions =
-      (await loadSuggestedWorktreeSessions(this.services.agents, [worktreePath])).get(
-        worktreePath,
-      ) ?? [];
     const source = await this.loadSessionDisplaySource(suggestedSessions);
     return toSuggestedSessionListItems(
       suggestedSessions,
@@ -190,46 +187,26 @@ export class Sessions {
     );
   }
 
-  // 提案する session の一覧。走査は primarySessionKeys (その時点の primary session の key を
-  // 改行でつないだもの) ごとに 1 回だけで、行の active・活動状態・preview は、その session が
-  // primary になっている worktree の表示状態から写し直す。
-  async suggestedSessions(
-    worktreeId: string,
-    primarySessionKeys: string,
-  ): Promise<SuggestedSessionListItem[]> {
-    const key = JSON.stringify([worktreeId, primarySessionKeys]);
-    let scan = this.suggestedSessionScans.get(key);
-    if (!scan) {
-      // 走査の失敗は Errors に入れ、提案は無いものとして扱う。走査し直すのは顔ぶれが変わったときだけ。
-      scan = this.getSuggestedSessions(worktreeId).catch((error: unknown) => {
-        this.services.errors.recordAppError(this.services.errors.toAppError(error));
-        return [];
-      });
-      this.suggestedSessionScans.set(key, scan);
-    }
-    const suggestedSessions = await scan;
-    const suggestedSessionKeys = new Set(
-      suggestedSessions.map((session) => session.agentSessionKey),
-    );
-    const primaryWorktreeIds = loadTaskWorktrees().flatMap((taskWorktree) =>
-      taskWorktree.primarySessions.some((session) =>
-        suggestedSessionKeys.has(toSessionKey(session.provider, session.agentSessionId)),
-      )
-        ? [toWorktreeId(taskWorktree.repoId, taskWorktree.worktreePath)]
-        : [],
-    );
-    let patched = suggestedSessions;
-    for (const primaryWorktreeId of primaryWorktreeIds) {
-      patched = applyPrimarySessionState(
-        patched,
-        (await this.getWorktreeSessions(primaryWorktreeId)).primarySessions,
-      );
-    }
-    return patched;
+  forgetSuggestedSessions(worktreeId: string): void {
+    this.suggestedSessionScans.delete(worktreeId);
   }
 
-  forgetSuggestedSessions(worktreeId: string, primarySessionKeys: string): void {
-    this.suggestedSessionScans.delete(JSON.stringify([worktreeId, primarySessionKeys]));
+  private scanSuggestedSessions(
+    worktreeId: string,
+    worktreePath: string,
+  ): Promise<SuggestedWorktreeSession[]> {
+    let scan = this.suggestedSessionScans.get(worktreeId);
+    if (!scan) {
+      // 走査の失敗は Errors に入れ、提案は無いものとして扱う。
+      scan = loadSuggestedWorktreeSessions(this.services.agents, [worktreePath])
+        .then((byWorktreePath) => byWorktreePath.get(worktreePath) ?? [])
+        .catch((error: unknown) => {
+          this.services.errors.recordAppError(this.services.errors.toAppError(error));
+          return [];
+        });
+      this.suggestedSessionScans.set(worktreeId, scan);
+    }
+    return scan;
   }
 
   // 更新のための再起動が止めてしまう作業があるか。動いている runtime の活動状態で決まる。

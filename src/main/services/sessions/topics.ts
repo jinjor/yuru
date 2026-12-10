@@ -12,13 +12,12 @@ export function sessionsTopics(sessions: Sessions): {
       warnOnChangeFailure: true,
     },
     "sessions:suggested": {
-      load: (worktreeId, primarySessionKeys) =>
-        worktreeId === null ? [] : sessions.suggestedSessions(worktreeId, primarySessionKeys),
+      load: (worktreeId) => (worktreeId === null ? [] : sessions.getSuggestedSessions(worktreeId)),
       attach:
-        ([worktreeId, primarySessionKeys]) =>
+        ([worktreeId]) =>
         () => {
           if (worktreeId !== null) {
-            sessions.forgetSuggestedSessions(worktreeId, primarySessionKeys);
+            sessions.forgetSuggestedSessions(worktreeId);
           }
         },
     },
