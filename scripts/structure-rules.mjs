@@ -549,6 +549,47 @@ export const rules = [
     },
   },
   {
+    id: "service-dependencies",
+    rule: "ほかの service のクラス（main/services/<service>/index.ts が export するクラス）を import できるのは、組み立て役の main/index.ts と各 service の本体のファイル（main/services/<service>/<service>.ts）だけ。",
+    reason:
+      "service の内部のファイルやクラスがほかの service に直接依存すると、どの service が何に依存しているかが見えにくくなり、エラー処理や境界の判断も奥の層に漏れ出す。",
+    fix: "ほかの service を使う処理は service 本体のクラスに置くか、必要な値やコールバックだけを内部のクラス・関数に渡す。",
+    check(project) {
+      const classesByIndex = new Map();
+      for (const { file, service, name, kind } of serviceIndexExports(project)) {
+        if (kind === "class") {
+          const entry = classesByIndex.get(file) ?? { service, names: new Set() };
+          entry.names.add(name);
+          classesByIndex.set(file, entry);
+        }
+      }
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        if (file === "main/index.ts") {
+          continue;
+        }
+        const ownService = file.match(/^main\/services\/([^/]+)\//)?.[1];
+        const isServiceMainFile =
+          ownService !== undefined && file === `main/services/${ownService}/${ownService}.ts`;
+        if (isServiceMainFile) {
+          continue;
+        }
+        for (const { target, names } of imports) {
+          const targetService = target ? classesByIndex.get(target) : undefined;
+          if (!targetService || targetService.service === ownService) {
+            continue;
+          }
+          for (const name of names) {
+            if (name === "*" || targetService.names.has(name)) {
+              violations.push({ file, detail: `imports ${name} from ${target}` });
+            }
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "entry-own-service",
     rule: "service の handlers.ts と topics.ts は、その service の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの service、main のほかの場所、モジュールは不可。",
     reason:

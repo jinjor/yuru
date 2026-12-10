@@ -700,3 +700,27 @@ test("同じ data-* 属性を複数ファイルに跨って使うと違反にし
     "renderer/Other.tsx: uses data-other-flag shared across files",
   ]);
 });
+
+test("service のクラスを、ほかの service の内部ファイルから import すると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/errors/errors.ts":
+      "export interface AppError { message: string }\nexport class Errors {}\n",
+    "main/services/errors/index.ts": 'export { Errors, type AppError } from "./errors.js";\n',
+    "main/services/worktrees/worktrees.ts":
+      'import type { Errors } from "../errors/index.js";\nexport class Worktrees { constructor(readonly errors: Errors) {} }\n',
+    "main/services/worktrees/index.ts": 'export { Worktrees } from "./worktrees.js";\n',
+    "main/services/worktrees/helper.ts":
+      'import type { AppError, Errors } from "../errors/index.js";\nexport type H = [AppError, Errors];\n',
+    "main/services/worktrees/type-only.ts":
+      'import type { AppError } from "../errors/index.js";\nexport type T = AppError;\n',
+    "main/index.ts":
+      'import { Errors } from "./services/errors/index.js";\nimport { Worktrees } from "./services/worktrees/index.js";\nexport const w = new Worktrees(new Errors());\n',
+    "main/other.ts":
+      'import type { Errors } from "./services/errors/index.js";\nexport type O = Errors;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "service-dependencies"), [
+    "main/other.ts: imports Errors from main/services/errors/index.ts",
+    "main/services/worktrees/helper.ts: imports Errors from main/services/errors/index.ts",
+  ]);
+});
