@@ -258,13 +258,6 @@ export class Sessions {
     };
   }
 
-  // renderer から頼まれた session の操作は、その worktree の表示状態を送り終えてから返す。
-  // 返事を受けた renderer は、読み直しを待たずに操作の結果を表示できる。
-  private async afterDetailSent<T>(worktreeId: string, result: T): Promise<T> {
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return result;
-  }
-
   // runtime の状態が変わった時の push 先。primary link を持つ runtime はその primary の
   // worktree、持たない runtime は起動対象の worktree に出ている。
   private emitWorktreeSessionsForRuntime(runtime: TerminalRuntimeInfo): void {
@@ -326,10 +319,9 @@ export class Sessions {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    return this.afterDetailSent(
-      worktreeId,
-      await this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey),
-    );
+    const result = await this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
+    await this.events.worktreeSessionsChanged(worktreeId);
+    return result;
   }
 
   // 並び替えは renderer が持っているホームの全 primary session を順に送る。書けなかった時は
@@ -350,10 +342,9 @@ export class Sessions {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    return this.afterDetailSent(
-      worktreeId,
-      await this.resumeSuggestedWorktreeSession(worktreeId, agentSessionKey),
-    );
+    const result = await this.resumeSuggestedWorktreeSession(worktreeId, agentSessionKey);
+    await this.events.worktreeSessionsChanged(worktreeId);
+    return result;
   }
 
   // primary session の strong link だけを外す。worktree・Git の変更・provider store の
@@ -399,13 +390,10 @@ export class Sessions {
   async createSessionForWorktree(
     worktreeId: string,
     provider: AgentId,
-    initialPrompt?: string,
-    model?: string,
   ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    return this.afterDetailSent(
-      worktreeId,
-      await this.createWorktreeSession(worktreeId, provider, initialPrompt, model),
-    );
+    const result = await this.createWorktreeSession(worktreeId, provider);
+    await this.events.worktreeSessionsChanged(worktreeId);
+    return result;
   }
 
   private async createWorktreeSession(
@@ -492,23 +480,26 @@ export class Sessions {
 
     const resolvedWorktreePath = path.resolve(worktreePath);
     const worktreeId = toWorktreeId(repo.id, resolvedWorktreePath);
-    const result = await this.createSessionForWorktree(worktreeId, provider, initialPrompt, model);
-    if (!result.ok) {
-      return result;
-    }
-    const agentSessionId =
-      this.terminalRuntimes.getInfos().get(result.data.terminalRuntimeId)?.agentSessionId ?? null;
-    return ok({
-      worktreePath: resolvedWorktreePath,
-      provider,
-      agentSessionId,
-    });
+    const result = await this.createWorktreeSession(worktreeId, provider, initialPrompt, model);
+    const response = result.ok
+      ? ok({
+          worktreePath: resolvedWorktreePath,
+          provider,
+          agentSessionId:
+            this.terminalRuntimes.getInfos().get(result.data.terminalRuntimeId)?.agentSessionId ??
+            null,
+        })
+      : result;
+    await this.events.worktreeSessionsChanged(worktreeId);
+    return response;
   }
 
   async openWorktreeTerminal(
     worktreeId: string,
   ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    return this.afterDetailSent(worktreeId, await this.openStandaloneTerminal(worktreeId));
+    const result = await this.openStandaloneTerminal(worktreeId);
+    await this.events.worktreeSessionsChanged(worktreeId);
+    return result;
   }
 
   private async openStandaloneTerminal(
