@@ -41,7 +41,7 @@ export interface RawDiffEntry {
 
 // `git diff --raw -z --no-abbrev` を、変更先 path と両側の blob OID に分解する。
 // header と path はそれぞれ NUL 区切りで、rename/copy だけ path が 2 個続く。
-export function parseRawDiffZ(output: string): RawDiffEntry[] {
+function parseRawDiffZ(output: string): RawDiffEntry[] {
   const entries: RawDiffEntry[] = [];
   const tokens = output.split("\0");
 
@@ -79,6 +79,27 @@ export function parseRawDiffZ(output: string): RawDiffEntry[] {
   }
 
   return entries;
+}
+
+export type GitRawDiffLayer = "worktree" | "index" | "head";
+
+export async function loadRawDiff(
+  cwd: string,
+  mergeBase: string,
+  layer: GitRawDiffLayer,
+): Promise<RawDiffEntry[]> {
+  const rangeArgs =
+    layer === "head"
+      ? [mergeBase, "HEAD"]
+      : layer === "index"
+        ? ["--cached", mergeBase]
+        : [mergeBase];
+  const output = await exec(
+    "git",
+    ["diff", "--raw", "--find-renames", "--no-abbrev", "-z", ...rangeArgs],
+    cwd,
+  );
+  return parseRawDiffZ(output);
 }
 
 // `git diff --name-status -z` の出力を解釈する。

@@ -1,3 +1,2 @@
-export { Changes } from "./changes.js";
-export { changesHandlers } from "./handlers.js";
+export { Changes, type ChangesSnapshot } from "./changes.js";
 export { changesTopics } from "./topics.js";

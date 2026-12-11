@@ -1,6 +1,5 @@
 import Type, { type Static } from "typebox";
-import { FilePath, WorktreeId } from "./arg-names.js";
-import type { Result } from "./result.js";
+import { WorktreeId } from "./arg-names.js";
 
 export interface GitLineStat {
   added: number;
@@ -18,7 +17,6 @@ export interface GitFileStatus {
   path: string;
   status: string;
   lineStat?: GitLineStat;
-  reviewed?: boolean;
 }
 
 export interface GitPathState {
@@ -37,42 +35,24 @@ export interface GitPathState {
   combinedLineStat?: GitLineStat;
 }
 
-export interface GitWorkingReviewCheck {
-  path: string;
-  unstagedReviewed: boolean;
-  stagedReviewed: boolean;
-}
-
-export type GitReviewState =
+export type GitCommittedChanges =
   | { kind: "no-base" }
   | {
       kind: "ready";
       baseBranch: string;
-      committedFiles: GitFileStatus[];
-      workingChecks: GitWorkingReviewCheck[];
+      files: GitFileStatus[];
     };
 
-// worktree の Changes とレビューの表示に要る git の状態。
+// worktree の Changes の表示に要る git の状態。
 export interface WorktreeGitState {
   pathStates: GitPathState[];
-  reviewState: GitReviewState | null;
+  committedChanges: GitCommittedChanges | null;
   headSha: string | null;
 }
 
 export const changesContract = {
-  invokes: {
-    "changes:setFileReviewed": {
-      args: Type.Tuple([
-        WorktreeId,
-        FilePath,
-        Type.Union([GitDiffScope, Type.Undefined()]),
-        Type.Boolean() /* reviewed */,
-      ]),
-      result: Type.Unsafe<Result<void>>({}),
-    },
-  },
   topics: {
-    // worktree の Changes とレビューの表示に要る git の状態。
+    // worktree の Changes の表示に要る git の状態。
     "changes:gitState": {
       params: Type.Tuple([WorktreeId]),
       value: Type.Unsafe<WorktreeGitState>({}),

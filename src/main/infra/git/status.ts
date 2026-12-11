@@ -55,7 +55,7 @@ function parsePorcelainEntry(rawStatus: string, path: string): GitPathState {
 
 // `git status --porcelain -z` の出力を解釈する。-z ではパスがクォートされず、
 // rename/copy は "XY 移動先\0移動元\0" の形になる
-export function parsePorcelainZ(output: string): GitPathState[] {
+function parsePorcelainZ(output: string): GitPathState[] {
   const fields = output.split("\0");
   const states: GitPathState[] = [];
   for (let i = 0; i < fields.length; i++) {

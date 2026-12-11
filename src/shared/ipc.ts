@@ -9,6 +9,7 @@ import { gitHubContract } from "./github.js";
 import { previewContract } from "./preview.js";
 import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
+import { reviewContract } from "./review.js";
 import { sessionsContract, type SessionsEvents } from "./sessions.js";
 import { planUsageContract } from "./plan-usage.js";
 import { worktreeFilesContract } from "./worktree-files.js";
@@ -27,7 +28,6 @@ const SubscriptionId = Type.String();
 export const invokes = {
   ...agentsContract.invokes,
   ...bookmarksContract.invokes,
-  ...changesContract.invokes,
   ...codeSearchContract.invokes,
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,
@@ -35,6 +35,7 @@ export const invokes = {
   ...previewContract.invokes,
   ...rateLimitContract.invokes,
   ...reposContract.invokes,
+  ...reviewContract.invokes,
   ...sessionsContract.invokes,
   ...worktreeFilesContract.invokes,
   ...worktreesContract.invokes,
@@ -69,6 +70,7 @@ export const topics = {
   ...errorsContract.topics,
   ...previewContract.topics,
   ...rateLimitContract.topics,
+  ...reviewContract.topics,
   ...sessionsContract.topics,
   ...planUsageContract.topics,
   ...worktreeFilesContract.topics,

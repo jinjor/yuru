@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import type { GitFileStatus, GitReviewState } from "../../shared/changes";
+import type { GitCommittedChanges, GitFileStatus } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { statusColor, statusLabel } from "../lib/gitStatus";
@@ -9,32 +9,40 @@ import { buildChangeSections, type ChangeSection } from "./changes";
 import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag } from "../lib/fileDrag";
 import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 
 interface ChangesPaneProps {
+  committedChanges: GitCommittedChanges | null;
   conflictedFiles: readonly GitFileStatus[];
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
-  reviewState: GitReviewState | null;
   stagedFiles: readonly GitFileStatus[];
   unstagedFiles: readonly GitFileStatus[];
   worktreeId: string;
 }
 
 export function ChangesPane({
+  committedChanges,
   conflictedFiles,
   onPreviewSelectionChange,
   previewSelection,
-  reviewState,
   stagedFiles,
   unstagedFiles,
   worktreeId,
 }: ChangesPaneProps) {
   const [isCommittedExpanded, setIsCommittedExpanded] = useState(false);
+  const reviewState = useLive("review:state", worktreeId).value ?? null;
+  const committedReviewedPaths = new Set(reviewState?.committedReviewedPaths ?? []);
   const workingChecks = new Map(
-    reviewState?.kind === "ready"
-      ? reviewState.workingChecks.map((check) => [check.path, check] as const)
-      : [],
+    (reviewState?.workingChecks ?? []).map((check) => [check.path, check] as const),
   );
+  const reviewedCommittedFiles =
+    committedChanges?.kind === "ready"
+      ? committedChanges.files.map((file) => ({
+          ...file,
+          reviewed: committedReviewedPaths.has(file.path),
+        }))
+      : [];
   const reviewedStagedFiles = stagedFiles.map((file) => ({
     ...file,
     reviewed: workingChecks.get(file.path)?.stagedReviewed ?? false,
@@ -45,13 +53,13 @@ export function ChangesPane({
   }));
   const sections = buildChangeSections({
     conflictedFiles,
-    committedFiles: reviewState?.kind === "ready" ? reviewState.committedFiles : [],
+    committedFiles: reviewedCommittedFiles,
     stagedFiles: reviewedStagedFiles,
     unstagedFiles: reviewedUnstagedFiles,
   });
   const conflictedSection = sections.find((section) => section.key === "conflicted");
   const regularSections = sections.filter((section) => section.key !== "conflicted");
-  const showsNoBase = reviewState?.kind === "no-base";
+  const showsNoBase = committedChanges?.kind === "no-base";
 
   if (sections.length === 0 && !showsNoBase) {
     return (
@@ -83,7 +91,7 @@ export function ChangesPane({
         <ChangeSectionView
           key={section.key}
           section={section}
-          baseBranch={reviewState?.kind === "ready" ? reviewState.baseBranch : undefined}
+          baseBranch={committedChanges?.kind === "ready" ? committedChanges.baseBranch : undefined}
           expanded={section.key !== "base" || isCommittedExpanded}
           onExpandedChange={section.key === "base" ? setIsCommittedExpanded : undefined}
           onPreviewSelectionChange={onPreviewSelectionChange}

@@ -9,9 +9,39 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 const yuruHome = path.join(testRoot, "yuru-home");
 process.env.YURU_HOME = yuruHome;
 
-const { removeFileReviews } = await import("../../../../src/main/services/changes/store.ts");
-const { getReviewState, setFileReviewed } =
-  await import("../../../../src/main/services/changes/review-state.ts");
+const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
+const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
+const { removeFileReviews } = await import("../../../../src/main/services/review/store.ts");
+const { computeReviewState, setFileReviewed } =
+  await import("../../../../src/main/services/review/review-state.ts");
+
+async function getReviewState(dir: string) {
+  const [pathStates, committed] = await Promise.all([
+    getGitPathStates(dir),
+    loadCommittedChanges(dir),
+  ]);
+  const review = await computeReviewState({
+    worktreePath: dir,
+    pathStates,
+    base: committed.base,
+    committedEntries: committed.entries,
+  });
+  if (committed.committedChanges.kind === "no-base") {
+    assert.equal(review, null);
+    return { kind: "no-base" as const };
+  }
+  assert.ok(review !== null);
+  const reviewedPaths = new Set(review.committedReviewedPaths);
+  return {
+    kind: "ready" as const,
+    baseBranch: committed.committedChanges.baseBranch,
+    committedFiles: committed.committedChanges.files.map((file) => ({
+      ...file,
+      reviewed: reviewedPaths.has(file.path),
+    })),
+    workingChecks: review.workingChecks,
+  };
+}
 
 function cleanGitEnv() {
   const env = { ...process.env };

@@ -12,7 +12,8 @@ import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
 import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
-import { Changes, changesHandlers, changesTopics } from "./services/changes/index.js";
+import { Changes, changesTopics } from "./services/changes/index.js";
+import { Review, reviewHandlers, reviewTopics } from "./services/review/index.js";
 import { Agents, agentsHandlers } from "./services/agents/index.js";
 import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
 import { Repos, reposHandlers } from "./services/repos/index.js";
@@ -113,13 +114,14 @@ const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles });
 const htmlPreviewGrants = preview.getHtmlPreviewGrants();
 const pdfPreviewGrants = preview.getPdfPreviewGrants();
 
-const changes = new Changes(
+const changes = new Changes({ errors, worktrees });
+
+const review = new Review(
   {
-    reviewChanged: () => {
-      void live.invalidate("changes:gitState");
-    },
+    reviewStateChanged: (worktreeId) =>
+      live.invalidate("review:state", (watchedWorktreeId) => watchedWorktreeId === worktreeId),
   },
-  { errors, worktrees },
+  { changes, worktrees, errors },
 );
 
 // プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
@@ -216,6 +218,7 @@ const live = new Live<TopicTypes>(
     ...sessionsTopics(sessions),
     ...rateLimitTopics(rateLimit),
     ...changesTopics(changes, { saveEnergy }),
+    ...reviewTopics(review),
     ...previewTopics(preview),
   },
   (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
@@ -337,7 +340,7 @@ function ipcHandlers(): IpcHandlers {
     ...sessionsHandlers(sessions),
     ...rateLimitHandlers(rateLimit),
     ...bookmarkHandlers(bookmarks),
-    ...changesHandlers(changes),
+    ...reviewHandlers(review),
     ...filesHandlers(worktreeFiles),
     ...searchHandlers(codeSearch),
     ...previewHandlers(preview),

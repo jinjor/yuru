@@ -11,6 +11,11 @@ export function changesTopics(
     "changes:gitState": {
       load: (worktreeId) => changes.loadGitState(worktreeId),
       poll: { intervalMs: 3000, whileFocused: options.saveEnergy },
+      attach:
+        ([worktreeId]) =>
+        () => {
+          changes.forgetSnapshot(worktreeId);
+        },
     },
   };
 }

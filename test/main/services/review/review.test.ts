@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
+import type { GitPathState } from "../../../../src/shared/changes.ts";
+
+vi.mock("../../../../src/main/infra/git/status.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../../../src/main/infra/git/status.ts")>();
+  return {
+    ...original,
+    getGitPathStates: vi.fn(original.getGitPathStates),
+  };
+});
+vi.mock("../../../../src/main/infra/git/repo.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../../src/main/infra/git/repo.ts")>();
+  return {
+    ...original,
+    getHeadSha: vi.fn(original.getHeadSha),
+  };
+});
+vi.mock("../../../../src/main/services/changes/committed.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../../../src/main/services/changes/committed.ts")>();
+  return {
+    ...original,
+    loadCommittedChanges: vi.fn(original.loadCommittedChanges),
+  };
+});
+vi.mock("../../../../src/main/services/review/review-state.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../../../src/main/services/review/review-state.ts")>();
+  return {
+    ...original,
+    computeReviewState: vi.fn(original.computeReviewState),
+    setFileReviewed: vi.fn(original.setFileReviewed),
+  };
+});
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-service-test-"));
+process.env.YURU_HOME = tempDir;
+
+const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
+const { getHeadSha } = await import("../../../../src/main/infra/git/repo.ts");
+const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
+const { computeReviewState, setFileReviewed } =
+  await import("../../../../src/main/services/review/review-state.ts");
+const { Changes } = await import("../../../../src/main/services/changes/changes.ts");
+const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
+const { GitHub } = await import("../../../../src/main/services/github/github.ts");
+const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
+const { Review } = await import("../../../../src/main/services/review/review.ts");
+const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
+const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+
+function createHarness(worktreePath: string) {
+  const errors = new Errors({ noticesChanged: () => {} });
+  const repos = new Repos({ repoListChanged: async () => {} });
+  const gitHub = new GitHub({ errors, repos });
+  const worktrees = new Worktrees(
+    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { repos, gitHub, errors },
+  );
+  vi.spyOn(worktrees, "resolveRoot").mockResolvedValue(worktreePath);
+
+  const changes = new Changes({ errors, worktrees });
+  const reviewChangedEvents: string[] = [];
+  const review = new Review(
+    {
+      reviewStateChanged: async (worktreeId) => {
+        reviewChangedEvents.push(worktreeId);
+      },
+    },
+    { changes, worktrees, errors },
+  );
+  return { changes, review, reviewChangedEvents };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("初回の loadGitState と getReviewState が並列に走っても git status は 1 回だけ実行する", async () => {
+  const worktreePath = path.join(tempDir, "wt-1");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const { changes, review, reviewChangedEvents } = createHarness(worktreePath);
+
+  const pathStates: GitPathState[] = [
+    { path: "a.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
+  ];
+  vi.mocked(getGitPathStates).mockResolvedValue(pathStates);
+  vi.mocked(getHeadSha).mockResolvedValue("sha-1");
+  vi.mocked(loadCommittedChanges).mockResolvedValue({
+    base: { branch: "main", mergeBase: "base-sha" },
+    entries: [],
+    committedChanges: { kind: "ready", baseBranch: "main", files: [] },
+  });
+  vi.mocked(computeReviewState).mockResolvedValue({
+    committedReviewedPaths: [],
+    workingChecks: [{ path: "a.ts", stagedReviewed: false, unstagedReviewed: true }],
+  });
+
+  const [gitState, reviewState] = await Promise.all([
+    changes.loadGitState(worktreeId),
+    review.getReviewState(worktreeId),
+  ]);
+
+  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 1);
+  assert.equal(vi.mocked(loadCommittedChanges).mock.calls.length, 1);
+  assert.deepEqual(gitState.pathStates, pathStates);
+  assert.deepEqual(reviewState, {
+    committedReviewedPaths: [],
+    workingChecks: [{ path: "a.ts", stagedReviewed: false, unstagedReviewed: true }],
+  });
+  // 初回ロード時は reviewStateChanged を余計に鳴らさない。
+  assert.deepEqual(reviewChangedEvents, []);
+});
+
+test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged を通知し、setFileReviewed は Changes を再走査しない", async () => {
+  const worktreePath = path.join(tempDir, "wt-2");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const { changes, review, reviewChangedEvents } = createHarness(worktreePath);
+
+  vi.mocked(getGitPathStates).mockResolvedValue([]);
+  vi.mocked(getHeadSha).mockResolvedValue("sha-1");
+  vi.mocked(loadCommittedChanges).mockResolvedValue({
+    base: { branch: "main", mergeBase: "base-sha" },
+    entries: [],
+    committedChanges: { kind: "ready", baseBranch: "main", files: [] },
+  });
+  vi.mocked(computeReviewState).mockResolvedValue({
+    committedReviewedPaths: [],
+    workingChecks: [],
+  });
+  vi.mocked(setFileReviewed).mockResolvedValue(undefined);
+
+  await changes.loadGitState(worktreeId);
+  assert.deepEqual(reviewChangedEvents, []);
+
+  await changes.loadGitState(worktreeId);
+  assert.deepEqual(reviewChangedEvents, [worktreeId]);
+  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+
+  // setFileReviewed は Review の変更通知だけを送り、Changes の git status は増やさない。
+  const result = await review.setFileReviewed(worktreeId, "a.ts", "unstaged", true);
+  assert.equal(result.ok, true);
+  assert.deepEqual(reviewChangedEvents, [worktreeId, worktreeId]);
+  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+
+  // キャッシュ済みのスナップショットから再計算するため、getReviewState でも git status は増えない。
+  await review.getReviewState(worktreeId);
+  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+});

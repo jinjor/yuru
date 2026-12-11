@@ -12,7 +12,7 @@ import { flushSync } from "react-dom";
 import { Bookmark, FileDiff, Folder, Search } from "lucide-react";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
-import type { GitPathState, GitReviewState } from "../../shared/changes";
+import type { GitCommittedChanges, GitPathState } from "../../shared/changes";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { useElementSize } from "../lib/useElementSize";
 import type { PreviewSelection } from "../preview/previewSelection";
@@ -95,12 +95,12 @@ export interface ExplorerPanelHandle {
 }
 
 interface ExplorerPanelProps {
+  committedChanges: GitCommittedChanges | null;
   gitPathStates: readonly GitPathState[];
   onError: (error: ErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
-  reviewState: GitReviewState | null;
   width: number;
   worktreeId: string;
   // Files の worktree のツリーのルート。
@@ -108,12 +108,12 @@ interface ExplorerPanelProps {
 }
 
 export function ExplorerPanel({
+  committedChanges,
   gitPathStates,
   onError,
   onPreviewSelectionChange,
   previewSelection,
   ref,
-  reviewState,
   width,
   worktreeId,
   worktreePath,
@@ -213,10 +213,10 @@ export function ExplorerPanel({
       </div>
       <Activity mode={activeTab === "changes" ? "visible" : "hidden"}>
         <ChangesPane
+          committedChanges={committedChanges}
           conflictedFiles={conflictedFiles}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
-          reviewState={reviewState}
           stagedFiles={stagedFiles}
           unstagedFiles={unstagedFiles}
           worktreeId={worktreeId}

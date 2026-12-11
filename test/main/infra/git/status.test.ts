@@ -1,14 +1,37 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { beforeEach, test, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
-import { getGitPathStates, parsePorcelainZ } from "../../../../src/main/infra/git/status.ts";
+const originalExecModule = await vi.importActual<
+  typeof import("../../../../src/main/infra/exec.ts")
+>("../../../../src/main/infra/exec.ts");
+vi.mock("../../../../src/main/infra/exec.ts", () => ({
+  ...originalExecModule,
+  exec: vi.fn(originalExecModule.exec),
+}));
 
-test("parsePorcelainZ は staged と unstaged を分けて解釈する", () => {
-  assert.deepEqual(parsePorcelainZ("M  src/app.ts")[0], {
+const { exec } = await import("../../../../src/main/infra/exec.ts");
+const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
+
+function stubPorcelainStatus(porcelainOutput: string): void {
+  vi.mocked(exec).mockImplementation(async (cmd, args) => {
+    if (cmd === "git" && args[0] === "status") {
+      return porcelainOutput;
+    }
+    return "";
+  });
+}
+
+beforeEach(() => {
+  vi.mocked(exec).mockImplementation(originalExecModule.exec);
+});
+
+test("getGitPathStates は staged と unstaged を分けて解釈する", async () => {
+  stubPorcelainStatus("M  src/app.ts\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "src/app.ts",
     indexStatus: "M",
     worktreeStatus: "",
@@ -16,7 +39,8 @@ test("parsePorcelainZ は staged と unstaged を分けて解釈する", () => {
     ignored: false,
   });
 
-  assert.deepEqual(parsePorcelainZ(" M src/app.ts")[0], {
+  stubPorcelainStatus(" M src/app.ts\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "src/app.ts",
     indexStatus: "",
     worktreeStatus: "M",
@@ -24,17 +48,20 @@ test("parsePorcelainZ は staged と unstaged を分けて解釈する", () => {
     ignored: false,
   });
 
-  assert.deepEqual(parsePorcelainZ("MM src/app.ts")[0], {
+  stubPorcelainStatus("MM src/app.ts\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "src/app.ts",
     indexStatus: "M",
     worktreeStatus: "M",
     conflicted: false,
     ignored: false,
+    combinedLineStat: undefined,
   });
 });
 
-test("parsePorcelainZ は untracked と ignored を特別扱いする", () => {
-  assert.deepEqual(parsePorcelainZ("?? notes/todo.md")[0], {
+test("getGitPathStates は untracked と ignored を特別扱いする", async () => {
+  stubPorcelainStatus("?? notes/todo.md\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "notes/todo.md",
     indexStatus: "",
     worktreeStatus: "??",
@@ -42,7 +69,8 @@ test("parsePorcelainZ は untracked と ignored を特別扱いする", () => {
     ignored: false,
   });
 
-  assert.deepEqual(parsePorcelainZ("!! dist/app.js")[0], {
+  stubPorcelainStatus("!! dist/app.js\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "dist/app.js",
     indexStatus: "",
     worktreeStatus: "",
@@ -51,8 +79,9 @@ test("parsePorcelainZ は untracked と ignored を特別扱いする", () => {
   });
 });
 
-test("parsePorcelainZ は rename の移動先 path を使う", () => {
-  assert.deepEqual(parsePorcelainZ("R  new/name.ts\0old/name.ts\0")[0], {
+test("getGitPathStates は rename の移動先 path を使う", async () => {
+  stubPorcelainStatus("R  new/name.ts\0old/name.ts\0");
+  assert.deepEqual((await getGitPathStates("/repo"))[0], {
     path: "new/name.ts",
     indexStatus: "R",
     worktreeStatus: "",
@@ -61,9 +90,10 @@ test("parsePorcelainZ は rename の移動先 path を使う", () => {
   });
 });
 
-test("parsePorcelainZ は unmerged な status を conflicted として解釈する", () => {
+test("getGitPathStates は unmerged な status を conflicted として解釈する", async () => {
   for (const rawStatus of ["DD", "AU", "UD", "UA", "DU", "AA", "UU"]) {
-    assert.deepEqual(parsePorcelainZ(`${rawStatus} src/app.ts`)[0], {
+    stubPorcelainStatus(`${rawStatus} src/app.ts\0`);
+    assert.deepEqual((await getGitPathStates("/repo"))[0], {
       path: "src/app.ts",
       indexStatus: "",
       worktreeStatus: "",
@@ -73,8 +103,9 @@ test("parsePorcelainZ は unmerged な status を conflicted として解釈す�
   }
 });
 
-test("parsePorcelainZ は日本語のパスをクォートせずに扱う", () => {
-  assert.deepEqual(parsePorcelainZ("!! メモ/日本語.md\0?? 新規.txt\0"), [
+test("getGitPathStates は日本語のパスをクォートせずに扱う", async () => {
+  stubPorcelainStatus("!! メモ/日本語.md\0?? 新規.txt\0");
+  assert.deepEqual(await getGitPathStates("/repo"), [
     {
       path: "メモ/日本語.md",
       indexStatus: "",

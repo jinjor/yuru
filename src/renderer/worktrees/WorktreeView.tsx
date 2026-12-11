@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import type { ErrorToastProps } from "../lib/ErrorToast";
-import type { GitDiffScope, GitPathState } from "../../shared/changes";
+import type { GitPathState } from "../../shared/changes";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
@@ -54,7 +54,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
   const gitState = useLive("changes:gitState", worktreeId).value;
   const gitPathStates = gitState?.pathStates ?? noGitPathStates;
-  const reviewState = gitState?.reviewState ?? null;
+  const committedChanges = gitState?.committedChanges ?? null;
   const headSha = gitState?.headSha ?? null;
   // 右ペインの幅と、中央の列でプレビューが占める高さの割合。どちらも仕切りをドラッグして変える。
   const [changesPanelWidth, setChangesPanelWidth] = useState(375);
@@ -111,14 +111,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     [worktreeId],
   );
 
-  const handleReviewedChange = useCallback(
-    async (path: string, scope: GitDiffScope | undefined, reviewed: boolean): Promise<void> => {
-      // 記録した結果は、main が git の状態の購読に送り直す。
-      await invoke("changes:setFileReviewed", worktreeId, path, scope, reviewed);
-    },
-    [worktreeId],
-  );
-
   return (
     <>
       <div
@@ -132,13 +124,12 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       >
         {previewSelection && (
           <DiffPreviewPanel
+            committedChanges={committedChanges}
             path={previewSelection.path}
             line={previewSelection.line}
             scope={previewSelection.scope}
             gitPathStates={gitPathStates}
             headSha={headSha}
-            reviewState={reviewState}
-            onReviewedChange={handleReviewedChange}
             onClose={resetPreviewState}
             worktreeId={worktreeId}
           />
@@ -165,12 +156,12 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         aria-hidden="true"
       />
       <ExplorerPanel
+        committedChanges={committedChanges}
         gitPathStates={gitPathStates}
         onError={onError}
         onPreviewSelectionChange={setPreviewSelection}
         previewSelection={previewSelection}
         ref={explorerPanelRef}
-        reviewState={reviewState}
         width={changesPanelWidth}
         worktreeId={worktreeId}
         worktreePath={worktree.worktreePath}

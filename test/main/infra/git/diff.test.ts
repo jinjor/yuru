@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
-import { parseNumstatZ, parseRawDiffZ } from "../../../../src/main/infra/git/diff.ts";
+vi.mock("../../../../src/main/infra/exec.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../../src/main/infra/exec.ts")>();
+  return { ...original, exec: vi.fn(original.exec) };
+});
+
+const { exec } = await import("../../../../src/main/infra/exec.ts");
+const { loadRawDiff, parseNumstatZ } = await import("../../../../src/main/infra/git/diff.ts");
 
 test("parseNumstatZ は path ごとの追加・削除行数を返す", () => {
   const output = "12\t3\tsrc/app.ts\0" + "0\t0\tsrc/mode-only.sh\0";
@@ -37,14 +43,15 @@ test("parseNumstatZ は binary file を行数なしとして除く", () => {
   assert.deepEqual(parseNumstatZ(output), new Map([["src/app.ts", { added: 1, deleted: 0 }]]));
 });
 
-test("parseRawDiffZ は両側の blob OID と rename 元を返す", () => {
+test("loadRawDiff は両側の blob OID と rename 元を返す", async () => {
   const oldOid = "1".repeat(40);
   const newOid = "2".repeat(40);
   const output =
     `:100644 100644 ${oldOid} ${newOid} M\0src/app.ts\0` +
     `:100644 100644 ${oldOid} ${newOid} R100\0old/name.ts\0new/name.ts\0`;
+  vi.mocked(exec).mockResolvedValueOnce(output);
 
-  assert.deepEqual(parseRawDiffZ(output), [
+  assert.deepEqual(await loadRawDiff("/repo", oldOid, "head"), [
     { status: "M", path: "src/app.ts", srcOid: oldOid, dstOid: newOid },
     {
       status: "R100",

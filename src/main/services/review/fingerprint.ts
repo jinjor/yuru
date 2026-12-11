@@ -1,9 +1,5 @@
 import { createHash } from "crypto";
-import { exec } from "../../infra/exec.js";
-import { parseRawDiffZ, type RawDiffEntry } from "../../infra/git/diff.js";
-
-// レビュー済み宣言が指す内容がどの層にあるか。renderer には出さない。
-export type GitReviewLayer = "worktree" | "index" | "head";
+import type { RawDiffEntry } from "../../infra/git/diff.js";
 
 export const MISSING_BLOB_OID = "-";
 
@@ -14,31 +10,19 @@ export function blobOid(content: Buffer | null): string {
   return createHash("sha1").update(`blob ${content.byteLength}\0`).update(content).digest("hex");
 }
 
-export function normalizeOid(oid: string): string {
+function normalizeOid(oid: string): string {
   return /^0+$/.test(oid) ? MISSING_BLOB_OID : oid;
+}
+
+export function committedOids(entry: RawDiffEntry): { baseOid: string; approvedOid: string } {
+  return {
+    baseOid: normalizeOid(entry.srcOid),
+    approvedOid: normalizeOid(entry.dstOid),
+  };
 }
 
 export function rawEntryMap(entries: readonly RawDiffEntry[]): Map<string, RawDiffEntry> {
   return new Map(entries.map((entry) => [entry.path, entry]));
-}
-
-export async function loadRawDiff(
-  cwd: string,
-  mergeBase: string,
-  layer: GitReviewLayer,
-): Promise<RawDiffEntry[]> {
-  const rangeArgs =
-    layer === "head"
-      ? [mergeBase, "HEAD"]
-      : layer === "index"
-        ? ["--cached", mergeBase]
-        : [mergeBase];
-  const output = await exec(
-    "git",
-    ["diff", "--raw", "--find-renames", "--no-abbrev", "-z", ...rangeArgs],
-    cwd,
-  );
-  return parseRawDiffZ(output);
 }
 
 // fork 元から見たこの file の blob OID。merge-base との diff に出ていれば元側の OID を使い、

@@ -1,26 +1,20 @@
 import fs from "fs";
 import path from "path";
-import type {
-  GitDiffScope,
-  GitFileStatus,
-  GitReviewState,
-  GitWorkingReviewCheck,
-} from "../../../shared/changes.js";
+import type { GitDiffScope } from "../../../shared/changes.js";
+import type { GitWorkingReviewCheck, WorktreeReviewState } from "../../../shared/review.js";
 import { exec } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { loadFileReviews, setFileReview, type FileReviewRecord } from "./store.js";
-import { loadDiffBuffers, parseNumstatZ } from "../../infra/git/diff.js";
+import { loadDiffBuffers, loadRawDiff, type GitRawDiffLayer } from "../../infra/git/diff.js";
 import { resolveGitReviewBase } from "../../infra/git/repo.js";
-import { parsePorcelainZ } from "../../infra/git/status.js";
+import type { ChangesSnapshot } from "../changes/index.js";
 import {
   baseOidForLayer,
   blobOid,
-  loadRawDiff,
+  committedOids,
   MISSING_BLOB_OID,
-  normalizeOid,
   rawEntryMap,
-  type GitReviewLayer,
 } from "./fingerprint.js";
+import { loadFileReviews, setFileReview, type FileReviewRecord } from "./store.js";
 
 function parseIndexOids(output: string): Map<string, string> {
   const result = new Map<string, string>();
@@ -64,57 +58,48 @@ function isReviewed(
   return record?.baseOid === baseOid && record.approvedOid === approvedOid;
 }
 
-export async function getReviewState(cwd: string): Promise<GitReviewState> {
-  const base = await resolveGitReviewBase(cwd);
-  if (!base) {
-    return { kind: "no-base" };
+export async function computeReviewState(
+  snapshot: ChangesSnapshot,
+): Promise<WorktreeReviewState | null> {
+  if (!snapshot.base) {
+    return null;
   }
-
-  const [
-    committedEntries,
-    committedNumstat,
-    indexEntries,
-    worktreeEntries,
-    statusOutput,
-    indexOutput,
-  ] = await Promise.all([
-    loadRawDiff(cwd, base.mergeBase, "head"),
-    exec("git", ["diff", "--numstat", "--find-renames", "-z", base.mergeBase, "HEAD"], cwd),
-    loadRawDiff(cwd, base.mergeBase, "index"),
-    loadRawDiff(cwd, base.mergeBase, "worktree"),
-    exec("git", ["status", "--porcelain", "-z", "-uall"], cwd),
-    exec("git", ["ls-files", "-s", "-z"], cwd),
-  ]);
-
+  const cwd = snapshot.worktreePath;
   const reviews = loadFileReviews(cwd);
-  const committedStats = parseNumstatZ(committedNumstat);
-  const committedFiles: GitFileStatus[] = committedEntries.map((entry) => {
-    const baseOid = normalizeOid(entry.srcOid);
-    const approvedOid = normalizeOid(entry.dstOid);
-    return {
-      path: entry.path,
-      status: entry.status[0] ?? entry.status,
-      lineStat: committedStats.get(entry.path),
-      reviewed: isReviewed(reviews.get(entry.path), baseOid, approvedOid),
-    };
+  const committedReviewedPaths = snapshot.committedEntries.flatMap((entry) => {
+    const { baseOid, approvedOid } = committedOids(entry);
+    return isReviewed(reviews.get(entry.path), baseOid, approvedOid) ? [entry.path] : [];
   });
 
-  const pathStates = parsePorcelainZ(statusOutput).filter(
+  const workingPaths = snapshot.pathStates.filter(
     (entry) =>
       !entry.ignored && !entry.conflicted && Boolean(entry.indexStatus || entry.worktreeStatus),
   );
+  if (workingPaths.length === 0) {
+    return {
+      committedReviewedPaths,
+      workingChecks: [],
+    };
+  }
+
+  const [indexEntries, worktreeEntries, indexOutput] = await Promise.all([
+    loadRawDiff(cwd, snapshot.base.mergeBase, "index"),
+    loadRawDiff(cwd, snapshot.base.mergeBase, "worktree"),
+    exec("git", ["ls-files", "-s", "-z"], cwd),
+  ]);
+
   const indexOids = parseIndexOids(indexOutput);
   const indexDiffByPath = rawEntryMap(indexEntries);
   const worktreeDiffByPath = rawEntryMap(worktreeEntries);
   const worktreeOids = new Map(
     await Promise.all(
-      pathStates.map(
+      workingPaths.map(
         async (entry) => [entry.path, await worktreeBlobOid(cwd, entry.path)] as const,
       ),
     ),
   );
 
-  const workingChecks: GitWorkingReviewCheck[] = pathStates.map((entry) => {
+  const workingChecks: GitWorkingReviewCheck[] = workingPaths.map((entry) => {
     const record = reviews.get(entry.path);
     const indexOid = indexOids.get(entry.path) ?? MISSING_BLOB_OID;
     const worktreeOid = worktreeOids.get(entry.path) ?? MISSING_BLOB_OID;
@@ -133,14 +118,12 @@ export async function getReviewState(cwd: string): Promise<GitReviewState> {
   });
 
   return {
-    kind: "ready",
-    baseBranch: base.branch,
-    committedFiles,
+    committedReviewedPaths,
     workingChecks,
   };
 }
 
-function layerForScope(scope: GitDiffScope | undefined): GitReviewLayer {
+function layerForScope(scope: GitDiffScope | undefined): GitRawDiffLayer {
   return scope === "base" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 

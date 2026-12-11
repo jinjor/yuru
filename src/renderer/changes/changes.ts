@@ -1,13 +1,17 @@
 import type { GitFileStatus, GitLineStat } from "../../shared/changes";
 
+interface ChangeFileStatus extends GitFileStatus {
+  reviewed?: boolean;
+}
+
 export interface ChangeSection {
   key: "conflicted" | "base" | "staged" | "unstaged";
   label: "Conflicted" | "Committed" | "Staged" | "Unstaged";
-  files: readonly GitFileStatus[];
+  files: readonly ChangeFileStatus[];
   totalLineStat: GitLineStat;
 }
 
-function sumLineStats(files: readonly GitFileStatus[]): GitLineStat {
+function sumLineStats(files: readonly ChangeFileStatus[]): GitLineStat {
   let added = 0;
   let deleted = 0;
   for (const file of files) {
@@ -23,10 +27,10 @@ export function buildChangeSections({
   stagedFiles,
   unstagedFiles,
 }: {
-  conflictedFiles: readonly GitFileStatus[];
-  committedFiles: readonly GitFileStatus[];
-  stagedFiles: readonly GitFileStatus[];
-  unstagedFiles: readonly GitFileStatus[];
+  conflictedFiles: readonly ChangeFileStatus[];
+  committedFiles: readonly ChangeFileStatus[];
+  stagedFiles: readonly ChangeFileStatus[];
+  unstagedFiles: readonly ChangeFileStatus[];
 }): ChangeSection[] {
   const sections: ChangeSection[] = [];
 

@@ -1,11 +1,13 @@
 import { useState } from "react";
-import type { GitDiffScope, GitPathState, GitReviewState } from "../../shared/changes";
+import type { GitCommittedChanges, GitDiffScope, GitPathState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { buildIgnoredPathSet, isIgnoredPath } from "../lib/gitStatus";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
 import { PreviewHeader } from "./PreviewHeader";
 import { EmptyState } from "../lib/EmptyState";
+import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
 import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";
 import { MediaPreview } from "./MediaPreview";
@@ -39,34 +41,29 @@ function isPathChangedInScope(
 }
 
 interface DiffPreviewPanelProps {
+  committedChanges: GitCommittedChanges | null;
   gitPathStates: readonly GitPathState[];
   headSha: string | null;
   line?: number;
   onClose: () => void;
-  onReviewedChange: (
-    path: string,
-    scope: GitDiffScope | undefined,
-    reviewed: boolean,
-  ) => Promise<void>;
   path: string;
-  reviewState: GitReviewState | null;
   // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
   scope?: GitDiffScope;
   worktreeId: string;
 }
 
 export function DiffPreviewPanel({
+  committedChanges,
   gitPathStates,
   headSha,
   line,
   onClose,
-  onReviewedChange,
   path,
-  reviewState,
   scope,
   worktreeId,
 }: DiffPreviewPanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
+  const reviewState = useLive("review:state", worktreeId).value ?? null;
   // 描画できるファイルはプレビューを既定にし、それ以外は閲覧を既定にする。
   const { kind: previewKind, isBinary: isBinaryPreview } = getPreviewInfo(path);
   const hasRenderedPreview = previewKind !== null;
@@ -82,11 +79,9 @@ export function DiffPreviewPanel({
   // worktree 外のファイル。git state には載らず、
   // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
   const isExternal = isExternalPath(path);
-  const readyReviewState = reviewState?.kind === "ready" ? reviewState : null;
+  const readyCommittedChanges = committedChanges?.kind === "ready" ? committedChanges : null;
   const committedFile =
-    scope === "base"
-      ? readyReviewState?.committedFiles.find((file) => file.path === path)
-      : undefined;
+    scope === "base" ? readyCommittedChanges?.files.find((file) => file.path === path) : undefined;
   const pathChanged =
     scope === "base" ? committedFile !== undefined : isPathChanged(gitPathStates, path);
   // 中身が動きうるファイルか。外部ファイルと gitignore されたファイルは、変化しても git status
@@ -113,12 +108,12 @@ export function DiffPreviewPanel({
     scope === "base"
       ? committedFile !== undefined
       : isPathChangedInScope(gitPathStates, path, scope);
-  const workingCheck = readyReviewState?.workingChecks.find((check) => check.path === path);
+  const workingCheck = reviewState?.workingChecks.find((check) => check.path === path);
   const reviewed =
-    !readyReviewState || !reviewable
+    !reviewState || !reviewable
       ? undefined
       : scope === "base"
-        ? committedFile?.reviewed
+        ? reviewState.committedReviewedPaths.includes(path)
         : scope === "staged"
           ? workingCheck?.stagedReviewed
           : workingCheck?.unstagedReviewed;
@@ -143,7 +138,7 @@ export function DiffPreviewPanel({
     <div className="preview-panel">
       <PreviewHeader
         path={path}
-        baseBranch={scope === "base" ? readyReviewState?.baseBranch : undefined}
+        baseBranch={scope === "base" ? readyCommittedChanges?.baseBranch : undefined}
         mode={mode}
         onModeChange={setMode}
         showPreview={hasRenderedPreview}
@@ -154,7 +149,7 @@ export function DiffPreviewPanel({
         reviewPending={isSettingReviewed || reviewed === undefined}
         onReviewedChange={(nextReviewed) => {
           setIsSettingReviewed(true);
-          void onReviewedChange(path, scope, nextReviewed).finally(() =>
+          void invoke("review:setFileReviewed", worktreeId, path, scope, nextReviewed).finally(() =>
             setIsSettingReviewed(false),
           );
         }}
