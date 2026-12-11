@@ -2,6 +2,10 @@ import type { TSchema } from "typebox";
 import { Compile, type Validator } from "typebox/compile";
 import { invalidArguments } from "./arguments.js";
 
+// フォーカスや可視状態が戻ったときに即座に読み直すまでの最小間隔。
+// 起動直後の focus や visible・focused の連続通知で同じ読み込みが二重に走るのを防ぐ。
+const RETURN_REFRESH_MIN_INTERVAL_MS = 1_000;
+
 // topic 1 つの、購読の引数と値の型。
 interface TopicType {
   params: unknown[];
@@ -56,6 +60,8 @@ interface Channel {
   // 最後に始めた読み直しの番号。追い越された古い読み直しの結果は送らない。
   loadSequence: number;
   latestLoad: Promise<void> | null;
+  // 最後に読み直しを始めた・終えた時刻。一度も読んでいなければ null。
+  lastLoadedAt: number | null;
   // 決まった間隔で読み直すときの間隔。
   intervalMs: number | null;
   // 次の読み直しの予約。間隔ごとの読み直しをしている間は null。
@@ -167,13 +173,18 @@ export class Live<T extends Record<string, TopicType>> {
     if (!returned || !this.refreshOnReturn) {
       return;
     }
+    const now = Date.now();
     for (const channel of this.channels.values()) {
       if (channel.intervalMs === null || !this.shouldPoll(channel)) {
         continue;
       }
       if (channel.timer === null) {
-        // 読み直している最中。その結果を待たずに読み直し、次の予約はそのまま任せる。
-        void this.reload(channel);
+        continue;
+      }
+      if (
+        channel.lastLoadedAt !== null &&
+        now - channel.lastLoadedAt < RETURN_REFRESH_MIN_INTERVAL_MS
+      ) {
         continue;
       }
       clearTimeout(channel.timer);
@@ -197,6 +208,7 @@ export class Live<T extends Record<string, TopicType>> {
       subscribers: new Map(),
       loadSequence: 0,
       latestLoad: null,
+      lastLoadedAt: null,
       intervalMs: polls && source.poll ? source.poll.intervalMs : null,
       timer: null,
       detach: null,
@@ -250,13 +262,18 @@ export class Live<T extends Record<string, TopicType>> {
   // 知らされての読み直し ("change") か、それ以外か。
   private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
     const warns = cause === "change" && channel.source.warnOnChangeFailure;
-    const load = this.load(channel).catch((error: unknown) => {
-      if (warns) {
-        this.failures.recordWarning(error);
-      } else {
-        this.failures.recordError(error);
-      }
-    });
+    channel.lastLoadedAt = Date.now();
+    const load = this.load(channel)
+      .catch((error: unknown) => {
+        if (warns) {
+          this.failures.recordWarning(error);
+        } else {
+          this.failures.recordError(error);
+        }
+      })
+      .finally(() => {
+        channel.lastLoadedAt = Date.now();
+      });
     channel.latestLoad = load;
     return load;
   }

@@ -131,10 +131,77 @@ test("フォーカスが戻ったらすぐ読み直し、状態が変わらな�
   assert.deepEqual(sentValues(sent), [["1"]]);
 
   live.updateWindow({ focused: false });
+  vi.advanceTimersByTime(1000);
   live.updateWindow({ focused: true });
   await flush();
   live.unsubscribeAll();
   assert.deepEqual(sentValues(sent), [["1"], ["2"]]);
+});
+
+test("読み込み直後にフォーカスが戻っても、すぐには読み直さない", async (t) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let calls = 0;
+  const { live } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        return [String(calls)];
+      },
+      poll: { intervalMs: 3000 },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  assert.equal(calls, 1);
+
+  live.updateWindow({ focused: false });
+  vi.advanceTimersByTime(500);
+  live.updateWindow({ focused: true });
+  await flush();
+  assert.equal(calls, 1);
+
+  vi.advanceTimersByTime(2500);
+  await flush();
+  live.unsubscribeAll();
+  assert.equal(calls, 2);
+});
+
+test("読み込み中にフォーカスが戻っても、重ねて読み直さない", async (t) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let calls = 0;
+  let resolveLoad!: (value: string[]) => void;
+  const { live } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        return new Promise((resolve) => {
+          resolveLoad = resolve;
+        });
+      },
+      poll: { intervalMs: 3000 },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  assert.equal(calls, 1);
+
+  live.updateWindow({ focused: false });
+  vi.advanceTimersByTime(2000);
+  live.updateWindow({ focused: true });
+  await flush();
+  assert.equal(calls, 1);
+
+  resolveLoad(["1"]);
+  await flush();
+  live.unsubscribeAll();
+  assert.equal(calls, 1);
 });
 
 test("次の読み直しまでは、間隔と前回かかった時間の長い方だけ待つ", async (t) => {
