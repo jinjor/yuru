@@ -2,12 +2,11 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import type { GitDiffScope } from "../../../shared/changes.js";
 import type { PreviewDiffDocument, PreviewSide } from "../../../shared/preview.js";
 import { execToFile } from "../../infra/exec.js";
 import { statRegularFile } from "../../infra/fs.js";
-import { resolveDiffSources, statDiffSource, type DiffSource } from "../../infra/git/diff.js";
-import { resolveGitReviewBase } from "../../infra/git/repo.js";
+import { statDiffSource, type DiffSource } from "../../infra/git/diff.js";
+import type { DiffSources } from "../changes/index.js";
 
 // git の中にしかない側 (HEAD / index の blob) を表示できるようにするため、取り出した中身を置く場所。
 // blob OID は不変なので、OID をそのままファイル名にして使い回す。古いものが残っていても
@@ -17,18 +16,15 @@ const blobCacheDirectory = path.join(os.tmpdir(), "yuru-blob-cache");
 /**
  * 画像・音声・動画のように、中身を文字列にできないファイルのプレビュー用。
  * 読み取り元の実パス・大きさ・版の識別子を返し、表示用 URL への変換は renderer 側で行う。
- * 差分の範囲 (scope) の解釈は git 側に任せる。
  */
 export async function getPreviewDiffDocument(
   cwd: string,
   filePath: string,
-  scope?: GitDiffScope,
+  sources: DiffSources,
 ): Promise<PreviewDiffDocument> {
-  const reviewBase = scope ? await resolveGitReviewBase(cwd) : null;
-  const { original, current } = await resolveDiffSources(cwd, filePath, scope, reviewBase);
   const [originalSide, currentSide] = await Promise.all([
-    toPreviewSide(cwd, original),
-    toPreviewSide(cwd, current),
+    toPreviewSide(cwd, sources.original),
+    toPreviewSide(cwd, sources.current),
   ]);
   return { path: filePath, original: originalSide, current: currentSide };
 }

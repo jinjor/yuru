@@ -1,10 +1,8 @@
 import fs from "fs";
 import path from "path";
 import type { GitBlame, GitBlameCommit } from "../../../shared/preview.js";
-import type { GitDiffScope } from "../../../shared/changes.js";
 import { isErrnoException } from "../errno.js";
 import { exec, isExitCode } from "../exec.js";
-import { readDiffSource, resolveCurrentDiffSource } from "./diff.js";
 import { getHeadSha } from "./repo.js";
 
 const PORCELAIN_HEADER_PATTERN = /^([0-9a-f]{40}|[0-9a-f]{64}) \d+ (\d+)(?: \d+)?$/;
@@ -82,18 +80,13 @@ function parseBlamePorcelain(output: string): {
   return { lines, commits };
 }
 
-// 差分の表示側 (右側) の内容に対する blame。表示側にファイルが無ければ null。
-// 表示側の内容を標準入力から渡し、HEAD からの履歴で blame する。HEAD と違う行は
-// git が未コミットとして扱う。
+// 指定された内容に対する blame。標準入力から渡し、HEAD からの履歴で blame する。
+// HEAD と違う行は git が未コミットとして扱う。
 export async function getGitBlame(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | undefined,
-): Promise<GitBlame | null> {
-  const content = await readDiffSource(cwd, resolveCurrentDiffSource(filePath, scope));
-  if (content === null) {
-    return null;
-  }
+  content: Buffer,
+): Promise<GitBlame> {
   if (!(await isBlameTarget(cwd, filePath))) {
     return { lines: Array.from({ length: countLines(content) }, () => null), commits: [] };
   }

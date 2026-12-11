@@ -9,7 +9,7 @@ import type {
   PreviewDiffDocument,
 } from "../../../shared/preview.js";
 import { getGitBlame, getGitCommitMessage } from "../../infra/git/blame.js";
-import { getFileDocument, getGitDiffDocument } from "../../infra/git/diff.js";
+import type { Changes } from "../changes/index.js";
 import type { ExternalUrl } from "../external-url/index.js";
 import type { WorktreeFiles } from "../worktree-files/index.js";
 import type { Worktrees } from "../worktrees/index.js";
@@ -18,6 +18,7 @@ import { handleProtocol } from "../../infra/electron/protocol.js";
 import type { WebRequest } from "../../infra/electron/session.js";
 import { HTML_PREVIEW_CSP, HTML_PREVIEW_SCHEME, HtmlPreviewGrants } from "./html-preview.js";
 import { PDF_PREVIEW_SCHEME, PDF_VIEWER_ORIGIN, PdfPreviewGrants } from "./pdf-preview.js";
+import { getFileDocument, toGitDiffDocument } from "./text-preview.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
@@ -27,6 +28,7 @@ export class Preview {
   private readonly externalUrl: ExternalUrl;
   private readonly worktrees: Worktrees;
   private readonly worktreeFiles: WorktreeFiles;
+  private readonly changes: Changes;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
@@ -36,11 +38,13 @@ export class Preview {
     externalUrl: ExternalUrl;
     worktrees: Worktrees;
     worktreeFiles: WorktreeFiles;
+    changes: Changes;
   }) {
     this.errors = services.errors;
     this.externalUrl = services.externalUrl;
     this.worktrees = services.worktrees;
     this.worktreeFiles = services.worktreeFiles;
+    this.changes = services.changes;
   }
 
   getHtmlPreviewGrants(): HtmlPreviewGrants {
@@ -120,7 +124,8 @@ export class Preview {
       if (path.isAbsolute(filePath)) {
         return ok(await getFileDocument(filePath));
       }
-      return ok(await getGitDiffDocument(worktreePath, filePath, scope));
+      const buffers = await this.changes.loadDiffBuffers(worktreePath, filePath, scope);
+      return ok(toGitDiffDocument(filePath, buffers));
     } catch (error) {
       // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
       // Result の失敗として返し、renderer の表示を Loading のままにしない。
@@ -141,7 +146,11 @@ export class Preview {
       return ok(null);
     }
     try {
-      return ok(await getGitBlame(worktreePath, filePath, scope));
+      const content = await this.changes.readCurrentDiffContent(worktreePath, filePath, scope);
+      if (content === null) {
+        return ok(null);
+      }
+      return ok(await getGitBlame(worktreePath, filePath, content));
     } catch (error) {
       return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }
@@ -173,7 +182,8 @@ export class Preview {
       if (path.isAbsolute(filePath)) {
         return ok(await getPreviewFileDocument(filePath));
       }
-      return ok(await getPreviewDiffDocument(worktreePath, filePath, scope));
+      const sources = await this.changes.resolveDiffSources(worktreePath, filePath, scope);
+      return ok(await getPreviewDiffDocument(worktreePath, filePath, sources));
     } catch (error) {
       return this.errors.failAndReport(
         this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),

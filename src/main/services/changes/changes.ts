@@ -1,14 +1,23 @@
 import type {
   GitCommittedChanges,
+  GitDiffScope,
   GitPathState,
   WorktreeGitState,
 } from "../../../shared/changes.js";
 import type { RawDiffEntry } from "../../infra/git/diff.js";
-import { getHeadSha, type GitReviewBase } from "../../infra/git/repo.js";
+import { getHeadSha } from "../../infra/git/repo.js";
 import { getGitPathStates } from "../../infra/git/status.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
+import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 import { loadCommittedChanges, type LoadedCommittedChanges } from "./committed.js";
+import {
+  readCurrentDiffContent,
+  readDiffBuffers,
+  resolveDiffSources,
+  type DiffBuffers,
+  type DiffSources,
+} from "./diff-source.js";
 
 // Changes が 1 回の読み込みで取得した worktree の Git スナップショット。
 // 他のサービスが同じ git status や base 解決を二度走らせずに参照するためのもの。
@@ -16,7 +25,7 @@ export interface ChangesSnapshot {
   worktreePath: string;
   pathStates: readonly GitPathState[];
   // committed changes の取得に失敗した場合は undefined、base branch が見つからなかった場合は null。
-  base: GitReviewBase | null | undefined;
+  base: GitBaseBranch | null | undefined;
   committedEntries: readonly RawDiffEntry[];
 }
 
@@ -68,6 +77,37 @@ export class Changes {
   // Changes の表示に要る状態をまとめて読む。読めなかった部分は空として返す。
   async loadGitState(worktreeId: string): Promise<WorktreeGitState> {
     return (await this.loadWorktreeGitState(worktreeId)).gitState;
+  }
+
+  resolveBaseBranch(worktreePath: string): Promise<GitBaseBranch | null> {
+    return resolveGitBaseBranch(worktreePath);
+  }
+
+  resolveDiffSources(
+    worktreePath: string,
+    filePath: string,
+    scope?: GitDiffScope,
+    baseBranch?: GitBaseBranch | null,
+  ): Promise<DiffSources> {
+    return resolveDiffSources(worktreePath, filePath, scope, baseBranch);
+  }
+
+  async loadDiffBuffers(
+    worktreePath: string,
+    filePath: string,
+    scope?: GitDiffScope,
+    baseBranch?: GitBaseBranch | null,
+  ): Promise<DiffBuffers> {
+    const sources = await resolveDiffSources(worktreePath, filePath, scope, baseBranch);
+    return readDiffBuffers(worktreePath, sources);
+  }
+
+  readCurrentDiffContent(
+    worktreePath: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Buffer | null> {
+    return readCurrentDiffContent(worktreePath, filePath, scope);
   }
 
   private loadWorktreeGitState(worktreeId: string): Promise<LoadedWorktreeGitState> {

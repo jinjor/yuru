@@ -1,12 +1,13 @@
 import type { GitDiffScope } from "../../../shared/changes.js";
 import type { Result } from "../../../shared/result.js";
 import type { WorktreeReviewState } from "../../../shared/review.js";
+import { loadRawDiff } from "../../infra/git/diff.js";
 import { ok } from "../../result.js";
 import type { Changes } from "../changes/index.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
-import { computeReviewState, setFileReviewed as saveFileReviewed } from "./review-state.js";
-import { removeFileReviews } from "./store.js";
+import { computeReviewState, layerForScope, saveFileReviewRecord } from "./review-state.js";
+import { removeFileReviews, setFileReview } from "./store.js";
 
 interface ReviewEvents {
   // worktree の Reviewed 状態が変わった。読み直した値を送り終えてから解決する。
@@ -66,7 +67,20 @@ export class Review {
       });
     }
     try {
-      await saveFileReviewed(worktreePath, filePath, scope, reviewed);
+      if (!reviewed) {
+        setFileReview(worktreePath, filePath, null);
+      } else {
+        const base = await this.changes.resolveBaseBranch(worktreePath);
+        if (!base) {
+          throw new Error("Base branch is unknown.");
+        }
+        const layer = layerForScope(scope);
+        const [buffers, rawDiff] = await Promise.all([
+          this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
+          loadRawDiff(worktreePath, base.mergeBase, layer),
+        ]);
+        saveFileReviewRecord(worktreePath, filePath, layer, buffers, rawDiff);
+      }
     } catch (error) {
       return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
     }

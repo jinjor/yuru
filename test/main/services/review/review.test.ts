@@ -20,6 +20,13 @@ vi.mock("../../../../src/main/infra/git/repo.ts", async (importOriginal) => {
     getHeadSha: vi.fn(original.getHeadSha),
   };
 });
+vi.mock("../../../../src/main/infra/git/diff.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../../src/main/infra/git/diff.ts")>();
+  return {
+    ...original,
+    loadRawDiff: vi.fn(original.loadRawDiff),
+  };
+});
 vi.mock("../../../../src/main/services/changes/committed.ts", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("../../../../src/main/services/changes/committed.ts")>();
@@ -34,17 +41,18 @@ vi.mock("../../../../src/main/services/review/review-state.ts", async (importOri
   return {
     ...original,
     computeReviewState: vi.fn(original.computeReviewState),
-    setFileReviewed: vi.fn(original.setFileReviewed),
+    saveFileReviewRecord: vi.fn(original.saveFileReviewRecord),
   };
 });
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-service-test-"));
 process.env.YURU_HOME = tempDir;
 
+const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
 const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
 const { getHeadSha } = await import("../../../../src/main/infra/git/repo.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
-const { computeReviewState, setFileReviewed } =
+const { computeReviewState, saveFileReviewRecord } =
   await import("../../../../src/main/services/review/review-state.ts");
 const { Changes } = await import("../../../../src/main/services/changes/changes.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
@@ -141,7 +149,16 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
     committedReviewedPaths: [],
     workingChecks: [],
   });
-  vi.mocked(setFileReviewed).mockResolvedValue(undefined);
+  vi.spyOn(changes, "resolveBaseBranch").mockResolvedValue({
+    branch: "main",
+    mergeBase: "base-sha",
+  });
+  vi.spyOn(changes, "loadDiffBuffers").mockResolvedValue({
+    originalBuffer: Buffer.from("before"),
+    currentBuffer: Buffer.from("after"),
+  });
+  vi.mocked(loadRawDiff).mockResolvedValue([]);
+  vi.mocked(saveFileReviewRecord).mockImplementation(() => {});
 
   await changes.loadGitState(worktreeId);
   assert.deepEqual(reviewChangedEvents, []);

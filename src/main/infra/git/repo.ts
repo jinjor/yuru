@@ -2,14 +2,7 @@ import path from "path";
 import { exec, isExitCode } from "../exec.js";
 import { statExisting } from "../fs.js";
 
-export interface GitReviewBase {
-  branch: string;
-  mergeBase: string;
-}
-
-const DEFAULT_BRANCH_CANDIDATES = ["main", "master"];
-
-async function getReviewBaseSha(cwd: string, branch: string): Promise<string | null> {
+export async function resolveBranchCommit(cwd: string, branch: string): Promise<string | null> {
   try {
     const output = await exec(
       "git",
@@ -25,28 +18,14 @@ async function getReviewBaseSha(cwd: string, branch: string): Promise<string | n
   }
 }
 
-async function resolveDefaultBranch(cwd: string): Promise<{ branch: string; sha: string } | null> {
-  for (const branch of DEFAULT_BRANCH_CANDIDATES) {
-    const sha = await getReviewBaseSha(cwd, branch);
-    if (sha) {
-      return { branch, sha };
-    }
-  }
-  return null;
-}
-
-// Review の基準は local の default branch に固定する。remote-tracking ref は見ないので、
-// clone の仕方や fetch の状況に左右されない。stacked branch でも parent を推測せず、
-// default branch からの全差分として表示する。
-export async function resolveGitReviewBase(cwd: string): Promise<GitReviewBase | null> {
-  const [head, base] = await Promise.all([getHeadSha(cwd), resolveDefaultBranch(cwd)]);
-  if (!head || !base) {
-    return null;
-  }
-
+export async function getMergeBase(
+  cwd: string,
+  leftRef: string,
+  rightRef: string,
+): Promise<string | null> {
   try {
-    const mergeBase = (await exec("git", ["merge-base", base.sha, head], cwd)).trim();
-    return { branch: base.branch, mergeBase };
+    const output = await exec("git", ["merge-base", leftRef, rightRef], cwd);
+    return output.trim() || null;
   } catch (error) {
     // 履歴が繋がらない branch 同士では merge-base が 1 で終わる
     if (isExitCode(error, 1)) {

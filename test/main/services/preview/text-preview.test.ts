@@ -4,9 +4,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
+import type { GitDiffScope } from "../../../../src/shared/changes.ts";
 
+import {
+  readDiffBuffers,
+  resolveDiffSources,
+} from "../../../../src/main/services/changes/diff-source.ts";
+import {
+  getFileDocument,
+  toGitDiffDocument,
+} from "../../../../src/main/services/preview/text-preview.ts";
 import { readWorktreeFile } from "../../../../src/main/services/worktree-files/file-io.ts";
-import { getFileDocument, getGitDiffDocument } from "../../../../src/main/infra/git/diff.ts";
+
+async function loadGitDiffDocument(cwd: string, filePath: string, scope?: GitDiffScope) {
+  const sources = await resolveDiffSources(cwd, filePath, scope);
+  const buffers = await readDiffBuffers(cwd, sources);
+  return toGitDiffDocument(filePath, buffers);
+}
 
 function cleanGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const next = { ...env };
@@ -17,15 +31,6 @@ function cleanGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 function git(args: string[], cwd: string): void {
   execFileSync("git", args, { cwd, env: cleanGitEnv(process.env), stdio: "ignore" });
-}
-
-function gitOutput(args: string[], cwd: string, input?: string): string {
-  return execFileSync("git", args, {
-    cwd,
-    env: cleanGitEnv(process.env),
-    encoding: "utf8",
-    input,
-  }).trim();
 }
 
 function makeRepo(t: TestContext): string {
@@ -49,20 +54,20 @@ function setDefaultBranch(dir: string, branch: string): void {
   git(["symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${branch}`], dir);
 }
 
-test("getGitDiffDocument は空ファイル ('') と削除ファイル (null) を区別する", async (t) => {
+test("toGitDiffDocument は空ファイル ('') と削除ファイル (null) を区別する", async (t) => {
   const dir = makeRepo(t);
   fs.writeFileSync(path.join(dir, "empty.txt"), "");
   fs.writeFileSync(path.join(dir, "deleted.txt"), "line1\nline2\n");
   commitAll(dir, "init");
 
   // 空ファイルは変更なし: current は "" (存在する)、original も ""
-  const emptyDoc = await getGitDiffDocument(dir, "empty.txt");
+  const emptyDoc = await loadGitDiffDocument(dir, "empty.txt");
   assert.equal(emptyDoc.currentContent, "");
   assert.equal(emptyDoc.originalContent, "");
 
   // 作業ツリーから削除: current は null、original は HEAD の内容
   fs.rmSync(path.join(dir, "deleted.txt"));
-  const deletedDoc = await getGitDiffDocument(dir, "deleted.txt");
+  const deletedDoc = await loadGitDiffDocument(dir, "deleted.txt");
   assert.equal(deletedDoc.currentContent, null);
   assert.equal(deletedDoc.originalContent, "line1\nline2\n");
 });
@@ -77,25 +82,25 @@ test("staged 表示の current は index 内容、編集 seed は作業ツリー
   fs.writeFileSync(path.join(dir, "a.txt"), "v3\n");
 
   // 閲覧の staged 差分の current 側は index の内容
-  const stagedDoc = await getGitDiffDocument(dir, "a.txt", "staged");
+  const stagedDoc = await loadGitDiffDocument(dir, "a.txt", "staged");
   assert.equal(stagedDoc.currentContent, "v2\n");
 
   // 編集モードの seed は作業ツリーの実ファイル (index ではない)
   assert.equal(await readWorktreeFile(dir, "a.txt"), "v3\n");
 
   // 編集中のガター base は unstaged の元 = index の内容
-  const unstagedDoc = await getGitDiffDocument(dir, "a.txt", "unstaged");
+  const unstagedDoc = await loadGitDiffDocument(dir, "a.txt", "unstaged");
   assert.equal(unstagedDoc.originalContent, "v2\n");
   assert.equal(unstagedDoc.currentContent, "v3\n");
 });
 
-test("getGitDiffDocument は新規追加ファイルの original を null にする", async (t) => {
+test("toGitDiffDocument は新規追加ファイルの original を null にする", async (t) => {
   const dir = makeRepo(t);
   fs.writeFileSync(path.join(dir, "seed.txt"), "seed\n");
   commitAll(dir, "init");
 
   fs.writeFileSync(path.join(dir, "added.txt"), "new content\n");
-  const doc = await getGitDiffDocument(dir, "added.txt");
+  const doc = await loadGitDiffDocument(dir, "added.txt");
   assert.equal(doc.originalContent, null);
   assert.equal(doc.currentContent, "new content\n");
 });
@@ -111,7 +116,7 @@ test("base 表示は fork 元の内容と HEAD の内容を返し rename 元も�
   fs.writeFileSync(path.join(dir, "after.txt"), "line 1\nfeature\nline 3\n");
   commitAll(dir, "feature");
 
-  const doc = await getGitDiffDocument(dir, "after.txt", "base");
+  const doc = await loadGitDiffDocument(dir, "after.txt", "base");
   assert.equal(doc.originalContent, "line 1\nline 2\nline 3\n");
   assert.equal(doc.currentContent, "line 1\nfeature\nline 3\n");
 });

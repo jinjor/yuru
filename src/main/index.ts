@@ -110,11 +110,11 @@ const worktrees = new Worktrees(
 const worktreeFiles = new WorktreeFiles({ errors, repos, worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
 
-const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles });
+const changes = new Changes({ errors, worktrees });
+
+const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles, changes });
 const htmlPreviewGrants = preview.getHtmlPreviewGrants();
 const pdfPreviewGrants = preview.getPdfPreviewGrants();
-
-const changes = new Changes({ errors, worktrees });
 
 const review = new Review(
   {

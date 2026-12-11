@@ -9,10 +9,15 @@ const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-state-"));
 const yuruHome = path.join(testRoot, "yuru-home");
 process.env.YURU_HOME = yuruHome;
 
+const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
 const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
+const { resolveGitBaseBranch } = await import("../../../../src/main/services/changes/base.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
-const { removeFileReviews } = await import("../../../../src/main/services/review/store.ts");
-const { computeReviewState, setFileReviewed } =
+const { readDiffBuffers, resolveDiffSources } =
+  await import("../../../../src/main/services/changes/diff-source.ts");
+const { removeFileReviews, setFileReview } =
+  await import("../../../../src/main/services/review/store.ts");
+const { computeReviewState, layerForScope, saveFileReviewRecord } =
   await import("../../../../src/main/services/review/review-state.ts");
 
 async function getReviewState(dir: string) {
@@ -83,6 +88,29 @@ type Layer = "head" | "index" | "worktree";
 
 function scopeForLayer(layer: Layer) {
   return layer === "head" ? "base" : layer === "index" ? "staged" : "unstaged";
+}
+
+async function setFileReviewed(
+  dir: string,
+  filePath: string,
+  scope: "base" | "staged" | "unstaged" | undefined,
+  reviewed: boolean,
+) {
+  if (!reviewed) {
+    setFileReview(dir, filePath, null);
+    return;
+  }
+  const base = await resolveGitBaseBranch(dir);
+  if (!base) {
+    throw new Error("Base branch is unknown.");
+  }
+  const diffLayer = layerForScope(scope);
+  const [sources, rawDiff] = await Promise.all([
+    resolveDiffSources(dir, filePath, scope, base),
+    loadRawDiff(dir, base.mergeBase, diffLayer),
+  ]);
+  const buffers = await readDiffBuffers(dir, sources);
+  saveFileReviewRecord(dir, filePath, diffLayer, buffers, rawDiff);
 }
 
 async function setCurrentFileReviewed(

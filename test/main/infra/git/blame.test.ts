@@ -7,7 +7,21 @@ import { test, vi, type TestContext } from "vitest";
 
 import { getGitBlame, getGitCommitMessage } from "../../../../src/main/infra/git/blame.ts";
 import { exec } from "../../../../src/main/infra/exec.ts";
+import { readCurrentDiffContent } from "../../../../src/main/services/changes/diff-source.ts";
+import type { GitDiffScope } from "../../../../src/shared/changes.ts";
 import type { GitBlame } from "../../../../src/shared/preview.ts";
+
+async function blameForScope(
+  cwd: string,
+  filePath: string,
+  scope: GitDiffScope | undefined,
+): Promise<GitBlame | null> {
+  const content = await readCurrentDiffContent(cwd, filePath, scope);
+  if (content === null) {
+    return null;
+  }
+  return getGitBlame(cwd, filePath, content);
+}
 
 // git は本物を動かす。本物の git が出さない形の出力を確かめるときだけ、blame の出力を差し替える。
 vi.mock("../../../../src/main/infra/exec.ts", async (importOriginal) => {
@@ -82,7 +96,7 @@ test("getGitBlame は行ごとに commit を割り当て、commit の作者・�
   const second = commitAll(dir, "second", "@1700000100 +0900");
   fs.writeFileSync(path.join(dir, "a.txt"), "line 1\nline 2\nline 3\nline 4\n");
 
-  const blame = await getGitBlame(dir, "a.txt", undefined);
+  const blame = await blameForScope(dir, "a.txt", undefined);
   assert.ok(blame);
 
   // 2 行目の first は、1 行目で出た commit なので git は情報行を省く。それでも同じ commit を指す。
@@ -111,10 +125,10 @@ test("getGitBlame は git blame の想定外の header と、行の順に来な�
   commitAll(dir, "first");
 
   await answerBlame(t, "not a header\n");
-  await assert.rejects(getGitBlame(dir, "a.txt", undefined), /Unexpected blame/);
+  await assert.rejects(blameForScope(dir, "a.txt", undefined), /Unexpected blame/);
 
   await answerBlame(t, [`${OID_A} 2 2 1`, "author-time 1700000000", "\tline 2", ""].join("\n"));
-  await assert.rejects(getGitBlame(dir, "a.txt", undefined), /expected line 1, got 2/);
+  await assert.rejects(blameForScope(dir, "a.txt", undefined), /expected line 1, got 2/);
 });
 
 test("getGitBlame は作業ツリーの未コミットの行を null にする", async (t) => {
@@ -125,7 +139,7 @@ test("getGitBlame は作業ツリーの未コミットの行を null にする",
   commitAll(dir, "second");
   fs.writeFileSync(path.join(dir, "a.txt"), "zero\none\ntwo\nthree\n");
 
-  const blame = await getGitBlame(dir, "a.txt", undefined);
+  const blame = await blameForScope(dir, "a.txt", undefined);
   assert.ok(blame);
 
   assert.deepEqual(summaries(blame), [null, "first", "first", "second"]);
@@ -140,8 +154,8 @@ test("getGitBlame は staged では stage 済みの内容を blame し、unstage
   git(["add", "a.txt"], dir);
   fs.writeFileSync(path.join(dir, "a.txt"), "one\nstaged\nunstaged\n");
 
-  assert.deepEqual(summaries(await getGitBlame(dir, "a.txt", "staged")), ["first", null]);
-  assert.deepEqual(summaries(await getGitBlame(dir, "a.txt", "unstaged")), ["first", null, null]);
+  assert.deepEqual(summaries(await blameForScope(dir, "a.txt", "staged")), ["first", null]);
+  assert.deepEqual(summaries(await blameForScope(dir, "a.txt", "unstaged")), ["first", null, null]);
 });
 
 test("getGitBlame は committed では HEAD の内容を blame する", async (t) => {
@@ -152,7 +166,7 @@ test("getGitBlame は committed では HEAD の内容を blame する", async (t
   commitAll(dir, "second");
   fs.writeFileSync(path.join(dir, "a.txt"), "uncommitted\n");
 
-  assert.deepEqual(summaries(await getGitBlame(dir, "a.txt", "base")), ["first", "second"]);
+  assert.deepEqual(summaries(await blameForScope(dir, "a.txt", "base")), ["first", "second"]);
 });
 
 test("getGitBlame は stage 済みの rename を元の path の履歴まで遡る", async (t) => {
@@ -161,7 +175,7 @@ test("getGitBlame は stage 済みの rename を元の path の履歴まで遡�
   commitAll(dir, "first");
   git(["mv", "old.txt", "new.txt"], dir);
 
-  assert.deepEqual(summaries(await getGitBlame(dir, "new.txt", undefined)), [
+  assert.deepEqual(summaries(await blameForScope(dir, "new.txt", undefined)), [
     "first",
     "first",
     "first",
@@ -174,7 +188,7 @@ test("getGitBlame は untracked のファイルとコミットの無い repo で
   const dir = makeRepo(t);
   fs.writeFileSync(path.join(dir, "a.txt"), "one\ntwo");
 
-  assert.deepEqual(await getGitBlame(dir, "a.txt", undefined), {
+  assert.deepEqual(await blameForScope(dir, "a.txt", undefined), {
     lines: [null, null],
     commits: [],
   });
@@ -182,7 +196,7 @@ test("getGitBlame は untracked のファイルとコミットの無い repo で
   fs.writeFileSync(path.join(dir, "tracked.txt"), "tracked\n");
   commitAll(dir, "first");
   fs.writeFileSync(path.join(dir, "untracked.txt"), "one\n");
-  assert.deepEqual(await getGitBlame(dir, "untracked.txt", undefined), {
+  assert.deepEqual(await blameForScope(dir, "untracked.txt", undefined), {
     lines: [null],
     commits: [],
   });
@@ -194,7 +208,7 @@ test("getGitBlame は表示側にファイルが無ければ null を返す", as
   commitAll(dir, "first");
   fs.rmSync(path.join(dir, "a.txt"));
 
-  assert.equal(await getGitBlame(dir, "a.txt", undefined), null);
+  assert.equal(await blameForScope(dir, "a.txt", undefined), null);
 });
 
 test("getGitBlame は shallow clone の境界 commit を履歴切れとして印を付ける", async (t) => {
@@ -209,7 +223,7 @@ test("getGitBlame は shallow clone の境界 commit を履歴切れとして印
   const clone = path.join(makeTempDir(t), "clone");
   git(["clone", "--depth", "2", `file://${origin}`, clone], origin);
 
-  const blame = await getGitBlame(clone, "a.txt", undefined);
+  const blame = await blameForScope(clone, "a.txt", undefined);
   assert.ok(blame);
 
   // 境界の second より古い one も second のものとして出るが、履歴切れの印で見分けられる。

@@ -4,9 +4,8 @@ import type { GitDiffScope } from "../../../shared/changes.js";
 import type { GitWorkingReviewCheck, WorktreeReviewState } from "../../../shared/review.js";
 import { exec } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { loadDiffBuffers, loadRawDiff, type GitRawDiffLayer } from "../../infra/git/diff.js";
-import { resolveGitReviewBase } from "../../infra/git/repo.js";
-import type { ChangesSnapshot } from "../changes/index.js";
+import { loadRawDiff, type GitRawDiffLayer, type RawDiffEntry } from "../../infra/git/diff.js";
+import type { ChangesSnapshot, DiffBuffers } from "../changes/index.js";
 import {
   baseOidForLayer,
   blobOid,
@@ -123,28 +122,21 @@ export async function computeReviewState(
   };
 }
 
-function layerForScope(scope: GitDiffScope | undefined): GitRawDiffLayer {
+export function layerForScope(scope: GitDiffScope | undefined): GitRawDiffLayer {
   return scope === "base" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 
-// diff を表示するのと同じ手順で両側の内容を読み、「fork 元からこの内容まで見た」を組み立てる。
-async function currentFileReview(
+// diff を表示するのと同じ内容から「fork 元からこの内容まで見た」を組み立てて保存する。
+export function saveFileReviewRecord(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | undefined,
-): Promise<FileReviewRecord | null> {
-  const base = await resolveGitReviewBase(cwd);
-  if (!base) {
-    return null;
-  }
-
-  const layer = layerForScope(scope);
-  const [{ originalBuffer, currentBuffer }, rawDiff] = await Promise.all([
-    loadDiffBuffers(cwd, filePath, scope, base),
-    loadRawDiff(cwd, base.mergeBase, layer),
-  ]);
+  layer: GitRawDiffLayer,
+  buffers: DiffBuffers,
+  rawDiff: readonly RawDiffEntry[],
+): void {
+  const { originalBuffer, currentBuffer } = buffers;
   const approvedOid = blobOid(currentBuffer);
-  return {
+  setFileReview(cwd, filePath, {
     baseOid: baseOidForLayer(
       filePath,
       approvedOid,
@@ -152,23 +144,5 @@ async function currentFileReview(
       layer === "worktree" && originalBuffer === null && currentBuffer !== null,
     ),
     approvedOid,
-  };
-}
-
-export async function setFileReviewed(
-  cwd: string,
-  filePath: string,
-  scope: GitDiffScope | undefined,
-  reviewed: boolean,
-): Promise<void> {
-  if (!reviewed) {
-    setFileReview(cwd, filePath, null);
-    return;
-  }
-
-  const record = await currentFileReview(cwd, filePath, scope);
-  if (!record) {
-    throw new Error("Base branch is unknown.");
-  }
-  setFileReview(cwd, filePath, record);
+  });
 }

@@ -5,10 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 
+import type { GitDiffScope } from "../../../../src/shared/changes.ts";
+import { resolveDiffSources } from "../../../../src/main/services/changes/diff-source.ts";
 import {
   getPreviewDiffDocument,
   getPreviewFileDocument,
 } from "../../../../src/main/services/preview/binary-preview.ts";
+
+async function loadPreviewDiffDocument(dir: string, filePath: string, scope?: GitDiffScope) {
+  const sources = await resolveDiffSources(dir, filePath, scope);
+  return getPreviewDiffDocument(dir, filePath, sources);
+}
 
 type Side = NonNullable<Awaited<ReturnType<typeof getPreviewDiffDocument>>["current"]>;
 
@@ -85,7 +92,7 @@ test("作業ツリーのファイルはコピーせず、そのまま指す", as
   commitAll(dir, "init");
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
 
-  const document = await getPreviewDiffDocument(dir, "theme.wav");
+  const document = await loadPreviewDiffDocument(dir, "theme.wav");
   assert.equal(document.path, "theme.wav");
   assert.equal(sourcePath(document.current), path.join(dir, "theme.wav"));
   assert.equal(present(document.current).byteLength, loudWav.byteLength);
@@ -98,13 +105,13 @@ test("git の中にしかない側は取り出してから指す", async (t) => 
   commitAll(dir, "init");
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
 
-  const document = await getPreviewDiffDocument(dir, "theme.wav");
+  const document = await loadPreviewDiffDocument(dir, "theme.wav");
   assert.notEqual(sourcePath(document.original), path.join(dir, "theme.wav"));
   assert.deepEqual(readSide(document.original), quietWav);
   // 拡張子は残す (Chromium が形式を判断する手がかり)
   assert.equal(path.extname(sourcePath(document.original)), ".wav");
   // blob OID は不変なので、2 回目も同じ場所・同じ識別子になる
-  const again = await getPreviewDiffDocument(dir, "theme.wav");
+  const again = await loadPreviewDiffDocument(dir, "theme.wav");
   assert.equal(present(again.original).contentId, present(document.original).contentId);
 });
 
@@ -113,11 +120,11 @@ test("中身が変わると版の識別子も変わる", async (t) => {
   fs.writeFileSync(path.join(dir, "theme.wav"), quietWav);
   commitAll(dir, "init");
 
-  const before = await getPreviewDiffDocument(dir, "theme.wav");
+  const before = await loadPreviewDiffDocument(dir, "theme.wav");
   assert.equal(present(before.original).contentId, present(before.current).contentId);
 
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
-  const after = await getPreviewDiffDocument(dir, "theme.wav");
+  const after = await loadPreviewDiffDocument(dir, "theme.wav");
   assert.equal(sourcePath(after.current), sourcePath(before.current));
   assert.notEqual(present(after.current).contentId, present(before.current).contentId);
 });
@@ -130,11 +137,11 @@ test("追加は original なし、削除は current なしで表す", async (t) 
   fs.writeFileSync(path.join(dir, "added.wav"), loudWav);
   fs.rmSync(path.join(dir, "removed.wav"));
 
-  const added = await getPreviewDiffDocument(dir, "added.wav");
+  const added = await loadPreviewDiffDocument(dir, "added.wav");
   assert.equal(added.original, null);
   assert.equal(present(added.current).byteLength, loudWav.byteLength);
 
-  const removed = await getPreviewDiffDocument(dir, "removed.wav");
+  const removed = await loadPreviewDiffDocument(dir, "removed.wav");
   assert.deepEqual(readSide(removed.original), quietWav);
   assert.equal(removed.current, null);
 });
@@ -148,11 +155,11 @@ test("staged は index の内容、unstaged は作業ツリーの内容を現在
   git(["add", "theme.wav"], dir);
   fs.writeFileSync(path.join(dir, "theme.wav"), quietWav);
 
-  const staged = await getPreviewDiffDocument(dir, "theme.wav", "staged");
+  const staged = await loadPreviewDiffDocument(dir, "theme.wav", "staged");
   assert.deepEqual(readSide(staged.original), quietWav);
   assert.deepEqual(readSide(staged.current), loudWav);
 
-  const unstaged = await getPreviewDiffDocument(dir, "theme.wav", "unstaged");
+  const unstaged = await loadPreviewDiffDocument(dir, "theme.wav", "unstaged");
   assert.deepEqual(readSide(unstaged.original), loudWav);
   assert.deepEqual(readSide(unstaged.current), quietWav);
 });

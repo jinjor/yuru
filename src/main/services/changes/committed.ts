@@ -1,16 +1,16 @@
 import type { GitCommittedChanges, GitFileStatus } from "../../../shared/changes.js";
 import { exec } from "../../infra/exec.js";
 import { loadRawDiff, parseNumstatZ, type RawDiffEntry } from "../../infra/git/diff.js";
-import { resolveGitReviewBase, type GitReviewBase } from "../../infra/git/repo.js";
+import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 
 export interface LoadedCommittedChanges {
-  base: GitReviewBase | null;
+  base: GitBaseBranch | null;
   entries: RawDiffEntry[];
   committedChanges: GitCommittedChanges;
 }
 
 export async function loadCommittedChanges(cwd: string): Promise<LoadedCommittedChanges> {
-  const base = await resolveGitReviewBase(cwd);
+  const base = await resolveGitBaseBranch(cwd);
   if (!base) {
     return {
       base: null,
