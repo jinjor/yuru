@@ -1,6 +1,7 @@
 import {
   _electron as electron,
   expect,
+  test,
   type ElectronApplication,
   type Locator,
   type Page,
@@ -79,16 +80,33 @@ export async function createE2eContext(): Promise<E2eContext> {
   };
 }
 
+async function resolveE2eExecLogPath(): Promise<string | undefined> {
+  const logDir = process.env.YURU_E2E_EXEC_LOG_DIR;
+  if (!logDir) {
+    return undefined;
+  }
+  let testInfo: ReturnType<typeof test.info>;
+  try {
+    testInfo = test.info();
+  } catch {
+    return undefined;
+  }
+  await mkdir(logDir, { recursive: true });
+  return path.join(logDir, `${testInfo.testId}__retry-${testInfo.retry}.jsonl`);
+}
+
 export async function launchYuru(
   context: E2eContext,
   options: LaunchYuruOptions = {},
 ): Promise<ElectronApplication> {
+  const execLogPath = options.env?.YURU_EXEC_LOG_PATH ?? (await resolveE2eExecLogPath());
   const app = await electron.launch({
     args: [context.repoRoot],
     cwd: context.repoRoot,
     env: {
       ...process.env,
       ...options.env,
+      ...(execLogPath ? { YURU_EXEC_LOG_PATH: execLogPath } : {}),
       HOME: context.tmpHome,
       YURU_E2E_HIDE_WINDOW: process.env.YURU_E2E_SHOW_WINDOW === "1" ? "0" : "1",
       YURU_HOME: context.yuruHome,

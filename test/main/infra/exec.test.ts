@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import {
@@ -295,5 +295,23 @@ test("spawnDetachedProcess で起動した子は stopChildProcesses でも止め
 test("spawnDetachedProcess は起動できなかった理由を返す", async () => {
   await assert.rejects(spawnDetachedProcess("/nonexistent-yuru-cli", [], { stdio: "ignore" }), {
     code: "ENOENT",
+  });
+});
+
+test("YURU_EXEC_LOG_PATH が設定されていれば起動したコマンドを JSONL に記録する", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "yuru-exec-log-"));
+  const logPath = path.join(dir, "exec.jsonl");
+  t.onTestFinished(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  vi.stubEnv("YURU_EXEC_LOG_PATH", logPath);
+  await exec(process.execPath, ["-e", "process.stdout.write('ok')"], cwd, { timeoutMs: 1_000 });
+
+  const lines = (await readFile(logPath, "utf8")).trim().split("\n");
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(lines[0]), {
+    cmd: process.execPath,
+    args: ["-e", "process.stdout.write('ok')"],
   });
 });

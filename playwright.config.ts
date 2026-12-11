@@ -1,4 +1,13 @@
+import crypto from "node:crypto";
+import os from "node:os";
+import path from "node:path";
 import { defineConfig } from "playwright/test";
+
+// メインとワーカーで同じ一時ディレクトリを共有し、E2E 中の外部コマンド実行数を集計する。
+process.env.YURU_E2E_EXEC_LOG_DIR ??= path.join(
+  os.tmpdir(),
+  `yuru-e2e-exec-${process.pid}-${crypto.randomUUID()}`,
+);
 
 export default defineConfig({
   testDir: "./test/e2e",
@@ -13,5 +22,5 @@ export default defineConfig({
   retries: 1,
   fullyParallel: false,
   workers: 1,
-  reporter: "list",
+  reporter: [["list"], ["./test/e2e/exec-count-reporter.ts"]],
 });

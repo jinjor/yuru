@@ -178,6 +178,14 @@ export async function stopChildProcesses(): Promise<void> {
   await Promise.all(Array.from(runningChildProcesses, killAndWait));
 }
 
+function recordSpawn(cmd: string, args: readonly string[]): void {
+  const logPath = process.env.YURU_EXEC_LOG_PATH;
+  if (!logPath) {
+    return;
+  }
+  fs.appendFileSync(logPath, `${JSON.stringify({ cmd, args })}\n`);
+}
+
 // node の spawn と同じ使い方で子プロセスを起動する。違いは、起動した子を一覧に控えて、
 // アプリの終了時に止めること。引数と戻り値の型も spawn のものをそのまま使う。
 export const spawnChildProcess = ((
@@ -185,6 +193,7 @@ export const spawnChildProcess = ((
   args: readonly string[],
   options: SpawnOptions,
 ): ChildProcess => {
+  recordSpawn(cmd, args);
   const child = spawn(cmd, args, options);
   runningChildProcesses.add(child);
   const forget = () => {
@@ -202,6 +211,7 @@ export async function spawnDetachedProcess(
   args: readonly string[],
   options: SpawnOptions,
 ): Promise<void> {
+  recordSpawn(cmd, args);
   const child = spawn(cmd, args, { ...options, detached: true });
   await new Promise<void>((resolve, reject) => {
     child.once("spawn", () => resolve());
