@@ -1,0 +1,250 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
+import type { RepoListItem } from "../../../../src/shared/worktrees.ts";
+import type { WorktreeInfo } from "../../../../src/main/infra/git/worktree.ts";
+
+vi.mock("../../../../src/main/infra/git/repo.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../../src/main/infra/git/repo.ts")>();
+  return {
+    ...original,
+    getCurrentBranch: vi.fn(original.getCurrentBranch),
+    getHeadSha: vi.fn(original.getHeadSha),
+    isSupportedGitRepo: vi.fn(original.isSupportedGitRepo),
+  };
+});
+vi.mock("../../../../src/main/infra/git/worktree.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../../../src/main/infra/git/worktree.ts")>();
+  return {
+    ...original,
+    listWorktrees: vi.fn(original.listWorktrees),
+  };
+});
+vi.mock("../../../../src/main/services/worktrees/repo-list.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../../../src/main/services/worktrees/repo-list.ts")>();
+  return {
+    ...original,
+    loadRepoList: vi.fn(original.loadRepoList),
+  };
+});
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-worktrees-test-"));
+const metadataPath = path.join(tempDir, "metadata.json");
+process.env.YURU_METADATA_PATH = metadataPath;
+process.env.YURU_HOME = tempDir;
+
+const { getCurrentBranch, getHeadSha, isSupportedGitRepo } =
+  await import("../../../../src/main/infra/git/repo.ts");
+const { listWorktrees } = await import("../../../../src/main/infra/git/worktree.ts");
+const { loadRepoList } = await import("../../../../src/main/services/worktrees/repo-list.ts");
+const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
+const { GitHub } = await import("../../../../src/main/services/github/github.ts");
+const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
+const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
+const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+
+function makeRepoListItem(
+  repoId: string,
+  repoPath: string,
+  taskWorktreePath: string,
+  branch: string,
+  headSha: string,
+): RepoListItem {
+  return {
+    id: repoId,
+    repoPath,
+    githubRepoSlug: "owner/repo",
+    mainWorktree: {
+      worktreeId: toWorktreeId(repoId, repoPath),
+      worktreePath: repoPath,
+      name: path.basename(repoPath),
+      branch: "main",
+      headSha: "main-sha",
+      isMainWorktree: true,
+    },
+    taskWorktrees: [
+      {
+        worktreeId: toWorktreeId(repoId, taskWorktreePath),
+        worktreePath: taskWorktreePath,
+        name: path.basename(taskWorktreePath),
+        branch,
+        headSha,
+      },
+    ],
+  };
+}
+
+function createHarness() {
+  const errors = new Errors({ noticesChanged: () => {} });
+  const repos = new Repos({ repoListChanged: async () => {} });
+  const gitHub = new GitHub({ errors, repos });
+  const pullRequestChanges: string[] = [];
+  const worktrees = new Worktrees(
+    {
+      notifyRepoListChanged: async () => {},
+      pullRequestChanged: (worktreeId) => {
+        pullRequestChanges.push(worktreeId);
+      },
+    },
+    { repos, gitHub, errors },
+  );
+  return { worktrees, repos, gitHub, pullRequestChanges };
+}
+
+beforeEach(() => {
+  fs.rmSync(metadataPath, { force: true });
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("listRepos は PR 監視対象を更新し、branch か headSha が変わった worktree だけ pullRequestChanged を通知する", async () => {
+  const repoPath = path.join(tempDir, "repo-a");
+  const wt1 = path.join(repoPath, ".yuru", "worktrees", "feat-1");
+  const wt2 = path.join(repoPath, ".yuru", "worktrees", "feat-2");
+  const wt1Id = toWorktreeId("repo-a", wt1);
+  const wt2Id = toWorktreeId("repo-a", wt2);
+
+  const { worktrees, gitHub, pullRequestChanges } = createHarness();
+  const getPullRequestSpy = vi
+    .spyOn(gitHub.getGitHubStatus(), "getPullRequest")
+    .mockReturnValue(null);
+
+  const firstList: RepoListItem[] = [
+    {
+      ...makeRepoListItem("repo-a", repoPath, wt1, "feat-1", "sha-1"),
+      taskWorktrees: [
+        {
+          worktreeId: wt1Id,
+          worktreePath: wt1,
+          name: "feat-1",
+          branch: "feat-1",
+          headSha: "sha-1",
+        },
+        {
+          worktreeId: wt2Id,
+          worktreePath: wt2,
+          name: "feat-2",
+          branch: "feat-2",
+          headSha: "sha-2",
+        },
+      ],
+    },
+  ];
+  const secondList: RepoListItem[] = [
+    {
+      ...makeRepoListItem("repo-a", repoPath, wt1, "feat-1", "sha-1-next"),
+      taskWorktrees: [
+        {
+          worktreeId: wt1Id,
+          worktreePath: wt1,
+          name: "feat-1",
+          branch: "feat-1",
+          headSha: "sha-1-next",
+        },
+        {
+          worktreeId: wt2Id,
+          worktreePath: wt2,
+          name: "feat-2",
+          branch: "feat-2",
+          headSha: "sha-2",
+        },
+      ],
+    },
+  ];
+
+  vi.mocked(loadRepoList).mockResolvedValueOnce(firstList).mockResolvedValueOnce(secondList);
+
+  await worktrees.listRepos();
+  assert.deepEqual(pullRequestChanges, []);
+
+  await worktrees.listRepos();
+  assert.deepEqual(pullRequestChanges, [wt1Id]);
+
+  worktrees.getPullRequest(wt1Id);
+  assert.deepEqual(getPullRequestSpy.mock.calls, [["owner/repo", "feat-1", "sha-1-next"]]);
+});
+
+test("並行する listRepos で古い読み込みが後から終わっても最新の repoList を上書きしない", async () => {
+  const repoPath = path.join(tempDir, "repo-race");
+  const wt = path.join(repoPath, ".yuru", "worktrees", "feat");
+  const wtId = toWorktreeId("repo-race", wt);
+
+  const { worktrees, gitHub } = createHarness();
+  const getPullRequestSpy = vi
+    .spyOn(gitHub.getGitHubStatus(), "getPullRequest")
+    .mockReturnValue(null);
+
+  let resolveFirst!: (value: RepoListItem[]) => void;
+  const firstPromise = new Promise<RepoListItem[]>((resolve) => {
+    resolveFirst = resolve;
+  });
+
+  vi.mocked(loadRepoList)
+    .mockReturnValueOnce(firstPromise)
+    .mockResolvedValueOnce([makeRepoListItem("repo-race", repoPath, wt, "feat", "sha-new")]);
+
+  const firstCall = worktrees.listRepos();
+  const secondCall = worktrees.listRepos();
+  await secondCall;
+
+  resolveFirst([makeRepoListItem("repo-race", repoPath, wt, "feat", "sha-old")]);
+  await firstCall;
+
+  worktrees.getPullRequest(wtId);
+  assert.deepEqual(getPullRequestSpy.mock.calls, [["owner/repo", "feat", "sha-new"]]);
+});
+
+test("find は worktreeId の repoId に一致する repo だけを調べ、他の repo を走査しない", async () => {
+  const repoAPath = path.join(tempDir, "repo-1");
+  const repoBPath = path.join(tempDir, "repo-2");
+  const wtBPath = path.join(repoBPath, ".yuru", "worktrees", "feat-b");
+
+  const { worktrees, repos } = createHarness();
+  vi.spyOn(repos, "list").mockReturnValue([
+    { id: "repo-1", repoPath: repoAPath },
+    { id: "repo-2", repoPath: repoBPath },
+  ]);
+  vi.spyOn(repos, "findById").mockImplementation((id) =>
+    id === "repo-1"
+      ? { id: "repo-1", repoPath: repoAPath }
+      : id === "repo-2"
+        ? { id: "repo-2", repoPath: repoBPath }
+        : null,
+  );
+  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
+  vi.mocked(getCurrentBranch).mockResolvedValue("main");
+  vi.mocked(getHeadSha).mockResolvedValue("head-sha");
+  vi.mocked(listWorktrees).mockResolvedValue([
+    {
+      path: wtBPath,
+      branch: "feat-b",
+      headSha: "sha-b",
+      locked: false,
+      createdAt: 0,
+    } satisfies WorktreeInfo,
+  ]);
+
+  const found = await worktrees.find(toWorktreeId("repo-2", wtBPath));
+
+  assert.deepEqual(found, {
+    repoId: "repo-2",
+    repoPath: repoBPath,
+    worktreePath: wtBPath,
+    branch: "feat-b",
+    headSha: "sha-b",
+    locked: false,
+  });
+  assert.deepEqual(vi.mocked(isSupportedGitRepo).mock.calls, [[repoBPath]]);
+  assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [[repoBPath]]);
+});

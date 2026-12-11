@@ -2,12 +2,22 @@ import type { TopicTypes } from "../../../shared/ipc.js";
 import type { TopicSource } from "../../infra/live.js";
 import type { Worktrees } from "./worktrees.js";
 
-export function worktreesTopics(worktrees: Worktrees): {
+// 一覧を読み直す間隔。branch の切り替えや commit は Git の外で起きるので、決まった間隔で
+// 読み直して気づく。
+const REPO_LIST_REFRESH_INTERVAL_MS = 10_000;
+
+export function worktreesTopics(
+  worktrees: Worktrees,
+  options: { saveEnergy: boolean },
+): {
   "worktrees:repoList": TopicSource<TopicTypes["worktrees:repoList"]>;
   "worktrees:pullRequest": TopicSource<TopicTypes["worktrees:pullRequest"]>;
 } {
   return {
-    "worktrees:repoList": { load: () => worktrees.listRepos() },
+    "worktrees:repoList": {
+      load: () => worktrees.listRepos(),
+      poll: { intervalMs: REPO_LIST_REFRESH_INTERVAL_MS, whileFocused: options.saveEnergy },
+    },
     "worktrees:pullRequest": { load: (worktreeId) => worktrees.getPullRequest(worktreeId) },
   };
 }

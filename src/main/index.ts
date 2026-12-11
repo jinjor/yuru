@@ -209,7 +209,7 @@ const live = new Live<TopicTypes>(
   {
     ...errorsTopics(errors),
     ...planUsageTopics(planUsage),
-    ...worktreesTopics(worktrees),
+    ...worktreesTopics(worktrees, { saveEnergy }),
     ...filesTopics(worktreeFiles),
     ...yuruUpdateTopics(yuruUpdate),
     ...bookmarkTopics(bookmarks),
@@ -323,7 +323,6 @@ async function stopApplicationServices(): Promise<void> {
   } finally {
     apiServer = null;
     live.unsubscribeAll();
-    worktrees.stopRefreshing();
     gitHubStatus.stop();
     rateLimit.stop();
     await sessions.stop();
@@ -430,19 +429,16 @@ app.whenReady().then(async () => {
   // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。
   app.on("browser-window-focus", () => {
     live.updateWindow({ focused: true });
-    worktrees.startRefreshing();
     gitHubStatus.start();
     planUsage.start();
   });
   app.on("browser-window-blur", () => {
     live.updateWindow({ focused: false });
-    worktrees.stopRefreshing();
     gitHubStatus.stop();
     planUsage.stop();
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   if (mainWindow?.isFocused()) {
-    worktrees.startRefreshing();
     gitHubStatus.start();
     planUsage.start();
   } else {

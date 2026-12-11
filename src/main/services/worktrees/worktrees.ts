@@ -3,7 +3,7 @@ import path from "path";
 import type { Repos } from "../repos/index.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import { toWorktreeId } from "../../worktree-identity.js";
+import { toRepoId, toWorktreeId } from "../../worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   branchExists,
@@ -36,9 +36,8 @@ import type { AppError, Errors } from "../errors/index.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
-// 一覧を読み直す間隔。branch の切り替えや commit は Git の外で起きるので、決まった間隔で
-// 読み直して気づく。branch の PR を GitHub に巡回してもらう間隔も同じにする。
-const REPO_LIST_REFRESH_INTERVAL_MS = 10_000;
+// branch の PR を GitHub に巡回してもらう間隔。一覧の定期読み直しと同じにする。
+const GITHUB_PULL_REQUEST_REFRESH_INTERVAL_MS = 10_000;
 
 function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
   return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
@@ -83,10 +82,9 @@ export class Worktrees {
   // 最後に読み直した一覧。GitHub に頼む branch と、その branch の今の head をここから引く。
   // まだ読んでいなければ null。
   private repoList: RepoListItem[] | null = null;
-  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private repoListSequence = 0;
   // Yuru の外での worktree の増減の監視。始める前と止めた後は null。
   private worktreeWatcher: WorktreeWatcher | null = null;
-  private refreshing = false;
   private readonly branchPullRequests: GitHubSubscription;
   private readonly removalListeners: WorktreeRemovalListener[] = [];
 
@@ -100,7 +98,7 @@ export class Worktrees {
     this.gitHub = services.gitHub;
     this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.branchPullRequests = this.gitHubStatus.subscribe(
-      REPO_LIST_REFRESH_INTERVAL_MS,
+      GITHUB_PULL_REQUEST_REFRESH_INTERVAL_MS,
       (targets) => {
         this.pullRequestsChanged(targets);
       },
@@ -112,27 +110,9 @@ export class Worktrees {
     this.removalListeners.push(listener);
   }
 
-  // 一覧を決まった間隔で読み直す。画面が使われている間だけ動かす。
   // worktree の作業ツリーのルート。worktree が既に無ければ null。
   resolveRoot(worktreeId: string): Promise<string | null> {
     return resolveWorktreeRoot(worktreeId);
-  }
-
-  startRefreshing(): void {
-    if (this.refreshTimer) {
-      return;
-    }
-    this.refreshTimer = setInterval(() => {
-      void this.refreshRepoList();
-    }, REPO_LIST_REFRESH_INTERVAL_MS);
-    void this.refreshRepoList();
-  }
-
-  stopRefreshing(): void {
-    if (this.refreshTimer) {
-      clearInterval(this.refreshTimer);
-      this.refreshTimer = null;
-    }
   }
 
   // ターミナルの git worktree add など、Yuru の外で worktree が増減したら画面に知らせる。
@@ -174,26 +154,15 @@ export class Worktrees {
     return null;
   }
 
-  async listRepos() {
-    return loadRepoList(this.repos.list(), (repoPath) => this.gitHub.getRepoSlug(repoPath));
-  }
-
-  // 一覧を読み直し、GitHub に頼む branch をそろえる。前に読んだ一覧と違えば画面に知らせ、
-  // branch か head が動いた worktree には、PR も変わったと知らせる。
-  private async refreshRepoList(): Promise<void> {
-    if (this.refreshing) {
-      return;
-    }
-    this.refreshing = true;
-    let repoList: RepoListItem[];
-    try {
-      repoList = await this.listRepos();
-    } catch (error) {
-      // ある回の読み直しに失敗しても、次の回でやり直す。
-      this.errors.recordAppWarning(this.errors.toAppError(error, { command: "git" }));
-      return;
-    } finally {
-      this.refreshing = false;
+  // 一覧を読み直し、監視対象と GitHub に頼む branch を最新にそろえる。branch か head が
+  // 動いた worktree には、PR も変わったと知らせる。
+  async listRepos(): Promise<RepoListItem[]> {
+    const sequence = ++this.repoListSequence;
+    const repoList = await loadRepoList(this.repos.list(), (repoPath) =>
+      this.gitHub.getRepoSlug(repoPath),
+    );
+    if (sequence !== this.repoListSequence) {
+      return repoList;
     }
     this.watchRepos();
     const previous = this.repoList;
@@ -203,21 +172,20 @@ export class Worktrees {
         repo.taskWorktrees.flatMap((worktree) => branchTarget(repo, worktree) ?? []),
       ),
     );
-    if (!previous || JSON.stringify(previous) === JSON.stringify(repoList)) {
-      return;
-    }
-    void this.dependencies.notifyRepoListChanged();
-    const toHeadKey = (worktree: WorktreeListItem) => `${worktree.branch}\0${worktree.headSha}`;
-    const previousHeads = new Map(
-      previous
-        .flatMap((repo) => repo.taskWorktrees)
-        .map((worktree) => [worktree.worktreeId, toHeadKey(worktree)]),
-    );
-    for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
-      if (previousHeads.get(worktree.worktreeId) !== toHeadKey(worktree)) {
-        this.dependencies.pullRequestChanged(worktree.worktreeId);
+    if (previous) {
+      const toHeadKey = (worktree: WorktreeListItem) => `${worktree.branch}\0${worktree.headSha}`;
+      const previousHeads = new Map(
+        previous
+          .flatMap((repo) => repo.taskWorktrees)
+          .map((worktree) => [worktree.worktreeId, toHeadKey(worktree)]),
+      );
+      for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
+        if (previousHeads.get(worktree.worktreeId) !== toHeadKey(worktree)) {
+          this.dependencies.pullRequestChanged(worktree.worktreeId);
+        }
       }
     }
+    return repoList;
   }
 
   private pullRequestsChanged(targets: readonly GitHubTarget[]): void {
@@ -485,38 +453,38 @@ export class Worktrees {
     headSha: string | null;
     locked: boolean;
   } | null> {
-    for (const repo of this.repos.list()) {
-      if (!(await isSupportedGitRepo(repo.repoPath))) {
-        continue;
-      }
-      if (toWorktreeId(repo.id, repo.repoPath) === worktreeId) {
-        const [branch, headSha] = await Promise.all([
-          getCurrentBranch(repo.repoPath),
-          getHeadSha(repo.repoPath),
-        ]);
-        return {
-          repoId: repo.id,
-          repoPath: repo.repoPath,
-          worktreePath: repo.repoPath,
-          branch,
-          headSha,
-          // main worktree は git の仕様上ロックできない
-          locked: false,
-        };
-      }
-      const worktrees = await listWorktrees(repo.repoPath);
-      const worktree = worktrees.find((entry) => toWorktreeId(repo.id, entry.path) === worktreeId);
-      if (worktree) {
-        return {
-          repoId: repo.id,
-          repoPath: repo.repoPath,
-          worktreePath: worktree.path,
-          branch: worktree.branch,
-          headSha: worktree.headSha,
-          locked: worktree.locked,
-        };
-      }
+    const repoId = toRepoId(worktreeId);
+    const repo = repoId ? this.repos.findById(repoId) : null;
+    if (!repo || !(await isSupportedGitRepo(repo.repoPath))) {
+      return null;
     }
-    return null;
+    if (toWorktreeId(repo.id, repo.repoPath) === worktreeId) {
+      const [branch, headSha] = await Promise.all([
+        getCurrentBranch(repo.repoPath),
+        getHeadSha(repo.repoPath),
+      ]);
+      return {
+        repoId: repo.id,
+        repoPath: repo.repoPath,
+        worktreePath: repo.repoPath,
+        branch,
+        headSha,
+        // main worktree は git の仕様上ロックできない
+        locked: false,
+      };
+    }
+    const worktrees = await listWorktrees(repo.repoPath);
+    const worktree = worktrees.find((entry) => toWorktreeId(repo.id, entry.path) === worktreeId);
+    if (!worktree) {
+      return null;
+    }
+    return {
+      repoId: repo.id,
+      repoPath: repo.repoPath,
+      worktreePath: worktree.path,
+      branch: worktree.branch,
+      headSha: worktree.headSha,
+      locked: worktree.locked,
+    };
   }
 }
