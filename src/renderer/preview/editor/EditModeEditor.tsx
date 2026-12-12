@@ -32,10 +32,7 @@ export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
     // oxlint-disable-next-line react/set-state-in-effect
     setState({ status: "loading" });
 
-    void Promise.all([
-      invoke("worktreeFiles:read", worktreeId, path),
-      invoke("preview:readDiffDocument", worktreeId, path, "unstaged"),
-    ]).then(([fileResult, diffResult]) => {
+    void invoke("preview:readDiffDocument", worktreeId, path, "unstaged").then((diffResult) => {
       if (cancelled) {
         return;
       }
@@ -44,13 +41,14 @@ export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
         setState({ status: "binary" });
         return;
       }
-      const content = resultDataOrNull(fileResult);
-      if (content === null) {
+      if (!diff || diff.currentContent === null) {
         setState({ status: "missing" });
         return;
       }
-      const base = diff?.originalContent ?? "";
-      setState({ status: "ready", seed: { content, base } });
+      setState({
+        status: "ready",
+        seed: { content: diff.currentContent, base: diff.originalContent ?? "" },
+      });
     });
 
     return () => {

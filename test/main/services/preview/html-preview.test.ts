@@ -8,6 +8,7 @@ import {
   HTML_PREVIEW_CSP,
   HTML_PREVIEW_SCHEME,
   HtmlPreviewGrants,
+  resolveHtmlPreviewEntry,
 } from "../../../../src/main/services/preview/html-preview.ts";
 
 function makeTempDir() {
@@ -23,9 +24,25 @@ test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許
   fs.writeFileSync(path.join(dir, "mock", "app.js"), "document.body.dataset.loaded = 'yes';");
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
-  const grant = await htmlPreviewGrants.create(dir, "mock/index.html", "selected diff content");
+  htmlPreviewGrants.openChannel("ch-1");
+  const grant = await htmlPreviewGrants.setForChannel(
+    "ch-1",
+    dir,
+    "mock/index.html",
+    "selected diff content",
+  );
+  assert.ok(grant);
 
   assert.match(grant.url, new RegExp(`^${HTML_PREVIEW_SCHEME}://`));
+
+  // 同じ内容の再設定では同じ grant を維持する
+  const same = await htmlPreviewGrants.setForChannel(
+    "ch-1",
+    dir,
+    "mock/index.html",
+    "selected diff content",
+  );
+  assert.deepEqual(same, grant);
 
   const html = await htmlPreviewGrants.respond(grant.url);
   assert.equal(html.status, 200);
@@ -56,7 +73,14 @@ test("許可ルートの外へ出る path と symlink は拒否する", async (t
   fs.symlinkSync(path.join(outside, "secret.js"), path.join(dir, "linked.js"));
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
-  const grant = await htmlPreviewGrants.create(dir, "index.html", "<h1>preview</h1>");
+  htmlPreviewGrants.openChannel("ch-1");
+  const grant = await htmlPreviewGrants.setForChannel(
+    "ch-1",
+    dir,
+    "index.html",
+    "<h1>preview</h1>",
+  );
+  assert.ok(grant);
   const token = new URL(grant.url).hostname;
 
   const traversal = await htmlPreviewGrants.respond(
@@ -68,13 +92,20 @@ test("許可ルートの外へ出る path と symlink は拒否する", async (t
   assert.equal(symlink.status, 403);
 });
 
-test("grant を release すると同じ URL は読めない", async (t) => {
+test("channel を閉じると同じ URL は読めない", async (t) => {
   const dir = makeTempDir();
   t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, "index.html"), "<h1>preview</h1>");
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
-  const grant = await htmlPreviewGrants.create(dir, "index.html", "<h1>preview</h1>");
+  htmlPreviewGrants.openChannel("ch-1");
+  const grant = await htmlPreviewGrants.setForChannel(
+    "ch-1",
+    dir,
+    "index.html",
+    "<h1>preview</h1>",
+  );
+  assert.ok(grant);
   assert.equal(htmlPreviewGrants.isActive(grant.url), true);
   assert.equal(htmlPreviewGrants.isActive(new URL("./other.html#heading", grant.url).href), true);
   assert.equal(
@@ -82,9 +113,49 @@ test("grant を release すると同じ URL は読めない", async (t) => {
     false,
   );
   assert.equal(htmlPreviewGrants.isActive("not a URL"), false);
-  htmlPreviewGrants.release(grant.id);
+  htmlPreviewGrants.closeChannel("ch-1");
   assert.equal(htmlPreviewGrants.isActive(grant.url), false);
 
   const response = await htmlPreviewGrants.respond(grant.url);
   assert.equal(response.status, 404);
+});
+
+test("resolveHtmlPreviewEntry は worktree 内のファイルに worktree ルートを返す", async (t) => {
+  const dir = makeTempDir();
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "page.html"), "<html></html>");
+
+  assert.deepEqual(await resolveHtmlPreviewEntry(dir, "page.html"), {
+    root: dir,
+    path: "page.html",
+  });
+});
+
+test("resolveHtmlPreviewEntry は worktree 外のファイルに親ディレクトリを root として返す", async (t) => {
+  const dir = makeTempDir();
+  const outside = makeTempDir();
+  t.onTestFinished(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+  const outsideFile = path.join(outside, "mock.html");
+  fs.writeFileSync(outsideFile, "<html></html>");
+
+  assert.deepEqual(await resolveHtmlPreviewEntry(dir, outsideFile), {
+    root: outside,
+    path: "mock.html",
+  });
+});
+
+test("resolveHtmlPreviewEntry は開けないパスを null で返す", async (t) => {
+  const dir = makeTempDir();
+  const outside = makeTempDir();
+  t.onTestFinished(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+  fs.mkdirSync(path.join(dir, "pages"));
+
+  assert.equal(await resolveHtmlPreviewEntry(dir, path.join(outside, "missing.html")), null);
+  assert.equal(await resolveHtmlPreviewEntry(dir, "pages"), null);
 });

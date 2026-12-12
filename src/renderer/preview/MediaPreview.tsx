@@ -13,8 +13,6 @@ interface MediaPreviewProps {
   // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
   scope?: GitDiffScope;
   worktreeId: string;
-  // 中身が動きうるファイルか。差分テキストと同じ判定で、同じ間隔で追従する。
-  poll: boolean;
 }
 
 type LoadState =
@@ -31,11 +29,11 @@ interface MeasuredMedia {
 
 // 再生は <audio> / <video> のコントロールに任せ、ここは「どの中身を渡すか」だけを持つ。
 // 中身は URL から要素が直接読むので、poll で運ぶのはパス・大きさ・版の識別子だけ。
-export function MediaPreview({ path, scope, worktreeId, poll }: MediaPreviewProps) {
+export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
   // ファイルや scope が変わったら、新しい中身が届くまで前のメディアを残さない。ヘッダの
   // ファイル名と Reviewed は新しい選択に進むので、古いメディアを出したままにすると
   // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
-  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
+  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
   const document = live.value === undefined ? null : resultDataOrNull(live.value);
   const state: LoadState = live.loading
     ? { status: "loading" }

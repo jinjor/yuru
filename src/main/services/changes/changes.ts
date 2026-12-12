@@ -66,6 +66,10 @@ export class Changes {
     this.snapshots.delete(worktreeId);
   }
 
+  getCachedSnapshot(worktreeId: string): ChangesSnapshot | null {
+    return this.snapshots.get(worktreeId) ?? null;
+  }
+
   async getSnapshot(worktreeId: string): Promise<ChangesSnapshot | null> {
     const cached = this.snapshots.get(worktreeId);
     if (cached) {

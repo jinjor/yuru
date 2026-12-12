@@ -43,10 +43,6 @@ export const worktreeFilesContract = {
       args: Type.Tuple([WorktreeId, FilePath]),
       result: Type.Unsafe<PathTarget | null>({}),
     },
-    "worktreeFiles:read": {
-      args: Type.Tuple([WorktreeId, FilePath]),
-      result: Type.Unsafe<Result<string | null>>({}),
-    },
     // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
     // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。
     "worktreeFiles:showPathMenu": {

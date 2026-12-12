@@ -12,9 +12,6 @@ import { resultDataOrNull } from "../lib/result";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
-import { EditModeEditor } from "./editor/EditModeEditor";
-import { HtmlPreview } from "./HtmlPreview";
-import { ImagePreview } from "./ImagePreview";
 import { MarkdownPreview } from "./MarkdownPreview";
 
 interface TextDiffPreviewProps {
@@ -24,7 +21,6 @@ interface TextDiffPreviewProps {
   path: string;
   scope?: GitDiffScope;
   worktreeId: string;
-  poll: boolean;
   gitPathState?: GitPathState;
 }
 
@@ -35,11 +31,10 @@ export function TextDiffPreview({
   path,
   scope,
   worktreeId,
-  poll,
   gitPathState,
 }: TextDiffPreviewProps) {
   // 隠れていた画面に戻ったときも、新しい値が届くまでは前の中身を出し続ける。
-  const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null, poll);
+  const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null);
   const diffDocument = diffLive.value === undefined ? null : resultDataOrNull(diffLive.value);
   const isLoadingDiff = diffLive.loading;
   const [tokenizedLines, setLines] = useState<SourceLine[]>([]);
@@ -62,7 +57,6 @@ export function TextDiffPreview({
   const hasChanges = originalContent !== currentContent;
 
   const isExternal = isExternalPath(path);
-  const isEditing = mode === "edit" && !isExternal && scope !== "base" && scope !== "staged";
   // Markdown プレビューの変更マーク。
   const diff = useMemo(
     () => computeDiffHunks((originalContent ?? "").split("\n"), (currentContent ?? "").split("\n")),
@@ -70,16 +64,14 @@ export function TextDiffPreview({
   );
 
   // 本文に何を出すか。
-  const body: "empty" | "edit" | "preview" | "binary" | "source" =
+  const body: "empty" | "markdown" | "binary" | "source" =
     diffDocument === null
       ? "empty"
-      : isEditing
-        ? "edit"
-        : mode === "preview" && displayPreviewKind !== null
-          ? "preview"
-          : isBinary
-            ? "binary"
-            : "source";
+      : mode === "preview" && displayPreviewKind === "markdown"
+        ? "markdown"
+        : isBinary
+          ? "binary"
+          : "source";
   // worktree 外のファイルは git の履歴を持たないので、フォーカスも blame もしない。
   const canFocusLine = !isExternal;
   const blameLoad = useBlame({
@@ -125,17 +117,8 @@ export function TextDiffPreview({
     <>
       {body === "empty" ? (
         <EmptyState>{isLoadingDiff ? "Loading..." : "Preview is not available"}</EmptyState>
-      ) : body === "edit" ? (
-        <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
-      ) : body === "preview" ? (
-        displayPreviewKind === "html" ? (
-          <HtmlPreview content={currentContent ?? ""} path={path} worktreeId={worktreeId} />
-        ) : displayPreviewKind === "image" ? (
-          // SVG はプレビューでは画像、閲覧・編集ではテキストとして扱う。
-          <ImagePreview path={path} scope={scope} worktreeId={worktreeId} poll={poll} />
-        ) : (
-          <MarkdownPreview content={currentContent ?? ""} hunks={diff.hunks} />
-        )
+      ) : body === "markdown" ? (
+        <MarkdownPreview content={currentContent ?? ""} hunks={diff.hunks} />
       ) : body === "binary" ? (
         <EmptyState>Binary preview is not available</EmptyState>
       ) : (

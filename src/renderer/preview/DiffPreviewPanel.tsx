@@ -1,26 +1,18 @@
 import { useState } from "react";
 import type { GitCommittedChanges, GitDiffScope, GitPathState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
-import { buildIgnoredPathSet, isIgnoredPath } from "../lib/gitStatus";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
 import { PreviewHeader } from "./PreviewHeader";
 import { EmptyState } from "../lib/EmptyState";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import { EditModeEditor } from "./editor/EditModeEditor";
+import { HtmlPreview } from "./HtmlPreview";
 import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";
 import { MediaPreview } from "./MediaPreview";
 import { PdfPreview } from "./PdfPreview";
-
-function isPathChanged(states: readonly GitPathState[], path: string): boolean {
-  return states.some(
-    (entry) =>
-      !entry.ignored &&
-      (entry.conflicted || entry.indexStatus || entry.worktreeStatus) &&
-      entry.path === path,
-  );
-}
 
 function isPathChangedInScope(
   states: readonly GitPathState[],
@@ -82,14 +74,6 @@ export function DiffPreviewPanel({
   const readyCommittedChanges = committedChanges?.kind === "ready" ? committedChanges : null;
   const committedFile =
     scope === "base" ? readyCommittedChanges?.files.find((file) => file.path === path) : undefined;
-  const pathChanged =
-    scope === "base" ? committedFile !== undefined : isPathChanged(gitPathStates, path);
-  // 中身が動きうるファイルか。外部ファイルと gitignore されたファイルは、変化しても git status
-  // に変更として載らず pathChanged が常に false なので、常に poll して追従する
-  // (エージェントと話しながらメモを更新していく用途で使う)。
-  // 各表示先に同じ更新条件を渡す。
-  const shouldPollContent =
-    pathChanged || isExternal || isIgnoredPath(path, buildIgnoredPathSet(gitPathStates));
   // staged 差分は index を見ているので、作業ツリーを編集する編集モードには入れない。
   // (unstaged / Files から開いた時は current 側が作業ツリーなので編集に入れる)。実在チェックは
   // 編集に入った EditModeEditor が実ファイルを読んで行う (削除済みなら "missing")。
@@ -132,7 +116,8 @@ export function DiffPreviewPanel({
             : pathState?.indexStatus && pathState.worktreeStatus
               ? pathState.combinedLineStat
               : (pathState?.stagedLineStat ?? pathState?.unstagedLineStat);
-  const contentProps = { path, scope, worktreeId, poll: shouldPollContent };
+  const selectionKey = JSON.stringify([worktreeId, path, scope]);
+  const targetProps = { path, scope, worktreeId };
 
   return (
     <div className="preview-panel">
@@ -156,20 +141,22 @@ export function DiffPreviewPanel({
         onClose={onClose}
       />
       <div className="preview-body">
-        {isBinaryPreview ? (
-          mode !== "preview" ? (
-            <EmptyState>Binary preview is not available</EmptyState>
-          ) : previewKind === "image" ? (
-            <ImagePreview {...contentProps} />
-          ) : previewKind === "pdf" ? (
-            <PdfPreview key={JSON.stringify([worktreeId, path, scope])} {...contentProps} />
-          ) : (
-            <MediaPreview {...contentProps} />
-          )
+        {mode === "edit" && !editDisabledReason ? (
+          <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
+        ) : mode === "preview" && previewKind === "image" ? (
+          <ImagePreview {...targetProps} />
+        ) : mode === "preview" && previewKind === "pdf" ? (
+          <PdfPreview key={selectionKey} {...targetProps} />
+        ) : mode === "preview" && (previewKind === "audio" || previewKind === "video") ? (
+          <MediaPreview {...targetProps} />
+        ) : mode === "preview" && previewKind === "html" ? (
+          <HtmlPreview key={selectionKey} {...targetProps} />
+        ) : isBinaryPreview ? (
+          <EmptyState>Binary preview is not available</EmptyState>
         ) : (
           <TextDiffPreview
-            key={JSON.stringify([worktreeId, path, scope])}
-            {...contentProps}
+            key={selectionKey}
+            {...targetProps}
             mode={mode}
             headSha={headSha}
             line={line}

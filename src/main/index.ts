@@ -7,7 +7,11 @@ import { installApplicationMenu } from "./application-menu.js";
 import { showContextMenu } from "./context-menu.js";
 import { onContextMenu } from "./infra/electron/context-menu.js";
 import { registerIpcHandlers } from "./infra/electron/ipc.js";
-import { denyBrowserPermissions, filterRequests, listFrameUrls } from "./infra/electron/session.js";
+import {
+  denyBrowserPermissions,
+  filterRequests,
+  onFrameNavigate,
+} from "./infra/electron/session.js";
 import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
@@ -37,7 +41,6 @@ import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
-  PDF_VIEWER_ORIGIN,
   Preview,
   previewHandlers,
   previewTopics,
@@ -112,9 +115,7 @@ const codeSearch = new CodeSearch({ errors, worktrees });
 
 const changes = new Changes({ errors, worktrees });
 
-const preview = new Preview({ errors, externalUrl, worktrees, worktreeFiles, changes });
-const htmlPreviewGrants = preview.getHtmlPreviewGrants();
-const pdfPreviewGrants = preview.getPdfPreviewGrants();
+const preview = new Preview({ errors, externalUrl, worktrees, changes });
 
 const review = new Review(
   {
@@ -258,25 +259,13 @@ async function createWindow(): Promise<void> {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
   // 外部ブラウザを開くのは preload が確認したリンク操作だけ。自動転送はここで止める。
-  mainWindow.webContents.on("will-frame-navigate", (event) => {
-    // Chromium は内蔵ビューアの子フレームへ PDF の stream URL を読み込む。
-    const pdfNavigation =
-      pdfPreviewGrants.isActive(event.url) ||
-      (event.frame?.parent?.url === `${PDF_VIEWER_ORIGIN}/index.html` &&
-        event.url.startsWith(`${PDF_VIEWER_ORIGIN}/`));
-    if (
-      event.isMainFrame ||
-      (!pdfNavigation &&
-        (preview.isPdfFrame(listFrameUrls(event.frame)) || !preview.isHtmlPreviewUrl(event.url)))
-    ) {
-      event.preventDefault();
-    }
-  });
+  onFrameNavigate(mainWindow.webContents, (navigation) =>
+    preview.shouldPreventFrameNavigation(navigation),
+  );
 
-  // 画面を読み込み直すと、grant を release する側と購読をやめる側 (renderer) がいなくなる。
+  // 画面を読み込み直すと、購読をやめる側 (renderer) がいなくなる。
   mainWindow.webContents.on("did-navigate", () => {
-    htmlPreviewGrants.clear();
-    pdfPreviewGrants.clear();
+    preview.clearGrants();
     live.unsubscribeAll();
   });
 
@@ -290,8 +279,7 @@ async function createWindow(): Promise<void> {
   // 画面が急に消える・固まる系の後追い調査用。error center は main 側なので、
   // renderer が死んでもリロード後にエラーログから確認できる。
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
-    htmlPreviewGrants.clear();
-    pdfPreviewGrants.clear();
+    preview.clearGrants();
     live.unsubscribeAll();
     errors.recordRendererGone(details.reason, details.exitCode);
   });
@@ -311,7 +299,7 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
   const frame = event.senderFrame;
   const { mainFrame } = mainWindow.webContents;
   if (name === "preview:openExternal") {
-    return !!frame && frame.parent === mainFrame && htmlPreviewGrants.isActive(frame.url);
+    return !!frame && frame.parent === mainFrame && preview.isActiveHtmlPreviewUrl(frame.url);
   }
   return frame === mainFrame;
 }

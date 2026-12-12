@@ -64,7 +64,6 @@ export type PdfPreviewOutcome =
   | { kind: "too-large"; maxBytes: number }
   | { kind: "unavailable" };
 
-const GrantId = Type.String();
 // プレビューの購読の scope。null は HEAD ↔ 作業ツリーの合算。
 const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
 const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
@@ -84,22 +83,6 @@ export const previewContract = {
       args: Type.Tuple([WorktreeId, Oid]),
       result: Type.Unsafe<Result<string | null>>({}),
     },
-    "preview:createHtml": {
-      args: Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-      result: Type.Unsafe<Result<HtmlPreviewGrant>>({}),
-    },
-    "preview:releaseHtml": {
-      args: Type.Tuple([GrantId]),
-      result: Type.Unsafe<void>({}),
-    },
-    "preview:createPdf": {
-      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-      result: Type.Unsafe<Result<PdfPreviewOutcome>>({}),
-    },
-    "preview:releasePdf": {
-      args: Type.Tuple([GrantId]),
-      result: Type.Unsafe<void>({}),
-    },
   },
   sends: {
     // HTML プレビューの iframe から、利用者が押したリンクを外部で開くよう頼む。
@@ -108,18 +91,27 @@ export const previewContract = {
     },
   },
   topics: {
-    // テキストの差分のプレビュー。params は worktree、ファイル、scope、follow。scope は Changes
-    // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。follow なら、表示している間は
-    // 中身の変化を追いかける。
+    // テキストの差分のプレビュー。params は worktree、ファイル、scope。scope は Changes
+    // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。
     "preview:diffDocument": {
-      params: Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
       value: Type.Unsafe<Result<GitDiffDocument | null>>({}),
     },
-    // 画像・音声・動画・PDF のプレビュー。params はテキストの差分と同じ。開けない path は null。
+    // 画像・音声・動画のプレビュー。params はテキストの差分と同じ。開けない path は null。
     // 中身は含まない。
     "preview:mediaDocument": {
-      params: Type.Tuple([WorktreeId, FilePath, NullableScope, Type.Boolean()]),
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
       value: Type.Unsafe<Result<PreviewDiffDocument | null>>({}),
+    },
+    // HTML プレビューの配信許可。購読している間だけ有効で、購読終了時に自動解放する。
+    "preview:html": {
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
+      value: Type.Unsafe<Result<HtmlPreviewGrant | null>>({}),
+    },
+    // PDF プレビューの配信許可。購読している間だけ有効で、購読終了時に自動解放する。
+    "preview:pdf": {
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
+      value: Type.Unsafe<Result<PdfPreviewOutcome>>({}),
     },
   },
 };

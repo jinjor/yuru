@@ -2,7 +2,9 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import type { HtmlPreviewGrant } from "../../../shared/preview.js";
+import { isBinaryContent } from "../../infra/binary-content.js";
 import { isErrnoException } from "../../infra/errno.js";
+import { readRegularFile, statExisting } from "../../infra/fs.js";
 import { isPathWithin } from "../../worktree-identity.js";
 
 export const HTML_PREVIEW_SCHEME = "yuru-preview-html";
@@ -32,6 +34,11 @@ interface StoredHtmlPreviewGrant {
   entryContent: Buffer;
   entryPath: string;
   root: string;
+}
+
+interface ChannelHtmlPreviewGrant extends StoredHtmlPreviewGrant {
+  id: string;
+  url: string;
 }
 
 interface HtmlPreviewResponse {
@@ -123,35 +130,109 @@ function encodeUrlPath(relativePath: string): string {
     .join("/");
 }
 
+// HTML プレビュー対象の解決。worktree 内なら root=worktree ルート、外なら root=entry の
+// 親ディレクトリ (相対参照される CSS / JavaScript は大抵同じディレクトリにある)。
+export async function resolveHtmlPreviewEntry(
+  workingRoot: string,
+  filePath: string,
+): Promise<{ root: string; path: string } | null> {
+  const basePath = path.resolve(workingRoot);
+  const absolutePath = path.resolve(basePath, filePath);
+  const stats = await statExisting(absolutePath);
+  if (!stats?.isFile()) {
+    return null;
+  }
+  if (isPathWithin(basePath, absolutePath) && absolutePath !== basePath) {
+    return {
+      root: workingRoot,
+      path: path.relative(basePath, absolutePath).split(path.sep).join("/"),
+    };
+  }
+  return { root: path.dirname(absolutePath), path: path.basename(absolutePath) };
+}
+
+// worktree 外の HTML ファイルをテキストとして読む。不在・バイナリなら null。
+export async function readExternalHtmlContent(absolutePath: string): Promise<string | null> {
+  const buffer = await readRegularFile(absolutePath);
+  if (buffer === null || isBinaryContent(buffer)) {
+    return null;
+  }
+  return buffer.toString("utf-8");
+}
+
+// 取得済みの worktree バッファを HTML テキストへ変換する。不在・バイナリなら null。
+export function toHtmlContent(buffer: Buffer | null): string | null {
+  if (buffer === null || isBinaryContent(buffer)) {
+    return null;
+  }
+  return buffer.toString("utf-8");
+}
+
 /**
  * HTML preview URL の host を、読み取りを許可する root ディレクトリへ対応付ける。
- * URL に実パスは含めない。preview が読めるのは root の内側だけで、release すると
+ * URL に実パスは含めない。preview が読めるのは root の内側だけで、channel を閉じると
  * 同じ URL からは何も読めなくなる。
  */
 export class HtmlPreviewGrants {
   private readonly grants = new Map<string, StoredHtmlPreviewGrant>();
+  private readonly channelGrants = new Map<string, ChannelHtmlPreviewGrant>();
+  private readonly activeChannels = new Map<string, number>();
+  private nextToken = 1;
 
-  async create(root: string, entryPath: string, entryContent: string): Promise<HtmlPreviewGrant> {
+  openChannel(channelKey: string): void {
+    this.activeChannels.set(channelKey, this.nextToken++);
+  }
+
+  closeChannel(channelKey: string): void {
+    this.activeChannels.delete(channelKey);
+    this.deleteChannelGrant(channelKey);
+  }
+
+  clearChannelGrant(channelKey: string): void {
+    this.deleteChannelGrant(channelKey);
+  }
+
+  async setForChannel(
+    channelKey: string,
+    root: string,
+    entryPath: string,
+    entryContent: string,
+  ): Promise<HtmlPreviewGrant | null> {
+    const token = this.activeChannels.get(channelKey);
+    if (token === undefined) {
+      return null;
+    }
     const realRoot = await fs.promises.realpath(root);
     const resolvedEntry = resolveRelativePath(realRoot, entryPath);
     if (!resolvedEntry) {
       throw new Error("Invalid path");
     }
+    if (this.activeChannels.get(channelKey) !== token) {
+      return null;
+    }
+
+    const contentBuffer = Buffer.from(entryContent);
+    const existing = this.channelGrants.get(channelKey);
+    if (
+      existing &&
+      existing.root === realRoot &&
+      existing.entryPath === resolvedEntry.relativePath &&
+      existing.entryContent.equals(contentBuffer)
+    ) {
+      return { id: existing.id, url: existing.url };
+    }
 
     const id = randomUUID();
-    this.grants.set(id, {
-      entryContent: Buffer.from(entryContent),
+    const url = `${HTML_PREVIEW_SCHEME}://${id}/${encodeUrlPath(resolvedEntry.relativePath)}`;
+    const stored: StoredHtmlPreviewGrant = {
+      entryContent: contentBuffer,
       entryPath: resolvedEntry.relativePath,
       root: realRoot,
-    });
-    return {
-      id,
-      url: `${HTML_PREVIEW_SCHEME}://${id}/${encodeUrlPath(resolvedEntry.relativePath)}`,
     };
-  }
-
-  release(id: string): void {
-    this.grants.delete(id);
+    this.deleteChannelGrant(channelKey);
+    this.grants.set(id, stored);
+    this.channelGrants.set(channelKey, { ...stored, id, url });
+    return { id, url };
   }
 
   isActive(url: string): boolean {
@@ -164,6 +245,8 @@ export class HtmlPreviewGrants {
 
   clear(): void {
     this.grants.clear();
+    this.channelGrants.clear();
+    this.activeChannels.clear();
   }
 
   async respond(requestUrl: string, method = "GET"): Promise<HtmlPreviewResponse> {
@@ -202,25 +285,32 @@ export class HtmlPreviewGrants {
       if (!isPathWithin(grant.root, realPath)) {
         return errorResponse(403, "Forbidden");
       }
-
-      const stat = await fs.promises.stat(realPath);
-      if (!stat.isFile()) {
-        return errorResponse(404, "Not found");
+      try {
+        body = await fs.promises.readFile(realPath);
+      } catch (error) {
+        if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "EISDIR")) {
+          return errorResponse(404, "Not found");
+        }
+        throw error;
       }
-      body = await fs.promises.readFile(realPath);
     }
 
     return {
       body,
       headers: {
-        "Access-Control-Allow-Origin": "*",
         "Content-Security-Policy": HTML_PREVIEW_CSP,
         "Content-Type": getContentType(resolved.relativePath),
-        "Cross-Origin-Resource-Policy": "cross-origin",
-        "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
       },
       status: 200,
     };
+  }
+
+  private deleteChannelGrant(channelKey: string): void {
+    const existing = this.channelGrants.get(channelKey);
+    if (existing) {
+      this.grants.delete(existing.id);
+      this.channelGrants.delete(channelKey);
+    }
   }
 }

@@ -42,38 +42,6 @@ export async function resolvePathTarget(
   return { kind, path: normalizeRelativePath(relative) };
 }
 
-// HTML プレビュー対象の解決。worktree 内なら root=worktree ルート、外なら root=entry の
-// 親ディレクトリ (相対参照される CSS / JavaScript は大抵同じディレクトリにある)。
-export async function resolveHtmlPreviewEntry(
-  workingRoot: string,
-  filePath: string,
-): Promise<{ root: string; path: string } | null> {
-  const target = await resolvePathTarget(workingRoot, filePath);
-  if (target?.kind !== "file") {
-    return null;
-  }
-  if (path.isAbsolute(target.path)) {
-    return { root: path.dirname(target.path), path: path.basename(target.path) };
-  }
-  return { root: workingRoot, path: target.path };
-}
-
-// 編集モードの seed 用。既存テキストは内容 (空は "")、不在は null、範囲外は throw。
-export async function readWorktreeFile(
-  workingRoot: string,
-  filePath: string,
-): Promise<string | null> {
-  const targetPath = resolvePathUnderRoot(workingRoot, filePath);
-  try {
-    return await fs.promises.readFile(targetPath, "utf-8");
-  } catch (error) {
-    if (isErrnoException(error) && error.code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
-}
-
 // 既存ファイルの更新のみ。"r+" は O_CREAT を付けないので、対象が無ければ ENOENT で失敗する
 // (編集中に削除されたファイルを autosave / 離脱時 flush で復活させない。TOCTOU も避けられる)。
 export async function writeFile(

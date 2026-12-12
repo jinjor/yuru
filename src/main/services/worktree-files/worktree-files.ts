@@ -5,14 +5,7 @@ import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/electron/menu.js";
 import type { Repos } from "../repos/index.js";
 import type { Worktrees } from "../worktrees/index.js";
-import {
-  listAllFiles,
-  listDirectory,
-  readWorktreeFile,
-  resolveHtmlPreviewEntry,
-  resolvePathTarget,
-  writeFile,
-} from "./file-io.js";
+import { listAllFiles, listDirectory, resolvePathTarget, writeFile } from "./file-io.js";
 import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { watchTreeDirectory } from "./tree-watcher.js";
@@ -37,14 +30,6 @@ export class WorktreeFiles {
     this.errors = services.errors;
     this.repos = services.repos;
     this.worktrees = services.worktrees;
-  }
-
-  // HTML のプレビューで配信する root と、その中の入口のファイル。ファイルでなければ null。
-  resolveHtmlPreviewEntry(
-    workingRoot: string,
-    filePath: string,
-  ): Promise<{ root: string; path: string } | null> {
-    return resolveHtmlPreviewEntry(workingRoot, filePath);
   }
 
   async listDirectory(
@@ -94,18 +79,6 @@ export class WorktreeFiles {
       return;
     }
     addRecentFile(repo.repoPath, filePath);
-  }
-
-  async read(worktreeId: string, filePath: string): Promise<Result<string | null>> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return fail(null);
-    }
-    try {
-      return ok(await readWorktreeFile(worktreePath, filePath));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
   }
 
   async write(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {

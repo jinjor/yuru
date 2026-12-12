@@ -12,8 +12,6 @@ interface ImagePreviewProps {
   // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
   scope?: GitDiffScope;
   worktreeId: string;
-  // 中身が動きうるファイルか。差分テキストと同じ判定で、同じ間隔で追従する。
-  poll: boolean;
 }
 
 // 画像の自然サイズ (px)。デコードできない画像は null になる。
@@ -32,11 +30,11 @@ type LoadState =
   | { status: "unavailable" }
   | { status: "ready"; original: ImageLayer | null; current: ImageLayer | null };
 
-export function ImagePreview({ path, scope, worktreeId, poll }: ImagePreviewProps) {
-  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null, poll);
+export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
+  const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
   const document = live.value === undefined ? null : resultDataOrNull(live.value);
   // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。
-  const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null, poll]);
+  const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null]);
   const [measured, setMeasured] = useState<{
     subscriptionKey: string;
     original: ImageLayer | null;

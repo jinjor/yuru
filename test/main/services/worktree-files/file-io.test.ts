@@ -6,8 +6,6 @@ import { test } from "vitest";
 
 import {
   listDirectory,
-  readWorktreeFile,
-  resolveHtmlPreviewEntry,
   resolvePathTarget,
   writeFile,
 } from "../../../../src/main/services/worktree-files/file-io.ts";
@@ -162,32 +160,6 @@ test("listDirectory はルートの外を拒否する", async () => {
   await assert.rejects(listDirectory(root, ".."), /Invalid path/);
 });
 
-test("readWorktreeFile は既存ファイルの内容を返す", async () => {
-  const dir = makeTempDir();
-  fs.writeFileSync(path.join(dir, "a.txt"), "hello\nworld\n");
-
-  assert.equal(await readWorktreeFile(dir, "a.txt"), "hello\nworld\n");
-});
-
-test("readWorktreeFile は空ファイルを '' で返す", async () => {
-  const dir = makeTempDir();
-  fs.writeFileSync(path.join(dir, "empty.txt"), "");
-
-  assert.equal(await readWorktreeFile(dir, "empty.txt"), "");
-});
-
-test("readWorktreeFile は存在しないファイルを null で返す", async () => {
-  const dir = makeTempDir();
-
-  assert.equal(await readWorktreeFile(dir, "missing.txt"), null);
-});
-
-test("readWorktreeFile は worktree の外を拒否する", async () => {
-  const dir = makeTempDir();
-
-  await assert.rejects(() => readWorktreeFile(dir, "../escape.txt"), /Invalid path/);
-});
-
 test("writeFile は既存ファイルを更新する", async () => {
   const dir = makeTempDir();
   fs.writeFileSync(path.join(dir, "a.txt"), "old content");
@@ -220,35 +192,4 @@ test("writeFile は worktree の外への書き込みを拒否する", async () 
   const dir = makeTempDir();
 
   await assert.rejects(() => writeFile(dir, "../escape.txt", "x"), /Invalid path/);
-});
-
-test("resolveHtmlPreviewEntry は worktree 内のファイルに worktree ルートを返す", async () => {
-  const dir = makeTempDir();
-  fs.writeFileSync(path.join(dir, "page.html"), "<html></html>");
-
-  assert.deepEqual(await resolveHtmlPreviewEntry(dir, "page.html"), {
-    root: dir,
-    path: "page.html",
-  });
-});
-
-test("resolveHtmlPreviewEntry は worktree 外のファイルに親ディレクトリを root として返す", async () => {
-  const dir = makeTempDir();
-  const outside = makeTempDir();
-  const outsideFile = path.join(outside, "mock.html");
-  fs.writeFileSync(outsideFile, "<html></html>");
-
-  assert.deepEqual(await resolveHtmlPreviewEntry(dir, outsideFile), {
-    root: outside,
-    path: "mock.html",
-  });
-});
-
-test("resolveHtmlPreviewEntry は開けないパスを null で返す", async () => {
-  const dir = makeTempDir();
-  const outside = makeTempDir();
-  fs.mkdirSync(path.join(dir, "pages"));
-
-  assert.equal(await resolveHtmlPreviewEntry(dir, path.join(outside, "missing.html")), null);
-  assert.equal(await resolveHtmlPreviewEntry(dir, "pages"), null);
 });

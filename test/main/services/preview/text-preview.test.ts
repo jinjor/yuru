@@ -14,7 +14,6 @@ import {
   getFileDocument,
   toGitDiffDocument,
 } from "../../../../src/main/services/preview/text-preview.ts";
-import { readWorktreeFile } from "../../../../src/main/services/worktree-files/file-io.ts";
 
 async function loadGitDiffDocument(cwd: string, filePath: string, scope?: GitDiffScope) {
   const sources = await resolveDiffSources(cwd, filePath, scope);
@@ -85,10 +84,7 @@ test("staged 表示の current は index 内容、編集 seed は作業ツリー
   const stagedDoc = await loadGitDiffDocument(dir, "a.txt", "staged");
   assert.equal(stagedDoc.currentContent, "v2\n");
 
-  // 編集モードの seed は作業ツリーの実ファイル (index ではない)
-  assert.equal(await readWorktreeFile(dir, "a.txt"), "v3\n");
-
-  // 編集中のガター base は unstaged の元 = index の内容
+  // 編集モードの seed とガター base は unstaged diff の現在側と元側 (index)
   const unstagedDoc = await loadGitDiffDocument(dir, "a.txt", "unstaged");
   assert.equal(unstagedDoc.originalContent, "v2\n");
   assert.equal(unstagedDoc.currentContent, "v3\n");

@@ -1,7 +1,6 @@
-import fs from "fs";
 import path from "path";
 import { exec, execBuffer } from "../exec.js";
-import { statRegularFile } from "../fs.js";
+import { readRegularFile, statRegularFile } from "../fs.js";
 
 interface NameStatusEntry {
   status: string;
@@ -235,8 +234,7 @@ async function readIndexBlob(cwd: string, filePath: string): Promise<Buffer | nu
 }
 
 async function readWorktreeFile(cwd: string, filePath: string): Promise<Buffer | null> {
-  const currentPath = path.join(cwd, filePath);
-  return fs.existsSync(currentPath) ? await fs.promises.readFile(currentPath) : null;
+  return readRegularFile(path.join(cwd, filePath));
 }
 
 // 片側の中身。その側にファイルが無ければ null。

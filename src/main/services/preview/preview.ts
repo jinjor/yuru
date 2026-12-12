@@ -9,50 +9,89 @@ import type {
   PreviewDiffDocument,
 } from "../../../shared/preview.js";
 import { getGitBlame, getGitCommitMessage } from "../../infra/git/blame.js";
-import type { Changes } from "../changes/index.js";
-import type { ExternalUrl } from "../external-url/index.js";
-import type { WorktreeFiles } from "../worktree-files/index.js";
-import type { Worktrees } from "../worktrees/index.js";
-import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import { handleProtocol } from "../../infra/electron/protocol.js";
-import type { WebRequest } from "../../infra/electron/session.js";
-import { HTML_PREVIEW_CSP, HTML_PREVIEW_SCHEME, HtmlPreviewGrants } from "./html-preview.js";
+import type { FrameNavigation, WebRequest } from "../../infra/electron/session.js";
+import type { Changes, ChangesSnapshot } from "../changes/index.js";
+import type { Errors } from "../errors/index.js";
+import type { ExternalUrl } from "../external-url/index.js";
+import type { Worktrees } from "../worktrees/index.js";
+import { ok } from "../../result.js";
+import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
+import {
+  HTML_PREVIEW_CSP,
+  HTML_PREVIEW_SCHEME,
+  HtmlPreviewGrants,
+  readExternalHtmlContent,
+  resolveHtmlPreviewEntry,
+  toHtmlContent,
+} from "./html-preview.js";
 import { PDF_PREVIEW_SCHEME, PDF_VIEWER_ORIGIN, PdfPreviewGrants } from "./pdf-preview.js";
 import { getFileDocument, toGitDiffDocument } from "./text-preview.js";
-import { fail, ok } from "../../result.js";
-import type { Errors } from "../errors/index.js";
+
+interface WorktreePreviewWatcher {
+  worktreeId: string;
+  filePath: string;
+  scope: GitDiffScope | null;
+  wasActive: boolean;
+  invalidate: () => void;
+}
+
+function previewChannelKey(
+  worktreeId: string,
+  filePath: string,
+  scope: GitDiffScope | null,
+): string {
+  return JSON.stringify([worktreeId, filePath, scope]);
+}
+
+// Changes のスナップショット上で、このファイルが変更中または gitignore 配下にあるか。
+function isPathTrackedForPreview(
+  snapshot: ChangesSnapshot | null,
+  filePath: string,
+  scope: GitDiffScope | null,
+): boolean {
+  if (!snapshot) {
+    return false;
+  }
+  if (scope === "base") {
+    return snapshot.committedEntries.some((entry) => entry.path === filePath);
+  }
+  return snapshot.pathStates.some((entry) => {
+    if (entry.ignored) {
+      return entry.path === filePath || filePath.startsWith(`${entry.path}/`);
+    }
+    return (
+      (entry.conflicted || Boolean(entry.indexStatus) || Boolean(entry.worktreeStatus)) &&
+      entry.path === filePath
+    );
+  });
+}
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
   private readonly errors: Errors;
   private readonly externalUrl: ExternalUrl;
   private readonly worktrees: Worktrees;
-  private readonly worktreeFiles: WorktreeFiles;
   private readonly changes: Changes;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
+  private readonly worktreeWatchers = new Set<WorktreePreviewWatcher>();
 
   constructor(services: {
     errors: Errors;
     externalUrl: ExternalUrl;
     worktrees: Worktrees;
-    worktreeFiles: WorktreeFiles;
     changes: Changes;
   }) {
     this.errors = services.errors;
     this.externalUrl = services.externalUrl;
     this.worktrees = services.worktrees;
-    this.worktreeFiles = services.worktreeFiles;
     this.changes = services.changes;
-  }
 
-  getHtmlPreviewGrants(): HtmlPreviewGrants {
-    return this.htmlPreviewGrants;
-  }
-
-  getPdfPreviewGrants(): PdfPreviewGrants {
-    return this.pdfPreviewGrants;
+    this.changes.addSnapshotListener((worktreeId) => {
+      this.notifyWorktreeWatchers(worktreeId);
+    });
   }
 
   // HTML と PDF のプレビューを、許可した分だけ専用の protocol で配信する。
@@ -81,6 +120,19 @@ export class Preview {
     });
   }
 
+  clearGrants(): void {
+    this.htmlPreviewGrants.clear();
+    this.pdfPreviewGrants.clear();
+  }
+
+  isActiveHtmlPreviewUrl(url: string): boolean {
+    return this.htmlPreviewGrants.isActive(url);
+  }
+
+  isExternalFile(filePath: string): boolean {
+    return path.isAbsolute(filePath);
+  }
+
   // PDF の画面から出たリクエストは、内蔵ビューアのリソースと有効な PDF だけを通す。HTTP・file・
   // 別のプレビューも止める。
   shouldCancelRequest(request: WebRequest): boolean {
@@ -98,15 +150,59 @@ export class Preview {
     return !allowed;
   }
 
-  isHtmlPreviewUrl(url: string): boolean {
-    return URL.canParse(url) && new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
+  // 外部ブラウザを開くのは preload が確認したリンク操作だけ。自動転送やメインフレーム遷移は止める。
+  shouldPreventFrameNavigation(navigation: FrameNavigation): boolean {
+    if (navigation.isMainFrame) {
+      return true;
+    }
+    // Chromium は内蔵ビューアの子フレームへ PDF の stream URL を読み込む。
+    const pdfNavigation =
+      this.pdfPreviewGrants.isActive(navigation.url) ||
+      (navigation.frameUrls[1] === `${PDF_VIEWER_ORIGIN}/index.html` &&
+        navigation.url.startsWith(`${PDF_VIEWER_ORIGIN}/`));
+    if (pdfNavigation) {
+      return false;
+    }
+    return this.isPdfFrame(navigation.frameUrls) || !this.isHtmlPreviewUrl(navigation.url);
   }
 
-  // PDF のプレビューか、その中の内蔵ビューアのフレームか。frameUrls はフレームと、その親の URL。
-  isPdfFrame(frameUrls: readonly string[]): boolean {
-    return frameUrls.some(
-      (url) => url.startsWith(`${PDF_PREVIEW_SCHEME}:`) || url.startsWith(`${PDF_VIEWER_ORIGIN}/`),
-    );
+  attachPreview(
+    worktreeId: string,
+    filePath: string,
+    scope: GitDiffScope | null,
+    invalidate: () => void,
+  ): () => void {
+    return this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
+  }
+
+  attachHtmlPreview(
+    worktreeId: string,
+    filePath: string,
+    scope: GitDiffScope | null,
+    invalidate: () => void,
+  ): () => void {
+    const key = previewChannelKey(worktreeId, filePath, scope);
+    this.htmlPreviewGrants.openChannel(key);
+    const detachWatcher = this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
+    return () => {
+      detachWatcher();
+      this.htmlPreviewGrants.closeChannel(key);
+    };
+  }
+
+  attachPdfPreview(
+    worktreeId: string,
+    filePath: string,
+    scope: GitDiffScope | null,
+    invalidate: () => void,
+  ): () => void {
+    const key = previewChannelKey(worktreeId, filePath, scope);
+    this.pdfPreviewGrants.openChannel(key);
+    const detachWatcher = this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
+    return () => {
+      detachWatcher();
+      this.pdfPreviewGrants.closeChannel(key);
+    };
   }
 
   async diffDocument(
@@ -168,8 +264,93 @@ export class Preview {
     }
   }
 
-  // 画像・音声・動画・PDF の前後の版。中身ではなく、読み取り元と版の識別子を返す。
-  async mediaDocument(
+  // 画像・音声・動画の前後の版。中身ではなく、読み取り元と版の識別子を返す。
+  mediaDocument(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Result<PreviewDiffDocument | null>> {
+    return this.loadMediaDocument(worktreeId, filePath, scope);
+  }
+
+  async htmlPreview(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Result<HtmlPreviewGrant | null>> {
+    const key = previewChannelKey(worktreeId, filePath, scope ?? null);
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
+    if (!worktreePath) {
+      this.htmlPreviewGrants.clearChannelGrant(key);
+      return ok(null);
+    }
+    try {
+      const [entry, content] = await Promise.all([
+        resolveHtmlPreviewEntry(worktreePath, filePath),
+        path.isAbsolute(filePath)
+          ? readExternalHtmlContent(filePath)
+          : this.changes
+              .readCurrentDiffContent(worktreePath, filePath, scope)
+              .then((buffer) => toHtmlContent(buffer)),
+      ]);
+      if (!entry || content === null) {
+        this.htmlPreviewGrants.clearChannelGrant(key);
+        return ok(null);
+      }
+      return ok(await this.htmlPreviewGrants.setForChannel(key, entry.root, entry.path, content));
+    } catch (error) {
+      return this.errors.failAndReport(
+        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
+      );
+    }
+  }
+
+  // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
+  // 中で動く preload だけ。preload は HTML のスクリプトから触れない環境で、本物のクリックかを
+  // 確かめてから送る。HTML のスクリプト自身には、この IPC を使う手段を渡していない。
+  openHtmlPreviewLink(url: string): void {
+    if (!URL.canParse(url)) {
+      return;
+    }
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return;
+    }
+    void this.externalUrl.open(parsed.href).catch((error: unknown) => {
+      this.errors.recordAppError(this.errors.toAppError(error));
+    });
+  }
+
+  async pdfPreview(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<Result<PdfPreviewOutcome>> {
+    const key = previewChannelKey(worktreeId, filePath, scope ?? null);
+    // PDF のビューアに渡すのは .pdf のファイルだけ。
+    if (path.extname(filePath).toLowerCase() !== ".pdf") {
+      this.pdfPreviewGrants.clearChannelGrant(key);
+      return ok({ kind: "unavailable" });
+    }
+    const result = await this.loadMediaDocument(worktreeId, filePath, scope);
+    if (!result.ok) {
+      return result;
+    }
+    const source = result.data?.current ?? result.data?.original;
+    if (!source) {
+      this.pdfPreviewGrants.clearChannelGrant(key);
+      return ok({ kind: "unavailable" });
+    }
+    try {
+      return ok(
+        await this.pdfPreviewGrants.setForChannel(key, source.absolutePath, source.contentId),
+      );
+    } catch (error) {
+      return this.errors.failAndReport(this.errors.toAppError(error));
+    }
+  }
+
+  private async loadMediaDocument(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
@@ -191,62 +372,54 @@ export class Preview {
     }
   }
 
-  async createHtmlPreview(
+  private attachWorktreeWatcher(
     worktreeId: string,
     filePath: string,
-    content: string,
-  ): Promise<Result<HtmlPreviewGrant>> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return fail(null);
+    scope: GitDiffScope | null,
+    invalidate: () => void,
+  ): () => void {
+    if (path.isAbsolute(filePath)) {
+      return () => {};
     }
-    const entry = await this.worktreeFiles.resolveHtmlPreviewEntry(worktreePath, filePath);
-    if (!entry) {
-      return fail(null);
-    }
-    return ok(await this.htmlPreviewGrants.create(entry.root, entry.path, content));
+    const watcher: WorktreePreviewWatcher = {
+      worktreeId,
+      filePath,
+      scope,
+      wasActive: isPathTrackedForPreview(
+        this.changes.getCachedSnapshot(worktreeId),
+        filePath,
+        scope,
+      ),
+      invalidate,
+    };
+    this.worktreeWatchers.add(watcher);
+    return () => {
+      this.worktreeWatchers.delete(watcher);
+    };
   }
 
-  // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
-  // 中で動く preload だけ。preload は HTML のスクリプトから触れない環境で、本物のクリックかを
-  // 確かめてから送る。HTML のスクリプト自身には、この IPC を使う手段を渡していない。
-  openHtmlPreviewLink(url: string): void {
-    if (!URL.canParse(url)) {
-      return;
+  private notifyWorktreeWatchers(worktreeId: string): void {
+    const snapshot = this.changes.getCachedSnapshot(worktreeId);
+    for (const watcher of this.worktreeWatchers) {
+      if (watcher.worktreeId !== worktreeId) {
+        continue;
+      }
+      const isActive = isPathTrackedForPreview(snapshot, watcher.filePath, watcher.scope);
+      if (isActive || watcher.wasActive) {
+        watcher.invalidate();
+      }
+      watcher.wasActive = isActive;
     }
-    const parsed = new URL(url);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return;
-    }
-    void this.externalUrl.open(parsed.href).catch((error: unknown) => {
-      this.errors.recordAppError(this.errors.toAppError(error));
-    });
   }
 
-  releaseHtmlPreview(grantId: string): void {
-    this.htmlPreviewGrants.release(grantId);
+  private isHtmlPreviewUrl(url: string): boolean {
+    return URL.canParse(url) && new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
   }
 
-  async createPdfPreview(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<Result<PdfPreviewOutcome>> {
-    // PDF のビューアに渡すのは .pdf のファイルだけ。
-    if (path.extname(filePath).toLowerCase() !== ".pdf") {
-      return ok({ kind: "unavailable" });
-    }
-    const result = await this.mediaDocument(worktreeId, filePath, scope);
-    if (!result.ok) {
-      return result;
-    }
-    const source = result.data?.current ?? result.data?.original;
-    return ok(
-      source ? await this.pdfPreviewGrants.create(source.absolutePath) : { kind: "unavailable" },
+  // PDF のプレビューか、その中の内蔵ビューアのフレームか。frameUrls はフレームと、その親の URL。
+  private isPdfFrame(frameUrls: readonly string[]): boolean {
+    return frameUrls.some(
+      (url) => url.startsWith(`${PDF_PREVIEW_SCHEME}:`) || url.startsWith(`${PDF_VIEWER_ORIGIN}/`),
     );
-  }
-
-  releasePdfPreview(grantId: string): void {
-    this.pdfPreviewGrants.release(grantId);
   }
 }
