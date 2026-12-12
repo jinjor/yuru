@@ -6,8 +6,8 @@ import {
 } from "./api.js";
 import type { Errors } from "../errors/index.js";
 
-// 対象が何件あっても 1 tick = 1 クエリなので、対象の数で間隔を変える必要はない。
-const DEFAULT_TICK_INTERVAL_MS = 10_000;
+// 対象が何件あっても 1 tick = 1 クエリなので、固定間隔で巡回する。
+const TICK_INTERVAL_MS = 10_000;
 
 interface GitHubStatusMonitorOptions {
   // tick ごとに、いま監視すべき対象を集める。重複していてもよい。
@@ -56,13 +56,11 @@ function groupByRepoSlug(targets: readonly GitHubTarget[]): Map<string, GitHubTa
 }
 
 // GitHub の Issue / PR のステータスを、監視対象のぶんだけ新鮮に保つ。
-// ウィンドウがフォーカスされている間だけ動く。対象が Yuru の何に対応するかは知らず、
-// 「どの対象を見るか」だけを扱う。
+// 対象が Yuru の何に対応するかは知らず、「どの対象を見るか」だけを扱う。
 export class GitHubStatusMonitor {
   private readonly options: GitHubStatusMonitorOptions;
   private readonly cache = new Map<string, FetchedGitHubItem | null>();
   private timer: ReturnType<typeof setInterval> | null = null;
-  private intervalMs = DEFAULT_TICK_INTERVAL_MS;
   private ticking = false;
   private refreshRequested = false;
 
@@ -76,27 +74,16 @@ export class GitHubStatusMonitor {
     }
     this.timer = setInterval(() => {
       void this.tick();
-    }, this.intervalMs);
+    }, TICK_INTERVAL_MS);
     void this.tick();
   }
 
-  // tick の間隔を変える。動いている間に変えたら、新しい間隔で始め直す。
-  setIntervalMs(intervalMs: number): void {
-    if (intervalMs === this.intervalMs) {
+  stop(): void {
+    if (!this.timer) {
       return;
     }
-    this.intervalMs = intervalMs;
-    if (this.timer) {
-      this.stop();
-      this.start();
-    }
-  }
-
-  stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    clearInterval(this.timer);
+    this.timer = null;
   }
 
   // 監視対象が増えたときに、次の tick を待たずに取りに行く。
@@ -122,8 +109,6 @@ export class GitHubStatusMonitor {
       return;
     }
     this.ticking = true;
-    // stop() は timer を落とす。実行中の tick は await のたびに自分の timer が
-    // 現役かを確かめ、停止済みなら以降の取得も通知もやめる。
     const timer = this.timer;
     try {
       const targets = await this.options.listTargets();

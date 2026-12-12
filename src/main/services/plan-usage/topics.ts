@@ -2,10 +2,19 @@ import type { TopicTypes } from "../../../shared/ipc.js";
 import type { TopicSource } from "../../infra/live.js";
 import type { PlanUsage } from "./plan-usage.js";
 
-export function planUsageTopics(planUsage: PlanUsage): {
+// 5 時間枠は実作業で数分のうちに数 % 動くので 60 秒間隔で読み直す。
+const PLAN_USAGE_POLL_INTERVAL_MS = 60_000;
+
+export function planUsageTopics(
+  planUsage: PlanUsage,
+  options: { saveEnergy: boolean },
+): {
   "planUsage:providers": TopicSource<TopicTypes["planUsage:providers"]>;
 } {
   return {
-    "planUsage:providers": { load: () => planUsage.getPlanUsages() },
+    "planUsage:providers": {
+      load: () => planUsage.loadPlanUsages(),
+      poll: { intervalMs: PLAN_USAGE_POLL_INTERVAL_MS, whileFocused: options.saveEnergy },
+    },
   };
 }

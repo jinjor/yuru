@@ -65,11 +65,9 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
   const branchChanges: GitHubTarget[][] = [];
   const numberChanges: GitHubTarget[][] = [];
   gitHubStatus
-    .subscribe(10_000, (targets) => branchChanges.push(targets))
+    .subscribe((targets) => branchChanges.push(targets))
     .setTargets([branchTarget("main")]);
-  gitHubStatus
-    .subscribe(10_000, (targets) => numberChanges.push(targets))
-    .setTargets([numberTarget(1)]);
+  gitHubStatus.subscribe((targets) => numberChanges.push(targets)).setTargets([numberTarget(1)]);
 
   gitHubStatus.start();
   await waitFor(() => branchChanges.length === 1 && numberChanges.length === 1);
@@ -83,7 +81,7 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
   const { requested } = answerFetch({ current: "a" });
   const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
   t.onTestFinished(() => gitHubStatus.stop());
-  const subscription = gitHubStatus.subscribe(10_000, () => {});
+  const subscription = gitHubStatus.subscribe(() => {});
   subscription.setTargets([numberTarget(1)]);
   gitHubStatus.start();
   await waitFor(() => requested.length === 1);
@@ -102,13 +100,13 @@ test("どの頼みにも入っていない対象は巡回から外し、手元�
   const { requested } = answerFetch({ current: "a" });
   const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
   t.onTestFinished(() => gitHubStatus.stop());
-  const subscription = gitHubStatus.subscribe(10_000, () => {});
+  const subscription = gitHubStatus.subscribe(() => {});
   subscription.setTargets([numberTarget(1)]);
   gitHubStatus.start();
   await waitFor(() => gitHubStatus.get(numberTarget(1)) !== undefined);
 
   subscription.dispose();
-  gitHubStatus.subscribe(10_000, () => {}).setTargets([numberTarget(2)]);
+  gitHubStatus.subscribe(() => {}).setTargets([numberTarget(2)]);
   await waitFor(() => requested.length === 2);
 
   assert.deepEqual(requested[1], [gitHubTargetKey(numberTarget(2))]);

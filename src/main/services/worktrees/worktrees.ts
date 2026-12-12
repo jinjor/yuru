@@ -36,8 +36,6 @@ import type { AppError, Errors } from "../errors/index.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
-// branch の PR を GitHub に巡回してもらう間隔。一覧の定期読み直しと同じにする。
-const GITHUB_PULL_REQUEST_REFRESH_INTERVAL_MS = 10_000;
 
 function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
   return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
@@ -97,12 +95,9 @@ export class Worktrees {
     this.repos = services.repos;
     this.gitHub = services.gitHub;
     this.gitHubStatus = services.gitHub.getGitHubStatus();
-    this.branchPullRequests = this.gitHubStatus.subscribe(
-      GITHUB_PULL_REQUEST_REFRESH_INTERVAL_MS,
-      (targets) => {
-        this.pullRequestsChanged(targets);
-      },
-    );
+    this.branchPullRequests = this.gitHubStatus.subscribe((targets) => {
+      this.pullRequestsChanged(targets);
+    });
   }
 
   // worktree の削除の知らせを受ける。worktree に結びつくものを持つ service が、作られたときに頼む。

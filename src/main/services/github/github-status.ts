@@ -15,7 +15,6 @@ export interface GitHubSubscription {
 }
 
 interface Subscriber {
-  intervalMs: number;
   targets: readonly GitHubTarget[];
   changed(targets: GitHubTarget[]): void;
 }
@@ -36,12 +35,10 @@ export class GitHubStatus {
     });
   }
 
-  // targets を intervalMs ごとに巡回し、値が変わった対象を changed で知らせる。間隔の違う
-  // 頼みがあれば、いちばん短い間隔で全部を巡回する (何件でも 1 回の問い合わせで済む)。
-  subscribe(intervalMs: number, changed: (targets: GitHubTarget[]) => void): GitHubSubscription {
-    const subscriber: Subscriber = { intervalMs, targets: [], changed };
+  // targets を定期的に巡回し、値が変わった対象を changed で知らせる。
+  subscribe(changed: (targets: GitHubTarget[]) => void): GitHubSubscription {
+    const subscriber: Subscriber = { targets: [], changed };
     this.subscribers.add(subscriber);
-    this.updateInterval();
     return {
       setTargets: (targets) => {
         subscriber.targets = targets;
@@ -52,7 +49,6 @@ export class GitHubStatus {
       },
       dispose: () => {
         this.subscribers.delete(subscriber);
-        this.updateInterval();
       },
     };
   }
@@ -73,14 +69,10 @@ export class GitHubStatus {
 
   // その branch の、その head での PR。まだ取っていなければ null。
   getPullRequest(repoSlug: string, branch: string, headSha: string): GitHubPullRequest | null {
-    return toBranchPullRequest(this.get({ kind: "branch", repoSlug, branch }) ?? null, headSha);
-  }
-
-  private updateInterval(): void {
-    const intervals = [...this.subscribers].map((subscriber) => subscriber.intervalMs);
-    if (intervals.length > 0) {
-      this.gitHubStatusMonitor.setIntervalMs(Math.min(...intervals));
-    }
+    return toBranchPullRequest(
+      this.gitHubStatusMonitor.get({ kind: "branch", repoSlug, branch }) ?? null,
+      headSha,
+    );
   }
 
   private notifyChanged(changedKeys: ReadonlySet<string>): void {

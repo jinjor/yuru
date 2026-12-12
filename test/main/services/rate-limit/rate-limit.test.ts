@@ -50,7 +50,7 @@ function createHarness(options: {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const planUsage = new PlanUsage({ planUsageChanged: () => {} }, { errors, agents });
+  const planUsage = new PlanUsage({ errors, agents });
   const sessions = new Sessions(
     {
       ptyData: () => {},

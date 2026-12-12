@@ -125,16 +125,7 @@ const review = new Review(
   { changes, worktrees, errors },
 );
 
-// プランの利用状況のポーリング。PR と同じくフォーカス中だけ動く。この結果が
-// 「どの provider を出すか」も決めるので、起動直後にも 1 回走らせる。
-const planUsage = new PlanUsage(
-  {
-    planUsageChanged: () => {
-      void live.invalidate("planUsage:providers");
-    },
-  },
-  { errors, agents },
-);
+const planUsage = new PlanUsage({ errors, agents });
 
 const sessions = new Sessions(
   {
@@ -211,7 +202,7 @@ const live = new Live<TopicTypes>(
   topics,
   {
     ...errorsTopics(errors),
-    ...planUsageTopics(planUsage),
+    ...planUsageTopics(planUsage, { saveEnergy }),
     ...worktreesTopics(worktrees, { saveEnergy }),
     ...filesTopics(worktreeFiles),
     ...yuruUpdateTopics(yuruUpdate),
@@ -304,17 +295,28 @@ function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): 
   return frame === mainFrame;
 }
 
+const windowState = { focused: true, visible: true };
+function updateWindowState(patch: Partial<typeof windowState>): void {
+  Object.assign(windowState, patch);
+  live.updateWindow(patch);
+  if (windowState.visible && (!saveEnergy || windowState.focused)) {
+    gitHubStatus.start();
+  } else {
+    gitHubStatus.stop();
+  }
+}
+
 async function stopApplicationServices(): Promise<void> {
-  // 使用量の取得を止めてから、実行や取得の途中で残った子プロセスを止める。
+  // 定期取得や購読を止めてから、実行や取得の途中で残った子プロセスを止める。
   planUsage.stopForShutdown();
+  live.unsubscribeAll();
+  gitHubStatus.stop();
   await stopChildProcesses();
   worktrees.stopWatching();
   try {
     await apiServer?.stop();
   } finally {
     apiServer = null;
-    live.unsubscribeAll();
-    gitHubStatus.stop();
     rateLimit.stop();
     await sessions.stop();
   }
@@ -340,7 +342,7 @@ function ipcHandlers(): IpcHandlers {
       live.subscribe(subscriptionId, topic, params),
     "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
     "window:reportVisibility": (visible) => {
-      live.updateWindow({ visible });
+      updateWindowState({ visible });
     },
   };
 }
@@ -419,22 +421,13 @@ app.whenReady().then(async () => {
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に
   // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。
   app.on("browser-window-focus", () => {
-    live.updateWindow({ focused: true });
-    gitHubStatus.start();
-    planUsage.start();
+    updateWindowState({ focused: true });
   });
   app.on("browser-window-blur", () => {
-    live.updateWindow({ focused: false });
-    gitHubStatus.stop();
-    planUsage.stop();
+    updateWindowState({ focused: false });
   });
   // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
-  if (mainWindow?.isFocused()) {
-    gitHubStatus.start();
-    planUsage.start();
-  } else {
-    live.updateWindow({ focused: false });
-  }
+  updateWindowState({ focused: Boolean(mainWindow?.isFocused()) });
 });
 
 app.on("before-quit", (event) => {

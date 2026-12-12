@@ -29,9 +29,6 @@ interface BookmarksDependencies {
   notifyAllChanged(): void;
 }
 
-// ブックマークした GitHub の Issue / PR の状態を取り直す間隔。
-const GITHUB_REFRESH_INTERVAL_MS = 10_000;
-
 const worktreeUnavailable = {
   code: "invalid_path",
   message: "Selected worktree is no longer available.",
@@ -63,7 +60,7 @@ export class Bookmarks {
     this.externalUrl = services.externalUrl;
     this.worktrees = services.worktrees;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
-    this.gitHubItems = this.gitHubStatus.subscribe(GITHUB_REFRESH_INTERVAL_MS, () => {
+    this.gitHubItems = this.gitHubStatus.subscribe(() => {
       this.dependencies.notifyAllChanged();
     });
     this.watchGitHubItems();
