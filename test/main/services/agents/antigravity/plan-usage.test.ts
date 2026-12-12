@@ -98,6 +98,21 @@ test("agy /usage の groups が空配列なら no-plan-limits にする", async 
   assert.deepEqual(usage, { state: "no-plan-limits" });
 });
 
+test("agy /usage が未ログインで終了コード 1 を返したら logged-out にする", async () => {
+  const usage = await withFakeAgy(
+    `printf '%s\n' "Error: authentication required. Run 'agy' to log in." >&2; exit 1`,
+    (command) => loadAntigravityPlanUsage(command),
+  );
+
+  assert.deepEqual(usage, { state: "logged-out" });
+});
+
+test("agy /usage が未ログイン以外の理由で失敗したら例外にする", async () => {
+  await withFakeAgy(`printf '%s\n' "Error: network unreachable" >&2; exit 1`, (command) =>
+    assert.rejects(loadAntigravityPlanUsage(command), /network unreachable/),
+  );
+});
+
 test("agy /usage が未知の形式を返したら例外にする", async () => {
   await withFakeAgy(
     `printf '%s\n' '{"status":"SUCCESS","command":{"name":"usage","data":{}}}'`,

@@ -1,10 +1,11 @@
 import type { PlanUsageWindow } from "../agent.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
-import { exec } from "../../../infra/exec.js";
+import { execAllowingFailure, isExitCode } from "../../../infra/exec.js";
 import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
 const TIMEOUT_MS = 15_000;
+const AUTH_REQUIRED_PATTERN = /authentication required/i;
 const GEMINI_BUCKET_IDS = new Set(["gemini-5h", "gemini-weekly"]);
 const GEMINI_GROUP_NAME = "Gemini Models";
 
@@ -16,7 +17,7 @@ const GEMINI_GROUP_NAME = "Gemini Models";
 // models, Gemini 4 Argon). Yuru currently displays one 5h/7d pair per
 // provider, so we pick the primary Gemini Models group here.
 export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
-  const raw = await exec(
+  const { stdout: raw, error } = await execAllowingFailure(
     command.path,
     ["--print", "/usage", "--output-format", "json"],
     os.tmpdir(),
@@ -25,6 +26,14 @@ export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promis
       timeoutMs: TIMEOUT_MS,
     },
   );
+  if (error) {
+    // agy には認証状態だけを確認するサブコマンドがないため、未ログイン時の終了コードと
+    // メッセージで切り分ける。
+    if (isExitCode(error, 1) && AUTH_REQUIRED_PATTERN.test(error.message)) {
+      return { state: "logged-out" };
+    }
+    throw error;
+  }
   let payload: unknown;
   try {
     payload = JSON.parse(raw);
