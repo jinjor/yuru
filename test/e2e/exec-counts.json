@@ -1,0 +1,31 @@
+{
+  "total": 5524,
+  "commands": {
+    "git rev-parse": 2208,
+    "git diff": 741,
+    "git symbolic-ref": 404,
+    "git worktree list": 368,
+    "claude": 252,
+    "git show": 218,
+    "git status": 203,
+    "git merge-base": 139,
+    "codex": 136,
+    "git remote": 136,
+    "zsh": 135,
+    "agy": 134,
+    "devin": 134,
+    "git ls-files": 108,
+    "rg": 64,
+    "lsof": 53,
+    "git cat-file": 39,
+    "git worktree remove": 13,
+    "git submodule": 12,
+    "ps": 9,
+    "git blame": 8,
+    "git worktree add": 4,
+    "git fetch": 2,
+    "resolve-shell": 2,
+    "gh": 1,
+    "git worktree unlock": 1
+  }
+}

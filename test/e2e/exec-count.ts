@@ -10,6 +10,43 @@ export interface ExecCountSummary {
   commands: Record<string, number>;
 }
 
+export interface ExecCountTolerance {
+  totalRelativeMargin: number;
+  totalMinMargin: number;
+  commandRelativeMargin: number;
+  commandMinMargin: number;
+}
+
+export interface ExecCountViolation {
+  target: string;
+  baseline: number;
+  actual: number;
+  allowedMax: number;
+}
+
+export interface ExecCountCheckResult {
+  ok: boolean;
+  violations: ExecCountViolation[];
+}
+
+// 実プロバイダ CLI（Claude / Codex / Devin）の応答待ち時間を含む E2E ファイル。
+// API 遅延の揺れがそのままポーリング回数に跳ね返るため、スナップショット集計の対象外にする。
+export const REAL_PROVIDER_E2E_FILES = [
+  "provider-session.test.ts",
+  "session-activity.test.ts",
+  "devin-activity.test.ts",
+  "worktree-view-keep-alive.test.ts",
+] as const;
+
+// 3 秒・10 秒ポーリングの境界による ±数回の揺れは許容しつつ、構造的な増加（二重走査や
+// 不要な git 呼び出しの混入など）を失敗として検知するための既定マージン。
+export const DEFAULT_EXEC_COUNT_TOLERANCE: ExecCountTolerance = {
+  totalRelativeMargin: 0.03,
+  totalMinMargin: 15,
+  commandRelativeMargin: 0.05,
+  commandMinMargin: 5,
+};
+
 const GIT_OPTIONS_WITH_VALUE = new Set([
   "-C",
   "-c",
@@ -97,6 +134,57 @@ export function summarizeExecLog(jsonlContents: readonly string[]): ExecCountSum
   };
 }
 
+function allowedMax(baseline: number, relativeMargin: number, minMargin: number): number {
+  return baseline + Math.max(minMargin, Math.ceil(baseline * relativeMargin));
+}
+
+// ベースラインからの増加が許容幅を超えていないか調べる。減少は常に許容する。
+export function checkExecCountSnapshot(
+  actual: ExecCountSummary,
+  baseline: ExecCountSummary,
+  tolerance: ExecCountTolerance = DEFAULT_EXEC_COUNT_TOLERANCE,
+): ExecCountCheckResult {
+  const violations: ExecCountViolation[] = [];
+
+  const totalAllowed = allowedMax(
+    baseline.total,
+    tolerance.totalRelativeMargin,
+    tolerance.totalMinMargin,
+  );
+  if (actual.total > totalAllowed) {
+    violations.push({
+      target: "total",
+      baseline: baseline.total,
+      actual: actual.total,
+      allowedMax: totalAllowed,
+    });
+  }
+
+  const sortedCommands = Object.keys(actual.commands).sort((a, b) => {
+    const diff = actual.commands[b] - actual.commands[a];
+    return diff !== 0 ? diff : a.localeCompare(b);
+  });
+
+  for (const command of sortedCommands) {
+    const prev = baseline.commands[command] ?? 0;
+    const curr = actual.commands[command];
+    const max = allowedMax(prev, tolerance.commandRelativeMargin, tolerance.commandMinMargin);
+    if (curr > max) {
+      violations.push({
+        target: command,
+        baseline: prev,
+        actual: curr,
+        allowedMax: max,
+      });
+    }
+  }
+
+  return {
+    ok: violations.length === 0,
+    violations,
+  };
+}
+
 function formatDelta(delta: number): string {
   if (delta > 0) {
     return `+${delta}`;
@@ -107,7 +195,7 @@ function formatDelta(delta: number): string {
 export function formatExecCountReport(
   actual: ExecCountSummary,
   baseline: ExecCountSummary | null,
-  options: { heading: string },
+  options: { heading: string; violations?: readonly ExecCountViolation[] },
 ): string {
   const lines = [`\n${options.heading}`];
   if (!baseline) {
@@ -140,5 +228,19 @@ export function formatExecCountReport(
     const suffix = row.delta === 0 ? "" : ` (${formatDelta(row.delta)})`;
     lines.push(`  ${row.command}: ${row.prev} -> ${row.curr}${suffix}`);
   }
+
+  if (options.violations && options.violations.length > 0) {
+    lines.push("\nE2E exec count snapshot exceeded allowed thresholds:");
+    for (const violation of options.violations) {
+      const delta = violation.actual - violation.baseline;
+      lines.push(
+        `  EXCEEDED ${violation.target}: ${violation.baseline} -> ${violation.actual} (${formatDelta(delta)}, allowed <= ${violation.allowedMax})`,
+      );
+    }
+    lines.push(
+      "  test/e2e/exec-counts.json has been updated. Review the diff and commit it if the increase is expected.",
+    );
+  }
+
   return lines.join("\n");
 }
