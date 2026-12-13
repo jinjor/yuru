@@ -10,12 +10,18 @@ import type {
   TestResult,
 } from "playwright/types/testReporter";
 import {
-  checkExecCountSnapshot,
+  checkExecCounts,
+  compareExecCounts,
   DEFAULT_EXEC_COUNT_TOLERANCE,
   formatExecCountReport,
+  increasesByTest,
+  parseExecCountSnapshot,
   REAL_PROVIDER_E2E_FILES,
+  sumExecCounts,
   summarizeExecLog,
-  type ExecCountSummary,
+  updateExecCountSnapshot,
+  type ExecCountIncrease,
+  type ExecCountSnapshot,
   type ExecCountTolerance,
 } from "./exec-count.js";
 
@@ -32,46 +38,61 @@ function listSnapshotTargetFiles(testDir: string): Set<string> {
   return files;
 }
 
+// exec-counts.json でテストを指す名前。「ファイル › describe › テスト名」。
+function testKey(testDir: string, testCase: TestCase): string {
+  const titles = [testCase.title];
+  for (let suite = testCase.parent; suite.type === "describe"; suite = suite.parent!) {
+    titles.unshift(suite.title);
+  }
+  const file = path.relative(testDir, testCase.location.file).split(path.sep).join("/");
+  return [file, ...titles].join(" › ");
+}
+
 // コミット前のベースライン（HEAD）を読む。ワークツリー側を上書きしても基準がズレないため、
 // リグレッションのまま再実行して勝手に緑になるのを防げる。
-function readHeadBaseline(repoRoot: string, snapshotPath: string): ExecCountSummary | null {
+function readHeadBaseline(repoRoot: string, snapshotPath: string): ExecCountSnapshot | null {
   const relativePath = path.relative(repoRoot, snapshotPath).split(path.sep).join("/");
+  let raw: string;
   try {
-    const raw = execFileSync("git", ["show", `HEAD:${relativePath}`], {
+    raw = execFileSync("git", ["show", `HEAD:${relativePath}`], {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
-    return JSON.parse(raw) as ExecCountSummary;
-  } catch {
+  } catch (error) {
+    // git は、HEAD にまだファイルが無い (初回) と 128 で終わる。
+    if ((error as { status?: number }).status === 128) {
+      return null;
+    }
+    throw error;
+  }
+  return parseExecCountSnapshot(raw);
+}
+
+function readWorktreeSnapshot(snapshotPath: string): ExecCountSnapshot | null {
+  if (!fs.existsSync(snapshotPath)) {
     return null;
   }
+  return parseExecCountSnapshot(fs.readFileSync(snapshotPath, "utf8"));
 }
 
-function readAttemptLogs(logDir: string, attempts: ReadonlyMap<string, number>): string[] {
-  const contents: string[] = [];
-  for (const [testId, retry] of attempts) {
-    const logPath = path.join(logDir, `${testId}__retry-${retry}.jsonl`);
-    if (fs.existsSync(logPath)) {
-      contents.push(fs.readFileSync(logPath, "utf8"));
-    }
-  }
-  return contents;
-}
-
-// E2E 全体を通して main が起動した外部コマンド（src/main/infra/exec.ts 経由）を集計する。
-// 実プロバイダ応答待ちを含むテストは除外し、ローカル完結 E2E 全体が通ったときに
-// 実測値で test/e2e/exec-counts.json を更新しつつ、HEAD の基準値と比べて大きく増えていれば
-// 失敗させる。リトライで失敗した試行のログは除外し、通った試行だけを集める。
+// E2E で main が起動した外部コマンド（src/main/infra/exec.ts 経由）を、テストごと・コマンドごとに
+// 数える。実プロバイダ応答待ちを含むテストは除外する。リトライで失敗した試行のログは除外し、
+// 通った試行だけを使う。
+// 比べるのは、今回通ったテストのうち HEAD の test/e2e/exec-counts.json に基準値があるものだけ。
+// その合計がコマンドごとに大きく増えていれば失敗させる。落ちたテストがあっても、通った分は比べられる。
+// 通ったテストの値で exec-counts.json を更新し、落ちたテストは前の値を残す。
 export default class ExecCountReporter implements Reporter {
   private readonly repoRoot: string;
   private readonly snapshotPath: string;
   private readonly tolerance: ExecCountTolerance;
-  private readonly passedAllAttempts = new Map<string, number>();
-  private readonly passedTargetAttempts = new Map<string, number>();
+  // 通ったテストの、テスト ID から exec-counts.json での名前と通った試行の番号。
+  private readonly passedTargetTests = new Map<string, { key: string; retry: number }>();
+  private testDir = "";
   private targetFiles = new Set<string>();
-  private scheduledTargetTestIds = new Set<string>();
-  private isSnapshotSuite = false;
+  private readonly scheduledTargetTests = new Map<string, string>();
+  private isFullRun = false;
+  private isEnabled = false;
 
   constructor(options?: {
     repoRoot?: string;
@@ -88,25 +109,26 @@ export default class ExecCountReporter implements Reporter {
     if (!project || project.repeatEach > 1) {
       return;
     }
+    this.isEnabled = true;
+    this.testDir = project.testDir;
     this.targetFiles = listSnapshotTargetFiles(project.testDir);
     const scheduledFiles = new Set<string>();
     for (const testCase of suite.allTests()) {
       const file = path.resolve(testCase.location.file);
       scheduledFiles.add(file);
       if (this.targetFiles.has(file)) {
-        this.scheduledTargetTestIds.add(testCase.id);
+        this.scheduledTargetTests.set(testCase.id, testKey(this.testDir, testCase));
       }
     }
-    this.isSnapshotSuite =
+    // 全体を流したときだけ、消えたテストを exec-counts.json から落とせる。
+    this.isFullRun =
       this.targetFiles.size > 0 && [...this.targetFiles].every((file) => scheduledFiles.has(file));
   }
 
   onTestEnd(testCase: TestCase, result: TestResult): void {
-    if (result.status === "passed") {
-      this.passedAllAttempts.set(testCase.id, result.retry);
-      if (this.scheduledTargetTestIds.has(testCase.id)) {
-        this.passedTargetAttempts.set(testCase.id, result.retry);
-      }
+    const key = this.scheduledTargetTests.get(testCase.id);
+    if (result.status === "passed" && key !== undefined) {
+      this.passedTargetTests.set(testCase.id, { key, retry: result.retry });
     }
   }
 
@@ -116,53 +138,71 @@ export default class ExecCountReporter implements Reporter {
       return;
     }
     try {
-      if (this.passedAllAttempts.size === 0) {
+      if (!this.isEnabled || this.passedTargetTests.size === 0) {
         return;
       }
+      const actualByTest = this.readPassedCounts(logDir);
+      const baseline = readHeadBaseline(this.repoRoot, this.snapshotPath);
+      const comparison = compareExecCounts(actualByTest, baseline);
 
-      const allTargetTestsPassed =
-        this.isSnapshotSuite &&
-        this.scheduledTargetTestIds.size > 0 &&
-        this.passedTargetAttempts.size === this.scheduledTargetTestIds.size;
+      const snapshotUpdated = !process.env.CI;
+      if (snapshotUpdated) {
+        const next = updateExecCountSnapshot(
+          readWorktreeSnapshot(this.snapshotPath) ?? baseline,
+          actualByTest,
+          this.isFullRun ? new Set(this.scheduledTargetTests.values()) : null,
+        );
+        fs.writeFileSync(this.snapshotPath, `${JSON.stringify(next, null, 2)}\n`);
+      }
 
-      if (allTargetTestsPassed) {
-        const actual = summarizeExecLog(readAttemptLogs(logDir, this.passedTargetAttempts));
-        const baseline = readHeadBaseline(this.repoRoot, this.snapshotPath);
+      const failedCount = this.scheduledTargetTests.size - this.passedTargetTests.size;
+      const notCompared = [
+        comparison.newTests.length > 0 ? `${comparison.newTests.length} without baseline` : "",
+        failedCount > 0 ? `${failedCount} not passed` : "",
+      ].filter((part) => part !== "");
+      const scope = `${comparison.comparedTests.length} tests compared${notCompared.length > 0 ? `; ${notCompared.join(", ")}` : ""}`;
 
-        if (!process.env.CI) {
-          fs.writeFileSync(this.snapshotPath, `${JSON.stringify(actual, null, 2)}\n`);
-        }
-
-        if (!baseline) {
-          console.log(
-            formatExecCountReport(actual, null, {
-              heading: `E2E exec counts (saved initial test/e2e/exec-counts.json; ${this.passedTargetAttempts.size} local tests):`,
-            }),
-          );
-          return;
-        }
-
-        const check = checkExecCountSnapshot(actual, baseline, this.tolerance);
+      if (baseline === null || comparison.comparedTests.length === 0) {
         console.log(
-          formatExecCountReport(actual, baseline, {
-            heading: `E2E exec counts (vs HEAD:test/e2e/exec-counts.json; ${this.passedTargetAttempts.size} local tests):`,
-            violations: check.violations,
+          formatExecCountReport(sumExecCounts(Object.values(actualByTest)), null, {
+            heading: `E2E exec counts (no baseline in HEAD:test/e2e/exec-counts.json; ${scope}):`,
           }),
         );
-        if (!check.ok) {
-          return Promise.resolve({ status: "failed" });
-        }
         return;
       }
 
-      const actual = summarizeExecLog(readAttemptLogs(logDir, this.passedAllAttempts));
+      const check = checkExecCounts(comparison.actual, comparison.baseline, this.tolerance);
+      const increases = new Map<string, ExecCountIncrease[]>(
+        check.violations.map((violation) => [
+          violation.target,
+          increasesByTest(actualByTest, baseline, comparison.comparedTests, violation.target),
+        ]),
+      );
       console.log(
-        formatExecCountReport(actual, null, {
-          heading: `E2E exec counts (partial run: ${this.passedAllAttempts.size} passed tests):`,
+        formatExecCountReport(comparison.actual, comparison.baseline, {
+          heading: `E2E exec counts (vs HEAD:test/e2e/exec-counts.json; ${scope}):`,
+          violations: check.violations,
+          increases,
+          snapshotUpdated,
         }),
       );
+      if (!check.ok) {
+        return Promise.resolve({ status: "failed" });
+      }
+      return;
     } finally {
       fs.rmSync(logDir, { recursive: true, force: true });
     }
+  }
+
+  // 通ったテストごとの、コマンドごとの回数。アプリを起動しなかったテストはログが無く、0 回になる。
+  private readPassedCounts(logDir: string): Record<string, Record<string, number>> {
+    const actualByTest: Record<string, Record<string, number>> = {};
+    for (const [testId, { key, retry }] of this.passedTargetTests) {
+      const logPath = path.join(logDir, `${testId}__retry-${retry}.jsonl`);
+      const contents = fs.existsSync(logPath) ? [fs.readFileSync(logPath, "utf8")] : [];
+      actualByTest[key] = summarizeExecLog(contents).commands;
+    }
+    return actualByTest;
   }
 }

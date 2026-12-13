@@ -12,10 +12,14 @@ import type {
 } from "playwright/types/testReporter";
 import { test, vi, type TestContext } from "vitest";
 import {
-  checkExecCountSnapshot,
+  checkExecCounts,
+  compareExecCounts,
   formatExecCountReport,
+  increasesByTest,
   normalizeExecCommand,
+  parseExecCountSnapshot,
   summarizeExecLog,
+  updateExecCountSnapshot,
 } from "../e2e/exec-count.ts";
 import ExecCountReporter from "../e2e/exec-count-reporter.ts";
 
@@ -61,7 +65,7 @@ test("summarizeExecLog は複数ログを合算して件数降順で返す", () 
   });
 });
 
-test("checkExecCountSnapshot は減少とポーリング程度の小さな増加を許容する", () => {
+test("checkExecCounts は減少とポーリング程度の小さな増加を許容する", () => {
   const baseline = {
     total: 1000,
     commands: { "git rev-parse": 500, "git status": 100, "git ls-files": 30 },
@@ -70,7 +74,7 @@ test("checkExecCountSnapshot は減少とポーリング程度の小さな増加
     total: 1010,
     commands: { "git rev-parse": 510, "git status": 105, "git ls-files": 34 },
   };
-  assert.deepEqual(checkExecCountSnapshot(withinMargin, baseline), {
+  assert.deepEqual(checkExecCounts(withinMargin, baseline), {
     ok: true,
     violations: [],
   });
@@ -79,13 +83,13 @@ test("checkExecCountSnapshot は減少とポーリング程度の小さな増加
     total: 800,
     commands: { "git rev-parse": 400, "git status": 50 },
   };
-  assert.deepEqual(checkExecCountSnapshot(decreased, baseline), {
+  assert.deepEqual(checkExecCounts(decreased, baseline), {
     ok: true,
     violations: [],
   });
 });
 
-test("checkExecCountSnapshot は合計・コマンド別・新規コマンドの上限超えを検出する", () => {
+test("checkExecCounts は合計・コマンド別・新規コマンドの上限超えを検出する", () => {
   const baseline = {
     total: 1000,
     commands: { "git rev-parse": 500, "git status": 100 },
@@ -94,13 +98,94 @@ test("checkExecCountSnapshot は合計・コマンド別・新規コマンドの
     total: 1040,
     commands: { "git rev-parse": 500, "git status": 110, "git merge-base": 6 },
   };
-  const result = checkExecCountSnapshot(regressed, baseline);
+  const result = checkExecCounts(regressed, baseline);
   assert.equal(result.ok, false);
   assert.deepEqual(result.violations, [
     { target: "total", baseline: 1000, actual: 1040, allowedMax: 1030 },
     { target: "git status", baseline: 100, actual: 110, allowedMax: 105 },
     { target: "git merge-base", baseline: 0, actual: 6, allowedMax: 5 },
   ]);
+});
+
+test("compareExecCounts は基準値のあるテストだけを合計して比べる", () => {
+  const comparison = compareExecCounts(
+    {
+      "a.test.ts › a": { "git status": 3 },
+      "b.test.ts › b": { "git status": 1, rg: 2 },
+      "c.test.ts › new": { "git diff": 9 },
+    },
+    {
+      tests: {
+        "a.test.ts › a": { "git status": 2 },
+        "b.test.ts › b": { "git status": 1, rg: 1 },
+        "d.test.ts › failed": { "git status": 50 },
+      },
+    },
+  );
+  assert.deepEqual(comparison, {
+    comparedTests: ["a.test.ts › a", "b.test.ts › b"],
+    newTests: ["c.test.ts › new"],
+    actual: { total: 6, commands: { "git status": 4, rg: 2 } },
+    baseline: { total: 4, commands: { "git status": 3, rg: 1 } },
+  });
+});
+
+test("increasesByTest は増えたテストを増えた数の多い順に返す", () => {
+  const actual = {
+    "a › a": { "git status": 3 },
+    "b › b": { "git status": 7, rg: 1 },
+    "c › c": { "git status": 1 },
+  };
+  const baseline = {
+    tests: {
+      "a › a": { "git status": 2 },
+      "b › b": { "git status": 2 },
+      "c › c": { "git status": 4 },
+    },
+  };
+  const compared = ["a › a", "b › b", "c › c"];
+  assert.deepEqual(increasesByTest(actual, baseline, compared, "git status"), [
+    { test: "b › b", baseline: 2, actual: 7 },
+    { test: "a › a", baseline: 2, actual: 3 },
+  ]);
+  assert.deepEqual(increasesByTest(actual, baseline, compared, "total"), [
+    { test: "b › b", baseline: 2, actual: 8 },
+    { test: "a › a", baseline: 2, actual: 3 },
+  ]);
+});
+
+test("updateExecCountSnapshot は通ったテストを上書きし、通らなかったテストの値を残す", () => {
+  const previous = {
+    tests: { "a › a": { "git status": 2 }, "b › failed": { rg: 4 }, "c › removed": { rg: 1 } },
+  };
+  const actual = { "a › a": { rg: 1, "git status": 5 }, "d › new": { "git diff": 1 } };
+
+  assert.deepEqual(updateExecCountSnapshot(previous, actual, null), {
+    tests: {
+      "a › a": { "git status": 5, rg: 1 },
+      "b › failed": { rg: 4 },
+      "c › removed": { rg: 1 },
+      "d › new": { "git diff": 1 },
+    },
+  });
+  // 全体を流したときは、流したテストに無いものを落とす。
+  assert.deepEqual(
+    updateExecCountSnapshot(previous, actual, new Set(["a › a", "b › failed", "d › new"])),
+    {
+      tests: {
+        "a › a": { "git status": 5, rg: 1 },
+        "b › failed": { rg: 4 },
+        "d › new": { "git diff": 1 },
+      },
+    },
+  );
+});
+
+test("parseExecCountSnapshot はテストごとの形でなければ基準値なしにする", () => {
+  assert.deepEqual(parseExecCountSnapshot('{"tests":{"a › a":{"rg":1}}}'), {
+    tests: { "a › a": { rg: 1 } },
+  });
+  assert.equal(parseExecCountSnapshot('{"total":1,"commands":{"rg":1}}'), null);
 });
 
 test("formatExecCountReport はベースライン差分と上限超過メッセージを表示する", () => {
@@ -110,6 +195,8 @@ test("formatExecCountReport はベースライン差分と上限超過メッセ�
     {
       heading: "E2E exec counts:",
       violations: [{ target: "rg", baseline: 0, actual: 2, allowedMax: 1 }],
+      increases: new Map([["rg", [{ test: "smoke.test.ts › opens", baseline: 0, actual: 2 }]]]),
+      snapshotUpdated: true,
     },
   );
   assert.match(report, /total: 4 -> 5 \(\+1\)/);
@@ -117,6 +204,7 @@ test("formatExecCountReport はベースライン差分と上限超過メッセ�
   assert.match(report, /rg: 0 -> 2 \(\+2\)/);
   assert.match(report, /git diff: 1 -> 0 \(-1\)/);
   assert.match(report, /EXCEEDED rg: 0 -> 2 \(\+2, allowed <= 1\)/);
+  assert.match(report, /^    smoke\.test\.ts › opens: 0 -> 2 \(\+2\)$/m);
   assert.match(report, /test\/e2e\/exec-counts\.json has been updated/);
 });
 
@@ -136,10 +224,12 @@ function writeExecLines(logDir: string, testId: string, retry: number, cmds: str
   fs.writeFileSync(path.join(logDir, `${testId}__retry-${retry}.jsonl`), `${lines.join("\n")}\n`);
 }
 
-function createRepoFixture(
-  t: TestContext,
-  headBaseline: { total: number; commands: Record<string, number> } | null,
-) {
+type Snapshot = { tests: Record<string, Record<string, number>> };
+
+const LOCAL_KEY = "smoke.test.ts › opens";
+const OTHER_KEY = "smoke.test.ts › closes";
+
+function createRepoFixture(t: TestContext, headBaseline: Snapshot | null) {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-exec-reporter-"));
   const testDir = path.join(repoRoot, "test/e2e");
   const snapshotPath = path.join(testDir, "exec-counts.json");
@@ -163,17 +253,31 @@ function createRepoFixture(
   return { repoRoot, testDir, snapshotPath };
 }
 
+function fakeTest(id: string, file: string, title: string): TestCase {
+  return {
+    id,
+    title,
+    location: { file, line: 1, column: 1 },
+    parent: { type: "file" },
+  } as unknown as TestCase;
+}
+
 function runReporterOnce(
   t: TestContext,
   fixture: { repoRoot: string; testDir: string; snapshotPath: string },
   options: {
     localCmds: string[][];
+    // 指定すると、smoke.test.ts のもう 1 つのテストがこの命令で通る。null なら落ちる。
+    otherCmds?: string[][] | null;
     providerCmds?: string[][];
     ci?: boolean;
   },
 ) {
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-exec-logs-"));
   writeExecLines(logDir, "local-1", 0, options.localCmds);
+  if (options.otherCmds) {
+    writeExecLines(logDir, "local-2", 1, options.otherCmds);
+  }
   if (options.providerCmds) {
     writeExecLines(logDir, "provider-1", 0, options.providerCmds);
   }
@@ -202,14 +306,15 @@ function runReporterOnce(
     fs.rmSync(logDir, { recursive: true, force: true });
   });
 
-  const localTest = {
-    id: "local-1",
-    location: { file: path.join(fixture.testDir, "smoke.test.ts"), line: 1, column: 1 },
-  } as TestCase;
-  const providerTest = {
-    id: "provider-1",
-    location: { file: path.join(fixture.testDir, "provider-session.test.ts"), line: 1, column: 1 },
-  } as TestCase;
+  const smokeFile = path.join(fixture.testDir, "smoke.test.ts");
+  const localTest = fakeTest("local-1", smokeFile, "opens");
+  const otherTest = fakeTest("local-2", smokeFile, "closes");
+  const providerTest = fakeTest(
+    "provider-1",
+    path.join(fixture.testDir, "provider-session.test.ts"),
+    "resumes",
+  );
+  const scheduled = options.otherCmds === undefined ? [localTest] : [localTest, otherTest];
 
   const reporter = new ExecCountReporter({
     repoRoot: fixture.repoRoot,
@@ -217,9 +322,16 @@ function runReporterOnce(
   });
   reporter.onBegin(
     { projects: [{ testDir: fixture.testDir, repeatEach: 1 }] } as unknown as FullConfig,
-    { allTests: () => [localTest, providerTest] } as unknown as Suite,
+    { allTests: () => [...scheduled, providerTest] } as unknown as Suite,
   );
   reporter.onTestEnd(localTest, { status: "passed", retry: 0 } as TestResult);
+  if (options.otherCmds === null) {
+    reporter.onTestEnd(otherTest, { status: "failed", retry: 0 } as TestResult);
+    reporter.onTestEnd(otherTest, { status: "failed", retry: 1 } as TestResult);
+  } else if (options.otherCmds) {
+    reporter.onTestEnd(otherTest, { status: "failed", retry: 0 } as TestResult);
+    reporter.onTestEnd(otherTest, { status: "passed", retry: 1 } as TestResult);
+  }
   if (options.providerCmds) {
     reporter.onTestEnd(providerTest, { status: "passed", retry: 0 } as TestResult);
   }
@@ -230,8 +342,12 @@ function runReporterOnce(
   return { endResult, output };
 }
 
+function readSnapshot(snapshotPath: string): Snapshot {
+  return JSON.parse(fs.readFileSync(snapshotPath, "utf8")) as Snapshot;
+}
+
 test("ExecCountReporter は実プロバイダを除外してスナップショットを上書きし、HEAD 比で上限超えなら再実行しても失敗する", async (t) => {
-  const fixture = createRepoFixture(t, { total: 2, commands: { "git status": 2 } });
+  const fixture = createRepoFixture(t, { tests: { [LOCAL_KEY]: { "git status": 2 } } });
 
   // 許容範囲内なら通過し、実プロバイダの 50 回は除外されてワークツリーが最新値に更新される
   const okRun = runReporterOnce(t, fixture, {
@@ -243,20 +359,19 @@ test("ExecCountReporter は実プロバイダを除外してスナップショ�
     providerCmds: Array.from({ length: 50 }, () => ["git", "status"]),
   });
   assert.equal(await okRun.endResult, undefined);
-  assert.deepEqual(JSON.parse(fs.readFileSync(fixture.snapshotPath, "utf8")), {
-    total: 3,
-    commands: { "git status": 2, "git diff": 1 },
+  assert.deepEqual(readSnapshot(fixture.snapshotPath), {
+    tests: { [LOCAL_KEY]: { "git diff": 1, "git status": 2 } },
   });
 
-  // 上限超えはワークツリーを上書きしつつ失敗する
+  // 上限超えはワークツリーを上書きしつつ失敗し、増えたテストを出す
   const failRun1 = runReporterOnce(t, fixture, {
     localCmds: Array.from({ length: 10 }, () => ["git", "status"]),
   });
   assert.deepEqual(await failRun1.endResult, { status: "failed" });
   assert.match(failRun1.output, /EXCEEDED git status: 2 -> 10/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(fixture.snapshotPath, "utf8")), {
-    total: 10,
-    commands: { "git status": 10 },
+  assert.match(failRun1.output, /smoke\.test\.ts › opens: 2 -> 10 \(\+8\)/);
+  assert.deepEqual(readSnapshot(fixture.snapshotPath), {
+    tests: { [LOCAL_KEY]: { "git status": 10 } },
   });
 
   // 上書きされた後にそのまま再実行しても、HEAD 基準なので引き続き失敗する
@@ -264,6 +379,35 @@ test("ExecCountReporter は実プロバイダを除外してスナップショ�
     localCmds: Array.from({ length: 10 }, () => ["git", "status"]),
   });
   assert.deepEqual(await failRun2.endResult, { status: "failed" });
+});
+
+test("ExecCountReporter は落ちたテストがあっても、通ったテストだけで比べて基準値を更新する", async (t) => {
+  const fixture = createRepoFixture(t, {
+    tests: { [LOCAL_KEY]: { "git status": 2 }, [OTHER_KEY]: { rg: 3 } },
+  });
+
+  // closes が落ちても、opens の増加は検出する。closes の基準値は残る。
+  const failedRun = runReporterOnce(t, fixture, {
+    localCmds: Array.from({ length: 10 }, () => ["git", "status"]),
+    otherCmds: null,
+  });
+  assert.deepEqual(await failedRun.endResult, { status: "failed" });
+  assert.match(failedRun.output, /1 tests compared; 1 not passed/);
+  assert.match(failedRun.output, /EXCEEDED git status: 2 -> 10/);
+  assert.deepEqual(readSnapshot(fixture.snapshotPath), {
+    tests: { [LOCAL_KEY]: { "git status": 10 }, [OTHER_KEY]: { rg: 3 } },
+  });
+
+  // 再試行で通ったテストは、通った試行のログを使う。
+  const retriedRun = runReporterOnce(t, fixture, {
+    localCmds: [
+      ["git", "status"],
+      ["git", "status"],
+    ],
+    otherCmds: [["rg"], ["rg"], ["rg"]],
+  });
+  assert.equal(await retriedRun.endResult, undefined);
+  assert.match(retriedRun.output, /2 tests compared/);
 });
 
 test("ExecCountReporter は HEAD にベースラインが無い初回は書き出して通過し、CI では書き換えない", async (t) => {
@@ -276,12 +420,14 @@ test("ExecCountReporter は HEAD にベースラインが無い初回は書き�
     providerCmds: [["git", "rev-parse", "HEAD"]],
   });
   assert.equal(await initial.endResult, undefined);
-  assert.deepEqual(JSON.parse(fs.readFileSync(initialFixture.snapshotPath, "utf8")), {
-    total: 2,
-    commands: { "git diff": 1, "git status": 1 },
+  assert.match(initial.output, /no baseline/);
+  assert.match(initial.output, /total: 2$/m);
+  assert.deepEqual(readSnapshot(initialFixture.snapshotPath), {
+    tests: { [LOCAL_KEY]: { "git diff": 1, "git status": 1 } },
   });
 
-  const ciFixture = createRepoFixture(t, { total: 2, commands: { "git status": 2 } });
+  const ciBaseline = { tests: { [LOCAL_KEY]: { "git status": 2 } } };
+  const ciFixture = createRepoFixture(t, ciBaseline);
   const ciRun = runReporterOnce(t, ciFixture, {
     localCmds: [
       ["git", "status"],
@@ -291,8 +437,5 @@ test("ExecCountReporter は HEAD にベースラインが無い初回は書き�
     ci: true,
   });
   assert.equal(await ciRun.endResult, undefined);
-  assert.deepEqual(JSON.parse(fs.readFileSync(ciFixture.snapshotPath, "utf8")), {
-    total: 2,
-    commands: { "git status": 2 },
-  });
+  assert.deepEqual(readSnapshot(ciFixture.snapshotPath), ciBaseline);
 });
