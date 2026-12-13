@@ -42,7 +42,8 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
-| P37 | polish | Code / Lint | 名詞で始まる関数・メソッドの名前を lint で禁止する | `commitPullRequests` (commit を含む PR の一覧) のように、名詞の名前は何をするか分からず、動詞にも読めてしまう。最初の語が動詞の一覧に入っていることを lint で求める。動詞にも名詞にも読める語 (commit など) は一覧に入れない。2026-11-23 時点で 1216 個中 129 個が当たる: 出来事を受け取る関数 (`worktreeRemoved` → `onWorktreeRemoved`)、値やパスを返す関数 (`claudeHistoryPath` → `get…`)、真偽を返す関数 (`sameDiffSource` → `is…`)、handlers を作る関数 (`filesHandlers` → `create…`)、その他 (`statExisting`, `withDevinStore` など)。`commitPullRequests` は巡回と関係ないので GitHubStatus から出す |
+| P37 | polish | Code / Lint | 名詞で始まる関数・メソッドの名前を lint で禁止する | `commitPullRequests` (commit を含む PR の一覧。c592fed で改名済み) のように、名詞の名前は何をするか分からず、動詞にも読めてしまう。最初の語が動詞の一覧に入っていることを lint で求める。動詞にも名詞にも読める語 (commit など) は一覧に入れない。2026-11-23 時点で 1216 個中 129 個が当たる (P39 の出来事を受け取る関数を含む): 値やパスを返す関数 (`claudeHistoryPath` → `get…`)、真偽を返す関数 (`sameDiffSource` → `is…`)、handlers を作る関数 (`filesHandlers` → `create…`)、その他 (`statExisting`, `withDevinStore` など) |
+| P39 | polish | Code / Naming | 出来事を受け取る関数の名前を `on…` に揃える | main の service に出来事を知らせるコールバックは、出来事の名前そのまま (`noticesChanged`, `repoListChanged` など)。renderer の props は `onWorktreeRemoved` のように `on…`。`on` は動詞ではないので、P37 の lint を入れるときは `on…` を通すか、これらを対象から外す |
 | F84 | feature | Bookmarks | ターミナルでクリックした worktree 外のディレクトリをブックマークする | ディレクトリとファイル名が別々に表示されるとファイルのパスはクリックできないので、ディレクトリから辿りたい。F76 と F83 が前提 |
 | F86 | feature | Sessions / Usage | モデルグループ別の usage 枠を表示する | Antigravity の Argon / Claude・GPT 枠や Claude のモデル別枠など、複数枠を持つ provider の残量を個別に確認したい |
 | F78 | feature | Changes / Review | コミット単位でレビュー | |
@@ -85,6 +86,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 | P34 | polish | Changes / Preview | git status と Review 状態からの判定が Changes と Preview で重複している | 「変更ありか」「scope ごとに差分ありか」「Reviewed 済みか」を、`changes/gitStatus.ts`・`ChangesPane.tsx` と `CodePanel.tsx` がそれぞれ判定している。scope なしで開いたコンフリクト中のファイルの扱いだけ異なる |
 | F85 | feature | Bookmarks | worktree 内のファイル・ディレクトリのブックマーク | よく確認する実装にすぐたどり着きたい |
 | F93 | feature | Sessions / Providers | Kimi を session provider として戻す | 2026-12 に一旦削除した。戻す条件は、kimi-code が起動時に最初のメッセージを受け取れるようになること (MoonshotAI/kimi-code#2507) と、動作を確認できる環境があること。削除のコミットと kimi の知識: docs/backlog-details/F93-kimi-revival.md |
+| P38 | polish | Sessions / Providers | Claude 用の plugin の置き場所を、Claude 用と分かる名前にする | `~/.yuru/plugin` は Claude にだけ `--plugin-dir` で渡す plugin だが、名前からは分からない (`claude-plugin` など)。変えると古い `~/.yuru/plugin` が残る。動いている Claude の session が参照しているので自動では消さず、session を閉じた後に手で消す |
 
 ## Open decisions
 
