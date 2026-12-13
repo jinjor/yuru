@@ -1,7 +1,14 @@
 {
   "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
+  "jsPlugins": ["./scripts/oxlint-plugin-e2e.mjs"],
   "rules": {
     "curly": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["test/e2e/**"],
+      "rules": { "yuru-e2e/no-computed-style": "error" }
+    }
+  ]
 }

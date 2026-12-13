@@ -9,7 +9,9 @@ function isAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
+    if ((error as NodeJS.ErrnoException).code === "ESRCH") {
+      return false;
+    }
     throw error;
   }
 }
@@ -64,8 +66,12 @@ for (const shutdown of ["SIGTERM", "repeated quit"] as const) {
       expect(isAlive(childPid!)).toBe(false);
     } finally {
       // Also clean up after the pre-fix failure, where the child is orphaned.
-      if (childPid && isAlive(childPid)) process.kill(childPid, "SIGKILL");
-      if (parent?.pid && isAlive(parent.pid)) parent.kill("SIGKILL");
+      if (childPid && isAlive(childPid)) {
+        process.kill(childPid, "SIGKILL");
+      }
+      if (parent?.pid && isAlive(parent.pid)) {
+        parent.kill("SIGKILL");
+      }
       await context.cleanup();
     }
   });

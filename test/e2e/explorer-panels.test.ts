@@ -317,7 +317,8 @@ status.textContent =
   "; process=" + typeof process +
   "; parent=" + parentAccess +
   "; eval=" + evalAccess +
-  "; storage=" + storageAccess;
+  "; storage=" + storageAccess +
+  "; color=" + getComputedStyle(status).color;
 `,
       "mock/index.html": `<!doctype html>
 <html>
@@ -349,11 +350,9 @@ status.textContent =
     const preview = window.getByTitle(/^Preview of /).contentFrame();
     const status = preview.locator("#status");
     const expected =
-      "script loaded; api=undefined; require=undefined; process=undefined; parent=blocked; eval=blocked; storage=kept";
+      "script loaded; api=undefined; require=undefined; process=undefined; parent=blocked; eval=blocked; storage=kept; color=rgb(12, 34, 56)";
+    // color は、ページ自身の CSS が読み込まれたことを、ページのスクリプトが読んで書き出したもの。
     await expect(status).toHaveText(expected);
-    expect(await status.evaluate((element) => getComputedStyle(element).color)).toBe(
-      "rgb(12, 34, 56)",
-    );
   } finally {
     await closeYuru(app);
     await context.cleanup();

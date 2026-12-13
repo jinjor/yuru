@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck:renderer": "tsc --noEmit -p src/renderer/tsconfig.json",
-    "lint": "oxlint --deny-warnings src/ && node scripts/check-structure.mjs src --baseline scripts/structure-baseline.json",
+    "lint": "oxlint --deny-warnings src/ test/e2e/ && node scripts/check-structure.mjs src --baseline scripts/structure-baseline.json",
     "format": "oxfmt src/",
     "format:check": "oxfmt --check src/"
   },

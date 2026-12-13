@@ -5,7 +5,7 @@ export function makePdf(pages = 1, attackUrl?: string): Buffer {
     `<< /Type /Catalog /Pages 2 0 R${attackUrl ? " /OpenAction 4 0 R" : ""} >>`,
     `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${5 + i * 2} 0 R`).join(" ")}] /Count ${pages} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    attackUrl ? `<< /S /JavaScript /JS (app.launchURL\("${attackUrl}", true\);) >>` : "<< >>",
+    attackUrl ? `<< /S /JavaScript /JS (app.launchURL("${attackUrl}", true);) >>` : "<< >>",
   ];
   for (let i = 0; i < pages; i++) {
     const content = `BT /F1 24 Tf 30 100 Td (Native PDF page ${i + 1}) Tj ET\n`;

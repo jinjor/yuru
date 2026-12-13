@@ -38,16 +38,23 @@ process.stdin.on("data", (data) => {
       pending = pending.subarray(1);
       continue;
     }
-    if (pending.length < 3) break;
+    if (pending.length < 3) {
+      break;
+    }
     if (pending[1] === 91 && pending[2] === 77) {
-      if (pending.length < 6) break;
+      if (pending.length < 6) {
+        break;
+      }
       mouse(pending[3] - 32, pending[4] - 32);
       pending = pending.subarray(6);
     } else if (pending[1] === 91 && pending[2] === 60) {
-      const report = /^\x1b\[<(\d+);(\d+);(\d+)[Mm]/.exec(pending.toString("ascii"));
-      if (!report) break;
+      // 先頭の ESC は上で確かめたので、その後ろを読む。
+      const report = /^\[<(\d+);(\d+);(\d+)[Mm]/.exec(pending.subarray(1).toString("ascii"));
+      if (!report) {
+        break;
+      }
       mouse(Number(report[1]), Number(report[2]));
-      pending = pending.subarray(report[0].length);
+      pending = pending.subarray(1 + report[0].length);
     } else {
       pending = pending.subarray(1);
     }
