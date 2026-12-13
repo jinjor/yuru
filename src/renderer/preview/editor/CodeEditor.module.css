@@ -1,13 +1,13 @@
 @layer features {
   /* Code editor (CodeMirror, edit mode) */
-  .codeEditorWrap {
+  .codeEditor {
     flex: 1;
     min-width: 0;
     min-height: 0;
     display: flex;
     position: relative;
 
-    .codeEditor {
+    .codeEditorHost {
       flex: 1;
       min-width: 0;
       min-height: 0;

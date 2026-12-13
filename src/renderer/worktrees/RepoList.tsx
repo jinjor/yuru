@@ -19,7 +19,7 @@ import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { ReorderGroup, ReorderHandle, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { CreateWorktreeModal } from "./CreateWorktreeModal";
-import { WorktreeRemovalDialog } from "./WorktreeRemovalDialog";
+import { WorktreeRemovalModal } from "./WorktreeRemovalModal";
 import { findWorktree, sortReposByIds, sortTaskWorktreesByPaths } from "./repoListState";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
@@ -170,7 +170,7 @@ export function RepoList({
         />
       )}
       {removalTarget && (
-        <WorktreeRemovalDialog
+        <WorktreeRemovalModal
           worktree={removalTarget}
           topOffset={120}
           onClose={() => setRemovalTargetId(null)}
@@ -249,14 +249,14 @@ function RepoGroup({
         onReorder={(worktreePaths) => onReorderWorktrees(repo.id, worktreePaths)}
       >
         {/* 選んだ worktree の画面を右に出す。選ばれている 1 枚が aria-selected になる。 */}
-        <div className={styles.repoTaskWorktrees} role="listbox" aria-label="Worktrees">
+        <div className={styles.repoWorktrees} role="listbox" aria-label="Worktrees">
           {/* main worktree は常に先頭なので掴めず、落とす先にもならない。 */}
           {renderCard(repo.mainWorktree)}
           {repo.taskWorktrees.map((worktree) => (
             <ReorderItem
               key={worktree.worktreeId}
               id={worktree.worktreePath}
-              draggingClassName={styles.taskWorktreeCardDragging}
+              draggingClassName={styles.worktreeCardDragging}
             >
               {renderCard(worktree)}
             </ReorderItem>
@@ -321,7 +321,7 @@ function WorktreeCard({
   return (
     <div
       className={[
-        styles.taskWorktreeCard,
+        styles.worktreeCard,
         primarySession ? styles.hasPrimary : "",
         isPrimarySessionActive ? "" : styles.inactive,
         isSelected ? styles.selected : "",
@@ -339,7 +339,7 @@ function WorktreeCard({
       {showOverflowMenu && (
         <ReorderIgnore>
           <IconButton
-            className={styles.taskWorktreeOverflow}
+            className={styles.worktreeOverflow}
             label="More actions"
             onClick={(event) => {
               event.stopPropagation();
@@ -361,14 +361,14 @@ function WorktreeCard({
           />
         </ReorderIgnore>
       )}
-      <div className={styles.taskWorktreeSummary}>
-        <span className={styles.taskWorktreeHeading}>
-          <span className={styles.taskWorktreeName} title={worktreeLabelText(worktree)}>
+      <div className={styles.worktreeSummary}>
+        <span className={styles.worktreeHeading}>
+          <span className={styles.worktreeName} title={worktreeLabelText(worktree)}>
             {renderWorktreeLabel(worktree)}
           </span>
           {worktree.isMainWorktree === true && worktree.headCommittedAt !== undefined && (
             <time
-              className={styles.taskWorktreeHeadTime}
+              className={styles.worktreeHeadTime}
               dateTime={new Date(worktree.headCommittedAt).toISOString()}
             >
               {formatHeadCommittedAt(worktree.headCommittedAt)}
@@ -377,14 +377,14 @@ function WorktreeCard({
           {pullRequest && <GitHubBadge item={pullRequest} />}
         </span>
         {isRemoving ? (
-          <span className={styles.taskWorktreeRemoving}>
+          <span className={styles.worktreeRemoving}>
             <LoaderCircle size={12} strokeWidth={2} aria-hidden="true" />
             Removing…
           </span>
         ) : primarySession ? (
           <PrimarySessionSummary primarySession={primarySession} />
         ) : (
-          <span className={styles.taskWorktreeHint}>
+          <span className={styles.worktreeHint}>
             {worktree.isMainWorktree === true ? "terminal" : "no session"}
           </span>
         )}
@@ -400,14 +400,14 @@ interface PrimarySessionSummaryProps {
 function PrimarySessionSummary({ primarySession }: PrimarySessionSummaryProps) {
   const preview = primarySession.preview || "(no messages)";
   return (
-    <span className={styles.taskWorktreeSessionRow}>
+    <span className={styles.primarySessionSummary}>
       <SessionProviderDot
         kind="primary"
         provider={primarySession.provider}
         state={primarySession.state}
         activityState={primarySession.activityState}
       />
-      <span className={styles.taskWorktreeSessionPreview} title={preview}>
+      <span className={styles.primarySessionSummaryPreview} title={preview}>
         {preview}
       </span>
     </span>
@@ -421,10 +421,10 @@ interface WorktreeCardMenuProps {
 
 function WorktreeCardMenu({ onRemove, onClick }: WorktreeCardMenuProps) {
   return (
-    <div className={styles.taskWorktreeMenu} role="menu" onClick={onClick}>
+    <div className={styles.worktreeCardMenu} role="menu" onClick={onClick}>
       <button
         type="button"
-        className={styles.taskWorktreeMenuItem}
+        className={styles.worktreeCardMenuItem}
         role="menuitem"
         onClick={onRemove}
         title="Remove this worktree"
@@ -444,7 +444,7 @@ function renderWorktreeLabel(worktree: WorktreeListItem): ReactNode {
   return (
     <>
       <GitBranch
-        className={styles.taskWorktreeBranchIcon}
+        className={styles.worktreeBranchIcon}
         size={12}
         strokeWidth={2}
         aria-hidden="true"

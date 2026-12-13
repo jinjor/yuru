@@ -3,14 +3,14 @@ import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import styles from "./yuru-update.module.css";
 
-interface YuruUpdateRestartDialogProps {
+interface YuruUpdateRestartModalProps {
   onCancel: () => void;
   onRestart: () => void;
 }
 
 // 作業中の session を巻き込む時だけ出す確認。何が動いているかは左ペインに見えているので、
 // ここには書かない。
-export function YuruUpdateRestartDialog({ onCancel, onRestart }: YuruUpdateRestartDialogProps) {
+export function YuruUpdateRestartModal({ onCancel, onRestart }: YuruUpdateRestartModalProps) {
   return (
     <Modal label="Restart to update" onClose={onCancel} topOffset={160}>
       <div className={styles.yuruUpdateDialog}>

@@ -82,7 +82,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 | P33 | polish | Files / Preview | Shiki の言語定義を必要なときだけ読み込む | コード表示の初期読み込みを軽くしたい |
 | F62 | feature | Worktrees / Terminal | worktree でターミナルを使えるようにする | エージェントのセッションとは別にコマンドを実行したい |
 | F36 | feature | Repos | `yuru add` の結果を実行中の画面に反映する | 詳細: docs/backlog-details/F36-yuru-add-refresh.md |
-| P34 | polish | Changes / Preview | git status と Review 状態からの判定が Changes と Preview で重複している | 「変更ありか」「scope ごとに差分ありか」「Reviewed 済みか」を、`changes/gitStatus.ts`・`ChangesPane.tsx` と `DiffPreviewPanel.tsx` がそれぞれ判定している。scope なしで開いたコンフリクト中のファイルの扱いだけ異なる |
+| P34 | polish | Changes / Preview | git status と Review 状態からの判定が Changes と Preview で重複している | 「変更ありか」「scope ごとに差分ありか」「Reviewed 済みか」を、`changes/gitStatus.ts`・`ChangesPane.tsx` と `CodePanel.tsx` がそれぞれ判定している。scope なしで開いたコンフリクト中のファイルの扱いだけ異なる |
 | F85 | feature | Bookmarks | worktree 内のファイル・ディレクトリのブックマーク | よく確認する実装にすぐたどり着きたい |
 | F93 | feature | Sessions / Providers | Kimi を session provider として戻す | 2026-12 に一旦削除した。戻す条件は、kimi-code が起動時に最初のメッセージを受け取れるようになること (MoonshotAI/kimi-code#2507) と、動作を確認できる環境があること。削除のコミットと kimi の知識: docs/backlog-details/F93-kimi-revival.md |
 

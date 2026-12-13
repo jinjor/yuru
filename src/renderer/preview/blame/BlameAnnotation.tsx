@@ -128,7 +128,7 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
 
   return (
     <span
-      className={`${styles.blameAnnotation} ${styles.interactive}`}
+      className={`${styles.blameAnnotation} ${styles.commitAnnotation}`}
       role="note"
       onMouseMove={() => {
         if (!willBeOpenRef.current) {
@@ -138,7 +138,7 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
       onMouseLeave={() => setCardOpenLater(false, CARD_CLOSE_DELAY_MS)}
     >
       {commit.author}, {formatRelativeTime(commit.authorTime, shownAt)} • {commit.summary}
-      {isCardOpen && <BlameCard commit={commit} details={details} />}
+      {isCardOpen && <CommitDetailsCard commit={commit} details={details} />}
     </span>
   );
 }
@@ -154,7 +154,7 @@ function openPullRequest(url: string): void {
   void invoke("externalUrl:open", url);
 }
 
-function BlameCard({
+function CommitDetailsCard({
   commit,
   details,
 }: {
@@ -169,25 +169,25 @@ function BlameCard({
     <div
       ref={showPopover}
       popover="manual"
-      className={styles.blameCard}
+      className={styles.commitDetailsCard}
       role="dialog"
       aria-label="Commit details"
     >
-      <div className={styles.blameCardMessage}>{message}</div>
-      <div className={styles.blameCardMeta}>
+      <div className={styles.commitDetailsCardMessage}>{message}</div>
+      <div className={styles.commitDetailsCardMeta}>
         <span>{commit.author}</span>
         <span>{new Date(commit.authorTime).toLocaleString()}</span>
-        <span className={styles.blameCardOid}>{commit.oid.slice(0, 7)}</span>
+        <span className={styles.commitDetailsCardOid}>{commit.oid.slice(0, 7)}</span>
       </div>
       {pullRequests && pullRequests.length > 0 && (
-        <ul className={styles.blameCardPullRequests}>
+        <ul className={styles.commitDetailsCardPullRequests}>
           {pullRequests.map(({ status, title, bodyText }) => (
             <li key={status.url}>
-              <div className={styles.blameCardPullRequestHeading}>
+              <div className={styles.commitDetailsCardPullRequestHeading}>
                 <GitHubBadge item={status} onClick={() => openPullRequest(status.url)} />
                 <button
                   type="button"
-                  className={styles.blameCardPullRequestTitle}
+                  className={styles.commitDetailsCardPullRequestTitle}
                   title={status.url}
                   onClick={() => openPullRequest(status.url)}
                 >
@@ -195,7 +195,7 @@ function BlameCard({
                 </button>
               </div>
               {bodyText.trim() && (
-                <p className={styles.blameCardPullRequestBody}>{bodyText.trim()}</p>
+                <p className={styles.commitDetailsCardPullRequestBody}>{bodyText.trim()}</p>
               )}
             </li>
           ))}

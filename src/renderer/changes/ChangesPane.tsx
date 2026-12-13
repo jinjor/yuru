@@ -65,7 +65,7 @@ export function ChangesPane({
 
   if (sections.length === 0 && !showsNoBase) {
     return (
-      <div className={styles.changesList}>
+      <div className={styles.changesPane}>
         <EmptyState>No changes</EmptyState>
       </div>
     );
@@ -73,7 +73,7 @@ export function ChangesPane({
 
   // 選んだファイルをプレビューに開く一覧。git の段ごとのまとまりを group にする。
   return (
-    <div className={styles.changesList} role="listbox" aria-label="Changed files">
+    <div className={styles.changesPane} role="listbox" aria-label="Changed files">
       {conflictedSection && (
         <ChangeSectionView
           section={conflictedSection}
@@ -83,11 +83,11 @@ export function ChangesPane({
         />
       )}
       {showsNoBase && (
-        <section className={styles.changeSection} role="group" aria-labelledby={noBaseLabelId}>
-          <div className={styles.changeSectionHeader} role="heading" aria-level={3}>
+        <section className={styles.changeSectionView} role="group" aria-labelledby={noBaseLabelId}>
+          <div className={styles.changeSectionViewHeader} role="heading" aria-level={3}>
             <span id={noBaseLabelId}>Committed</span>
           </div>
-          <div className={styles.changeSectionNoBase}>Base branch is unknown.</div>
+          <div className={styles.changeSectionViewNoBase}>Base branch is unknown.</div>
         </section>
       )}
       {regularSections.map((section) => (
@@ -130,33 +130,36 @@ function ChangeSectionView({
   const headerContents = (
     <>
       {onExpandedChange && (
-        <span className={styles.changeSectionChevron} aria-hidden="true">
+        <span className={styles.changeSectionViewChevron} aria-hidden="true">
           {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
       )}
-      <span className={styles.changeSectionLabel} id={labelId}>
+      <span className={styles.changeSectionViewLabel} id={labelId}>
         {section.label}
       </span>
       {section.key === "base" && baseBranch && (
-        <span className={styles.changeSectionBase}>{baseBranch}</span>
+        <span className={styles.changeSectionViewBase}>{baseBranch}</span>
       )}
-      <LineStatLabel lineStat={section.totalLineStat} className={styles.changeSectionLineStat} />
+      <LineStatLabel
+        lineStat={section.totalLineStat}
+        className={styles.changeSectionViewLineStat}
+      />
     </>
   );
 
   return (
-    <section className={styles.changeSection} role="group" aria-labelledby={labelId}>
+    <section className={styles.changeSectionView} role="group" aria-labelledby={labelId}>
       {onExpandedChange ? (
         <button
           type="button"
-          className={`${styles.changeSectionHeader} ${styles.changeSectionToggle}`}
+          className={`${styles.changeSectionViewHeader} ${styles.changeSectionViewToggle}`}
           onClick={() => onExpandedChange(!expanded)}
           aria-expanded={expanded}
         >
           {headerContents}
         </button>
       ) : (
-        <div className={styles.changeSectionHeader} role="heading" aria-level={3}>
+        <div className={styles.changeSectionViewHeader} role="heading" aria-level={3}>
           {headerContents}
         </div>
       )}

@@ -5,6 +5,7 @@ import { formatBytes } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
+import { DiffSide } from "./DiffSide";
 import styles from "./preview.module.css";
 
 interface ImagePreviewProps {
@@ -125,8 +126,7 @@ function ImageSideView({
   label: string | null;
 }) {
   return (
-    <div className={styles.diffSide} role="figure" aria-label={label ?? undefined}>
-      {label && <div className={styles.diffSideLabel}>{label}</div>}
+    <DiffSide label={label} meta={describeLayer(layer)}>
       {box && layer.size ? (
         <div
           className={styles.imageStage}
@@ -152,8 +152,7 @@ function ImageSideView({
           <img className={styles.imageAuto} src={previewFileUrl(layer.image)} alt="" />
         </div>
       )}
-      <div className={styles.diffSideMeta}>{describeLayer(layer)}</div>
-    </div>
+    </DiffSide>
   );
 }
 

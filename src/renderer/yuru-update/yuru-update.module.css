@@ -1,7 +1,7 @@
 @layer features {
   /* Yuru 自身の更新。行そのものの押下 (開始・再起動) と、もう一度 update するボタンを
      併せ持つので、行は div にして中にボタンを置く */
-  .sidebarUpdateRow {
+  .yuruUpdateRow {
     height: 32px;
     flex-shrink: 0;
     border: none;
@@ -15,7 +15,7 @@
     padding-right: 8px;
     cursor: default;
 
-    .sidebarUpdateMain {
+    .yuruUpdateMain {
       flex: 1;
       min-width: 0;
       height: 100%;
@@ -40,7 +40,7 @@
       }
     }
 
-    .spinning {
+    .yuruUpdateRowIcon {
       animation: global(spin) 900ms linear infinite;
     }
   }

@@ -27,7 +27,7 @@ export function PdfPreview({ path, scope, worktreeId }: PdfPreviewProps) {
   // 専用 origin・PDF 固定の MIME・main の通信/遷移制限で隔離し、preload API は公開しない。
   return (
     <iframe
-      className={styles.pdfPreviewFrame}
+      className={styles.pdfPreview}
       src={`${outcome.grant.url}#view=FitH&navpanes=0`}
       referrerPolicy="no-referrer"
       title={`PDF preview of ${path}`}

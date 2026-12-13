@@ -245,6 +245,100 @@ function isCssModule(file) {
   return file.endsWith(".module.css");
 }
 
+// コンポーネント（名前が大文字で始まる関数）と、それが返すルートの JSX 要素。
+// return は関数そのものの return だけを見て、中に書いた関数の return は数えない。
+function collectComponentRoots(program) {
+  const components = [];
+  for (const statement of program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (declaration?.type === "FunctionDeclaration" && /^[A-Z]/.test(declaration.id?.name ?? "")) {
+      components.push({ name: declaration.id.name, fn: declaration });
+    }
+    if (declaration?.type === "VariableDeclaration") {
+      for (const declarator of declaration.declarations) {
+        if (
+          declarator.id.type === "Identifier" &&
+          /^[A-Z]/.test(declarator.id.name) &&
+          (declarator.init?.type === "ArrowFunctionExpression" ||
+            declarator.init?.type === "FunctionExpression")
+        ) {
+          components.push({ name: declarator.id.name, fn: declarator.init });
+        }
+      }
+    }
+  }
+  return components.map(({ name, fn }) => ({
+    name,
+    roots: collectReturnedJsx(fn),
+    constants: collectLocalConstants(fn),
+  }));
+}
+
+// 関数そのものに書いた const の名前と初期値。className を変数に組み立ててから渡す書き方を辿るのに使う。
+function collectLocalConstants(fn) {
+  const constants = new Map();
+  if (fn.body?.type !== "BlockStatement") {
+    return constants;
+  }
+  for (const statement of fn.body.body) {
+    if (statement.type !== "VariableDeclaration" || statement.kind !== "const") {
+      continue;
+    }
+    for (const declarator of statement.declarations) {
+      if (declarator.id.type === "Identifier" && declarator.init) {
+        constants.set(declarator.id.name, declarator.init);
+      }
+    }
+  }
+  return constants;
+}
+
+const FUNCTION_TYPES = new Set([
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+]);
+
+function collectReturnedJsx(fn) {
+  const returned = [];
+  if (fn.body?.type !== "BlockStatement") {
+    returned.push(fn.body);
+  } else {
+    const visit = (node) => {
+      if (node.type === "ReturnStatement" && node.argument) {
+        returned.push(node.argument);
+      }
+      for (const value of Object.values(node)) {
+        for (const child of Array.isArray(value) ? value : [value]) {
+          if (isNode(child) && !FUNCTION_TYPES.has(child.type)) {
+            visit(child);
+          }
+        }
+      }
+    };
+    visit(fn.body);
+  }
+  const roots = [];
+  const unwrap = (expression) => {
+    if (!expression) {
+      return;
+    }
+    if (expression.type === "ParenthesizedExpression") {
+      unwrap(expression.expression);
+    } else if (expression.type === "ConditionalExpression") {
+      unwrap(expression.consequent);
+      unwrap(expression.alternate);
+    } else if (expression.type === "LogicalExpression") {
+      unwrap(expression.right);
+    } else if (expression.type === "JSXElement") {
+      roots.push(expression);
+    }
+  };
+  returned.forEach(unwrap);
+  return roots;
+}
+
 const CLASS_ATTRIBUTE = /^(class|className|[a-zA-Z]+ClassName)$/;
 
 // class 名を置く場所 (className などの属性・プロパティ・変数、.className への代入、classList の操作) に
@@ -1674,6 +1768,79 @@ export const rules = [
         }
       }
 
+      return violations;
+    },
+  },
+  {
+    id: "css-root-class",
+    rule: "renderer のコンポーネント（名前が大文字で始まる関数）が返すルートの要素に CSS Modules のクラスを付けるなら、その中にコンポーネント名を camelCase にしたクラス（CodePanel なら styles.codePanel）を含める。",
+    reason:
+      "コンポーネント名と一番外側のクラス名がずれると、画面の要素からコンポーネントを、コンポーネントから CSS を名前で辿れない。名前の正は画面のラベルで、コンポーネント名をそれに合わせ、クラスはコンポーネント名に合わせる。",
+    fix: "ルートの要素のクラスをコンポーネント名に合わせて改名する。そのクラス名を接頭辞にしていた中のクラスも合わせて改名する。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        const bindings = new Set();
+        for (const declaration of parseResult.module.staticImports) {
+          const target = resolveRelativeCssImport(file, declaration.moduleRequest.value);
+          if (!target || !isCssModule(target)) {
+            continue;
+          }
+          for (const entry of declaration.entries) {
+            if (entry.importName.kind === "Default") {
+              bindings.add(entry.localName.value);
+            }
+          }
+        }
+        if (bindings.size === 0) {
+          continue;
+        }
+        for (const { name, roots, constants } of collectComponentRoots(parseResult.program)) {
+          const expected = name[0].toLowerCase() + name.slice(1);
+          for (const root of roots) {
+            const classAttribute = root.openingElement.attributes.find(
+              (attribute) =>
+                attribute.type === "JSXAttribute" && attribute.name?.name === "className",
+            );
+            if (!classAttribute?.value) {
+              continue;
+            }
+            const moduleClasses = [];
+            const visitedConstants = new Set();
+            const collect = (node) => {
+              if (
+                node.type === "Identifier" &&
+                constants.has(node.name) &&
+                !visitedConstants.has(node.name)
+              ) {
+                visitedConstants.add(node.name);
+                visitNodes(constants.get(node.name), collect);
+                return;
+              }
+              if (
+                node.type === "MemberExpression" &&
+                !node.computed &&
+                node.object?.type === "Identifier" &&
+                bindings.has(node.object.name) &&
+                node.property?.type === "Identifier"
+              ) {
+                moduleClasses.push(node.property.name);
+              }
+            };
+            visitNodes(classAttribute.value, collect);
+            if (moduleClasses.length > 0 && !moduleClasses.includes(expected)) {
+              const actual = moduleClasses.map((className) => `.${className}`).join(", ");
+              violations.push({
+                file,
+                detail: `${name} gives its root ${actual} without .${expected}`,
+              });
+            }
+          }
+        }
+      }
       return violations;
     },
   },

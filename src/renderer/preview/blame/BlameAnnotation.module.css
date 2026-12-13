@@ -9,12 +9,12 @@
     white-space: pre;
     user-select: none;
 
-    &.interactive {
+    &.commitAnnotation {
       anchor-name: --blame-annotation;
       cursor: default;
     }
 
-    .blameCard {
+    .commitDetailsCard {
       position-anchor: --blame-annotation;
       position-area: block-end span-inline-end;
       position-try-fallbacks:
@@ -42,11 +42,11 @@
       user-select: text;
     }
 
-    .blameCardMessage {
+    .commitDetailsCardMessage {
       white-space: pre-wrap;
     }
 
-    .blameCardMeta {
+    .commitDetailsCardMeta {
       display: flex;
       flex-wrap: wrap;
       gap: 4px 10px;
@@ -55,11 +55,11 @@
       font-size: 11px;
     }
 
-    .blameCardOid {
+    .commitDetailsCardOid {
       font-family: var(--font-mono);
     }
 
-    .blameCardPullRequests {
+    .commitDetailsCardPullRequests {
       list-style: none;
       display: flex;
       flex-direction: column;
@@ -69,14 +69,14 @@
       border-top: 1px solid var(--border);
     }
 
-    .blameCardPullRequestHeading {
+    .commitDetailsCardPullRequestHeading {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
 
-    .blameCardPullRequestTitle {
+    .commitDetailsCardPullRequestTitle {
       min-width: 0;
       padding: 0;
       border: 0;
@@ -91,7 +91,7 @@
       }
     }
 
-    .blameCardPullRequestBody {
+    .commitDetailsCardPullRequestBody {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;

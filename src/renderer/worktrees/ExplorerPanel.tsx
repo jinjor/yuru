@@ -24,7 +24,7 @@ import {
 import { ChangesPane } from "../changes/ChangesPane";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
-import { SearchPane } from "../search/SearchPane";
+import { CodeSearchPane } from "../search/CodeSearchPane";
 import { PanelHeader } from "../lib/PanelHeader";
 import { Tab } from "../lib/Tab";
 import { useLive } from "../lib/useLive";
@@ -76,7 +76,7 @@ function ExplorerTabProbe({
   ref: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div ref={ref} className={styles.panelTabsProbe}>
+    <div ref={ref} className={styles.explorerTabProbe}>
       {items.map((item) => (
         <Tab key={item.key} label={item.label} selected={false} onSelect={noop} compact>
           <ExplorerTabContent item={item} stage={stage} />
@@ -117,7 +117,7 @@ export function ExplorerPanel({
   worktreePath,
 }: ExplorerPanelProps) {
   const [activeTab, setActiveTab] = useState<ExplorerTab>("changes");
-  // 検索入力へフォーカスを促す合図。hidden の間 SearchPane の effect は動かないため、
+  // 検索入力へフォーカスを促す合図。hidden の間 CodeSearchPane の effect は動かないため、
   // ショートカットの受け口は常にマウントされているこちらに置く。
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const selectTab = useCallback((tab: ExplorerTab): void => {
@@ -190,7 +190,7 @@ export function ExplorerPanel({
   return (
     <aside
       ref={panelRef}
-      className={styles.changesPanel}
+      className={styles.explorerPanel}
       aria-label="Explorer"
       style={{ width, minWidth: width }}
     >
@@ -225,7 +225,7 @@ export function ExplorerPanel({
         />
       </Activity>
       <Activity mode={activeTab === "search" ? "visible" : "hidden"}>
-        <SearchPane
+        <CodeSearchPane
           focusRequest={searchFocusRequest}
           narrow={isNarrow}
           onPreviewSelectionChange={onPreviewSelectionChange}

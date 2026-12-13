@@ -1,311 +1,207 @@
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
-import { type DragEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
-import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
-import { invoke, send, subscribe } from "../lib/ipc";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import type { InvokeResponse } from "../../shared/ipc";
+import type { TerminalRuntimeId } from "../../shared/sessions";
+import type { WorktreeListItem } from "../../shared/worktrees";
+import { useErrorToast } from "../lib/ErrorToast";
+import { invoke, subscribe } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
+import { RateLimitStopBar } from "./RateLimitStopBar";
+import { TerminalBar } from "./TerminalBar";
+import { TerminalHome } from "./TerminalHome";
+import { TerminalHost } from "./TerminalHost";
+import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
 import styles from "./sessions.module.css";
 
 interface TerminalPanelProps {
-  currentGitHubRepoSlug: string | null;
-  // ファイルまたはディレクトリへのパスリンクのクリック。行き先の判定は受け取る側が行う。
+  worktree: WorktreeListItem;
+  githubRepoSlug: string | null;
   onPathLinkActivate: (targetPath: string, line?: number) => void;
-  terminalRuntimeId: string;
-  worktreeId: string;
 }
 
-interface TerminalInstance {
-  term: Terminal;
-  fitAddon: FitAddon;
-  container: HTMLDivElement;
-}
-
-interface PastePathDropTarget {
-  isDragOver: boolean;
-  onDragEnter: (event: DragEvent<HTMLDivElement>) => void;
-  onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
-  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop: (event: DragEvent<HTMLDivElement>) => void;
-}
-
+// worktree のターミナルの欄。タブの下で、選んだ runtime のターミナルとホームを切り替える。
 export function TerminalPanel({
-  currentGitHubRepoSlug,
+  worktree,
+  githubRepoSlug,
   onPathLinkActivate,
-  terminalRuntimeId,
-  worktreeId,
 }: TerminalPanelProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const terminalRef = useRef<TerminalInstance | null>(null);
-  const fileDropTarget = usePastePathDrop((path) => {
-    const term = terminalRef.current?.term;
-    if (!term) {
+  const { worktreeId } = worktree;
+  const showErrorToast = useErrorToast();
+  const worktreeSessions = useLive("sessions:worktreeSessions", worktreeId).value;
+  // 並び替えた primary session の並び。書き込みの返事が届くまで、タブとホームの両方で
+  // 届いている並びの代わりに描く。
+  const [pendingOrder, setPendingOrder] = useState<{ token: object; keys: string[] } | null>(null);
+  const displayedWorktreeSessions =
+    worktreeSessions && pendingOrder
+      ? {
+          ...worktreeSessions,
+          primarySessions: sortPrimarySessionsByKeys(
+            worktreeSessions.primarySessions,
+            pendingOrder.keys,
+          ),
+        }
+      : worktreeSessions;
+  // この worktree で明示的に選んだ terminal runtime。null はホームを表す。
+  const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
+    useState<TerminalRuntimeId | null>(null);
+  // 選択した runtime が生きている間だけ表示する。fresh mount、ホーム選択、表示中 runtime
+  // の exit はすべてホームになる。生死は取得した表示状態から導出するため、hidden 中の
+  // exit も漏れない (復帰時に取り直す)。
+  const displayedTerminalRuntimeId =
+    selectedTerminalRuntimeId &&
+    displayedWorktreeSessions?.activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
+      ? selectedTerminalRuntimeId
+      : null;
+
+  // 渡すのはこの worktree の全 primary session の key。ドラッグ中に session が増減していた
+  // 場合、並びは書かれない。どちらでも、返事が届いたら届いている並びに戻す。
+  const reorderPrimarySessions = (agentSessionKeys: string[]): void => {
+    const token = {};
+    setPendingOrder({ token, keys: agentSessionKeys });
+    const settle = (): void => {
+      setPendingOrder((prev) => (prev?.token === token ? null : prev));
+    };
+    void invoke("sessions:reorderPrimary", worktreeId, agentSessionKeys).then(settle);
+  };
+
+  // resume / promote / 新規 session / standalone terminal 開始 / detach の共通ガード。
+  // 実行中は後続の session 操作を無視して、二重起動や開始と解除の競合を防ぐ。
+  // worktree ごとに instance が worktree の訪問中ずっと生きているため、hidden 中に完了した
+  // 結果も自分自身にしか届かず、別の worktree の表示を引き戻さない。
+  const isStartingRef = useRef(false);
+  const startTerminalRuntime = useCallback(
+    async (
+      start: () => Promise<
+        InvokeResponse<
+          | "sessions:create"
+          | "sessions:resumePrimary"
+          | "sessions:resumeSuggested"
+          | "sessions:openTerminal"
+        >
+      >,
+    ): Promise<void> => {
+      if (isStartingRef.current) {
+        return;
+      }
+      isStartingRef.current = true;
+      try {
+        const result = await start();
+        if (!result.ok) {
+          if (result.error.kind === "already-starting") {
+            showErrorToast("This session is already starting.");
+          } else {
+            showErrorToast(result.error.message, result.error.detail);
+          }
+          return;
+        }
+        // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
+        // ガードを外さず、その間の再クリックを無視して二重起動を防ぐ。
+        setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
+      } finally {
+        isStartingRef.current = false;
+      }
+    },
+    [showErrorToast],
+  );
+
+  const detachPrimarySession = useCallback(
+    async (agentSessionKey: string): Promise<void> => {
+      if (isStartingRef.current) {
+        return;
+      }
+      isStartingRef.current = true;
+      try {
+        // 返事が届いた時点で、表示状態から primary はもう消えていて、Terminal は既存 / 新規
+        // session の選択肢に切り替わっている。返事を待つ間はガードを外さず、古い Resume /
+        // Detach への再操作を無視する。
+        await invoke("sessions:detachPrimary", worktreeId, agentSessionKey);
+      } finally {
+        isStartingRef.current = false;
+      }
+    },
+    [worktreeId],
+  );
+
+  const killingTerminalRuntimeIdsRef = useRef(new Set<TerminalRuntimeId>());
+  const killTerminalRuntime = useCallback(async (terminalRuntimeId: TerminalRuntimeId) => {
+    if (killingTerminalRuntimeIdsRef.current.has(terminalRuntimeId)) {
       return;
     }
-    term.focus();
-    term.paste(path);
-  });
-  const onPathLinkActivateRef = useRef(onPathLinkActivate);
-  const worktreeIdRef = useRef(worktreeId);
-  useLayoutEffect(() => {
-    onPathLinkActivateRef.current = onPathLinkActivate;
-    worktreeIdRef.current = worktreeId;
-  }, [onPathLinkActivate, worktreeId]);
-
-  // URL リンクをクリックしたら開くだけでなくブックマークにも登録する。
-  // 重複は main 側で除外される。
-  const registerUrlBookmark = useCallback((url: string): void => {
-    void invoke("bookmarks:add", worktreeIdRef.current, url);
+    killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
+    try {
+      await invoke("sessions:killTerminalRuntime", terminalRuntimeId);
+    } finally {
+      killingTerminalRuntimeIdsRef.current.delete(terminalRuntimeId);
+    }
   }, []);
 
-  const fitTerminal = useCallback((): void => {
-    if (!terminalRef.current) {
-      return;
-    }
-
-    terminalRef.current.fitAddon.fit();
-    send(
-      "sessions:resizePty",
-      terminalRuntimeId,
-      terminalRef.current.term.cols,
-      terminalRef.current.term.rows,
-    );
-  }, [terminalRuntimeId]);
-
   useEffect(() => {
-    if (!containerRef.current) {
-      return;
-    }
-
-    const container = document.createElement("div");
-    container.className = styles.terminal;
-    container.style.display = "block";
-
-    const term = new Terminal({
-      cursorBlink: true,
-      fontSize: 12,
-      fontFamily: "Menlo, Monaco, monospace",
-      scrollback: 4000,
-      // OSC 8 ハイパーリンクも既定ブラウザで開く。未設定だと xterm.js 内蔵の
-      // confirm ダイアログ + window.open が走り、Electron の子ウインドウが開いてしまう。
-      linkHandler: {
-        activate(_event, uri): void {
-          registerUrlBookmark(uri);
-          void invoke("externalUrl:open", uri);
-        },
-      },
-      theme: {
-        background: "#0f141c",
-        foreground: "#d8e1ef",
-      },
+    return subscribe("sessions:terminalRuntimeExited", (exitedTerminalRuntimeId) => {
+      setSelectedTerminalRuntimeId((prev) => (prev === exitedTerminalRuntimeId ? null : prev));
     });
+  }, []);
 
-    const fitAddon = new FitAddon();
-    term.loadAddon(fitAddon);
-    containerRef.current.appendChild(container);
-    term.open(container);
-
-    term.registerLinkProvider({
-      provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void): void {
-        const matches = findTerminalLinksInBufferLine(
-          term.buffer.active,
-          term.cols,
-          bufferLineNumber,
-          currentGitHubRepoSlug,
-        );
-
-        if (matches.length === 0) {
-          callback(undefined);
-          return;
-        }
-
-        const links = matches.map((entry): ILink => {
-          return {
-            range: entry.range,
-            text: entry.text,
-            decorations: { pointerCursor: true, underline: true },
-            activate(): void {
-              if (entry.kind === "url") {
-                registerUrlBookmark(entry.url);
-                void invoke("externalUrl:open", entry.url);
-                return;
-              }
-
-              onPathLinkActivateRef.current(entry.path, entry.line);
-            },
-          };
-        });
-        callback(links);
-      },
-    } satisfies ILinkProvider);
-
-    const textEncoder = new TextEncoder();
-    term.attachCustomKeyEventHandler((event) => {
-      const sequence = terminalKeySequence(event);
-      if (sequence) {
-        if (event.type === "keydown") {
-          event.preventDefault();
-          event.stopPropagation();
-          send("sessions:writePty", terminalRuntimeId, textEncoder.encode(sequence));
-        }
-        return false;
-      }
-      return true;
-    });
-
-    term.onData((data) => {
-      send("sessions:writePty", terminalRuntimeId, textEncoder.encode(data));
-    });
-
-    // 旧形式のマウス報告は UTF-8 の文字列ではなく、生のバイトとして PTY に送る。
-    term.onBinary((data) => {
-      send(
-        "sessions:writePty",
-        terminalRuntimeId,
-        Uint8Array.from(data, (char) => char.charCodeAt(0)),
-      );
-    });
-
-    term.onResize(({ cols, rows }) => {
-      send("sessions:resizePty", terminalRuntimeId, cols, rows);
-    });
-
-    terminalRef.current = { term, fitAddon, container };
-
-    let disposed = false;
-    const disposePtyListener = subscribe("sessions:ptyData", (dataTerminalRuntimeId, data) => {
-      if (disposed || dataTerminalRuntimeId !== terminalRuntimeId || !terminalRef.current) {
-        return;
-      }
-
-      terminalRef.current.term.write(data);
-    });
-
-    requestAnimationFrame(() => {
-      if (disposed || !terminalRef.current) {
-        return;
-      }
-
-      fitTerminal();
-      term.focus();
-      void invoke("sessions:attachPty", terminalRuntimeId).then((result) => {
-        if (disposed || !terminalRef.current) {
-          return;
-        }
-        if (!result.ok) {
-          fitTerminal();
-          return;
-        }
-
-        term.reset();
-        term.write(result.data, () => {
-          if (disposed) {
-            return;
-          }
-
-          fitTerminal();
-          void invoke("sessions:readyPty", terminalRuntimeId);
-        });
-      });
-    });
-
-    return () => {
-      disposed = true;
-      disposePtyListener();
-      void invoke("sessions:detachPty", terminalRuntimeId);
-      terminalRef.current = null;
-      term.dispose();
-      container.remove();
-    };
-  }, [currentGitHubRepoSlug, fitTerminal, registerUrlBookmark, terminalRuntimeId]);
-
-  // 枠の大きさが変わったら、端末を合わせ直す。
+  // main worktree は選択しただけで standalone terminal を開く (生きている runtime の再利用は
+  // openWorktreeTerminal の IPC 側が行う)。terminal の exit 後に自動で開き直すことはせず、
+  // Home の Open Terminal から開く。
+  const isMainWorktree = worktree.isMainWorktree === true;
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) {
+    if (!isMainWorktree) {
       return;
     }
-    const observer = new ResizeObserver(() => {
-      fitTerminal();
-    });
-    observer.observe(container);
-    return () => {
-      observer.disconnect();
-    };
-  }, [fitTerminal]);
+    void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
+  }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   return (
-    <div
-      ref={containerRef}
-      className={`${styles.terminalHost} ${fileDropTarget.isDragOver ? styles.fileDropTarget : ""}`}
-      onDragEnter={fileDropTarget.onDragEnter}
-      onDragLeave={fileDropTarget.onDragLeave}
-      onDragOver={fileDropTarget.onDragOver}
-      onDrop={fileDropTarget.onDrop}
-    />
+    <section className={styles.terminalPanel} aria-label="Terminal panel">
+      <TerminalBar
+        currentBranch={worktree.branch}
+        worktreeSessions={displayedWorktreeSessions}
+        worktreeId={worktreeId}
+        selectedTerminalRuntimeId={displayedTerminalRuntimeId}
+        onKillTerminalRuntime={(terminalRuntimeId) => {
+          void killTerminalRuntime(terminalRuntimeId);
+        }}
+        onReorderPrimarySessions={reorderPrimarySessions}
+        onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
+      />
+      {displayedTerminalRuntimeId ? (
+        <Fragment key={displayedTerminalRuntimeId}>
+          <RateLimitStopBar terminalRuntimeId={displayedTerminalRuntimeId} />
+          <TerminalHost
+            currentGitHubRepoSlug={githubRepoSlug}
+            onPathLinkActivate={onPathLinkActivate}
+            terminalRuntimeId={displayedTerminalRuntimeId}
+            worktreeId={worktreeId}
+          />
+        </Fragment>
+      ) : (
+        <TerminalHome
+          isMainWorktree={isMainWorktree}
+          primarySessions={displayedWorktreeSessions?.primarySessions}
+          worktreeId={worktreeId}
+          onSelectPrimarySession={setSelectedTerminalRuntimeId}
+          onResumePrimarySession={(agentSessionKey) => {
+            void startTerminalRuntime(() =>
+              invoke("sessions:resumePrimary", worktreeId, agentSessionKey),
+            );
+          }}
+          onDetachPrimarySession={(agentSessionKey) => {
+            void detachPrimarySession(agentSessionKey);
+          }}
+          onReorderPrimarySessions={reorderPrimarySessions}
+          onResumeSuggestedSession={(agentSessionKey) => {
+            void startTerminalRuntime(() =>
+              invoke("sessions:resumeSuggested", worktreeId, agentSessionKey),
+            );
+          }}
+          onCreateSessionForWorktree={(provider) => {
+            void startTerminalRuntime(() => invoke("sessions:create", worktreeId, provider));
+          }}
+          onOpenWorktreeTerminal={() => {
+            void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
+          }}
+        />
+      )}
+    </section>
   );
-}
-
-function usePastePathDrop(onPathDrop: (path: string) => void): PastePathDropTarget {
-  const dragDepthRef = useRef(0);
-  const [isDragOver, setIsDragOver] = useState(false);
-
-  const onDragEnter = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDragOver(true);
-  };
-
-  const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  };
-
-  const onDragLeave = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    dragDepthRef.current = Math.max(dragDepthRef.current - 1, 0);
-    if (dragDepthRef.current === 0) {
-      setIsDragOver(false);
-    }
-  };
-
-  const onDrop = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = 0;
-    setIsDragOver(false);
-    onPathDrop(readPastePathDrag(event.dataTransfer));
-  };
-
-  return { isDragOver, onDragEnter, onDragLeave, onDragOver, onDrop };
-}
-
-function terminalKeySequence(event: KeyboardEvent): string | null {
-  if (event.key === "Enter" && event.shiftKey) {
-    return "\x1b[13;2u";
-  }
-
-  if (!event.metaKey || event.shiftKey || event.ctrlKey || event.altKey) {
-    return null;
-  }
-
-  if (event.key === "ArrowLeft") {
-    return "\x1bOH";
-  }
-
-  if (event.key === "ArrowRight") {
-    return "\x1bOF";
-  }
-
-  return null;
 }

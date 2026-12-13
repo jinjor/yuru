@@ -52,7 +52,7 @@ export function ErrorToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div className={styles.errorToastStack}>
           {toasts.map((toast) => (
-            <ErrorToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
+            <ErrorToast key={toast.id} toast={toast} onDismiss={dismissToast} />
           ))}
         </div>
       )}
@@ -60,13 +60,7 @@ export function ErrorToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ErrorToastItem({
-  toast,
-  onDismiss,
-}: {
-  toast: ToastEntry;
-  onDismiss: (id: number) => void;
-}) {
+function ErrorToast({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: number) => void }) {
   const { id } = toast;
   useEffect(() => {
     const timeoutId = window.setTimeout(() => onDismiss(id), AUTO_DISMISS_MS);

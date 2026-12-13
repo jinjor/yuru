@@ -1,5 +1,5 @@
 @layer features {
-  .worktreeViewColumn {
+  .worktreeView {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -28,7 +28,7 @@
   }
 
   /* Explorer panel */
-  .changesPanel {
+  .explorerPanel {
     background: var(--bg-panel);
     display: flex;
     flex-direction: column;
@@ -42,7 +42,7 @@
     /* タブ 4 つに件数が 2 つ付くと、ラベルのままでは既定の幅をほぼ埋めてしまう。
        このタブ列だけ、間を詰めてラベルを出せる幅を広げる (ピルの内側は Tab の compact で詰める)。 */
     .panelTabs,
-    .panelTabsProbe {
+    .explorerTabProbe {
       display: flex;
       align-items: center;
       gap: 4px;
@@ -82,7 +82,7 @@
       pointer-events: none;
     }
 
-    .panelTabsProbe {
+    .explorerTabProbe {
       width: max-content;
     }
   }
@@ -108,7 +108,7 @@
         border-bottom-color: transparent;
 
         /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
-        .repoTaskWorktrees {
+        .repoWorktrees {
           opacity: 0.35;
         }
       }
@@ -156,14 +156,14 @@
       white-space: nowrap;
     }
 
-    .repoTaskWorktrees {
+    .repoWorktrees {
       display: flex;
       flex-direction: column;
       padding: 0 16px 8px;
       gap: 8px;
     }
 
-    .taskWorktreeCard {
+    .worktreeCard {
       position: relative;
       display: flex;
       flex-direction: column;
@@ -200,37 +200,37 @@
         opacity: 0.72;
       }
 
-      &.inactive:not(.selected) .taskWorktreeSessionPreview {
+      &.inactive:not(.selected) .primarySessionSummaryPreview {
         color: var(--text-subtle);
       }
 
-      &.hasPrimary .taskWorktreeSummary {
+      &.hasPrimary .worktreeSummary {
         min-height: 60px;
       }
 
-      &:hover .taskWorktreeOverflow,
-      &.selected .taskWorktreeOverflow,
-      &.actionOpen .taskWorktreeOverflow {
+      &:hover .worktreeOverflow,
+      &.selected .worktreeOverflow,
+      &.actionOpen .worktreeOverflow {
         opacity: 1;
         pointer-events: auto;
       }
 
       /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。
-         taskWorktreeCardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
-      .taskWorktreeCardDragging > & {
+         worktreeCardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
+      .worktreeCardDragging > & {
         box-shadow:
           0 0 0 1px var(--border-strong),
           0 14px 28px rgba(0, 0, 0, 0.55);
 
         /* 掴んでいる間はホバーで出る副操作を隠す */
-        .taskWorktreeOverflow {
+        .worktreeOverflow {
           opacity: 0;
           pointer-events: none;
         }
       }
     }
 
-    .taskWorktreeSummary {
+    .worktreeSummary {
       min-height: 48px;
       padding: 9px 12px 8px;
       display: flex;
@@ -240,14 +240,14 @@
       min-width: 0;
     }
 
-    .taskWorktreeHeading {
+    .worktreeHeading {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
 
-    .taskWorktreeName {
+    .worktreeName {
       display: block;
       flex: 1;
       min-width: 0;
@@ -260,20 +260,20 @@
       white-space: nowrap;
     }
 
-    .taskWorktreeBranchIcon {
+    .worktreeBranchIcon {
       vertical-align: -2px;
       margin-right: 5px;
       color: var(--text-subtle);
     }
 
-    .taskWorktreeHeadTime {
+    .worktreeHeadTime {
       flex-shrink: 0;
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
     }
 
-    .taskWorktreeHint {
+    .worktreeHint {
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
@@ -282,7 +282,7 @@
       white-space: nowrap;
     }
 
-    .taskWorktreeRemoving {
+    .worktreeRemoving {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -295,14 +295,14 @@
       }
     }
 
-    .taskWorktreeSessionRow {
+    .primarySessionSummary {
       display: flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
     }
 
-    .taskWorktreeSessionPreview {
+    .primarySessionSummaryPreview {
       min-width: 0;
       flex: 1;
       font-size: 12px;
@@ -314,7 +314,7 @@
     }
 
     /* Worktree card overflow menu (removal entry) */
-    .taskWorktreeOverflow {
+    .worktreeOverflow {
       position: absolute;
       top: 7px;
       right: 7px;
@@ -324,7 +324,7 @@
       transition: opacity 120ms ease;
     }
 
-    .taskWorktreeMenu {
+    .worktreeCardMenu {
       position: absolute;
       top: 34px;
       right: 7px;
@@ -337,7 +337,7 @@
       padding: 5px;
     }
 
-    .taskWorktreeMenuItem {
+    .worktreeCardMenuItem {
       width: 100%;
       display: flex;
       align-items: center;

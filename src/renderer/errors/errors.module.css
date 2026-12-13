@@ -1,6 +1,6 @@
 @layer features {
   /* エラーログへの導線。0 件でも見えるように置き、エラーがある時だけ danger 色にする */
-  .sidebarErrorsRow {
+  .errorsRow {
     height: 32px;
     flex-shrink: 0;
     border: none;
@@ -26,7 +26,7 @@
       }
     }
 
-    .sidebarErrorsBadges {
+    .errorsBadges {
       margin-left: auto;
       display: flex;
       gap: 5px;

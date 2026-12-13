@@ -30,27 +30,29 @@ export function ProviderPlanUsageRows() {
     return null;
   }
   return (
-    <div className={styles.planUsage}>
-      <div className={styles.planUsageHeading}>
-        <span className={styles.planUsageProvider} />
-        <span className={styles.planUsageWindowLabel}>5h</span>
-        <span className={styles.planUsageWindowLabel}>7d</span>
+    <div className={styles.providerPlanUsageRows}>
+      <div className={styles.providerPlanUsageHeading}>
+        <span className={styles.providerPlanUsageProvider} />
+        <span className={styles.providerPlanUsageCellLabel}>5h</span>
+        <span className={styles.providerPlanUsageCellLabel}>7d</span>
       </div>
       {usages.map((usage) => (
-        <div className={styles.planUsageRow} key={usage.provider} title={rowTitle(usage)}>
-          <span className={styles.planUsageProvider}>
+        <div className={styles.providerPlanUsageRow} key={usage.provider} title={rowTitle(usage)}>
+          <span className={styles.providerPlanUsageProvider}>
             <ProviderDot provider={usage.provider} />
             {AGENT_LABELS[usage.provider]}
           </span>
           {usage.state === "ok" ? (
             <>
-              <PlanUsageCell window={usage.fiveHour} now={now} />
-              <PlanUsageCell window={usage.weekly} now={now} />
+              <ProviderPlanUsageCell window={usage.fiveHour} now={now} />
+              <ProviderPlanUsageCell window={usage.weekly} now={now} />
             </>
           ) : (
             // 取れなかったときは前回の数字を残さず、理由に置き換える。
             // 古い数字が残ると、取れていないことに気づけない。
-            <span className={styles.planUsageUnavailable}>{unavailableLabel(usage.state)}</span>
+            <span className={styles.providerPlanUsageUnavailable}>
+              {unavailableLabel(usage.state)}
+            </span>
           )}
         </div>
       ))}
@@ -58,24 +60,26 @@ export function ProviderPlanUsageRows() {
   );
 }
 
-function PlanUsageCell({ window, now }: { window: PlanUsageWindow | null; now: number }) {
+function ProviderPlanUsageCell({ window, now }: { window: PlanUsageWindow | null; now: number }) {
   // window が null なのは「その provider にこの枠が無い」ことを表す
   // (Codex は 5 時間枠を持たない)。取得できていない場合は行ごと別表示になる。
   if (!window) {
     return (
-      <span className={styles.planUsageWindow}>
-        <span className={styles.planUsagePercent}>—</span>
-        <span className={styles.planUsageRemaining}>—</span>
+      <span className={styles.providerPlanUsageCell}>
+        <span className={styles.providerPlanUsagePercent}>—</span>
+        <span className={styles.providerPlanUsageRemaining}>—</span>
       </span>
     );
   }
   const percent = Math.round(window.usedPercent);
   return (
-    <span className={styles.planUsageWindow}>
-      <span className={`${styles.planUsagePercent}${percent >= 80 ? ` ${styles.high}` : ""}`}>
+    <span className={styles.providerPlanUsageCell}>
+      <span
+        className={`${styles.providerPlanUsagePercent}${percent >= 80 ? ` ${styles.high}` : ""}`}
+      >
         {percent}%
       </span>
-      <span className={styles.planUsageRemaining}>
+      <span className={styles.providerPlanUsageRemaining}>
         {window.resetsAt === null ? "—" : formatRemaining(window.resetsAt - now)}
       </span>
     </span>

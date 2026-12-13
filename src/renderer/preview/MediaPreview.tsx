@@ -6,6 +6,7 @@ import { formatBytes, formatDuration } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
+import { DiffSide } from "./DiffSide";
 import styles from "./preview.module.css";
 
 interface MediaPreviewProps {
@@ -136,8 +137,7 @@ function MediaSideView({
   };
 
   return (
-    <div className={styles.diffSide} role="figure" aria-label={label ?? undefined}>
-      {label && <div className={styles.diffSideLabel}>{label}</div>}
+    <DiffSide label={label} meta={describeSide(media.byteLength, measured)}>
       {failed ? (
         <div className={styles.mediaPlaceholder}>This file cannot be played here</div>
       ) : kind === "audio" ? (
@@ -145,8 +145,7 @@ function MediaSideView({
       ) : (
         <video {...mediaProps} />
       )}
-      <div className={styles.diffSideMeta}>{describeSide(media.byteLength, measured)}</div>
-    </div>
+    </DiffSide>
   );
 }
 

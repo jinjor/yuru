@@ -9,9 +9,9 @@ import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
-import styles from "./SearchPane.module.css";
+import styles from "./CodeSearchPane.module.css";
 
-interface SearchPaneProps {
+interface CodeSearchPaneProps {
   focusRequest: number;
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
@@ -50,13 +50,13 @@ function formatCodeSearchError(error: CodeSearchError | UnexpectedError): string
   }
 }
 
-export function SearchPane({
+export function CodeSearchPane({
   focusRequest,
   narrow,
   onPreviewSelectionChange,
   previewSelection,
   worktreeId,
-}: SearchPaneProps) {
+}: CodeSearchPaneProps) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{
     files: CodeSearchFileResult[];
@@ -211,7 +211,7 @@ export function SearchPane({
           value={query}
         />
       </div>
-      <SearchStatus
+      <CodeSearchStatus
         error={error}
         isSearching={isSearching}
         matchCount={result?.matchCount ?? 0}
@@ -221,7 +221,7 @@ export function SearchPane({
       />
       <div className={styles.codeSearchResults} ref={listRef}>
         {searchRows.files.map(({ file, matches }) => (
-          <SearchFileGroup
+          <CodeSearchFileGroup
             key={file.path}
             file={file}
             matches={matches}
@@ -239,7 +239,7 @@ export function SearchPane({
   );
 }
 
-function SearchStatus({
+function CodeSearchStatus({
   error,
   isSearching,
   matchCount,
@@ -290,7 +290,7 @@ function SearchStatus({
   );
 }
 
-function SearchFileGroup({
+function CodeSearchFileGroup({
   file,
   matches,
   onMatchClick,

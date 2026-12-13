@@ -62,8 +62,8 @@ export function TerminalHome({
   const suggestedSessions =
     useLive("sessions:suggested", isMainWorktree ? null : worktreeId).value ?? noSuggestedSessions;
   return (
-    <div className={styles.terminalSessionStart} role="region" aria-label="Home">
-      <div className={styles.terminalSessionStartPanel}>
+    <div className={styles.terminalHome} role="region" aria-label="Home">
+      <div className={styles.terminalHomePanel}>
         {isMainWorktree ? (
           <OpenTerminalSection onOpen={onOpenWorktreeTerminal} />
         ) : (
@@ -73,7 +73,7 @@ export function TerminalHome({
                 // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
                 // 落とす先にもならない。
                 <ReorderGroup itemIds={primarySessionKeys} onReorder={onReorderPrimarySessions}>
-                  <HomeSection label="Sessions">
+                  <TerminalHomeSection label="Sessions">
                     {primarySessions.map((primarySession) => {
                       const key =
                         primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId;
@@ -95,11 +95,11 @@ export function TerminalHome({
                         <Fragment key={key}>{row}</Fragment>
                       );
                     })}
-                  </HomeSection>
+                  </TerminalHomeSection>
                 </ReorderGroup>
               )}
             {suggestedSessions.length > 0 && (
-              <HomeSection label="Suggested">
+              <TerminalHomeSection label="Suggested">
                 {suggestedSessions.map((suggestedSession) => (
                   <SuggestedSessionAction
                     key={suggestedSession.agentSessionKey}
@@ -107,24 +107,24 @@ export function TerminalHome({
                     onSelect={() => onResumeSuggestedSession(suggestedSession.agentSessionKey)}
                   />
                 ))}
-              </HomeSection>
+              </TerminalHomeSection>
             )}
-            <HomeSection label="New session">
+            <TerminalHomeSection label="New session">
               <div className={styles.newSessionActions}>
                 {installedAgents.map((provider) => (
                   <button
                     type="button"
                     key={provider}
-                    className={`${styles.actionSurfaceRow} ${styles.newSessionAction}`}
+                    className={`${styles.terminalHomeRow} ${styles.newSessionAction}`}
                     onClick={() => onCreateSessionForWorktree(provider)}
                     title={`Start new ${AGENT_LABELS[provider]} session`}
                   >
                     <ProviderDot provider={provider} />
-                    <span className={styles.actionSurfaceRowMain}>{AGENT_LABELS[provider]}</span>
+                    <span className={styles.terminalHomeRowMain}>{AGENT_LABELS[provider]}</span>
                   </button>
                 ))}
               </div>
-            </HomeSection>
+            </TerminalHomeSection>
           </>
         )}
       </div>
@@ -133,11 +133,11 @@ export function TerminalHome({
 }
 
 // ホームの見出し付きのまとまり。見出しがまとまりの名前になる。
-function HomeSection({ label, children }: { label: string; children: ReactNode }) {
+function TerminalHomeSection({ label, children }: { label: string; children: ReactNode }) {
   const labelId = useId();
   return (
-    <div className={styles.actionSurfaceSection} role="group" aria-labelledby={labelId}>
-      <div className={styles.actionSurfaceLabel} id={labelId} role="heading" aria-level={3}>
+    <div className={styles.terminalHomeSection} role="group" aria-labelledby={labelId}>
+      <div className={styles.terminalHomeLabel} id={labelId} role="heading" aria-level={3}>
         {label}
       </div>
       {children}
@@ -151,17 +151,17 @@ interface OpenTerminalSectionProps {
 
 function OpenTerminalSection({ onOpen }: OpenTerminalSectionProps) {
   return (
-    <HomeSection label="Terminal">
+    <TerminalHomeSection label="Terminal">
       <button
         type="button"
-        className={`${styles.actionSurfaceRow} ${styles.newSessionAction}`}
+        className={`${styles.terminalHomeRow} ${styles.newSessionAction}`}
         onClick={onOpen}
         title="Open a terminal in this worktree"
       >
         <TerminalIcon size={14} strokeWidth={2} aria-hidden="true" />
-        <span className={styles.actionSurfaceRowMain}>Open Terminal</span>
+        <span className={styles.terminalHomeRowMain}>Open Terminal</span>
       </button>
-    </HomeSection>
+    </TerminalHomeSection>
   );
 }
 
@@ -186,7 +186,7 @@ function PrimarySessionAction({
     primarySession.state === "active" ? terminalRuntimeId !== null : agentSessionKey !== null;
   return (
     <div
-      className={`${styles.actionSurfaceRow} ${styles.primarySessionAction} ${styles.sessionHomeRow} ${primarySession.state === "inactive" ? styles.inactive : ""}`}
+      className={`${styles.terminalHomeRow} ${styles.primarySessionAction} ${styles.sessionHomeRow} ${primarySession.state === "inactive" ? styles.inactive : ""}`}
       role="group"
       aria-label={preview}
     >
@@ -213,11 +213,11 @@ function PrimarySessionAction({
           state={primarySession.state}
           activityState={primarySession.activityState}
         />
-        <span className={styles.actionSurfaceRowText}>
-          <span className={styles.actionSurfaceRowMain} title={preview}>
+        <span className={styles.terminalHomeRowText}>
+          <span className={styles.terminalHomeRowMain} title={preview}>
             {preview}
           </span>
-          <span className={styles.actionSurfaceRowMeta}>
+          <span className={styles.terminalHomeRowMeta}>
             {providerName} · {primarySession.state}
           </span>
         </span>
@@ -256,7 +256,7 @@ function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSession
   return (
     <button
       type="button"
-      className={`${styles.actionSurfaceRow} ${styles.suggestedSessionAction}`}
+      className={`${styles.terminalHomeRow} ${styles.suggestedSessionAction}`}
       onClick={onSelect}
       title={isActive ? `Promote active ${providerName} session` : `Resume ${providerName}`}
     >
@@ -266,11 +266,11 @@ function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSession
         state={suggestedSession.state}
         activityState={activityState}
       />
-      <span className={styles.actionSurfaceRowText}>
-        <span className={styles.actionSurfaceRowMain} title={preview}>
+      <span className={styles.terminalHomeRowText}>
+        <span className={styles.terminalHomeRowMain} title={preview}>
           {preview}
         </span>
-        <span className={styles.actionSurfaceRowMeta}>{meta}</span>
+        <span className={styles.terminalHomeRowMeta}>{meta}</span>
       </span>
     </button>
   );

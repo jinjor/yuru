@@ -1,5 +1,5 @@
 @layer lib {
-  .lineStat {
+  .lineStatLabel {
     display: inline-flex;
     gap: 6px;
     font-family: var(--font-mono);
@@ -8,11 +8,11 @@
     white-space: nowrap;
     flex-shrink: 0;
 
-    .lineStatAdded {
+    .lineStatLabelAdded {
       color: #73c991;
     }
 
-    .lineStatDeleted {
+    .lineStatLabelDeleted {
       color: #c74e39;
     }
   }

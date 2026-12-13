@@ -6,7 +6,7 @@ import { IconButton } from "../lib/IconButton";
 import { PanelHeader } from "../lib/PanelHeader";
 import styles from "./preview.module.css";
 
-interface PreviewHeaderProps {
+interface CodePanelHeaderProps {
   baseBranch?: string;
   // repo-relative なファイルパス (前方がディレクトリ、末尾がファイル名)。
   path: string;
@@ -32,7 +32,7 @@ function splitPath(path: string): { name: string; dir: string } {
   return { name: path.slice(lastSlash + 1), dir: path.slice(0, lastSlash) };
 }
 
-export function PreviewHeader({
+export function CodePanelHeader({
   baseBranch,
   path,
   mode,
@@ -45,31 +45,31 @@ export function PreviewHeader({
   reviewPending,
   onReviewedChange,
   onClose,
-}: PreviewHeaderProps) {
+}: CodePanelHeaderProps) {
   const { name, dir } = splitPath(path);
 
   return (
-    <PanelHeader className={styles.previewHeader}>
-      <div className={styles.previewFilemeta}>
-        <span className={styles.previewFilename} role="heading" aria-level={2}>
+    <PanelHeader className={styles.codePanelHeader}>
+      <div className={styles.codePanelFilemeta}>
+        <span className={styles.codePanelFilename} role="heading" aria-level={2}>
           {name}
         </span>
         {dir && (
-          <span className={styles.previewDir} title={path}>
+          <span className={styles.codePanelDir} title={path}>
             {dir}
           </span>
         )}
       </div>
       {baseBranch && (
-        <span className={styles.previewScopeLabel}>
+        <span className={styles.codePanelScopeLabel}>
           from <span>{baseBranch}</span>
         </span>
       )}
-      <div className={styles.previewModeSegment} role="group" aria-label="View mode">
+      <div className={styles.codePanelModeSegment} role="group" aria-label="View mode">
         {showPreview && (
           <button
             type="button"
-            className={`${styles.previewModeBtn} ${mode === "preview" ? styles.active : ""}`}
+            className={`${styles.codePanelModeBtn} ${mode === "preview" ? styles.active : ""}`}
             onClick={() => onModeChange("preview")}
             aria-pressed={mode === "preview"}
             title="Preview"
@@ -79,7 +79,7 @@ export function PreviewHeader({
         )}
         <button
           type="button"
-          className={`${styles.previewModeBtn} ${mode === "view" ? styles.active : ""}`}
+          className={`${styles.codePanelModeBtn} ${mode === "view" ? styles.active : ""}`}
           onClick={() => onModeChange("view")}
           aria-pressed={mode === "view"}
           title="View"
@@ -88,7 +88,7 @@ export function PreviewHeader({
         </button>
         <button
           type="button"
-          className={`${styles.previewModeBtn} ${mode === "edit" ? styles.active : ""}`}
+          className={`${styles.codePanelModeBtn} ${mode === "edit" ? styles.active : ""}`}
           onClick={() => onModeChange("edit")}
           disabled={!canEdit}
           aria-pressed={mode === "edit"}

@@ -82,9 +82,9 @@ export function SourceViewer({
   };
 
   return (
-    <div className={styles.sourceViewerWrap}>
+    <div className={styles.sourceViewer}>
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
-      <div ref={scrollRef} className={styles.sourceViewer} role="code">
+      <div ref={scrollRef} className={styles.sourceViewerScroll} role="code">
         <div className={styles.sourceViewerContent} onClick={handleClick}>
           {lines.map((line, index) => (
             <SourceLineRow

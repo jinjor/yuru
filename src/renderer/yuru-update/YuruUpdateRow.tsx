@@ -2,7 +2,7 @@ import { ArrowDownToLine, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { YuruUpdateState } from "../../shared/yuru-update";
 import { IconButton } from "../lib/IconButton";
-import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
+import { YuruUpdateRestartModal } from "./YuruUpdateRestartModal";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 import styles from "./yuru-update.module.css";
@@ -33,10 +33,10 @@ export function YuruUpdateRow() {
   };
 
   return (
-    <div className={styles.sidebarUpdateRow}>
+    <div className={styles.yuruUpdateRow}>
       <button
         type="button"
-        className={styles.sidebarUpdateMain}
+        className={styles.yuruUpdateMain}
         disabled={isDisabled}
         onClick={() => {
           if (!isReady) {
@@ -57,7 +57,7 @@ export function YuruUpdateRow() {
         </IconButton>
       )}
       {isRestartConfirmOpen && (
-        <YuruUpdateRestartDialog
+        <YuruUpdateRestartModal
           onCancel={() => setIsRestartConfirmOpen(false)}
           onRestart={() => {
             setIsRestartConfirmOpen(false);
@@ -72,7 +72,12 @@ export function YuruUpdateRow() {
 function YuruUpdateRowIcon({ phase }: { phase: YuruUpdateState["phase"] }) {
   if (phase === "updating") {
     return (
-      <LoaderCircle className={styles.spinning} size={12} strokeWidth={2} aria-hidden="true" />
+      <LoaderCircle
+        className={styles.yuruUpdateRowIcon}
+        size={12}
+        strokeWidth={2}
+        aria-hidden="true"
+      />
     );
   }
   return <ArrowDownToLine size={12} strokeWidth={2} aria-hidden="true" />;

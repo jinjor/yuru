@@ -20,7 +20,7 @@ const STATE_CLASSES: Record<GitHubItem["state"], string> = {
 export function GitHubBadge({ item, onClick }: GitHubBadgeProps) {
   const Icon = item.kind === "issue" ? CircleDot : GitPullRequest;
   const className = [
-    styles.githubBadge,
+    styles.gitHubBadge,
     item.kind === "issue" ? styles.issue : "",
     STATE_CLASSES[item.state],
   ].join(" ");

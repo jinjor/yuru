@@ -835,6 +835,45 @@ test("CSS Modules のクラスは styles.name で使い、書いていない名�
   ]);
 });
 
+test("コンポーネントのルートの要素に CSS Modules のクラスを付けるなら、コンポーネント名のクラスを含める", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/search/search.module.css": [
+      "@layer features {",
+      "  .codeSearchPane { &.narrow { color: red; } }",
+      "  .searchRow { color: blue; }",
+      "  .codeSearchBadge { color: green; }",
+      "  .codeSearchEmpty { color: gray; }",
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/search/CodeSearchPane.tsx": [
+      'import styles from "./search.module.css";',
+      "export function CodeSearchPane({ narrow }: { narrow: boolean }) {",
+      "  if (narrow) {",
+      "    return <div className={styles.codeSearchEmpty} />;",
+      "  }",
+      "  return <div className={`${styles.codeSearchPane} ${styles.narrow}`} />;",
+      "}",
+      "function CodeSearchRow() {",
+      "  return <Row className={styles.searchRow} />;",
+      "}",
+      "const CodeSearchBadge = () => {",
+      '  const className = [styles.codeSearchBadge].join(" ");',
+      "  return <span className={className} />;",
+      "};",
+      "export function Passthrough({ className }: { className: string }) {",
+      "  return <span className={className} />;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "css-root-class"), [
+    "renderer/search/CodeSearchPane.tsx: CodeSearchPane gives its root .codeSearchEmpty without .codeSearchPane",
+    "renderer/search/CodeSearchPane.tsx: CodeSearchRow gives its root .searchRow without .codeSearchRow",
+  ]);
+});
+
 test("renderer の CSS は同じディレクトリからだけ import し、未使用の CSS ファイルを違反にする", (t) => {
   const root = createSourceTree(t, {
     "renderer/search/SearchPane.module.css":

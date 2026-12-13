@@ -3,7 +3,7 @@ import type { GitCommittedChanges, GitDiffScope, GitPathState } from "../../shar
 import { getPreviewInfo } from "./previewInfo";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
-import { PreviewHeader } from "./PreviewHeader";
+import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../lib/EmptyState";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
@@ -33,7 +33,7 @@ function isPathChangedInScope(
   return Boolean(entry.indexStatus || entry.worktreeStatus);
 }
 
-interface DiffPreviewPanelProps {
+interface CodePanelProps {
   committedChanges: GitCommittedChanges | null;
   gitPathStates: readonly GitPathState[];
   headSha: string | null;
@@ -45,7 +45,7 @@ interface DiffPreviewPanelProps {
   worktreeId: string;
 }
 
-export function DiffPreviewPanel({
+export function CodePanel({
   committedChanges,
   gitPathStates,
   headSha,
@@ -54,7 +54,7 @@ export function DiffPreviewPanel({
   path,
   scope,
   worktreeId,
-}: DiffPreviewPanelProps) {
+}: CodePanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
   const reviewState = useLive("review:state", worktreeId).value ?? null;
   // 描画できるファイルはプレビューを既定にし、それ以外は閲覧を既定にする。
@@ -121,8 +121,8 @@ export function DiffPreviewPanel({
   const targetProps = { path, scope, worktreeId };
 
   return (
-    <section className={styles.previewPanel} aria-label="Code panel">
-      <PreviewHeader
+    <section className={styles.codePanel} aria-label="Code panel">
+      <CodePanelHeader
         path={path}
         baseBranch={scope === "base" ? readyCommittedChanges?.baseBranch : undefined}
         mode={mode}
@@ -141,7 +141,7 @@ export function DiffPreviewPanel({
         }}
         onClose={onClose}
       />
-      <div className={styles.previewBody}>
+      <div className={styles.codePanelBody}>
         {mode === "edit" && !editDisabledReason ? (
           <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
         ) : mode === "preview" && previewKind === "image" ? (

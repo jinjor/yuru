@@ -19,12 +19,12 @@ export function ErrorsRow() {
     <>
       <button
         type="button"
-        className={`${styles.sidebarErrorsRow}${errorCount > 0 ? ` ${styles.hasErrors}` : ""}`}
+        className={`${styles.errorsRow}${errorCount > 0 ? ` ${styles.hasErrors}` : ""}`}
         onClick={() => setIsLogOpen(true)}
       >
         <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
         <span>Errors</span>
-        <span className={styles.sidebarErrorsBadges}>
+        <span className={styles.errorsBadges}>
           {errorCount > 0 && (
             <span className={styles.errorCountBadge} aria-label={`${errorCount} errors`}>
               {errorCount}

@@ -1,13 +1,13 @@
 @layer features {
   /* Markdown preview */
-  .markdownPreviewWrap {
+  .markdownPreview {
     flex: 1;
     min-width: 0;
     min-height: 0;
     display: flex;
     position: relative;
 
-    .markdownPreview {
+    .markdownPreviewScroll {
       flex: 1;
       min-width: 0;
       min-height: 0;

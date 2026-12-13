@@ -8,10 +8,10 @@ import {
 } from "react";
 import type { GitPathState } from "../../shared/changes";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
-import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
+import { CodePanel } from "../preview/CodePanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
 import { FileSearch } from "../files/FileSearch";
-import { TerminalContainer } from "../sessions/TerminalContainer";
+import { TerminalPanel } from "../sessions/TerminalPanel";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
 import { clamp, runPointerDrag } from "../lib/layout";
@@ -115,7 +115,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     <>
       <main
         ref={worktreeViewColumnRef}
-        className={`${styles.worktreeViewColumn} ${previewSelection ? styles.hasPreview : ""}`}
+        className={`${styles.worktreeView} ${previewSelection ? styles.hasPreview : ""}`}
         style={
           previewSelection
             ? ({ "--preview-size": `${previewRatio * 100}%` } as CSSProperties)
@@ -123,7 +123,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         }
       >
         {previewSelection && (
-          <DiffPreviewPanel
+          <CodePanel
             committedChanges={committedChanges}
             path={previewSelection.path}
             line={previewSelection.line}
@@ -142,7 +142,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
             className={styles.worktreeViewSplitHandle}
           />
         )}
-        <TerminalContainer
+        <TerminalPanel
           worktree={worktree}
           githubRepoSlug={githubRepoSlug}
           onPathLinkActivate={(targetPath, line) => {

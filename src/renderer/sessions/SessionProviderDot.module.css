@@ -1,15 +1,12 @@
 @layer features {
-  .sessionProviderDot {
+  /* provider の色の点。 */
+  .providerDot {
     width: 9px;
     height: 9px;
     border-radius: 999px;
     display: inline-block;
     flex-shrink: 0;
     background: #59677e;
-    transition:
-      opacity 120ms ease,
-      box-shadow 120ms ease,
-      filter 120ms ease;
 
     &.providerClaude {
       background: #d68949;
@@ -30,6 +27,15 @@
       background: #a3e635;
       box-shadow: 0 0 0 1px rgba(182, 240, 82, 0.24);
     }
+  }
+
+  /* session の点。providerDot の上に、session の状態の見た目を重ねる。
+     providerDot の provider ごとの色と詳細度が同じ規則は、後に書いたこちらが勝つ。 */
+  .sessionProviderDot {
+    transition:
+      opacity 120ms ease,
+      box-shadow 120ms ease,
+      filter 120ms ease;
 
     &.active {
       &.providerClaude {

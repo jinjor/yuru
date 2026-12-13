@@ -24,10 +24,7 @@ const STATE_CLASSES: Record<WorktreeSessionState, string> = {
 
 export function ProviderDot({ provider }: { provider: AgentId }) {
   return (
-    <span
-      className={`${styles.sessionProviderDot} ${PROVIDER_CLASSES[provider]}`}
-      aria-hidden="true"
-    />
+    <span className={`${styles.providerDot} ${PROVIDER_CLASSES[provider]}`} aria-hidden="true" />
   );
 }
 
@@ -48,6 +45,7 @@ export function SessionProviderDot({
   return (
     <span
       className={[
+        styles.providerDot,
         styles.sessionProviderDot,
         PROVIDER_CLASSES[provider],
         kind === "suggested" ? styles.suggested : "",

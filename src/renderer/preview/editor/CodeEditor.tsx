@@ -167,9 +167,9 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
   }, [requestedActiveIndex, documentVersion, query]);
 
   return (
-    <div className={styles.codeEditorWrap}>
+    <div className={styles.codeEditor}>
       <FindBar value={find} matchCount={findMatchCount} onChange={handleFindChange} />
-      <div ref={hostRef} className={styles.codeEditor} />
+      <div ref={hostRef} className={styles.codeEditorHost} />
     </div>
   );
 }

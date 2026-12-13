@@ -21,7 +21,7 @@ export function HtmlPreview({ path, scope, worktreeId }: HtmlPreviewProps) {
 
   return (
     <iframe
-      className={styles.htmlPreviewFrame}
+      className={styles.htmlPreview}
       src={grant.url}
       sandbox="allow-scripts allow-same-origin"
       referrerPolicy="no-referrer"

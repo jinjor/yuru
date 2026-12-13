@@ -1,6 +1,6 @@
 @layer features {
   /* Terminal */
-  .terminalContainer {
+  .terminalPanel {
     flex: 1;
     overflow: hidden;
     position: relative;
@@ -85,8 +85,8 @@
       }
     }
 
-    /* Terminal の session start surface */
-    .terminalSessionStart {
+    /* Terminal の Home */
+    .terminalHome {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
@@ -97,7 +97,7 @@
       background: var(--bg-app);
     }
 
-    .terminalSessionStartPanel {
+    .terminalHomePanel {
       width: min(460px, 100%);
       /* 低いウィンドウでは上の余白を詰めて、パネルが下に押し出されないようにする */
       margin-top: min(14vh, 130px);
@@ -110,13 +110,13 @@
       background: var(--bg-panel);
     }
 
-    .actionSurfaceSection {
+    .terminalHomeSection {
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    .actionSurfaceLabel {
+    .terminalHomeLabel {
       font-size: 10px;
       line-height: 1.2;
       font-weight: 700;
@@ -131,7 +131,7 @@
       gap: 8px;
     }
 
-    .actionSurfaceRow {
+    .terminalHomeRow {
       min-width: 0;
       width: 100%;
       min-height: 36px;
@@ -235,7 +235,7 @@
       }
     }
 
-    .actionSurfaceRowText {
+    .terminalHomeRowText {
       min-width: 0;
       display: flex;
       flex: 1;
@@ -243,7 +243,7 @@
       gap: 2px;
     }
 
-    .actionSurfaceRowMain {
+    .terminalHomeRowMain {
       min-width: 0;
       font-size: 12px;
       line-height: 1.15;
@@ -253,7 +253,7 @@
       white-space: nowrap;
     }
 
-    .actionSurfaceRowMeta {
+    .terminalHomeRowMeta {
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
