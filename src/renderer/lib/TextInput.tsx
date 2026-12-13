@@ -4,6 +4,8 @@ import "./TextInput.css";
 interface TextInputProps {
   autoFocus?: boolean;
   disabled?: boolean;
+  // 読み上げ用の名前。placeholder が無いときに、何を入れる欄かを伝える。
+  label?: string;
   onBlur?: () => void;
   onChange: (value: string) => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
@@ -16,6 +18,7 @@ interface TextInputProps {
 export function TextInput({
   autoFocus,
   disabled,
+  label,
   onBlur,
   onChange,
   onKeyDown,
@@ -30,6 +33,7 @@ export function TextInput({
       className="text-input"
       autoFocus={autoFocus}
       disabled={disabled}
+      aria-label={label}
       onBlur={onBlur}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={onKeyDown}

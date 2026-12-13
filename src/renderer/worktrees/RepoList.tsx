@@ -135,7 +135,13 @@ export function RepoList({
   return (
     <>
       <ReorderGroup itemIds={repos.map((repo) => repo.id)} onReorder={handleReorderRepos}>
-        <div ref={listRef} className="repo-list" onClick={() => setOpenMenuWorktreeId(null)}>
+        <div
+          ref={listRef}
+          className="repo-list"
+          role="list"
+          aria-label="Repos"
+          onClick={() => setOpenMenuWorktreeId(null)}
+        >
           {repos.map((repo) => (
             <ReorderItem key={repo.id} id={repo.id}>
               <RepoGroup
@@ -216,12 +222,14 @@ function RepoGroup({
   );
 
   return (
-    <div className="repo-group">
+    <div className="repo-group" role="listitem" aria-label={repo.repoPath}>
       {/* 掴むのは repo のヘッダ行だけで、動くのは配下の worktree を含む repo group 全体。 */}
       <ReorderHandle>
         <div className="repo-row" title={repo.repoPath}>
           <div className="repo-row-text">
-            <span className="repo-name">{repo.repoPath.split("/").pop() || repo.repoPath}</span>
+            <span className="repo-name" role="heading" aria-level={3}>
+              {repo.repoPath.split("/").pop() || repo.repoPath}
+            </span>
             <span className="repo-path">{repo.repoPath}</span>
           </div>
           <ReorderIgnore>
@@ -240,7 +248,8 @@ function RepoGroup({
         itemIds={repo.taskWorktrees.map((worktree) => worktree.worktreePath)}
         onReorder={(worktreePaths) => onReorderWorktrees(repo.id, worktreePaths)}
       >
-        <div className="repo-task-worktrees">
+        {/* 選んだ worktree の画面を右に出す。選ばれている 1 枚が aria-selected になる。 */}
+        <div className="repo-task-worktrees" role="listbox" aria-label="Worktrees">
           {/* main worktree は常に先頭なので掴めず、落とす先にもならない。 */}
           {renderCard(repo.mainWorktree)}
           {repo.taskWorktrees.map((worktree) => (
@@ -316,7 +325,8 @@ function WorktreeCard({
         isRemoving ? "removing" : "",
       ].join(" ")}
       title={worktree.worktreePath}
-      role="button"
+      role="option"
+      aria-selected={isSelected}
       aria-disabled={isRemoving}
       tabIndex={isRemoving ? -1 : 0}
       onClick={handleCardClick}
@@ -407,10 +417,11 @@ interface WorktreeCardMenuProps {
 
 function WorktreeCardMenu({ onRemove, onClick }: WorktreeCardMenuProps) {
   return (
-    <div className="task-worktree-menu" onClick={onClick}>
+    <div className="task-worktree-menu" role="menu" onClick={onClick}>
       <button
         type="button"
         className="task-worktree-menu-item danger"
+        role="menuitem"
         onClick={onRemove}
         title="Remove this worktree"
       >

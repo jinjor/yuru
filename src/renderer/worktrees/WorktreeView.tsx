@@ -47,7 +47,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   window.__yuruWorktreeViewRenderCounts[worktreeId] =
     (window.__yuruWorktreeViewRenderCounts[worktreeId] ?? 0) + 1;
 
-  const worktreeViewColumnRef = useRef<HTMLDivElement>(null);
+  const worktreeViewColumnRef = useRef<HTMLElement>(null);
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
   const gitState = useLive("changes:gitState", worktreeId).value;
@@ -112,7 +112,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
 
   return (
     <>
-      <div
+      <main
         ref={worktreeViewColumnRef}
         className={`worktree-view-column ${previewSelection ? "has-preview" : ""}`}
         style={
@@ -137,7 +137,9 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
           <div
             className="pane-resize-handle horizontal worktree-view-split-handle"
             onMouseDown={handlePreviewResizeStart}
-            aria-hidden="true"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize code panel"
           />
         )}
         <TerminalContainer
@@ -147,11 +149,13 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
             void handlePathLinkActivate(targetPath, line);
           }}
         />
-      </div>
+      </main>
       <div
         className="pane-resize-handle vertical"
         onMouseDown={handleChangesResizeStart}
-        aria-hidden="true"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize explorer"
       />
       <ExplorerPanel
         committedChanges={committedChanges}

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import {
   type PrimarySessionListItem,
@@ -61,7 +61,7 @@ export function TerminalHome({
   const suggestedSessions =
     useLive("sessions:suggested", isMainWorktree ? null : worktreeId).value ?? noSuggestedSessions;
   return (
-    <div className="terminal-session-start">
+    <div className="terminal-session-start" role="region" aria-label="Home">
       <div className="terminal-session-start-panel">
         {isMainWorktree ? (
           <OpenTerminalSection onOpen={onOpenWorktreeTerminal} />
@@ -72,8 +72,7 @@ export function TerminalHome({
                 // 並び替えられるのは Sessions の行だけ。Suggested と New session は掴めず、
                 // 落とす先にもならない。
                 <ReorderGroup itemIds={primarySessionKeys} onReorder={onReorderPrimarySessions}>
-                  <div className="action-surface-section">
-                    <div className="action-surface-label">Sessions</div>
+                  <HomeSection label="Sessions">
                     {primarySessions.map((primarySession) => {
                       const key =
                         primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId;
@@ -95,12 +94,11 @@ export function TerminalHome({
                         <Fragment key={key}>{row}</Fragment>
                       );
                     })}
-                  </div>
+                  </HomeSection>
                 </ReorderGroup>
               )}
             {suggestedSessions.length > 0 && (
-              <div className="action-surface-section">
-                <div className="action-surface-label">Suggested</div>
+              <HomeSection label="Suggested">
                 {suggestedSessions.map((suggestedSession) => (
                   <SuggestedSessionAction
                     key={suggestedSession.agentSessionKey}
@@ -108,10 +106,9 @@ export function TerminalHome({
                     onSelect={() => onResumeSuggestedSession(suggestedSession.agentSessionKey)}
                   />
                 ))}
-              </div>
+              </HomeSection>
             )}
-            <div className="action-surface-section">
-              <div className="action-surface-label">New session</div>
+            <HomeSection label="New session">
               <div className="new-session-actions">
                 {installedAgents.map((provider) => (
                   <button
@@ -129,10 +126,23 @@ export function TerminalHome({
                   </button>
                 ))}
               </div>
-            </div>
+            </HomeSection>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// ホームの見出し付きのまとまり。見出しがまとまりの名前になる。
+function HomeSection({ label, children }: { label: string; children: ReactNode }) {
+  const labelId = useId();
+  return (
+    <div className="action-surface-section" role="group" aria-labelledby={labelId}>
+      <div className="action-surface-label" id={labelId} role="heading" aria-level={3}>
+        {label}
+      </div>
+      {children}
     </div>
   );
 }
@@ -143,8 +153,7 @@ interface OpenTerminalSectionProps {
 
 function OpenTerminalSection({ onOpen }: OpenTerminalSectionProps) {
   return (
-    <div className="action-surface-section">
-      <div className="action-surface-label">Terminal</div>
+    <HomeSection label="Terminal">
       <button
         type="button"
         className="action-surface-row new-session-action open-terminal-action"
@@ -154,7 +163,7 @@ function OpenTerminalSection({ onOpen }: OpenTerminalSectionProps) {
         <TerminalIcon size={14} strokeWidth={2} aria-hidden="true" />
         <span className="action-surface-row-main">Open Terminal</span>
       </button>
-    </div>
+    </HomeSection>
   );
 }
 
@@ -180,6 +189,8 @@ function PrimarySessionAction({
   return (
     <div
       className={`action-surface-row primary-session-action session-home-row ${primarySession.state}`}
+      role="group"
+      aria-label={preview}
     >
       <button
         type="button"

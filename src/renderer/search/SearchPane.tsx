@@ -196,7 +196,11 @@ export function SearchPane({
   };
 
   return (
-    <div className={`code-search-pane${narrow ? " narrow" : ""}`}>
+    <div
+      className={`code-search-pane${narrow ? " narrow" : ""}`}
+      role="search"
+      aria-label="Code search"
+    >
       <div className="code-search-input-wrap">
         <TextInput
           ref={inputRef}
@@ -252,19 +256,35 @@ function SearchStatus({
 }) {
   const trimmedQuery = query.trim();
   if (error) {
-    return <div className="code-search-status error">{error}</div>;
+    return (
+      <div className="code-search-status error" role="status">
+        {error}
+      </div>
+    );
   }
   if (trimmedQuery.length === 0) {
-    return <div className="code-search-status">No query</div>;
+    return (
+      <div className="code-search-status" role="status">
+        No query
+      </div>
+    );
   }
   if (isSearching) {
-    return <div className="code-search-status">Searching...</div>;
+    return (
+      <div className="code-search-status" role="status">
+        Searching...
+      </div>
+    );
   }
   if (matchCount === 0) {
-    return <div className="code-search-status">No results</div>;
+    return (
+      <div className="code-search-status" role="status">
+        No results
+      </div>
+    );
   }
   return (
-    <div className="code-search-status">
+    <div className="code-search-status" role="status">
       {truncated ? `Showing first ${limit} matches` : `${matchCount} matches`}
     </div>
   );
@@ -288,7 +308,7 @@ function SearchFileGroup({
   worktreeId: string;
 }) {
   return (
-    <section className="code-search-file-group">
+    <section className="code-search-file-group" role="group" aria-label={file.path}>
       <div
         className="code-search-file-header"
         title={file.path}

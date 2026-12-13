@@ -5,14 +5,13 @@ import {
   createCommittedRepo,
   createE2eContext,
   launchWindow,
+  repoGroup,
   visibleWorktreeView,
   writeMetadata,
 } from "./helpers";
 
 function mainTerminalCard(window: Page, repo: string) {
-  return window
-    .locator(".repo-group", { hasText: repo })
-    .locator(".task-worktree-card", { hasText: "terminal" });
+  return repoGroup(window, repo).getByRole("option").filter({ hasText: "terminal" });
 }
 
 async function exerciseMouse(window: Page): Promise<void> {

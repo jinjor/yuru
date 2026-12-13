@@ -104,7 +104,7 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
   return (
     <div className="markdown-preview-wrap">
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
-      <div ref={scrollRef} className="markdown-preview" onClick={handleClick}>
+      <div ref={scrollRef} className="markdown-preview" role="document" onClick={handleClick}>
         <div
           ref={bodyRef}
           className="markdown-preview-body"

@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
@@ -29,17 +30,17 @@ test("変更した音声は前後を並べ、長さとサイズで比べられ�
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".change-item", { hasText: "theme.wav" }).click();
+    await window.getByRole("option", { name: "theme.wav" }).click();
     await expectPreviewPath(window, "theme.wav");
 
     const sessionView = visibleWorktreeView(window);
     // 再生はブラウザのコントロールに任せる。要素が両側にあることだけ確かめる。
-    await expect(sessionView.locator(".media-preview audio")).toHaveCount(2);
-    await expect(sessionView.locator(".diff-side", { hasText: "Before" })).toContainText("0:01");
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("0:02");
+    await expect(codePanel(window).locator("audio")).toHaveCount(2);
+    await expect(sessionView.getByRole("figure", { name: "Before" })).toContainText("0:01");
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("0:02");
 
     // バイナリなのでヘッダに行数は出さない
-    await expect(sessionView.locator(".line-stat")).toBeHidden();
+    await expect(codePanel(window).getByText(/^[+-]\d+$/)).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -61,14 +62,14 @@ test("開いている間に音声が書き換わったら表示も追従する",
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".change-item", { hasText: "live.wav" }).click();
+    await window.getByRole("option", { name: "live.wav" }).click();
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("0:02");
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("0:02");
 
     // 作業ツリー側は同じパスを指したままなので、URL が変わらなくても読み直す必要がある。
     // 画面が古い中身のまま取り残されると、聴いていないものを Reviewed にできてしまう。
     await writeFile(path.join(repoDir, "live.wav"), makeWav(3));
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("0:03", {
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("0:03", {
       timeout: 10_000,
     });
   } finally {
@@ -91,19 +92,19 @@ test("追加された音声と worktree の音声は 1 面で表示する", asyn
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない
-    await window.locator(".change-item", { hasText: "sting.wav" }).click();
+    await window.getByRole("option", { name: "sting.wav" }).click();
     await expectPreviewPath(window, "sting.wav");
-    await expect(sessionView.locator(".diff-side-label")).toHaveText("Added");
-    await expect(sessionView.locator(".media-preview audio")).toHaveCount(1);
-    await expect(sessionView.locator(".diff-side-meta")).toContainText("0:01");
+    await expect(sessionView.getByRole("figure", { name: "Added" })).toBeVisible();
+    await expect(codePanel(window).locator("audio")).toHaveCount(1);
+    await expect(sessionView.getByRole("figure")).toContainText("0:01");
 
     // Files から開いた変更なしの音声も 1 面のまま
     git(["add", "sting.wav"], repoDir);
     git(["commit", "-m", "add sting"], repoDir);
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "sting.wav" }).click();
-    await expect(sessionView.locator(".diff-side-label")).toBeHidden();
-    await expect(sessionView.locator(".media-preview audio")).toHaveCount(1);
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "sting.wav", exact: true }).click();
+    await expect(sessionView.getByRole("figure", { name: "Added" })).toHaveCount(0);
+    await expect(codePanel(window).locator("audio")).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();

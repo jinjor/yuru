@@ -50,7 +50,9 @@ export function PreviewHeader({
   return (
     <PanelHeader className="preview-header">
       <div className="preview-filemeta">
-        <span className="preview-filename">{name}</span>
+        <span className="preview-filename" role="heading" aria-level={2}>
+          {name}
+        </span>
         {dir && (
           <span className="preview-dir" title={path}>
             {dir}

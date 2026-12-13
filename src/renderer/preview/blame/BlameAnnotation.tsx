@@ -38,10 +38,18 @@ export function BlameAnnotation({
   lineNumber,
 }: BlameAnnotationProps) {
   if (load.status === "loading") {
-    return <span className="blame-annotation">Loading blame…</span>;
+    return (
+      <span className="blame-annotation" role="note">
+        Loading blame…
+      </span>
+    );
   }
   if (load.status === "failed") {
-    return <span className="blame-annotation">Blame is not available</span>;
+    return (
+      <span className="blame-annotation" role="note">
+        Blame is not available
+      </span>
+    );
   }
   if (load.blame === null) {
     return null;
@@ -53,11 +61,19 @@ export function BlameAnnotation({
     return null;
   }
   if (commitIndex === null) {
-    return <span className="blame-annotation">Not committed yet</span>;
+    return (
+      <span className="blame-annotation" role="note">
+        Not committed yet
+      </span>
+    );
   }
   const commit = load.blame.commits[commitIndex];
   if (commit.historyTruncated) {
-    return <span className="blame-annotation">No history in this shallow clone</span>;
+    return (
+      <span className="blame-annotation" role="note">
+        No history in this shallow clone
+      </span>
+    );
   }
   return (
     // 取り直しで行の commit が変わったら、カードの開閉や相対時刻の基準も作り直す。
@@ -113,6 +129,7 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
   return (
     <span
       className="blame-annotation interactive"
+      role="note"
       onMouseMove={() => {
         if (!willBeOpenRef.current) {
           setCardOpenLater(true, CARD_OPEN_DELAY_MS);
@@ -149,7 +166,13 @@ function BlameCard({
   const pullRequests = details?.pullRequests;
 
   return (
-    <div ref={showPopover} popover="manual" className="blame-card">
+    <div
+      ref={showPopover}
+      popover="manual"
+      className="blame-card"
+      role="dialog"
+      aria-label="Commit details"
+    >
       <div className="blame-card-message">{message}</div>
       <div className="blame-card-meta">
         <span>{commit.author}</span>

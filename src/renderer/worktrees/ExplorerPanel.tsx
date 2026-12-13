@@ -190,10 +190,11 @@ export function ExplorerPanel({
     <aside
       ref={panelRef}
       className={`changes-panel${isNarrow ? " narrow" : ""}`}
+      aria-label="Explorer"
       style={{ width, minWidth: width }}
     >
       <PanelHeader ref={headerRef} className="panel-header-stack">
-        <div ref={tabsRef} className="panel-tabs">
+        <div ref={tabsRef} className="panel-tabs" role="tablist">
           {tabItems.map((item) => (
             <Tab
               key={item.key}

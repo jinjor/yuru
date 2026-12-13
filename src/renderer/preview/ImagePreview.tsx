@@ -124,7 +124,7 @@ function ImageSideView({
   label: string | null;
 }) {
   return (
-    <div className="diff-side">
+    <div className="diff-side" role="figure" aria-label={label ?? undefined}>
       {label && <div className={`diff-side-label ${label.toLowerCase()}`}>{label}</div>}
       {box && layer.size ? (
         <div

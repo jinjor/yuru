@@ -277,7 +277,7 @@ function computeDiffLines(
             { content: originalLines[oldLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
           ],
           lineNumber: undefined,
-          className: "diff-deleted",
+          diff: "deleted",
         });
         oldLineIndex++;
       }
@@ -291,7 +291,7 @@ function computeDiffLines(
             { content: currentLines[newLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
           ],
           lineNumber: newLineIndex + 1,
-          className: "diff-added",
+          diff: "added",
         });
         newLineIndex++;
       }

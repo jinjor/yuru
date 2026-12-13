@@ -93,13 +93,15 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
   };
 
   return (
-    <Modal onClose={close} topOffset={120}>
+    <Modal label="Create Worktree" onClose={close} topOffset={120}>
       <div className="repo-picker">
         <div className="repo-picker-header">Create Worktree</div>
-        <div className="worktree-mode-tabs">
+        <div className="worktree-mode-tabs" role="tablist">
           <button
             type="button"
             className={`worktree-mode-tab${mode === "new-branch" ? " active" : ""}`}
+            role="tab"
+            aria-selected={mode === "new-branch"}
             onClick={() => switchMode("new-branch")}
           >
             New branch
@@ -107,6 +109,8 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
           <button
             type="button"
             className={`worktree-mode-tab${mode === "from-origin" ? " active" : ""}`}
+            role="tab"
+            aria-selected={mode === "from-origin"}
             onClick={() => switchMode("from-origin")}
           >
             From origin
@@ -116,6 +120,7 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
           <TextInput
             ref={inputRef}
             value={name}
+            label="Branch name"
             placeholder={mode === "from-origin" ? "branch name on origin" : undefined}
             disabled={creating}
             onChange={(value) => {
@@ -143,11 +148,15 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
           </div>
         )}
         {name.trim() && !isValid && (
-          <div className="worktree-error">
+          <div className="worktree-error" role="alert">
             Letters, digits, dots, underscores, slashes, dashes only
           </div>
         )}
-        {error && <div className="worktree-error">{error}</div>}
+        {error && (
+          <div className="worktree-error" role="alert">
+            {error}
+          </div>
+        )}
       </div>
     </Modal>
   );

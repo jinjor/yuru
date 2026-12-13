@@ -520,26 +520,127 @@ export async function openMainTerminal(window: Page): Promise<void> {
 }
 
 // ヘッダはファイル名とディレクトリを分けて出すので、両者をまとめて検証する。
+// ディレクトリの title には全体のパスが入っている。
 export async function expectPreviewPath(window: Page, fullPath: string): Promise<void> {
-  const sessionView = visibleWorktreeView(window);
+  const panel = codePanel(window);
   const lastSlash = fullPath.lastIndexOf("/");
   const name = lastSlash < 0 ? fullPath : fullPath.slice(lastSlash + 1);
-  await expect(sessionView.locator(".preview-filename")).toHaveText(name);
+  await expect(panel.getByRole("heading", { name, exact: true })).toBeVisible();
   if (lastSlash >= 0) {
-    await expect(sessionView.locator(".preview-dir")).toHaveText(fullPath.slice(0, lastSlash));
+    await expect(panel.getByTitle(fullPath, { exact: true })).toHaveText(
+      fullPath.slice(0, lastSlash),
+    );
   }
 }
 
-// Activity で hidden な WorktreeView の DOM も残るため、右ペインを触る E2E は
-// 表示中の各トップレベル要素に scope して strict mode の複数 match を避ける。
-export function visibleWorktreeView(window: Page): Locator {
-  return window
-    .locator(".app > .worktree-view-column, .app > .changes-panel, .app > .file-search")
-    .filter({ visible: true });
+// 中央の列の Home タブの中身。session の一覧と、新しい session の起動がある。
+export function sessionHome(window: Page): Locator {
+  return window.getByRole("region", { name: "Home" });
 }
 
-export function worktreeCard(window: Page, text: string) {
-  return window.locator(".task-worktree-card", { hasText: text });
+// Home の見出し付きのまとまり (Sessions / Suggested / New session / Terminal)。
+export function homeSection(window: Page, label: string): Locator {
+  return sessionHome(window).getByRole("group", { name: label, exact: true });
+}
+
+// Home の Sessions に並ぶ primary session の行。行の名前は preview。
+export function primarySessionRows(window: Page): Locator {
+  return homeSection(window, "Sessions").getByRole("group");
+}
+
+// 行の本体のボタン。active なら表示し、inactive なら resume する。後ろに Detach が続くことがある。
+export function primarySessionButton(row: Locator): Locator {
+  return row.getByRole("button").first();
+}
+
+export function newSessionButton(window: Page, provider: string): Locator {
+  return homeSection(window, "New session").getByRole("button", { name: provider, exact: true });
+}
+
+export function suggestedSessions(window: Page): Locator {
+  return homeSection(window, "Suggested").getByRole("button");
+}
+
+// 中央の列のタブ。Home のタブはアイコンだけで文字を持たないので、文字のあるタブが runtime のタブ。
+export function terminalHomeTab(window: Page): Locator {
+  return window.getByRole("main").getByRole("tab", { name: "Home", exact: true });
+}
+
+export function terminalRuntimeTabs(window: Page): Locator {
+  return window.getByRole("main").getByRole("tab").filter({ hasText: /\S/ });
+}
+
+// ファイルを開いているパネル。
+export function codePanel(window: Page): Locator {
+  return window.getByRole("region", { name: "Code panel" });
+}
+
+// 右の Explorer (Changes / Files / Search / Bookmarks のタブを持つパネル)。
+export function explorerPanel(window: Page): Locator {
+  return window.getByRole("complementary", { name: "Explorer" });
+}
+
+// Explorer の Search タブ。
+export function codeSearch(window: Page): Locator {
+  return window.getByRole("search", { name: "Code search" });
+}
+
+// Cmd+P で開くファイル名の検索。
+export function fileSearch(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Search files" });
+}
+
+// Activity で hidden な WorktreeView の DOM も残る。role で探すと hidden な要素は
+// 外れるので、表示中の WorktreeView (中央の列と右の Explorer) だけに scope できる。
+export function visibleWorktreeView(window: Page): Locator {
+  return window.getByRole("main").or(explorerPanel(window));
+}
+
+// 左のサイドバー (repo と worktree の一覧など)。
+export function sidebar(window: Page): Locator {
+  return window.getByRole("complementary", { name: "Sidebar" });
+}
+
+// repo の + から開く worktree の作成ダイアログ。
+export function createWorktreeDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Create Worktree" });
+}
+
+// worktree の削除の確認ダイアログ。force が要ると見出しが Force remove worktree に変わる。
+export function removalDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: /remove worktree$/i });
+}
+
+// 削除を進めるボタン。状況に応じて Remove / Force remove / Stop and remove などになる。
+export function removeButton(window: Page): Locator {
+  return removalDialog(window).getByRole("button", { name: /remove/i });
+}
+
+// サイドバー下部の Errors 行。押すとエラーの一覧を開く。
+export function errorsRow(window: Page): Locator {
+  return sidebar(window).getByRole("button", { name: /^Errors/ });
+}
+
+export function errorLog(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Errors" });
+}
+
+// サイドバーの repo のまとまり。名前は repo のパス。
+export function repoGroup(window: Page, repoPath: string): Locator {
+  return sidebar(window).getByRole("listitem", { name: repoPath, exact: true });
+}
+
+export function repoGroups(window: Page): Locator {
+  return sidebar(window).getByRole("listitem");
+}
+
+// サイドバーの worktree のカード。選ばれているカードが aria-selected になる。
+export function worktreeCards(window: Page): Locator {
+  return sidebar(window).getByRole("option");
+}
+
+export function worktreeCard(window: Page, text: string): Locator {
+  return worktreeCards(window).filter({ hasText: text });
 }
 
 export function claudeConversationCount(home: string, project: string): number {

@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
-  createGitWorktree,
   createE2eContext,
+  createGitWorktree,
   expectPreviewPath,
   git,
   launchWindow,
@@ -14,6 +15,7 @@ import {
   pushLiveValue,
   recordLiveSubscriptions,
   registerRepo,
+  sidebar,
   visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
@@ -123,7 +125,7 @@ test("standalone terminal の URL は Bookmarks に追加されない", async ()
       }),
     ).toBeVisible({ timeout: 10_000 });
 
-    await window.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
+    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
     await expect(window.getByText("No bookmarks", { exact: true })).toBeVisible();
   } finally {
     await closeYuru(app);
@@ -166,9 +168,10 @@ test("ターミナルの全角括弧内の URL をクリックすると括弧や
     await window.mouse.click(x, y);
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://example.com/clicked"]);
-    await window.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
-    await expect(window.locator(".bookmark-row")).toHaveCount(1);
-    await expect(window.locator(".bookmarks-pane")).toContainText("http://example.com/clicked");
+    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
+    const bookmarks = window.getByRole("list", { name: "Bookmarks" });
+    await expect(bookmarks.getByRole("listitem")).toHaveCount(1);
+    await expect(bookmarks).toContainText("http://example.com/clicked");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -198,8 +201,11 @@ test("ターミナルで #番号をクリックすると現在の GitHub Issue /
 
     const expectedUrl = "https://github.com/jinjor/yuru/pull/75";
     await expect.poll(() => openedExternalUrls(app!)).toEqual([expectedUrl]);
-    await window.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
-    const bookmark = window.locator(".bookmark-row", { hasText: expectedUrl });
+    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
+    const bookmark = window
+      .getByRole("list", { name: "Bookmarks" })
+      .getByRole("listitem")
+      .filter({ hasText: expectedUrl });
     await expect(bookmark).toHaveCount(1);
   } finally {
     await closeYuru(app);
@@ -224,7 +230,7 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
     const pullRequestUrl = "http://127.0.0.1:1/pull/74";
     const worktreeId = toWorktreeId(repoId, worktreePath);
     const sessionView = visibleWorktreeView(window);
-    const pullRequestBadge = sessionView.locator(".github-badge", { hasText: "Open #74" });
+    const pullRequestBadge = window.getByRole("main").getByRole("button", { name: "Open #74" });
     // 開いた WorktreeView が PR を購読し始めるまでは、送っても届かない。届くまで送り直す。
     await expect(async () => {
       await pushLiveValue(app!, "worktrees:pullRequest", [worktreeId], {
@@ -239,8 +245,13 @@ test("Terminal ヘッダの PR をクリックすると Bookmarks に登録す�
     await pullRequestBadge.click();
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual([pullRequestUrl]);
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
-    await expect(sessionView.locator(".bookmark-row", { hasText: pullRequestUrl })).toHaveCount(1);
+    await sessionView.getByRole("tab", { name: "Bookmarks", exact: true }).click();
+    await expect(
+      sessionView
+        .getByRole("list", { name: "Bookmarks" })
+        .getByRole("listitem")
+        .filter({ hasText: pullRequestUrl }),
+    ).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -280,7 +291,7 @@ test("TUI が文中から複数行に描画したファイルパスの先頭行�
     await window.mouse.click(x, y);
 
     await expectPreviewPath(window, filePath);
-    await expect(window.locator(".source-viewer")).toContainText("wrappedLinkTarget");
+    await expect(codePanel(window).getByRole("code")).toContainText("wrappedLinkTarget");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -301,8 +312,8 @@ test("ターミナルのディレクトリパスをクリックすると Files �
 
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
-    const filesTab = sessionView.locator(".panel-tabs .tab", { hasText: "Files" });
-    const treeRow = (path: string) => sessionView.locator(`.file-tree-row[data-path="${path}"]`);
+    const filesTab = sessionView.getByRole("tab", { name: "Files", exact: true });
+    const treeRow = (name: string) => sessionView.getByRole("treeitem", { name, exact: true });
     await window.locator(".xterm").click();
 
     // 相対パスは末尾の `/` でディレクトリと分かる形にする。echo された入力行と出力行が
@@ -313,19 +324,19 @@ test("ターミナルのディレクトリパスをクリックすると Files �
     await expect(relativeRow).toBeVisible({ timeout: 10_000 });
     await clickTerminalRowStart(relativeRow, window);
 
-    await expect(filesTab).toHaveClass(/selected/);
-    await expect(treeRow("src/nested/target")).toBeVisible();
-    await expect(treeRow("src/nested/target/leaf.ts")).toBeVisible();
+    await expect(filesTab).toHaveAttribute("aria-selected", "true");
+    await expect(treeRow("target")).toBeVisible();
+    await expect(treeRow("leaf.ts")).toBeVisible();
 
     // Files を開いたまま、畳んだ同じディレクトリをもう一度開く。
-    await treeRow("src/nested/target").click();
-    await expect(treeRow("src/nested/target/leaf.ts")).toHaveCount(0);
+    await treeRow("target").click();
+    await expect(treeRow("leaf.ts")).toHaveCount(0);
     await clickTerminalRowStart(relativeRow, window);
-    await expect(treeRow("src/nested/target/leaf.ts")).toBeVisible();
+    await expect(treeRow("leaf.ts")).toBeVisible();
 
     // worktree 内の絶対パス。
     await sessionView.getByTitle("Collapse all directories").click();
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Changes" }).click();
+    await sessionView.getByRole("tab", { name: "Changes", exact: true }).click();
     await window.locator(".xterm").click();
     await window.keyboard.type("printf '%s/src/nested\\n' \"$PWD\"");
     await window.keyboard.press("Enter");
@@ -333,9 +344,9 @@ test("ターミナルのディレクトリパスをクリックすると Files �
     await expect(absoluteRow).toBeVisible({ timeout: 10_000 });
     await clickTerminalRowStart(absoluteRow, window);
 
-    await expect(filesTab).toHaveClass(/selected/);
-    await expect(treeRow("src/nested/target")).toBeVisible();
-    await expect(treeRow("src/nested/target/leaf.ts")).toHaveCount(0);
+    await expect(filesTab).toHaveAttribute("aria-selected", "true");
+    await expect(treeRow("target")).toBeVisible();
+    await expect(treeRow("leaf.ts")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -362,14 +373,14 @@ test("ターミナルで worktree 外のディレクトリをクリックする�
 
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
-    const filesTab = sessionView.locator(".panel-tabs .tab", { hasText: "Files" });
-    const treeRow = (path: string) => sessionView.locator(`.file-tree-row[data-path="${path}"]`);
-    const externalTitle = sessionView.locator(".external-tree-title");
+    const filesTab = sessionView.getByRole("tab", { name: "Files", exact: true });
+    const treeRow = (name: string) => sessionView.getByRole("treeitem", { name, exact: true });
+    const externalTree = sessionView.getByRole("tree", { name: outsideDir, exact: true });
 
     // worktree のツリーで開いたディレクトリが、外のツリーを閉じた後も開いたままか確かめる。
     await filesTab.click();
     await treeRow("src").click();
-    await expect(treeRow("src/app.ts")).toBeVisible();
+    await expect(treeRow("app.ts")).toBeVisible();
 
     // echo された入力行に同じパスが出ないよう、printf で組み立てる。
     await window.locator(".xterm").click();
@@ -379,7 +390,7 @@ test("ターミナルで worktree 外のディレクトリをクリックする�
     await expect(outsideRow).toBeVisible({ timeout: 10_000 });
     await clickTerminalRowStart(outsideRow, window);
 
-    await expect(externalTitle).toHaveAttribute("title", outsideDir);
+    await expect(externalTree).toBeVisible();
     await expect(treeRow("logs")).toBeVisible();
     await expect(treeRow("a.md")).toBeVisible();
     await expect(treeRow("src")).toBeHidden();
@@ -387,7 +398,7 @@ test("ターミナルで worktree 外のディレクトリをクリックする�
     // ファイルは絶対パスでプレビューに開く。
     await treeRow("a.md").click();
     await expectPreviewPath(window, path.join(outsideDir, "a.md"));
-    await expect(treeRow("a.md")).toHaveClass(/selected/);
+    await expect(treeRow("a.md")).toHaveAttribute("aria-selected", "true");
 
     // ディスクの変更に追従する。
     await writeFile(path.join(outsideDir, "b.md"), "b\n");
@@ -400,20 +411,20 @@ test("ターミナルで worktree 外のディレクトリをクリックする�
     const logsRow = window.locator(".xterm-rows > div", { hasText: `${outsideDir}/logs` });
     await expect(logsRow).toBeVisible({ timeout: 10_000 });
     await clickTerminalRowStart(logsRow, window);
-    await expect(treeRow("logs/run.log")).toBeVisible();
-    await expect(externalTitle).toHaveAttribute("title", outsideDir);
+    await expect(treeRow("run.log")).toBeVisible();
+    await expect(externalTree).toBeVisible();
 
     // ✕ で worktree のツリーに戻る。
     await sessionView.getByRole("button", { name: "Close and show worktree files" }).click();
-    await expect(externalTitle).toHaveCount(0);
-    await expect(treeRow("src/app.ts")).toBeVisible();
+    await expect(externalTree).toHaveCount(0);
+    await expect(treeRow("app.ts")).toBeVisible();
 
     // 表示中のディレクトリが消えたら、✕ と同じく閉じる。
     await clickTerminalRowStart(outsideRow, window);
     await expect(treeRow("a.md")).toBeVisible();
     await rm(outsideDir, { recursive: true, force: true });
-    await expect(externalTitle).toHaveCount(0);
-    await expect(treeRow("src/app.ts")).toBeVisible();
+    await expect(externalTree).toHaveCount(0);
+    await expect(treeRow("app.ts")).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -431,7 +442,7 @@ test("renderer の window.open は子ウインドウも外部ブラウザも開�
     const window = launched.window;
     await stubOpenExternal(app);
 
-    await expect(window.locator(".app")).toBeVisible();
+    await expect(sidebar(window)).toBeVisible();
     const opened = await window.evaluate(() => window.open("https://example.com/window-open"));
 
     expect(opened).toBeNull();

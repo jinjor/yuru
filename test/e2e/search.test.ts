@@ -1,14 +1,16 @@
 import { expect, test, type ElectronApplication, type Page } from "playwright/test";
 import {
   closeYuru,
+  codePanel,
+  codeSearch,
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
   expectPreviewPath,
+  fileSearch,
   launchWindow,
   openMainTerminal,
   registerRepo,
-  visibleWorktreeView,
   worktreeCard,
   writeFiles,
 } from "./helpers";
@@ -28,18 +30,18 @@ test("Cmd+P でファイル検索パレットを開き選択したファイル�
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+P");
-    await expect(window.locator(".file-search .text-input")).toBeVisible();
-    await window.locator(".file-search .text-input").fill("app");
-    await expect(window.locator(".file-search-row", { hasText: "app.ts" })).toBeVisible();
+    await expect(window.getByPlaceholder("Search files by name")).toBeVisible();
+    await window.getByPlaceholder("Search files by name").fill("app");
+    await expect(fileSearch(window).getByRole("option", { name: "app.ts" })).toBeVisible();
 
-    await window.locator(".file-search-row", { hasText: "app.ts" }).click();
-    await expect(window.locator(".file-search")).toBeHidden();
+    await fileSearch(window).getByRole("option", { name: "app.ts" }).click();
+    await expect(fileSearch(window)).toBeHidden();
     await expectPreviewPath(window, "src/app.ts");
 
     await window.keyboard.press("Meta+P");
-    await expect(window.locator(".file-search")).toBeVisible();
+    await expect(fileSearch(window)).toBeVisible();
     await window.keyboard.press("Escape");
-    await expect(window.locator(".file-search")).toBeHidden();
+    await expect(fileSearch(window)).toBeHidden();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -61,17 +63,21 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
-    await expect(window.locator(".panel-tabs .tab.selected", { hasText: "Search" })).toBeVisible();
-    await expect(window.locator(".code-search-input-wrap .text-input")).toBeFocused();
-    await window.locator(".code-search-input-wrap .text-input").fill("YURU_NEEDLE");
+    await expect(
+      window.getByRole("tab", { name: "Search", exact: true, selected: true }),
+    ).toBeVisible();
+    await expect(window.getByPlaceholder("Search code")).toBeFocused();
+    await window.getByPlaceholder("Search code").fill("YURU_NEEDLE");
 
-    await expect(window.locator(".code-search-status")).toContainText("1 matches", {
+    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
       timeout: 10_000,
     });
-    await expect(window.locator(".code-search-file-header")).toContainText("app.ts");
-    await window.locator(".code-search-match-row").click();
+    await expect(codeSearch(window).getByRole("group", { name: "app.ts" })).toBeVisible();
+    await codeSearch(window).getByRole("button").click();
     await expectPreviewPath(window, "src/app.ts");
-    await expect(window.locator(".source-line.highlight")).toContainText("YURU_NEEDLE");
+    await expect(window.locator('[role="group"][aria-current="true"]')).toContainText(
+      "YURU_NEEDLE",
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -108,20 +114,18 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
     const window = launched.window;
     // 別の worktree でも、同じ repo で開いたファイルがそのまま候補になる。
     await worktreeCard(window, "recent-other").click();
-    await expect(worktreeCard(window, "recent-other")).toHaveClass(/selected/);
+    await expect(worktreeCard(window, "recent-other")).toHaveAttribute("aria-selected", "true");
 
     await window.keyboard.press("Meta+P");
-    await expect(window.locator(".file-search .text-input")).toHaveValue("");
-    await expect(window.locator(".file-search-row")).toHaveCount(2);
-    await expect(window.locator(".file-search-row").first()).toContainText("recent-two.ts");
-    await expect(window.locator(".file-search-row").nth(1)).toContainText("recent-one.ts");
+    await expect(window.getByPlaceholder("Search files by name")).toHaveValue("");
+    await expect(fileSearch(window).getByRole("option")).toHaveCount(2);
+    await expect(fileSearch(window).getByRole("option").first()).toContainText("recent-two.ts");
+    await expect(fileSearch(window).getByRole("option").nth(1)).toContainText("recent-one.ts");
 
     // 開くのは選択中 worktree のファイル。
-    await window.locator(".file-search-row", { hasText: "recent-one.ts" }).click();
+    await fileSearch(window).getByRole("option", { name: "recent-one.ts" }).click();
     await expectPreviewPath(window, "src/recent-one.ts");
-    await expect(
-      visibleWorktreeView(window).locator(".source-line", { hasText: "from other worktree" }),
-    ).toBeVisible();
+    await expect(codePanel(window).getByText("from other worktree")).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -130,10 +134,12 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
 
 async function openFromPalette(window: Page, query: string, fullPath: string): Promise<void> {
   await window.keyboard.press("Meta+P");
-  await window.locator(".file-search .text-input").fill(query);
-  await expect(window.locator(".file-search-row.selected", { hasText: query })).toBeVisible();
+  await window.getByPlaceholder("Search files by name").fill(query);
+  await expect(
+    fileSearch(window).getByRole("option", { name: query, selected: true }),
+  ).toBeVisible();
   await window.keyboard.press("Enter");
-  await expect(window.locator(".file-search")).toBeHidden();
+  await expect(fileSearch(window)).toBeHidden();
   await expectPreviewPath(window, fullPath);
 }
 
@@ -152,13 +158,13 @@ test("ファイル検索パレットは Enter で先頭候補を開ける", asyn
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+P");
-    await window.locator(".file-search .text-input").fill("target");
+    await window.getByPlaceholder("Search files by name").fill("target");
     await expect(
-      window.locator(".file-search-row.selected", { hasText: "target-note.md" }),
+      fileSearch(window).getByRole("option", { name: "target-note.md", selected: true }),
     ).toBeVisible();
     await window.keyboard.press("Enter");
 
-    await expect(window.locator(".file-search")).toBeHidden();
+    await expect(fileSearch(window)).toBeHidden();
     await expectPreviewPath(window, "docs/target-note.md");
   } finally {
     await closeYuru(app);
@@ -181,17 +187,19 @@ test("code search は複数結果から別の一致行を開ける", async () =>
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
-    await window.locator(".code-search-input-wrap .text-input").fill("YURU_MULTI_MATCH");
-    await expect(window.locator(".code-search-status")).toContainText("2 matches", {
+    await window.getByPlaceholder("Search code").fill("YURU_MULTI_MATCH");
+    await expect(codeSearch(window).getByRole("status")).toContainText("2 matches", {
       timeout: 10_000,
     });
-    await expect(window.locator(".code-search-match-row")).toHaveCount(2);
-    const secondGroup = window.locator(".code-search-file-group", { hasText: "second.ts" });
+    await expect(codeSearch(window).getByRole("button")).toHaveCount(2);
+    const secondGroup = codeSearch(window).getByRole("group", { name: "second.ts" });
     await expect(secondGroup).toBeVisible();
-    await secondGroup.locator(".code-search-match-row").click();
+    await secondGroup.getByRole("button").click();
 
     await expectPreviewPath(window, "src/second.ts");
-    await expect(window.locator(".source-line.highlight")).toContainText("YURU_MULTI_MATCH");
+    await expect(window.locator('[role="group"][aria-current="true"]')).toContainText(
+      "YURU_MULTI_MATCH",
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -212,13 +220,13 @@ test("code search は空クエリと no results を表示する", async () => {
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
-    await expect(window.locator(".code-search-status")).toHaveText("No query");
-    await window.locator(".code-search-input-wrap .text-input").fill("YURU_NO_SUCH_MATCH");
+    await expect(codeSearch(window).getByRole("status")).toHaveText("No query");
+    await window.getByPlaceholder("Search code").fill("YURU_NO_SUCH_MATCH");
 
-    await expect(window.locator(".code-search-status")).toHaveText("No results", {
+    await expect(codeSearch(window).getByRole("status")).toHaveText("No results", {
       timeout: 10_000,
     });
-    await expect(window.locator(".code-search-match-row")).toHaveCount(0);
+    await expect(codeSearch(window).getByRole("button")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -244,20 +252,20 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
-    const input = window.locator(".code-search-input-wrap .text-input");
+    const input = window.getByPlaceholder("Search code");
     await input.fill("a");
-    await expect(window.locator(".code-search-status")).toHaveText("Showing first 500 matches", {
+    await expect(codeSearch(window).getByRole("status")).toHaveText("Showing first 500 matches", {
       timeout: 10_000,
     });
-    await expect(window.locator(".code-search-match-row")).toHaveCount(500);
+    await expect(codeSearch(window).getByRole("button")).toHaveCount(500);
 
     await input.fill("ab");
-    await expect(window.locator(".code-search-match-row")).toHaveCount(0);
-    await expect(window.locator(".code-search-status")).toHaveText("Searching...");
-    await expect(window.locator(".code-search-status")).toHaveText("1 matches", {
+    await expect(codeSearch(window).getByRole("button")).toHaveCount(0);
+    await expect(codeSearch(window).getByRole("status")).toHaveText("Searching...");
+    await expect(codeSearch(window).getByRole("status")).toHaveText("1 matches", {
       timeout: 10_000,
     });
-    await expect(window.locator(".code-search-file-header")).toContainText("narrow.ts");
+    await expect(codeSearch(window).getByRole("group", { name: "narrow.ts" })).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();

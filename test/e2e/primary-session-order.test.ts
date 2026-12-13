@@ -5,9 +5,10 @@ import {
   createE2eContext,
   createGitWorktree,
   launchWindow,
+  primarySessionRows,
   readMetadata,
   registerRepo,
-  visibleWorktreeView,
+  sessionHome,
   worktreeCard,
 } from "./helpers";
 
@@ -34,14 +35,14 @@ test("ホームの session 行をドラッグすると並びが変わり metadat
     const window = launched.window;
 
     await worktreeCard(window, "feat-order").click();
-    const sessionView = visibleWorktreeView(window);
-    const rowMeta = sessionView.locator(".session-home-row .action-surface-row-meta");
-    await expect(rowMeta).toHaveText(["Claude · inactive", "Codex · inactive"]);
+    // 行の文字は preview、「provider · 状態」、Detach が続いたもの。
+    const rows = primarySessionRows(window);
+    await expect(rows).toHaveText([/Claude · inactive/, /Codex · inactive/]);
 
-    const claudeRowBox = await sessionView
-      .locator(".session-home-row", { hasText: "Claude" })
+    const claudeRowBox = await primarySessionRows(window)
+      .filter({ hasText: "Claude" })
       .boundingBox();
-    const codexRow = sessionView.locator(".session-home-row", { hasText: "Codex" });
+    const codexRow = primarySessionRows(window).filter({ hasText: "Codex" });
     const codexRowBox = await codexRow.boundingBox();
     expect(claudeRowBox).not.toBeNull();
     expect(codexRowBox).not.toBeNull();
@@ -52,10 +53,10 @@ test("ホームの session 行をドラッグすると並びが変わり metadat
     await window.mouse.move(startX, claudeRowBox!.y + claudeRowBox!.height / 2, { steps: 8 });
     await window.mouse.up();
 
-    await expect(rowMeta).toHaveText(["Codex · inactive", "Claude · inactive"]);
+    await expect(rows).toHaveText([/Codex · inactive/, /Claude · inactive/]);
     // 並び替えは session を選ばない。resume が走っていればホームから離れるか toast が出る。
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    await expect(window.locator(".error-toast")).toHaveCount(0);
+    await expect(sessionHome(window)).toBeVisible();
+    await expect(window.getByRole("alert")).toHaveCount(0);
     await expect
       .poll(async () =>
         (await readMetadata(context)).taskWorktrees[0].primarySessions.map(

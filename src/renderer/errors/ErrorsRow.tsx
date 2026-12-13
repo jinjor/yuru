@@ -25,8 +25,16 @@ export function ErrorsRow() {
         <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
         <span>Errors</span>
         <span className="sidebar-errors-badges">
-          {errorCount > 0 && <span className="error-count-badge">{errorCount}</span>}
-          {warningCount > 0 && <span className="error-count-badge warning">{warningCount}</span>}
+          {errorCount > 0 && (
+            <span className="error-count-badge" aria-label={`${errorCount} errors`}>
+              {errorCount}
+            </span>
+          )}
+          {warningCount > 0 && (
+            <span className="error-count-badge warning" aria-label={`${warningCount} warnings`}>
+              {warningCount}
+            </span>
+          )}
         </span>
       </button>
       {isLogOpen && <ErrorLogModal notices={notices} onClose={() => setIsLogOpen(false)} />}

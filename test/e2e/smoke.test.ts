@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { closeYuru, createE2eContext, launchYuru } from "./helpers";
+import { closeYuru, createE2eContext, launchYuru, sidebar } from "./helpers";
 
 test("アプリを起動するとタイトルが Yuru になる", async () => {
   const context = await createE2eContext();
@@ -18,7 +18,7 @@ test("e2e 実行中は BrowserWindow が hidden のままになる", async () =>
   const app = await launchYuru(context);
   try {
     const window = await app.firstWindow();
-    await expect(window.locator(".sidebar-section .empty-state")).toBeVisible();
+    await expect(sidebar(window).getByText("No repositories", { exact: true })).toBeVisible();
     const browserWindowState = await app.evaluate(async ({ BrowserWindow }) => {
       const browserWindow = BrowserWindow.getAllWindows()[0];
       return {

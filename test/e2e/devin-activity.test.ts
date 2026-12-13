@@ -6,7 +6,9 @@ import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
+  createWorktreeDialog,
   launchWindow,
+  newSessionButton,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
   visibleWorktreeView,
@@ -43,10 +45,10 @@ test("Devin: 選択肢の再描画中は待機し、選択後は作業中に戻�
     });
     app = launched.app;
     const window = launched.window;
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-input-row .text-input").fill(BRANCH);
-    await window.locator(".worktree-input-row .button").click();
-    await visibleWorktreeView(window).locator(".new-session-action", { hasText: "Devin" }).click();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window).getByRole("textbox", { name: "Branch name" }).fill(BRANCH);
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
+    await newSessionButton(window, "Devin").click();
     const terminal = visibleWorktreeView(window).locator(".xterm");
     await expect(terminal).toContainText("Devin CLI", { timeout: 30_000 });
     await expectActivity(window, "waiting");
@@ -139,9 +141,9 @@ async function expectActivity(window: Page, activity: "working" | "waiting"): Pr
 }
 
 function sessionDot(window: Page, activity: "working" | "waiting") {
-  return worktreeCard(window, BRANCH).locator(
-    `[aria-label="Devin primary session active · ${activity}"]`,
-  );
+  return worktreeCard(window, BRANCH).getByLabel(`Devin primary session active · ${activity}`, {
+    exact: true,
+  });
 }
 
 async function assertWaitingDuringRedraw(app: ElectronApplication, window: Page): Promise<void> {

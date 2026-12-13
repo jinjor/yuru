@@ -4,6 +4,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
@@ -30,16 +31,16 @@ test("変更した画像は前後を同じ倍率で並べてプレビューす�
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".change-item", { hasText: "logo.png" }).click();
+    await window.getByRole("option", { name: "logo.png" }).click();
     await expectPreviewPath(window, "logo.png");
 
     // 両側が寸法とファイルサイズ付きで並ぶ
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".diff-side", { hasText: "Before" })).toContainText("40 × 20");
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("60 × 20");
+    await expect(sessionView.getByRole("figure", { name: "Before" })).toContainText("40 × 20");
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("60 × 20");
 
     // 寸法が違っても両側を同じ倍率で置く (描画幅の比が元の幅の比と一致する)
-    const layers = sessionView.locator(".image-layer");
+    const layers = codePanel(window).locator("img");
     await expect(layers).toHaveCount(2);
     const renderedWidths = await layers.evaluateAll((images) =>
       images.map((image) => image.getBoundingClientRect().width),
@@ -47,7 +48,7 @@ test("変更した画像は前後を同じ倍率で並べてプレビューす�
     expect(renderedWidths[0] / renderedWidths[1]).toBeCloseTo(40 / 60, 2);
 
     // バイナリなのでヘッダに行数は出さない
-    await expect(sessionView.locator(".line-stat")).toBeHidden();
+    await expect(codePanel(window).getByText(/^[+-]\d+$/)).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -69,14 +70,14 @@ test("開いている間に画像が書き換わったら表示も追従する",
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".change-item", { hasText: "live.png" }).click();
+    await window.getByRole("option", { name: "live.png" }).click();
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("60 × 20");
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("60 × 20");
 
     // 表示中に別の内容へ書き換える。Reviewed は押した時点の内容を記録するので、
     // 画面が古い画像のまま取り残されると、見ていない内容を承認できてしまう。
     await writeFile(path.join(repoDir, "live.png"), makePng(80, 20, [120, 200, 140]));
-    await expect(sessionView.locator(".diff-side", { hasText: "After" })).toContainText("80 × 20", {
+    await expect(sessionView.getByRole("figure", { name: "After" })).toContainText("80 × 20", {
       timeout: 10_000,
     });
   } finally {
@@ -99,18 +100,18 @@ test("追加された画像と worktree の画像は 1 枚で表示する", asyn
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない
-    await window.locator(".change-item", { hasText: "shot.png" }).click();
+    await window.getByRole("option", { name: "shot.png" }).click();
     await expectPreviewPath(window, "shot.png");
-    await expect(sessionView.locator(".diff-side-label")).toHaveText("Added");
-    await expect(sessionView.locator(".diff-side-meta")).toContainText("30 × 30");
+    await expect(sessionView.getByRole("figure", { name: "Added" })).toBeVisible();
+    await expect(sessionView.getByRole("figure")).toContainText("30 × 30");
 
     // Files から開いた変更なしの画像も 1 枚のまま
     git(["add", "shot.png"], repoDir);
     git(["commit", "-m", "add shot"], repoDir);
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "shot.png" }).click();
-    await expect(sessionView.locator(".diff-side-label")).toBeHidden();
-    await expect(sessionView.locator(".diff-side-meta")).toContainText("30 × 30");
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "shot.png", exact: true }).click();
+    await expect(sessionView.getByRole("figure", { name: "Added" })).toHaveCount(0);
+    await expect(sessionView.getByRole("figure")).toContainText("30 × 30");
   } finally {
     await closeYuru(app);
     await context.cleanup();

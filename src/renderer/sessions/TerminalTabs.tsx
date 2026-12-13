@@ -61,7 +61,7 @@ export function TerminalTabs({
 
   return (
     <ReorderGroup itemIds={tabKeys} axis="horizontal" onReorder={handleReorderTabs}>
-      <div className="session-tabs">
+      <div className="session-tabs" role="tablist">
         <Tab
           className="session-tab session-tab-home"
           label="Home"

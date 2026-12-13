@@ -12,7 +12,7 @@ interface YuruUpdateRestartDialogProps {
 // ここには書かない。
 export function YuruUpdateRestartDialog({ onCancel, onRestart }: YuruUpdateRestartDialogProps) {
   return (
-    <Modal onClose={onCancel} topOffset={160}>
+    <Modal label="Restart to update" onClose={onCancel} topOffset={160}>
       <div className="yuru-update-dialog">
         <div className="yuru-update-dialog-head">
           <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />

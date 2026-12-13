@@ -61,6 +61,7 @@ export function ExternalDirectoryTree({
         </div>
       )}
       height={height}
+      label={directoryPath}
       onRootMissing={onClose}
       ref={ref}
       rootPath={directoryPath}

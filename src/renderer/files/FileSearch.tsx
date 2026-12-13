@@ -137,7 +137,7 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
   };
 
   return (
-    <Modal onClose={onClose} topOffset={100}>
+    <Modal label="Search files" onClose={onClose} topOffset={100}>
       <div className="file-search">
         <div className="file-search-input-wrap">
           <TextInput
@@ -151,7 +151,7 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
             value={query}
           />
         </div>
-        <div className="file-search-results" ref={listRef}>
+        <div className="file-search-results" ref={listRef} role="listbox" aria-label="Files">
           {results.map((result, index) => (
             <FileSearchRow
               key={result.candidate.path}
@@ -189,6 +189,8 @@ function FileSearchRow({
     <div
       className={`file-search-row ${isSelected ? "selected" : ""}`}
       data-file-search-index={index}
+      role="option"
+      aria-selected={isSelected}
       onClick={onClick}
       onMouseMove={onHover}
     >

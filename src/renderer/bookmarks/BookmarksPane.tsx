@@ -56,7 +56,7 @@ function notifyBookmarkError(
 function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowProps) {
   const isImage = bookmark.kind === "image";
   return (
-    <div className="bookmark-row">
+    <div className="bookmark-row" role="listitem">
       <button
         type="button"
         className={`bookmark-open${isImage ? " has-thumbnail" : ""}`}
@@ -204,13 +204,13 @@ export function BookmarksPane({
 
   return (
     <div className="bookmarks-pane">
-      <div ref={listRef} className="bookmarks-list">
+      <div ref={listRef} className="bookmarks-list" role="list" aria-label="Bookmarks">
         {bookmarks.length === 0 ? (
           <EmptyState>No bookmarks</EmptyState>
         ) : (
           bookmarks.map((bookmark) =>
             editingUrl === bookmark.url ? (
-              <div className="bookmark-row bookmark-row-editing" key={bookmark.url}>
+              <div className="bookmark-row bookmark-row-editing" key={bookmark.url} role="listitem">
                 <TextInput
                   value={editingTitle}
                   onChange={setEditingTitle}

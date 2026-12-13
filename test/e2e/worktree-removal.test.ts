@@ -7,11 +7,15 @@ import {
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
+  errorLog,
+  errorsRow,
   git,
   gitOutput,
   launchWindow,
   readMetadata,
   registerRepo,
+  removalDialog,
+  removeButton,
   worktreeCard,
   type E2eContext,
 } from "./helpers";
@@ -20,9 +24,9 @@ import {
 async function openRemovalDialog(window: Page, branch: string): Promise<void> {
   const card = worktreeCard(window, branch);
   await card.hover();
-  await card.locator(".task-worktree-overflow").click();
-  await card.locator(".task-worktree-menu-item").click();
-  await expect(window.locator(".removal-dialog")).toBeVisible();
+  await card.getByRole("button", { name: "More actions" }).click();
+  await card.getByRole("menuitem", { name: "Remove worktree…" }).click();
+  await expect(removalDialog(window)).toBeVisible();
 }
 
 async function createGitRemovalTestEnv(
@@ -100,9 +104,9 @@ test("clean な worktree を削除すると一覧・metadata・review record・g
     await expect(worktreeCard(window, "feature/remove-me")).toBeVisible();
     await openRemovalDialog(window, "feature/remove-me");
 
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
-    await expect(window.locator(".removal-dialog")).toHaveCount(0);
+    await expect(removalDialog(window)).toHaveCount(0);
     await expect(worktreeCard(window, "feature/remove-me")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
     const metadata = await readMetadata(context);
@@ -136,21 +140,20 @@ test("worktree1 の実削除中に開いた worktree2 のモーダルは完了�
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/remove-one");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
     const removingCard = worktreeCard(window, "feature/remove-one");
-    await expect(window.locator(".removal-dialog")).toHaveCount(0);
-    await expect(removingCard).toHaveClass(/removing/);
+    await expect(removalDialog(window)).toHaveCount(0);
     await expect(removingCard).toContainText("Removing…");
     await expect(removingCard).toHaveAttribute("aria-disabled", "true");
-    await expect(removingCard.locator(".task-worktree-overflow")).toHaveCount(0);
+    await expect(removingCard.getByRole("button", { name: "More actions" })).toHaveCount(0);
 
     await openRemovalDialog(window, "feature/remove-two");
-    await expect(window.locator(".removal-target-name")).toContainText("feature/remove-two");
+    await expect(removalDialog(window)).toContainText("feature/remove-two");
 
     await expect(removingCard).toHaveCount(0);
-    await expect(window.locator(".removal-dialog")).toBeVisible();
-    await expect(window.locator(".removal-target-name")).toContainText("feature/remove-two");
+    await expect(removalDialog(window)).toBeVisible();
+    await expect(removalDialog(window)).toContainText("feature/remove-two");
     expect(worktreePaths(context, repoDir)).not.toContain(worktree1Path);
     expect(worktreePaths(context, repoDir)).toContain(worktree2Path);
   } finally {
@@ -182,24 +185,22 @@ test("worktree を cwd にしたプロセスの詳細を確認して停止・削
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/busy");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
     // 事前確認が終わると、worktree を使っているプロセスと判断材料を改めて確認できる。
-    await expect(window.locator(".removal-process-summary")).toContainText(
-      "1 process is still using this worktree",
-    );
-    await expect(window.locator(".removal-process-item")).toHaveCount(1);
-    await expect(window.locator(".removal-process-command")).toContainText("setInterval");
-    await expect(window.locator(".removal-process-meta")).toHaveText(/^PID \d+$/);
+    await expect(removalDialog(window)).toContainText("1 process is still using this worktree");
+    await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
+    await expect(removalDialog(window).getByRole("code")).toContainText("setInterval");
+    await expect(removalDialog(window).getByText(/^PID \d+$/)).toBeVisible();
     await expect(worktreeCard(window, "feature/busy")).toBeVisible();
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 
-    await expect(window.locator(".removal-foot .button.danger")).toHaveText("Stop and remove");
-    await window.locator(".removal-foot .button.danger").click();
+    await expect(removeButton(window)).toHaveText("Stop and remove");
+    await removeButton(window).click();
 
-    await expect(window.locator(".removal-dialog")).toBeVisible();
-    await expect(window.locator(".removal-foot .button.danger")).toBeDisabled();
-    await expect(worktreeCard(window, "feature/busy")).not.toHaveClass(/removing/);
+    await expect(removalDialog(window)).toBeVisible();
+    await expect(removeButton(window)).toBeDisabled();
+    await expect(worktreeCard(window, "feature/busy")).not.toBeDisabled();
 
     await expect(worktreeCard(window, "feature/busy")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
@@ -231,16 +232,16 @@ test("SIGTERM 後も残るプロセスがあればモーダルを維持して再
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/stubborn");
-    await window.locator(".removal-foot .button.danger").click();
-    await expect(window.locator(".removal-process-item")).toHaveCount(1);
+    await removeButton(window).click();
+    await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
 
-    await window.locator(".removal-foot .button.danger").click();
-    await expect(window.locator(".removal-foot .button.danger")).toBeDisabled();
-    await expect(window.locator(".removal-foot .button.danger")).toBeEnabled({ timeout: 5_000 });
+    await removeButton(window).click();
+    await expect(removeButton(window)).toBeDisabled();
+    await expect(removeButton(window)).toBeEnabled({ timeout: 5_000 });
 
-    await expect(window.locator(".removal-dialog")).toBeVisible();
-    await expect(window.locator(".removal-process-item")).toHaveCount(1);
-    await expect(worktreeCard(window, "feature/stubborn")).not.toHaveClass(/removing/);
+    await expect(removalDialog(window)).toBeVisible();
+    await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
+    await expect(worktreeCard(window, "feature/stubborn")).not.toBeDisabled();
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
   } finally {
     if (blocker.exitCode === null && blocker.signalCode === null) {
@@ -268,15 +269,13 @@ test("複数の残存プロセスを一覧で確認してすべて停止・削�
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/multiple-busy");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
-    await expect(window.locator(".removal-process-summary")).toContainText(
-      "2 processes are still using this worktree",
-    );
-    await expect(window.locator(".removal-process-item")).toHaveCount(2);
-    await expect(window.locator(".removal-foot .button.danger")).toHaveText("Stop all and remove");
+    await expect(removalDialog(window)).toContainText("2 processes are still using this worktree");
+    await expect(removalDialog(window).getByRole("listitem")).toHaveCount(2);
+    await expect(removeButton(window)).toHaveText("Stop all and remove");
 
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
     await expect(worktreeCard(window, "feature/multiple-busy")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
@@ -314,7 +313,7 @@ test("残留ロックのある worktree は unlock を挟んで削除できる",
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/stale-lock");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
     await expect(worktreeCard(window, "feature/stale-lock")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
@@ -343,11 +342,11 @@ test("dirty な worktree は事前確認で force 確認へ切り替わり削除
     await openRemovalDialog(window, "feature/dirty");
 
     // Remove → 実削除前の dirty 確認で、force 確認ダイアログに差し替わる
-    await window.locator(".removal-foot .button.danger").click();
-    await expect(window.locator(".removal-dialog-head")).toContainText("Force remove worktree");
-    await expect(window.locator(".removal-note.force")).toBeVisible();
+    await removeButton(window).click();
+    await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
+    await expect(removalDialog(window).getByRole("note")).toBeVisible();
 
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
 
     await expect(worktreeCard(window, "feature/dirty")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
@@ -380,15 +379,13 @@ test("初期化済み submodule がある clean な worktree は force 確認後
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/submodule");
-    await window.locator(".removal-foot .button.danger").click();
-    await expect(window.locator(".removal-dialog-head")).toContainText("Force remove worktree");
-    await expect(window.locator(".removal-note.force")).toContainText("initialized submodule");
-    await expect(window.locator(".removal-text")).toContainText(
-      "local changes in it will be discarded",
-    );
+    await removeButton(window).click();
+    await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
+    await expect(removalDialog(window).getByRole("note")).toContainText("initialized submodule");
+    await expect(removalDialog(window)).toContainText("local changes in it will be discarded");
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
     await expect(worktreeCard(window, "feature/submodule")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
     const metadata = await readMetadata(context);
@@ -414,31 +411,33 @@ test("実削除中に dirty になったら warning を記録してカードを�
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/became-dirty");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
     const card = worktreeCard(window, "feature/became-dirty");
-    await expect(card).toHaveClass(/removing/);
+    await expect(card).toBeDisabled();
 
     await writeFile(path.join(worktreePath, "late-change.txt"), "changed during removal\n");
 
-    await expect(card).not.toHaveClass(/removing/, { timeout: 5_000 });
+    await expect(card).not.toBeDisabled({ timeout: 5_000 });
     await expect(card).toHaveAttribute("aria-disabled", "false");
-    await expect(window.locator(".removal-dialog")).toHaveCount(0);
-    await expect(window.locator(".sidebar-errors-row .error-count-badge.warning")).toHaveText("1");
+    await expect(removalDialog(window)).toHaveCount(0);
+    await expect(errorsRow(window).getByLabel(/ warnings$/)).toHaveText("1");
 
-    await window.locator(".sidebar-errors-row").click();
-    await expect(window.locator(".error-log-message")).toContainText(
+    await errorsRow(window).click();
+    await expect(errorLog(window)).toContainText(
       'Could not remove worktree "feature-became-dirty".',
     );
-    await expect(window.locator(".error-log-detail")).toHaveText(
-      "It has uncommitted changes. Try removing it again.",
-    );
+    await expect(
+      errorLog(window).getByText("It has uncommitted changes. Try removing it again.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await window.keyboard.press("Escape");
 
     // 再試行すると事前確認で dirty を検出し、明示的な force 操作で削除できる。
     await openRemovalDialog(window, "feature/became-dirty");
-    await window.locator(".removal-foot .button.danger").click();
-    await expect(window.locator(".removal-dialog-head")).toContainText("Force remove worktree");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
+    await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
+    await removeButton(window).click();
     await expect(card).toHaveCount(0);
   } finally {
     await closeYuru(app);
@@ -461,24 +460,20 @@ test("予期しない実削除エラーを記録してカードを再操作可�
     const window = launched.window;
 
     await openRemovalDialog(window, "feature/remove-failure");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
     const card = worktreeCard(window, "feature/remove-failure");
-    await expect(card).toHaveClass(/removing/);
+    await expect(card).toBeDisabled();
 
-    await expect(card).not.toHaveClass(/removing/);
+    await expect(card).not.toBeDisabled();
     await expect(card).toHaveAttribute("aria-disabled", "false");
-    await expect(window.locator(".sidebar-errors-row .error-count-badge:not(.warning)")).toHaveText(
-      "1",
-    );
+    await expect(errorsRow(window).getByLabel(/ errors$/)).toHaveText("1");
 
-    await window.locator(".sidebar-errors-row").click();
-    await expect(window.locator(".error-log-message")).toContainText(
-      "simulated worktree removal failure",
-    );
+    await errorsRow(window).click();
+    await expect(errorLog(window)).toContainText("simulated worktree removal failure");
     await window.keyboard.press("Escape");
 
     await openRemovalDialog(window, "feature/remove-failure");
-    await window.locator(".removal-foot .button.danger").click();
+    await removeButton(window).click();
     await expect(card).toHaveCount(0);
   } finally {
     await closeYuru(app);

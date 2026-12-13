@@ -6,7 +6,8 @@ import { FindBar, type FindState } from "./FindBar";
 export interface SourceLine {
   tokens: ThemedToken[];
   lineNumber?: number;
-  className?: string;
+  // 差分の表示で、追加・削除された行。
+  diff?: "added" | "deleted";
 }
 
 interface SourceViewerProps {
@@ -37,7 +38,7 @@ export function SourceViewer({
   const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
   // Attached to the active match span. Stable identity, so it fires only when
   // the active highlight moves to a different element, scrolling it into view.
-  const activeMatchRef = useCallback((element: HTMLSpanElement | null) => {
+  const activeMatchRef = useCallback((element: HTMLElement | null) => {
     element?.scrollIntoView({ block: "center" });
   }, []);
 
@@ -78,7 +79,7 @@ export function SourceViewer({
   return (
     <div className="source-viewer-wrap">
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
-      <div ref={scrollRef} className={`source-viewer ${className ?? ""}`}>
+      <div ref={scrollRef} className={`source-viewer ${className ?? ""}`} role="code">
         <div className="source-viewer-content" onClick={handleClick}>
           {lines.map((line, index) => (
             <SourceLineRow
@@ -102,7 +103,7 @@ export function SourceViewer({
           {markers.map((marker, index) => (
             <span
               key={index}
-              className={`diff-overview-mark ${marker.className}`}
+              className={`diff-overview-mark diff-${marker.diff}`}
               style={{
                 top: `${(marker.start / lines.length) * 100}%`,
                 height: `${(marker.count / lines.length) * 100}%`,
@@ -127,7 +128,7 @@ interface SourceLineRowProps {
   lineEnd: ReactNode;
   findMatches: readonly FindMatch[] | undefined;
   activeFindMatch: FindMatch | null;
-  activeMatchRef: Ref<HTMLSpanElement>;
+  activeMatchRef: Ref<HTMLElement>;
 }
 
 // フォーカス行が動くたびに全行を描き直さないよう、props が変わった行だけ描き直す。
@@ -141,11 +142,19 @@ const SourceLineRow = memo(function SourceLineRow({
 }: SourceLineRowProps) {
   return (
     <div
-      className={`source-line ${line.className ?? ""} ${highlighted ? "highlight" : ""}`}
+      className={`source-line ${line.diff ? `diff-${line.diff}` : ""} ${highlighted ? "highlight" : ""}`}
       data-line={line.lineNumber}
+      role={line.lineNumber === undefined ? undefined : "group"}
+      aria-label={line.lineNumber === undefined ? undefined : `Line ${line.lineNumber}`}
+      aria-current={highlighted || undefined}
     >
       <span className="source-gutter">{line.lineNumber ?? ""}</span>
-      <span className="source-code">
+      <span
+        className="source-code"
+        role={
+          line.diff === "added" ? "insertion" : line.diff === "deleted" ? "deletion" : undefined
+        }
+      >
         {renderLineTokens(line.tokens, findMatches, activeFindMatch, activeMatchRef)}
         {lineEnd}
         {line.tokens.length === 0 && "\n"}
@@ -195,7 +204,7 @@ function renderLineTokens(
   tokens: ThemedToken[],
   lineMatches: readonly FindMatch[] | undefined,
   activeMatch: FindMatch | null,
-  activeMatchRef: Ref<HTMLSpanElement>,
+  activeMatchRef: Ref<HTMLElement>,
 ): ReactNode {
   if (!lineMatches || lineMatches.length === 0) {
     return tokens.map((token, tokenIndex) => (
@@ -230,7 +239,7 @@ function renderTokenWithMatches(
   tokenStart: number,
   lineMatches: readonly FindMatch[],
   activeMatch: FindMatch | null,
-  activeMatchRef: Ref<HTMLSpanElement>,
+  activeMatchRef: Ref<HTMLElement>,
 ): ReactNode {
   const tokenEnd = tokenStart + token.content.length;
   const segments: ReactNode[] = [];
@@ -249,13 +258,14 @@ function renderTokenWithMatches(
     // the scroll ref only to the first one so scrollIntoView fires once.
     const isActiveHead = isActive && start === match.start;
     segments.push(
-      <span
+      <mark
         key={start}
         ref={isActiveHead ? activeMatchRef : undefined}
         className={`source-find-match ${isActive ? "active" : ""}`}
+        aria-current={isActive || undefined}
       >
         {token.content.slice(start - tokenStart, end - tokenStart)}
-      </span>,
+      </mark>,
     );
     cursor = end;
   }
@@ -272,22 +282,22 @@ function renderTokenWithMatches(
 interface DiffMarker {
   start: number;
   count: number;
-  className: string;
+  diff: "added" | "deleted";
 }
 
 function computeDiffMarkers(lines: SourceLine[]): DiffMarker[] {
   const markers: DiffMarker[] = [];
 
   for (let index = 0; index < lines.length; index++) {
-    const className = lines[index].className;
-    if (className !== "diff-added" && className !== "diff-deleted") {
+    const diff = lines[index].diff;
+    if (diff === undefined) {
       continue;
     }
     const last = markers[markers.length - 1];
-    if (last && last.className === className && last.start + last.count === index) {
+    if (last && last.diff === diff && last.start + last.count === index) {
       last.count++;
     } else {
-      markers.push({ start: index, count: 1, className });
+      markers.push({ start: index, count: 1, diff });
     }
   }
 

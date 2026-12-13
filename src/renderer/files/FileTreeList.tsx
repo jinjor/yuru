@@ -71,6 +71,8 @@ interface FileTreeControls {
 interface FileTreeRowOptions {
   // 実体のパス。Finder などアプリの外へファイルをドロップしたときに、これをコピーさせる。
   absolutePath: string;
+  // 読み上げ用の、行の状態の説明 (例: Ignored)。色分けで見せている状態を言葉でも伝える。
+  description?: string;
   isSelected: boolean;
   // 名前の色分けなど、呼び出し側が名前に足す見た目。
   nameClassName?: string;
@@ -85,6 +87,8 @@ interface FileTreeListProps {
   // ツリーの上に出すヘッダ。ツリーの状態と開閉の操作を受け取って描く。
   header: (controls: FileTreeControls) => ReactNode;
   height: number;
+  // ツリーの読み上げ用の名前。
+  label: string;
   // ルートのディレクトリが無くなったときに呼ぶ。
   onRootMissing?: () => void;
   ref?: Ref<FileTreeHandle>;
@@ -112,6 +116,7 @@ interface FileTreeContext {
 export function FileTreeList({
   header,
   height,
+  label,
   onRootMissing,
   ref,
   rootPath,
@@ -184,7 +189,7 @@ export function FileTreeList({
           setExpandedPaths(new Set(paths.flatMap(ancestorPaths)));
         },
       })}
-      <div className="file-tree" style={{ height }}>
+      <div className="file-tree" role="tree" aria-label={label} style={{ height }}>
         {status === "loading" ? (
           <EmptyState>Loading files...</EmptyState>
         ) : status === "ready" ? (
@@ -253,8 +258,15 @@ interface FileTreeRowProps {
 // ツリーの 1 行の見た目。インデント・開閉の矢印・名前を出し、ドラッグで運べるようにする。
 function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowProps) {
   const { finishReveal, revealRequest, toggle } = context;
-  const { absolutePath, isSelected, nameClassName, onContextMenu, onFileClick, pastePath } =
-    context.rowOptions(node);
+  const {
+    absolutePath,
+    description,
+    isSelected,
+    nameClassName,
+    onContextMenu,
+    onFileClick,
+    pastePath,
+  } = context.rowOptions(node);
   const rowRef = useRef<HTMLDivElement>(null);
   const isDirectory = node.kind === "directory";
 
@@ -274,7 +286,11 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
     <div
       ref={rowRef}
       className={`file-tree-row ${isSelected ? "selected" : ""}`}
-      data-path={node.path}
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-selected={isSelected}
+      aria-expanded={isDirectory ? isOpen : undefined}
+      aria-description={description}
       draggable
       onContextMenu={onContextMenu}
       onDragEnd={(event) => endPastePathDrag(event.currentTarget)}
@@ -298,7 +314,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
       </span>
       <span className={`file-tree-name ${node.kind} ${nameClassName ?? ""}`}>
         {node.name}
-        {isLoading ? "..." : ""}
+        {isLoading && <span aria-hidden="true">...</span>}
       </span>
     </div>
   );

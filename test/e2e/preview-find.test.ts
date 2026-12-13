@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from "playwright/test";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
@@ -41,37 +42,37 @@ test("Markdown プレビューを Cmd+F で検索できる", async () => {
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "find.md" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "find.md", exact: true }).click();
     await expectPreviewPath(window, "find.md");
-    await expect(sessionView.locator(".markdown-preview-body")).toContainText("alpha needle one.");
+    await expect(codePanel(window).getByRole("document")).toContainText("alpha needle one.");
 
     await window.keyboard.press("Meta+F");
-    await expect(sessionView.locator(".find-input")).toBeFocused();
-    await sessionView.locator(".find-input").fill("needle");
+    await expect(sessionView.getByPlaceholder("Find", { exact: true })).toBeFocused();
+    await sessionView.getByPlaceholder("Find", { exact: true }).fill("needle");
 
     // 強調をまたぐ nee**dle** と大文字の NEEDLE も 1 件ずつ数える
-    await expect(sessionView.locator(".find-count")).toHaveText("1/3");
+    await expect(sessionView.getByRole("status")).toHaveText("1/3");
     expect(await highlightSize(window, "markdown-find")).toBe(3);
     expect(await highlightSize(window, "markdown-find-active")).toBe(1);
 
     // 3 件目は下の方にあるので、選ぶとそこまでスクロールする
-    const preview = sessionView.locator(".markdown-preview");
+    const preview = codePanel(window).getByRole("document");
     expect(await preview.evaluate((element) => element.scrollTop)).toBe(0);
     await window.keyboard.press("Enter");
-    await expect(sessionView.locator(".find-count")).toHaveText("2/3");
+    await expect(sessionView.getByRole("status")).toHaveText("2/3");
     await window.keyboard.press("Enter");
-    await expect(sessionView.locator(".find-count")).toHaveText("3/3");
+    await expect(sessionView.getByRole("status")).toHaveText("3/3");
     await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     // 段落をまたいだ文字列は繋げない
-    await sessionView.locator(".find-input").fill("endofblock");
-    await expect(sessionView.locator(".find-count")).toHaveText("0/0");
+    await sessionView.getByPlaceholder("Find", { exact: true }).fill("endofblock");
+    await expect(sessionView.getByRole("status")).toHaveText("0/0");
     expect(await highlightSize(window, "markdown-find")).toBeNull();
 
     // 閉じたら塗りも消える
     await window.keyboard.press("Escape");
-    await expect(sessionView.locator(".find-bar")).toBeHidden();
+    await expect(sessionView.getByPlaceholder("Find", { exact: true })).toBeHidden();
     expect(await highlightSize(window, "markdown-find")).toBeNull();
   } finally {
     await closeYuru(app);
@@ -92,14 +93,14 @@ test("一致が数万件ある Markdown でも検索できる", async () => {
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "huge.md" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "huge.md", exact: true }).click();
     await expectPreviewPath(window, "huge.md");
-    await expect(sessionView.locator(".markdown-preview-body")).toContainText("aaa");
+    await expect(codePanel(window).getByRole("document")).toContainText("aaa");
 
     await window.keyboard.press("Meta+F");
-    await sessionView.locator(".find-input").fill("a");
-    await expect(sessionView.locator(".find-count")).toHaveText("1/100000", { timeout: 30_000 });
+    await sessionView.getByPlaceholder("Find", { exact: true }).fill("a");
+    await expect(sessionView.getByRole("status")).toHaveText("1/100000", { timeout: 30_000 });
     expect(await highlightSize(window, "markdown-find")).toBe(100_000);
   } finally {
     await closeYuru(app);
@@ -121,19 +122,19 @@ test("閲覧モードのファイル内検索も Cmd+F で使える", async () =
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "app.ts" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "app.ts", exact: true }).click();
     await expectPreviewPath(window, "app.ts");
-    await expect(sessionView.locator(".source-line")).toHaveCount(3);
+    await expect(codePanel(window).getByRole("group", { name: /^Line \d+$/ })).toHaveCount(3);
 
     await window.keyboard.press("Meta+F");
-    await sessionView.locator(".find-input").fill("needle");
-    await expect(sessionView.locator(".find-count")).toHaveText("1/2");
-    await expect(sessionView.locator(".source-find-match")).toHaveCount(2);
-    await expect(sessionView.locator(".source-find-match.active")).toHaveCount(1);
+    await sessionView.getByPlaceholder("Find", { exact: true }).fill("needle");
+    await expect(sessionView.getByRole("status")).toHaveText("1/2");
+    await expect(sessionView.locator("mark")).toHaveCount(2);
+    await expect(sessionView.locator('mark[aria-current="true"]')).toHaveCount(1);
 
     await window.keyboard.press("Enter");
-    await expect(sessionView.locator(".find-count")).toHaveText("2/2");
+    await expect(sessionView.getByRole("status")).toHaveText("2/2");
   } finally {
     await closeYuru(app);
     await context.cleanup();

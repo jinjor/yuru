@@ -15,6 +15,7 @@ interface TabProps {
 }
 
 // アプリ全体で使う、横並びの中から 1 つを選ぶ切り替え。中身は呼び出し側が決める。
+// 並べる側は、タブ列の要素に role="tablist" を付ける。
 // 見た目は外側の div が持ち、選ぶ操作は中の button が持つ。こうすると副操作の
 // ボタンを button の入れ子にせず並べられる。
 export function Tab({ children, className, label, onSelect, selected, trailing }: TabProps) {
@@ -27,7 +28,8 @@ export function Tab({ children, className, label, onSelect, selected, trailing }
       <button
         type="button"
         className="tab-select"
-        aria-current={selected}
+        role="tab"
+        aria-selected={selected}
         aria-label={label}
         title={label}
         onClick={onSelect}

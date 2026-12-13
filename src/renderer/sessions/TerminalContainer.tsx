@@ -152,7 +152,7 @@ export function TerminalContainer({
   }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   return (
-    <main className="terminal-container">
+    <div className="terminal-container">
       <TerminalBar
         currentBranch={worktree.branch}
         worktreeSessions={displayedWorktreeSessions}
@@ -202,6 +202,6 @@ export function TerminalContainer({
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

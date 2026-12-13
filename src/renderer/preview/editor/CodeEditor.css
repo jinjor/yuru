@@ -67,7 +67,9 @@
       border-bottom-color: var(--danger);
     }
 
+    /* mark の既定の文字色 (黒) を使わず、トークンの色を残す。 */
     .cm-find-match {
+      color: inherit;
       background: #4c3916;
       border-radius: 2px;
 

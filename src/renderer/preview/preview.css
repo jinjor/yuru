@@ -434,7 +434,9 @@
       user-select: none;
     }
 
+    /* mark の既定の文字色 (黒) を使わず、トークンの色を残す。 */
     .source-find-match {
+      color: inherit;
       background: #4c3916;
       border-radius: 2px;
 

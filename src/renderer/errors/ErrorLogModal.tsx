@@ -25,12 +25,20 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
   const warningCount = notices.length - errorCount;
 
   return (
-    <Modal onClose={onClose} topOffset={120}>
+    <Modal label="Errors" onClose={onClose} topOffset={120}>
       <div className="error-log">
         <div className="error-log-header">
           <span className="error-log-title">Errors</span>
-          {errorCount > 0 && <span className="error-count-badge">{errorCount}</span>}
-          {warningCount > 0 && <span className="error-count-badge warning">{warningCount}</span>}
+          {errorCount > 0 && (
+            <span className="error-count-badge" aria-label={`${errorCount} errors`}>
+              {errorCount}
+            </span>
+          )}
+          {warningCount > 0 && (
+            <span className="error-count-badge warning" aria-label={`${warningCount} warnings`}>
+              {warningCount}
+            </span>
+          )}
           <div className="error-log-header-actions">
             {notices.length > 0 && (
               <Button onClick={() => void invoke("errors:clear")}>Clear all</Button>
@@ -43,9 +51,9 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
         {notices.length === 0 ? (
           <EmptyState>No errors</EmptyState>
         ) : (
-          <div className="error-log-list">
+          <div className="error-log-list" role="list">
             {notices.map((notice) => (
-              <div key={notice.id} className="error-log-row">
+              <div key={notice.id} className="error-log-row" role="listitem">
                 <span className="error-log-time">{formatNoticeTime(notice.timestamp)}</span>
                 <span className={`error-log-sev ${notice.severity}`}>
                   {notice.count > 1 ? (

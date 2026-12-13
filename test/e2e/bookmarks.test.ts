@@ -3,12 +3,13 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
+  explorerPanel,
   launchWindow,
   openMainTerminal,
   registerRepo,
-  visibleWorktreeView,
 } from "./helpers";
 
 // 1x1 の PNG。中身は問わないので最小のものを使う。
@@ -16,14 +17,14 @@ const PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 async function openBookmarks(window: Page) {
-  await window.locator(".panel-tabs .tab", { hasText: "Bookmarks" }).click();
-  return visibleWorktreeView(window).locator(".bookmarks-pane");
+  await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
+  return explorerPanel(window);
 }
 
 // 実際のクリップボードは使えないので、画像 1 件を持つ paste イベントを入力欄へ送る。
 // 実際の貼り付けと同じく、フォーカスされた入力欄が起点になる。
 async function pasteImage(pane: Locator): Promise<void> {
-  const input = pane.locator(".bookmark-compose .text-input");
+  const input = pane.getByPlaceholder("Paste a URL or image");
   await input.focus();
   await input.evaluate(async (element, dataUrl) => {
     const blob = await (await fetch(dataUrl)).blob();
@@ -47,11 +48,11 @@ test("入力欄に URL を入れて Enter でブックマークが増える", as
     const pane = await openBookmarks(window);
     await expect(window.getByText("No bookmarks", { exact: true })).toBeVisible();
 
-    const input = pane.locator(".bookmark-compose .text-input");
+    const input = pane.getByPlaceholder("Paste a URL or image");
     await input.fill("http://example.com/typed");
     await input.press("Enter");
 
-    await expect(pane.locator(".bookmark-row")).toHaveCount(1);
+    await expect(pane.getByRole("listitem")).toHaveCount(1);
     await expect(pane).toContainText("http://example.com/typed");
     // 成功したら入力は空に戻る
     await expect(input).toHaveValue("");
@@ -59,7 +60,7 @@ test("入力欄に URL を入れて Enter でブックマークが増える", as
     // http/https でないものは登録されず、入力は直せるように残る
     await input.fill("ftp://example.com/file");
     await input.press("Enter");
-    await expect(pane.locator(".bookmark-row")).toHaveCount(1);
+    await expect(pane.getByRole("listitem")).toHaveCount(1);
     await expect(input).toHaveValue("ftp://example.com/file");
   } finally {
     await closeYuru(app);
@@ -77,21 +78,21 @@ test("Bookmarks タブは件数を出し、0 件では出さない", async () =>
     const window = launched.window;
     await openMainTerminal(window);
 
-    const tab = window.locator(".panel-tabs .tab", { hasText: "Bookmarks" });
-    await expect(tab.locator(".panel-tab-count")).toHaveCount(0);
+    const tab = window.getByRole("tab", { name: "Bookmarks", exact: true });
+    await expect(tab.getByLabel(/ bookmarks$/)).toHaveCount(0);
 
     const pane = await openBookmarks(window);
-    const input = pane.locator(".bookmark-compose .text-input");
+    const input = pane.getByPlaceholder("Paste a URL or image");
     await input.fill("http://example.com/one");
     await input.press("Enter");
-    await expect(tab.locator(".panel-tab-count")).toHaveText("1");
+    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("1");
 
     await input.fill("http://example.com/two");
     await input.press("Enter");
-    await expect(tab.locator(".panel-tab-count")).toHaveText("2");
+    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("2");
 
-    await pane.locator(".bookmark-row").first().getByLabel("Remove bookmark").click();
-    await expect(tab.locator(".panel-tab-count")).toHaveText("1");
+    await pane.getByRole("listitem").first().getByLabel("Remove bookmark").click();
+    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("1");
   } finally {
     await closeYuru(app);
   }
@@ -109,16 +110,16 @@ test("貼り付けた画像は × で破棄でき、打ちかけの URL は消�
     await openMainTerminal(window);
 
     const pane = await openBookmarks(window);
-    const input = pane.locator(".bookmark-compose .text-input");
+    const input = pane.getByPlaceholder("Paste a URL or image");
     await input.fill("http://example.com/typing");
     await pasteImage(pane);
-    await expect(pane.locator(".bookmark-compose-attachment")).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Discard image" })).toBeVisible();
 
     // チップは透明な入力欄の下にあるが、× は押せる
-    await pane.locator('[aria-label="Discard image"]').click();
-    await expect(pane.locator(".bookmark-compose-attachment")).toHaveCount(0);
+    await pane.getByRole("button", { name: "Discard image" }).click();
+    await expect(pane.getByRole("button", { name: "Discard image" })).toHaveCount(0);
     await expect(input).toHaveValue("http://example.com/typing");
-    await expect(pane.locator(".bookmark-row")).toHaveCount(0);
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
   } finally {
     await closeYuru(app);
   }
@@ -139,37 +140,37 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
     await pasteImage(pane);
 
     // 貼り付けただけでは登録されず、添付として入力欄に留まる
-    const attachment = pane.locator(".bookmark-compose-attachment");
-    const input = pane.locator(".bookmark-compose .text-input");
-    await expect(attachment).toContainText("Pasted image");
-    await expect(pane.locator(".bookmark-row")).toHaveCount(0);
+    // 添付は、入力欄の中に × で破棄できるチップとして出る。
+    const attachment = pane.getByRole("button", { name: "Discard image" });
+    const input = pane.getByPlaceholder("Paste a URL or image");
+    await expect(attachment).toBeVisible();
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
     // 入力欄は外れずに残るので、貼り付けた直後もそのまま Enter を受けられる
     await expect(input).toBeFocused();
 
     await input.press("Enter");
 
-    const row = pane.locator(".bookmark-row");
+    const row = pane.getByRole("listitem");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Pasted image");
     // 実体は ~/.yuru/bookmark-images に保存され、行のサムネイルはそれを直接指す
     const images = await readdir(path.join(context.yuruHome, "bookmark-images"));
     expect(images).toHaveLength(1);
-    await expect(row.locator(".bookmark-thumbnail")).toHaveAttribute(
-      "src",
-      new RegExp(`^file://.*${images[0]}$`),
-    );
+    await expect(row.locator("img")).toHaveAttribute("src", new RegExp(`^file://.*${images[0]}$`));
     // 添付は登録後に消える
     await expect(attachment).toHaveCount(0);
 
     // 行のクリックは、外部ブラウザではなくプレビューで開く
-    await row.locator(".bookmark-open").click();
-    await expect(visibleWorktreeView(window).locator(".preview-filename")).toHaveText(images[0]);
+    await row.getByRole("button", { name: "Pasted image" }).click();
+    await expect(
+      codePanel(window).getByRole("heading", { name: images[0], exact: true }),
+    ).toBeVisible();
     // git を通さない 1 枚絵として出る (Before / After には割れない)
-    await expect(visibleWorktreeView(window).locator(".diff-side-meta")).toHaveText(/^1 × 1 · /);
+    await expect(codePanel(window).getByRole("figure")).toHaveText(/^1 × 1 · /);
 
     // 削除するとブックマークも実体も残らない
-    await row.locator('[aria-label="Remove bookmark"]').click();
-    await expect(pane.locator(".bookmark-row")).toHaveCount(0);
+    await row.getByRole("button", { name: "Remove bookmark" }).click();
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
     expect(await readdir(path.join(context.yuruHome, "bookmark-images"))).toHaveLength(0);
   } finally {
     await closeYuru(app);

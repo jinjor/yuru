@@ -135,7 +135,7 @@ function MediaSideView({
   };
 
   return (
-    <div className="diff-side">
+    <div className="diff-side" role="figure" aria-label={label ?? undefined}>
       {label && <div className={`diff-side-label ${label.toLowerCase()}`}>{label}</div>}
       {failed ? (
         <div className="media-placeholder">This file cannot be played here</div>

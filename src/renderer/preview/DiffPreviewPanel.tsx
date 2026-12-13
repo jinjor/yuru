@@ -121,7 +121,7 @@ export function DiffPreviewPanel({
   const targetProps = { path, scope, worktreeId };
 
   return (
-    <div className="preview-panel">
+    <section className="preview-panel" aria-label="Code panel">
       <PreviewHeader
         path={path}
         baseBranch={scope === "base" ? readyCommittedChanges?.baseBranch : undefined}
@@ -165,6 +165,6 @@ export function DiffPreviewPanel({
           />
         )}
       </div>
-    </div>
+    </section>
   );
 }

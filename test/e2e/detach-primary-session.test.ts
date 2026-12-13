@@ -4,10 +4,13 @@ import {
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
+  homeSection,
   launchWindow,
+  newSessionButton,
+  primarySessionButton,
+  primarySessionRows,
   readMetadata,
   registerRepo,
-  visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
 
@@ -31,19 +34,20 @@ test("inactive primary を detach すると strong link だけが外れ session 
     const window = launched.window;
 
     const card = worktreeCard(window, "feat-detach");
-    await expect(card.locator('[aria-label="Claude primary session inactive"]')).toBeVisible();
+    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toBeVisible();
 
     // inactive primary の surface には Resume と Detach が並ぶ。
     await card.click();
-    const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".resume-primary-action")).toBeVisible();
-    await sessionView.locator(".detach-primary-action").click();
+    await expect(primarySessionButton(primarySessionRows(window))).toBeVisible();
+    await homeSection(window, "Sessions").getByRole("button", { name: "Detach" }).click();
 
     // primary が外れると同じ worktree のまま既存 / 新規 session の選択肢に切り替わる。
     // (この repo には provider store が無いので Existing Session は出ない。)
-    await expect(sessionView.locator(".new-session-action", { hasText: "Claude" })).toBeVisible();
-    await expect(sessionView.locator(".resume-primary-action")).toHaveCount(0);
-    await expect(card.locator('[aria-label="Claude primary session inactive"]')).toHaveCount(0);
+    await expect(newSessionButton(window, "Claude")).toBeVisible();
+    await expect(primarySessionButton(primarySessionRows(window))).toHaveCount(0);
+    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toHaveCount(
+      0,
+    );
 
     // metadata からは strong link だけが消え、task worktree の record は残る。
     const metadata = await readMetadata(context);
@@ -77,18 +81,19 @@ test("先頭 primary を detach すると次の primary が代表になる", asy
     const card = worktreeCard(window, "feat-detach-next");
 
     // カードは先頭だけを代表として表示し、ホームには全 primary が並ぶ。
-    await expect(card.locator('[aria-label="Claude primary session inactive"]')).toBeVisible();
-    await expect(card.locator('[aria-label="Codex primary session inactive"]')).toHaveCount(0);
+    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toBeVisible();
+    await expect(card.getByLabel("Codex primary session inactive", { exact: true })).toHaveCount(0);
 
     await card.click();
-    const sessionView = visibleWorktreeView(window);
-    const claudeRow = sessionView.locator(".session-home-row", { hasText: "Claude" });
+    const claudeRow = primarySessionRows(window).filter({ hasText: "Claude" });
     await expect(claudeRow).toBeVisible();
-    await claudeRow.locator(".detach-primary-action").click();
+    await claudeRow.getByRole("button", { name: "Detach" }).click();
 
-    await expect(card.locator('[aria-label="Claude primary session inactive"]')).toHaveCount(0);
-    await expect(card.locator('[aria-label="Codex primary session inactive"]')).toBeVisible();
-    await expect(sessionView.locator(".session-home-row", { hasText: "Codex" })).toBeVisible();
+    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(card.getByLabel("Codex primary session inactive", { exact: true })).toBeVisible();
+    await expect(primarySessionRows(window).filter({ hasText: "Codex" })).toBeVisible();
     const metadata = await readMetadata(context);
     expect(metadata.taskWorktrees[0].primarySessions).toEqual([
       { provider: "codex", agentSessionId: "detach-session-2" },

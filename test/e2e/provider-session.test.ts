@@ -12,12 +12,18 @@ import {
   createExternalClaudeSession,
   createExternalCodexSession,
   createGitWorktree,
+  createWorktreeDialog,
   launchWindow,
+  newSessionButton,
   openMainTerminal,
+  primarySessionButton,
+  primarySessionRows,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
   seedClaudeHome,
   seedCodexHome,
+  sessionHome,
+  suggestedSessions,
   trustClaudeProject,
   trustCodexProject,
   visibleWorktreeView,
@@ -96,8 +102,8 @@ function worktreeDir(repoDir: string, worktreeName: string): string {
 // active な primary session のドット。aria-label は "active · waiting" のように
 // その時々の activity 状態が付くので、前方一致で active であることだけを見る。
 function primarySessionActiveDot(window: Page, cardText: string, provider: ProviderE2e) {
-  return worktreeCard(window, cardText).locator(
-    `[aria-label^="${provider.label} primary session active"]`,
+  return worktreeCard(window, cardText).getByLabel(
+    new RegExp(`^${provider.label} primary session active`),
   );
 }
 
@@ -112,11 +118,13 @@ async function createSessionWithTurn(
   repoDir: string,
   marker: string,
 ): Promise<void> {
-  await window.locator(".repo-row-new-btn").click();
-  await window.locator(".worktree-input-row .text-input").fill(provider.branchName);
-  await window.locator(".worktree-input-row .button").click();
+  await window.getByRole("button", { name: "New worktree" }).click();
+  await createWorktreeDialog(window)
+    .getByRole("textbox", { name: "Branch name" })
+    .fill(provider.branchName);
+  await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
   const sessionView = visibleWorktreeView(window);
-  await sessionView.locator(".new-session-action", { hasText: provider.label }).click();
+  await newSessionButton(window, provider.label).click();
   await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
 
   await provider.waitForReady(window);
@@ -165,7 +173,10 @@ for (const provider of providers) {
         // Yuru derives the worktree directory from the branch name, mapping
         // slashes to dashes.
         expect(existsSync(worktreeDir(repoDir, provider.worktreeName))).toBe(true);
-        await expect(worktreeCard(window, provider.branchName)).toHaveClass(/selected/);
+        await expect(worktreeCard(window, provider.branchName)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
       } finally {
         await closeYuru(app);
         await context.cleanup();
@@ -195,15 +206,15 @@ for (const provider of providers) {
 
         const card = worktreeCard(window, provider.branchName);
         await expect(
-          card.locator(`[aria-label="${provider.label} primary session inactive"]`),
+          card.getByLabel(`${provider.label} primary session inactive`, { exact: true }),
         ).toBeVisible();
 
         // card クリックは worktree の選択だけ。inactive primary の復元は
         // Terminal の session start surface からの明示操作になる。
         await card.click();
         const sessionView = visibleWorktreeView(window);
-        await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-        await sessionView.locator(".resume-primary-action").click();
+        await expect(sessionHome(window)).toBeVisible();
+        await primarySessionButton(primarySessionRows(window)).click();
 
         await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
         await expect(sessionView.locator(".xterm")).toContainText("RESUME_OK", {
@@ -292,7 +303,7 @@ for (const provider of providers) {
         await expect(card).toContainText("no session");
         await card.click();
         const sessionView = visibleWorktreeView(window);
-        await sessionView.locator(".suggested-session-action").first().click();
+        await suggestedSessions(window).first().click();
 
         // Promoting resumes the session in the worktree where it was created and
         // restores its conversation.

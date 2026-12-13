@@ -66,7 +66,11 @@ export function App() {
 
   return (
     <div className="app" ref={appRef}>
-      <aside className="sidebar" style={{ width: sidebarWidth, minWidth: sidebarWidth }}>
+      <aside
+        className="sidebar"
+        style={{ width: sidebarWidth, minWidth: sidebarWidth }}
+        aria-label="Sidebar"
+      >
         <div className="sidebar-section">
           <div className="sidebar-header">
             <h2>Repos</h2>
@@ -85,7 +89,9 @@ export function App() {
       <div
         className="pane-resize-handle vertical"
         onMouseDown={handleSidebarResizeStart}
-        aria-hidden="true"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
       />
       {keepAliveWorktrees.map(({ repo, worktree }) => (
         <Activity

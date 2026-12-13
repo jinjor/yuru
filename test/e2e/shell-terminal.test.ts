@@ -8,6 +8,8 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
+  repoGroup,
+  sessionHome,
   visibleWorktreeView,
   worktreeCard,
   writeMetadata,
@@ -25,7 +27,7 @@ test("main worktree の standalone terminal を開いて入力と exit を扱え
 
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".terminal-bar-branch")).toContainText("main");
+    await expect(window.getByRole("main").getByText("main", { exact: true })).toBeVisible();
 
     await sessionView.locator(".xterm").click();
     await window.keyboard.type("printf 'YURU_ECHO_OK\\n'");
@@ -38,11 +40,13 @@ test("main worktree の standalone terminal を開いて入力と exit を扱え
     // Open Terminal を出す session start surface に戻る。
     await window.keyboard.type("exit");
     await window.keyboard.press("Enter");
-    await expect(sessionView.locator(".open-terminal-action")).toBeVisible({ timeout: 10_000 });
+    await expect(sessionHome(window).getByRole("button", { name: "Open Terminal" })).toBeVisible({
+      timeout: 10_000,
+    });
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
 
     // Open Terminal で同じ worktree に新しい terminal を開き直せる。
-    await sessionView.locator(".open-terminal-action").click();
+    await sessionHome(window).getByRole("button", { name: "Open Terminal" }).click();
     await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 10_000 });
   } finally {
     await closeYuru(app);
@@ -157,9 +161,7 @@ test("main worktree の terminal から現在の repo と別の repo に worktre
       { timeout: 10_000 },
     );
     await expect(
-      window
-        .locator(".repo-group", { hasText: secondRepo })
-        .locator(".task-worktree-card", { hasText: "cross-repo-api" }),
+      repoGroup(window, secondRepo).getByRole("option").filter({ hasText: "cross-repo-api" }),
     ).toBeVisible();
     expect(existsSync(crossRepoWorktreePath)).toBe(true);
     expect(existsSync(path.join(firstRepo, ".yuru", "worktrees", "cross-repo-api"))).toBe(false);
@@ -170,7 +172,5 @@ test("main worktree の terminal から現在の repo と別の repo に worktre
 });
 
 function mainTerminalCardForRepo(window: Page, repoPath: string) {
-  return window
-    .locator(".repo-group", { hasText: repoPath })
-    .locator(".task-worktree-card", { hasText: "terminal" });
+  return repoGroup(window, repoPath).getByRole("option").filter({ hasText: "terminal" });
 }

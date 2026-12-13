@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { GitCommittedChanges, GitFileStatus } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
@@ -32,6 +32,7 @@ export function ChangesPane({
   worktreeId,
 }: ChangesPaneProps) {
   const [isCommittedExpanded, setIsCommittedExpanded] = useState(false);
+  const noBaseLabelId = useId();
   const reviewState = useLive("review:state", worktreeId).value ?? null;
   const committedReviewedPaths = new Set(reviewState?.committedReviewedPaths ?? []);
   const workingChecks = new Map(
@@ -70,8 +71,9 @@ export function ChangesPane({
     );
   }
 
+  // 選んだファイルをプレビューに開く一覧。git の段ごとのまとまりを group にする。
   return (
-    <div className="changes-list">
+    <div className="changes-list" role="listbox" aria-label="Changed files">
       {conflictedSection && (
         <ChangeSectionView
           section={conflictedSection}
@@ -81,9 +83,9 @@ export function ChangesPane({
         />
       )}
       {showsNoBase && (
-        <section className="change-section">
-          <div className="change-section-header">
-            <span>Committed</span>
+        <section className="change-section" role="group" aria-labelledby={noBaseLabelId}>
+          <div className="change-section-header" role="heading" aria-level={3}>
+            <span id={noBaseLabelId}>Committed</span>
           </div>
           <div className="change-section-no-base">Base branch is unknown.</div>
         </section>
@@ -124,6 +126,7 @@ function ChangeSectionView({
   // conflicted file は staged/unstaged の diff が成立しないため、
   // scope なし (HEAD ↔ 作業ツリー) の diff を開く
   const scope = section.key === "conflicted" ? undefined : section.key;
+  const labelId = useId();
   const headerContents = (
     <>
       {onExpandedChange && (
@@ -131,7 +134,9 @@ function ChangeSectionView({
           {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
       )}
-      <span className="change-section-label">{section.label}</span>
+      <span className="change-section-label" id={labelId}>
+        {section.label}
+      </span>
       {section.key === "base" && baseBranch && (
         <span className="change-section-base">{baseBranch}</span>
       )}
@@ -140,7 +145,7 @@ function ChangeSectionView({
   );
 
   return (
-    <section className="change-section">
+    <section className="change-section" role="group" aria-labelledby={labelId}>
       {onExpandedChange ? (
         <button
           type="button"
@@ -151,7 +156,9 @@ function ChangeSectionView({
           {headerContents}
         </button>
       ) : (
-        <div className="change-section-header">{headerContents}</div>
+        <div className="change-section-header" role="heading" aria-level={3}>
+          {headerContents}
+        </div>
       )}
       {expanded &&
         section.files.map((file) => {
@@ -164,6 +171,9 @@ function ChangeSectionView({
             <div
               key={`${section.label}:${file.path}`}
               className={`change-item ${isSelected ? "selected" : ""} ${file.reviewed ? "reviewed" : ""} ${isTestFile(file.path) ? "test-file" : ""}`}
+              role="option"
+              aria-selected={isSelected}
+              aria-description={file.reviewed ? "Reviewed" : undefined}
               draggable
               onContextMenu={(event) => {
                 event.preventDefault();

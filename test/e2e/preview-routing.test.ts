@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
@@ -66,20 +67,21 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
         return subscribe(event, subscriptionId, topic, params);
       });
     });
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    for (const [file, selector] of [
-      ["picture.png", ".image-preview"],
-      ["sound.wav", ".media-preview audio"],
-      ["document.pdf", ".pdf-preview-frame"],
-    ]) {
-      await window.locator(".file-tree-row", { hasText: file }).click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    // 画像は 1px なので、img ではなく画像の枠が出ていることを見る。
+    for (const [file, shown] of [
+      ["picture.png", () => codePanel(window).getByRole("figure")],
+      ["sound.wav", () => codePanel(window).locator("audio")],
+      ["document.pdf", () => codePanel(window).locator("iframe")],
+    ] as const) {
+      await window.getByRole("treeitem", { name: file, exact: true }).click();
       await expectPreviewPath(window, file);
-      await expect(window.locator(selector)).toBeVisible();
+      await expect(shown()).toBeVisible();
       if (file === "picture.png") {
         await expect
           .poll(() =>
-            window
-              .locator(".image-preview img")
+            codePanel(window)
+              .locator("img")
               .evaluate((image) => (image as HTMLImageElement).naturalWidth),
           )
           .toBe(1);
@@ -87,11 +89,13 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
       await expect(
         window.getByRole("button", { name: "Binary files cannot be edited" }),
       ).toBeDisabled();
-      await expect(window.locator(".preview-header .line-stat")).toBeHidden();
+      await expect(codePanel(window).getByText(/^[+-]\d+$/)).toHaveCount(0);
       await window.getByRole("button", { name: "View", exact: true }).click();
-      await expect(window.locator(".preview-body")).toHaveText("Binary preview is not available");
+      await expect(
+        codePanel(window).getByText("Binary preview is not available", { exact: true }),
+      ).toBeVisible();
       await window.getByRole("button", { name: "Preview", exact: true }).click();
-      await expect(window.locator(selector)).toBeVisible();
+      await expect(shown()).toBeVisible();
     }
     expect(
       await app.evaluate(
@@ -117,17 +121,17 @@ test("SVG は画像プレビューとテキストの閲覧・編集を切り替�
     app = launched.app;
     const window = launched.window;
     await openMainTerminal(window);
-    await window.locator(".change-item", { hasText: "icon.svg" }).click();
+    await window.getByRole("option", { name: "icon.svg" }).click();
     await expectPreviewPath(window, "icon.svg");
-    await expect(window.locator(".image-preview img")).toHaveCount(2);
-    await expect(window.locator(".preview-header .line-stat")).toHaveText("+1-1");
+    await expect(codePanel(window).locator("img")).toHaveCount(2);
+    await expect(codePanel(window).getByText("+1-1", { exact: true })).toBeVisible();
     await window.getByRole("button", { name: "View", exact: true }).click();
-    await expect(window.locator(".source-line.diff-added")).toContainText('fill="blue"');
-    await expect(window.locator(".source-line.diff-deleted")).toContainText('fill="red"');
+    await expect(window.getByRole("insertion")).toContainText('fill="blue"');
+    await expect(window.getByRole("deletion")).toContainText('fill="red"');
     await window.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(window.locator(".cm-content")).toContainText('fill="blue"');
     await window.getByRole("button", { name: "Preview", exact: true }).click();
-    await expect(window.locator(".image-preview img")).toHaveCount(2);
+    await expect(codePanel(window).locator("img")).toHaveCount(2);
   } finally {
     await closeYuru(app);
     await context.cleanup();

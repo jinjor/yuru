@@ -6,11 +6,15 @@ import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
+  createWorktreeDialog,
+  explorerPanel,
   git,
   gitOutput,
   launchWindow,
+  newSessionButton,
   readMetadata,
   registerRepo,
+  sessionHome,
   visibleWorktreeView,
   worktreeCard,
   writeFiles,
@@ -26,10 +30,10 @@ test("＋ボタンで Create Worktree モーダルが開き Escape と外側ク�
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await expect(window.locator(".repo-picker-header")).toHaveText("Create Worktree");
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await expect(createWorktreeDialog(window)).toBeVisible();
 
-    const input = window.locator(".worktree-input-row .text-input");
+    const input = createWorktreeDialog(window).getByRole("textbox", { name: "Branch name" });
     await expect(input).toHaveValue(/^work-\d{4}-\d{6}$/);
     await expect(input).toBeFocused();
     expect(
@@ -43,21 +47,26 @@ test("＋ボタンで Create Worktree モーダルが開き Escape と外側ク�
     ).toBe(true);
 
     await input.fill("bad branch");
-    await expect(window.locator(".worktree-error")).toContainText(
+    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
       "Letters, digits, dots, underscores, slashes, dashes only",
     );
-    await expect(window.locator(".worktree-input-row .button")).toBeDisabled();
+    await expect(
+      createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }),
+    ).toBeDisabled();
 
     await input.fill("feature/");
-    await expect(window.locator(".worktree-input-row .button")).toBeDisabled();
+    await expect(
+      createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }),
+    ).toBeDisabled();
 
     await input.press("Escape");
-    await expect(window.locator(".repo-picker")).toBeHidden();
+    await expect(createWorktreeDialog(window)).toBeHidden();
 
-    await window.locator(".repo-row-new-btn").click();
-    await expect(window.locator(".repo-picker")).toBeVisible();
-    await window.locator(".modal-backdrop").click({ position: { x: 10, y: 10 } });
-    await expect(window.locator(".repo-picker")).toBeHidden();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await expect(createWorktreeDialog(window)).toBeVisible();
+    // ダイアログの外 (背面) を押すと閉じる。
+    await window.mouse.click(10, 10);
+    await expect(createWorktreeDialog(window)).toBeHidden();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -76,24 +85,29 @@ test("provider を選ばず worktree を作成でき、Terminal に session の�
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-input-row .text-input").fill("feature/f43-create");
-    await window.locator(".worktree-input-row .button").click();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window)
+      .getByRole("textbox", { name: "Branch name" })
+      .fill("feature/f43-create");
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(window.locator(".repo-picker")).toBeHidden();
+    await expect(createWorktreeDialog(window)).toBeHidden();
     // branch 名の `/` は worktree 名では `-` になり、provider によらず .yuru/worktrees に掘られる。
     expect(existsSync(path.join(repoDir, ".yuru", "worktrees", "feature-f43-create"))).toBe(true);
-    await expect(worktreeCard(window, "feature/f43-create")).toHaveClass(/selected/);
+    await expect(worktreeCard(window, "feature/f43-create")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     // session はまだ始まっていない: PTY はなく、Terminal に Claude / Codex の選択肢が出る。
     const sessionView = visibleWorktreeView(window);
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    await expect(sessionView.locator(".new-session-action", { hasText: "Claude" })).toBeVisible();
-    await expect(sessionView.locator(".new-session-action", { hasText: "Codex" })).toBeVisible();
+    await expect(sessionHome(window)).toBeVisible();
+    await expect(newSessionButton(window, "Claude")).toBeVisible();
+    await expect(newSessionButton(window, "Codex")).toBeVisible();
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
 
     // session がなくても右ペイン (Files / Changes) は選択中 worktree に対して使える。
-    await expect(window.locator(".changes-panel").filter({ visible: true })).toBeVisible();
+    await expect(explorerPanel(window)).toBeVisible();
 
     // worktree を作っただけでは、session との結びつきは何も書かない。
     const metadata = await readMetadata(context);
@@ -115,17 +129,17 @@ test("既存 branch 名で作成するとエラーを出してモーダルを維
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-input-row .text-input").fill("already-there");
-    await window.locator(".worktree-input-row .button").click();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window)
+      .getByRole("textbox", { name: "Branch name" })
+      .fill("already-there");
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(window.locator(".repo-picker")).toBeVisible();
-    await expect(window.locator(".worktree-error")).toContainText(
+    await expect(createWorktreeDialog(window)).toBeVisible();
+    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
       'Branch "already-there" already exists',
     );
-    await expect(window.locator(".task-worktree-card", { hasText: "already-there" })).toHaveCount(
-      0,
-    );
+    await expect(worktreeCard(window, "already-there")).toHaveCount(0);
     expect(existsSync(path.join(repoDir, ".yuru", "worktrees", "already-there"))).toBe(false);
   } finally {
     await closeYuru(app);
@@ -143,11 +157,13 @@ test("空の branch 名では Create が無効になる", async () => {
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-input-row .text-input").fill("   ");
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window).getByRole("textbox", { name: "Branch name" }).fill("   ");
 
-    await expect(window.locator(".worktree-input-row .button")).toBeDisabled();
-    await expect(window.locator(".worktree-error")).toHaveCount(0);
+    await expect(
+      createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }),
+    ).toBeDisabled();
+    await expect(createWorktreeDialog(window).getByRole("alert")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -173,17 +189,17 @@ test("From origin モードで remote branch から worktree を作成する", a
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-mode-tab", { hasText: "From origin" }).click();
-    const input = window.locator(".worktree-input-row .text-input");
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window).getByRole("tab", { name: "From origin" }).click();
+    const input = createWorktreeDialog(window).getByRole("textbox", { name: "Branch name" });
     await expect(input).toHaveValue("");
     await input.fill("feature/pr-head");
-    await window.locator(".worktree-input-row .button").click();
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(window.locator(".repo-picker")).toBeHidden();
+    await expect(createWorktreeDialog(window)).toBeHidden();
     const worktreePath = path.join(repoDir, ".yuru", "worktrees", "feature-pr-head");
     expect(readFileSync(path.join(worktreePath, "pr.txt"), "utf8")).toBe("from pr\n");
-    await expect(worktreeCard(window, "feature/pr-head")).toHaveClass(/selected/);
+    await expect(worktreeCard(window, "feature/pr-head")).toHaveAttribute("aria-selected", "true");
 
     // local branch は remote と同名で、upstream が origin/<branch> になっている。
     expect(
@@ -207,13 +223,15 @@ test("origin に無い branch を指定するとエラーを出してモーダ�
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-mode-tab", { hasText: "From origin" }).click();
-    await window.locator(".worktree-input-row .text-input").fill("no-such-branch");
-    await window.locator(".worktree-input-row .button").click();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window).getByRole("tab", { name: "From origin" }).click();
+    await createWorktreeDialog(window)
+      .getByRole("textbox", { name: "Branch name" })
+      .fill("no-such-branch");
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(window.locator(".repo-picker")).toBeVisible();
-    await expect(window.locator(".worktree-error")).toContainText("no-such-branch");
+    await expect(createWorktreeDialog(window)).toBeVisible();
+    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText("no-such-branch");
     expect(existsSync(path.join(repoDir, ".yuru", "worktrees", "no-such-branch"))).toBe(false);
   } finally {
     await closeYuru(app);
@@ -233,17 +251,17 @@ test("worktree directory が既にあるとエラーを出して作成しない"
     app = launched.app;
     const window = launched.window;
 
-    await window.locator(".repo-row-new-btn").click();
-    await window.locator(".worktree-input-row .text-input").fill("directory-exists");
-    await window.locator(".worktree-input-row .button").click();
+    await window.getByRole("button", { name: "New worktree" }).click();
+    await createWorktreeDialog(window)
+      .getByRole("textbox", { name: "Branch name" })
+      .fill("directory-exists");
+    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(window.locator(".repo-picker")).toBeVisible();
-    await expect(window.locator(".worktree-error")).toContainText(
+    await expect(createWorktreeDialog(window)).toBeVisible();
+    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
       'Worktree "directory-exists" already exists',
     );
-    await expect(
-      window.locator(".task-worktree-card", { hasText: "directory-exists" }),
-    ).toHaveCount(0);
+    await expect(worktreeCard(window, "directory-exists")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();

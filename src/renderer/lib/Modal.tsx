@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import "./Modal.css";
 
 interface ModalProps {
+  // ダイアログの読み上げ用の名前。見出しがあれば、その文言を渡す。
+  label: string;
   onClose: () => void;
   topOffset: number;
   children: React.ReactNode;
@@ -12,7 +14,7 @@ interface ModalProps {
 // 背景クリックと Escape のどちらでも onClose を呼ぶので、閉じてよいかの判断は
 // 呼び出し側が onClose の中で行う。どこから開いても、開いた場所の重なり順に
 // 閉じ込められないよう、body の直下に描く。
-export function Modal({ onClose, topOffset, children }: ModalProps) {
+export function Modal({ label, onClose, topOffset, children }: ModalProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -28,7 +30,9 @@ export function Modal({ onClose, topOffset, children }: ModalProps) {
   return createPortal(
     <div className="modal" style={{ paddingTop: topOffset }}>
       <div className="modal-backdrop" onClick={onClose} />
-      <div className="modal-content">{children}</div>
+      <div className="modal-content" role="dialog" aria-modal="true" aria-label={label}>
+        {children}
+      </div>
     </div>,
     document.body,
   );

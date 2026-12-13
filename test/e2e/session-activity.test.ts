@@ -5,7 +5,9 @@ import {
   codexHasAssistantReply,
   createCommittedRepo,
   createE2eContext,
+  createWorktreeDialog,
   launchWindow,
+  newSessionButton,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
   seedClaudeHome,
@@ -118,12 +120,14 @@ async function runIdleRedraw(
 }
 
 async function startWorktreeSession(window: Page, provider: ProviderActivityE2e): Promise<void> {
-  await window.locator(".repo-row-new-btn").click();
-  await window.locator(".worktree-input-row .text-input").fill(provider.branchName);
-  await window.locator(".worktree-input-row .button").click();
+  await window.getByRole("button", { name: "New worktree" }).click();
+  await createWorktreeDialog(window)
+    .getByRole("textbox", { name: "Branch name" })
+    .fill(provider.branchName);
+  await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
   // worktree 作成後、Terminal の session start surface から provider を選ぶ。
   const sessionView = visibleWorktreeView(window);
-  await sessionView.locator(".new-session-action", { hasText: provider.label }).click();
+  await newSessionButton(window, provider.label).click();
   await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
   await provider.waitForReady(window);
 }
@@ -147,9 +151,9 @@ async function runNormalConversation(
   }).toPass({ timeout: 90_000 });
   await expectActivity(window, provider, "waiting", 30_000);
   // カードのプレビューが、操作なしで最新の assistant メッセージに更新される
-  await expect(
-    worktreeCard(window, provider.branchName).locator(".task-worktree-session-preview"),
-  ).toContainText(marker, { timeout: 15_000 });
+  await expect(worktreeCard(window, provider.branchName)).toContainText(marker, {
+    timeout: 15_000,
+  });
 }
 
 async function runModelCommand(window: Page, provider: ProviderActivityE2e): Promise<void> {
@@ -257,8 +261,9 @@ async function expectActivity(
 }
 
 function sessionDot(window: Page, provider: ProviderActivityE2e, activity: "working" | "waiting") {
-  return worktreeCard(window, provider.branchName).locator(
-    `[aria-label="${provider.label} primary session active · ${activity}"]`,
+  return worktreeCard(window, provider.branchName).getByLabel(
+    `${provider.label} primary session active · ${activity}`,
+    { exact: true },
   );
 }
 
@@ -274,6 +279,6 @@ async function readSessionDotLabels(
   provider: ProviderActivityE2e,
 ): Promise<string[]> {
   return worktreeCard(window, provider.branchName)
-    .locator(".session-provider-dot")
+    .getByLabel(/ session /)
     .evaluateAll((dots) => dots.map((dot) => dot.getAttribute("aria-label") ?? "(no aria-label)"));
 }

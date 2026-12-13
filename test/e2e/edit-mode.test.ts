@@ -4,6 +4,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
@@ -17,9 +18,9 @@ import {
   worktreeCard,
 } from "./helpers";
 
-// 編集アイコン (モードセグメントの右側 = 編集)。
+// 編集アイコン (表示モードの切り替えの右端 = 編集)。無効な時は名前が無効の理由になる。
 function editButton(window: Page) {
-  return window.locator(".preview-mode-segment button").nth(1);
+  return codePanel(window).getByRole("group", { name: "View mode" }).getByRole("button").last();
 }
 
 test("編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る", async () => {
@@ -36,9 +37,9 @@ test("編集モードで編集するとディスクへ自動保存され、ガ�
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await window.locator(".file-tree-row", { hasText: "src" }).click();
-    await window.locator(".file-tree-row", { hasText: "app.ts" }).click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "src", exact: true }).click();
+    await window.getByRole("treeitem", { name: "app.ts", exact: true }).click();
     await expectPreviewPath(window, "src/app.ts");
 
     await editButton(window).click();
@@ -79,26 +80,26 @@ test("編集モードでも Cmd+F で文字列を検索できる", async () => {
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await window.locator(".file-tree-row", { hasText: "find.txt" }).click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "find.txt", exact: true }).click();
     await expectPreviewPath(window, "find.txt");
     await editButton(window).click();
     await expect(window.locator(".cm-editor")).toBeVisible();
 
     await window.keyboard.press("Meta+F");
-    await expect(window.locator(".find-input")).toBeFocused();
-    await window.locator(".find-input").fill("needle");
+    await expect(window.getByPlaceholder("Find", { exact: true })).toBeFocused();
+    await window.getByPlaceholder("Find", { exact: true }).fill("needle");
 
-    await expect(window.locator(".find-count")).toHaveText("1/2");
-    await expect(window.locator(".cm-find-match.active")).toHaveText("needle");
+    await expect(window.getByRole("status")).toHaveText("1/2");
+    await expect(codePanel(window).locator('mark[aria-current="true"]')).toHaveText("needle");
 
     await window.keyboard.press("Enter");
-    await expect(window.locator(".find-count")).toHaveText("2/2");
-    await expect(window.locator(".cm-find-match.active")).toHaveText("NEEDLE");
+    await expect(window.getByRole("status")).toHaveText("2/2");
+    await expect(codePanel(window).locator('mark[aria-current="true"]')).toHaveText("NEEDLE");
 
     await window.keyboard.press("Escape");
-    await expect(window.locator(".find-bar")).toBeHidden();
-    await expect(window.locator(".cm-find-match")).toHaveCount(0);
+    await expect(window.getByPlaceholder("Find", { exact: true })).toBeHidden();
+    await expect(codePanel(window).locator("mark")).toHaveCount(0);
     await expect(window.locator(".cm-content")).toBeFocused();
   } finally {
     await closeYuru(app);
@@ -121,20 +122,16 @@ test("staged 差分では編集が無効で、unstaged からは作業ツリー�
     const window = launched.window;
     await openMainTerminal(window);
 
-    const stagedSection = window
-      .locator(".change-section")
-      .filter({ has: window.locator(".change-section-header", { hasText: /^Staged/ }) });
-    const unstagedSection = window
-      .locator(".change-section")
-      .filter({ has: window.locator(".change-section-header", { hasText: /^Unstaged/ }) });
+    const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
+    const unstagedSection = window.getByRole("group", { name: "Unstaged", exact: true });
 
     // staged (HEAD ↔ index) を開くと、index を見ているので編集は無効
-    await stagedSection.locator(".change-item", { hasText: "note.txt" }).click();
-    await expect(window.locator(".source-line.diff-added")).toContainText("v2");
+    await stagedSection.getByRole("option", { name: "note.txt" }).click();
+    await expect(window.getByRole("insertion")).toContainText("v2");
     await expect(editButton(window)).toBeDisabled();
 
     // unstaged (index ↔ 作業ツリー) からは編集でき、エディタは作業ツリー (v3) を出す
-    await unstagedSection.locator(".change-item", { hasText: "note.txt" }).click();
+    await unstagedSection.getByRole("option", { name: "note.txt" }).click();
     await expect(editButton(window)).toBeEnabled();
     await editButton(window).click();
     await expect(window.locator(".cm-content")).toContainText("v3");
@@ -159,17 +156,15 @@ test("種類が不明なバイナリファイルは編集時に拒否する", as
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await window.locator(".file-tree-row", { hasText: "logo.bin" }).click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "logo.bin", exact: true }).click();
     await expectPreviewPath(window, "logo.bin");
 
-    await expect(window.locator(".preview-body .empty-state")).toContainText(
-      "Binary preview is not available",
-    );
+    await expect(codePanel(window)).toContainText("Binary preview is not available");
     await editButton(window).click();
-    await expect(window.locator(".preview-body .empty-state")).toHaveText(
-      "Binary files cannot be edited",
-    );
+    await expect(
+      codePanel(window).getByText("Binary files cannot be edited", { exact: true }),
+    ).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -188,13 +183,13 @@ test("削除済みファイルは編集に入れず、保存でも復活しな�
     const window = launched.window;
     await openMainTerminal(window);
 
-    const changeItem = window.locator(".change-item", { hasText: "gone.txt" });
+    const changeItem = window.getByRole("option", { name: "gone.txt" });
     await expect(changeItem).toContainText("D", { timeout: 10_000 });
     await changeItem.click();
     await expectPreviewPath(window, "gone.txt");
 
     await editButton(window).click();
-    await expect(window.locator(".preview-body .empty-state")).toContainText("no longer exists");
+    await expect(codePanel(window)).toContainText("no longer exists");
 
     // 削除済みファイルを保存で復活させていない
     expect(existsSync(path.join(repoDir, "gone.txt"))).toBe(false);
@@ -218,8 +213,8 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     const window = launched.window;
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "app.ts" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "app.ts", exact: true }).click();
     await editButton(window).click();
     await expect(sessionView.locator(".cm-content")).toContainText("'before'");
 

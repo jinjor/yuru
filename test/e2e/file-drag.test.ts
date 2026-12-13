@@ -28,22 +28,22 @@ test("Files のファイルとディレクトリ、Changes のファイルを Te
     await openMainTerminal(window);
 
     const sessionView = visibleWorktreeView(window);
-    const terminalHost = sessionView.locator(".terminal-host");
+    // 落とした先は xterm の要素。drop はその外側の Yuru の要素が受け取る。
     const terminal = sessionView.locator(".xterm");
 
-    const changedFile = sessionView.locator(".change-item", { hasText: "changed.ts" });
+    const changedFile = sessionView.getByRole("option", { name: "changed.ts" });
     await expect(changedFile).toHaveAttribute("draggable", "true", { timeout: 10_000 });
-    await expectDroppedRelativePath(window, changedFile, terminalHost, "src/changed.ts");
+    await expectDroppedRelativePath(window, changedFile, terminal, "src/changed.ts");
     await expect(terminal).toContainText("DROPPED=<src/changed.ts>");
 
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    const docsDirectory = sessionView.locator(".file-tree-row", { hasText: "docs" });
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    const docsDirectory = sessionView.getByRole("treeitem", { name: "docs", exact: true });
     await expect(docsDirectory).toHaveAttribute("draggable", "true");
-    await expectDroppedRelativePath(window, docsDirectory, terminalHost, "docs");
+    await expectDroppedRelativePath(window, docsDirectory, terminal, "docs");
     await docsDirectory.click();
-    const guideFile = sessionView.locator(".file-tree-row", { hasText: "guide.md" });
+    const guideFile = sessionView.getByRole("treeitem", { name: "guide.md", exact: true });
     await expect(guideFile).toHaveAttribute("draggable", "true");
-    await expectDroppedRelativePath(window, guideFile, terminalHost, "docs/guide.md");
+    await expectDroppedRelativePath(window, guideFile, terminal, "docs/guide.md");
     await expect(terminal).toContainText("DROPPED=<docs/guide.md>");
   } finally {
     await closeYuru(app);
@@ -54,14 +54,14 @@ test("Files のファイルとディレクトリ、Changes のファイルを Te
 async function expectDroppedRelativePath(
   window: Page,
   source: Locator,
-  terminalHost: Locator,
+  terminal: Locator,
   relativePath: string,
 ): Promise<void> {
-  await terminalHost.click();
+  await terminal.click();
   await window.keyboard.type("printf 'DROPPED=<%s>\\n' ");
-  await source.dragTo(terminalHost);
+  await source.dragTo(terminal);
   await window.keyboard.press("Enter");
-  await expect(terminalHost.locator(".xterm")).toContainText(`DROPPED=<${relativePath}>`, {
+  await expect(terminal).toContainText(`DROPPED=<${relativePath}>`, {
     timeout: 10_000,
   });
 }

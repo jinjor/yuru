@@ -7,18 +7,24 @@ import type { WorktreeSessions } from "../../src/shared/sessions";
 import type { RepoListItem } from "../../src/shared/worktrees";
 import {
   closeYuru,
+  codePanel,
+  codeSearch,
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
   expectPreviewPath,
+  explorerPanel,
   git,
   launchWindow,
+  newSessionButton,
   openMainTerminal,
   pushLiveValue,
   readLiveValue,
   recordLiveSubscriptions,
   registerRepo,
   seedCodexHome,
+  sessionHome,
+  terminalRuntimeTabs,
   visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
@@ -49,27 +55,26 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     const sessionView = visibleWorktreeView(window);
 
     await worktreeCard(window, "keep-alive-active").click();
-    await sessionView.locator(".new-session-action", { hasText: "Codex" }).click();
+    await newSessionButton(window, "Codex").click();
     await expect(sessionView.locator(".xterm")).toContainText("OpenAI Codex", {
       timeout: 30_000,
     });
     await window.waitForTimeout(1_000);
     await expect(
-      worktreeCard(window, "keep-alive-active").locator(
-        '[aria-label="Codex primary session active · waiting"]',
+      worktreeCard(window, "keep-alive-active").getByLabel(
+        "Codex primary session active · waiting",
+        { exact: true },
       ),
     ).toBeVisible({ timeout: 15_000 });
 
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "src" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "kept.ts" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "src", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "kept.ts", exact: true }).click();
     await expectPreviewPath(window, "src/kept.ts");
 
     await worktreeCard(window, "keep-alive-idle").click();
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    // ExplorerPanel の Changes/Files/Search は常に同時に mount されているため、
-    // FilesPane の "No files" 空状態と .empty-state クラスが衝突する。ChangesPane 側に絞る。
-    await expect(sessionView.locator(".changes-list .empty-state")).toBeVisible();
+    await expect(sessionHome(window)).toBeVisible();
+    await expect(explorerPanel(window).getByText("No changes", { exact: true })).toBeVisible();
     // mount 直後の git state 取得が render count に混ざらないよう完了を待つ。
     await window.waitForTimeout(500);
 
@@ -91,9 +96,7 @@ test("worktree の表示状態は session の有無に関わらず保持され�
 
     // 値は購読している active worktree のカードにだけ届く。WorktreeView は表示中の
     // idle も、購読が止まっている hidden の active / main も再描画されない。
-    await expect(
-      worktreeCard(window, "keep-alive-active").locator(".task-worktree-session-preview"),
-    ).toContainText(marker);
+    await expect(worktreeCard(window, "keep-alive-active")).toContainText(marker);
     expect(await readRenderCount(window, ids.active)).toBe(0);
     expect(await readRenderCount(window, ids.idle)).toBe(0);
     expect(await readRenderCount(window, ids.main)).toBe(0);
@@ -107,30 +110,28 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     // preview・Files tab・展開済み directory は同じ instance の local state のまま残る。
     await expectPreviewPath(window, "src/kept.ts");
     await expect(
-      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" }),
+      sessionView.getByRole("tab", { name: "Files", exact: true, selected: true }),
     ).toBeVisible();
-    await expect(sessionView.locator(".file-tree-name", { hasText: "kept.ts" })).toBeVisible();
+    await expect(sessionView.getByRole("treeitem", { name: "kept.ts", exact: true })).toBeVisible();
 
     // 復帰時に購読し直して今の値が届き、hidden 中の変更へ 1 周期以内に追いつく。
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Changes" }).click();
-    const changedFile = sessionView.locator(".change-item", { hasText: "kept.ts" });
+    await sessionView.getByRole("tab", { name: "Changes", exact: true }).click();
+    const changedFile = sessionView.getByRole("option", { name: "kept.ts" });
     await expect(changedFile).toBeVisible({ timeout: 4_000 });
     await changedFile.click();
-    await expect(sessionView.locator(".source-line.diff-added")).toContainText(
-      "changed while hidden",
-    );
+    await expect(sessionView.getByRole("insertion")).toContainText("changed while hidden");
 
     // session の無い worktree でも、切り替えて戻ると Files の展開・preview が残る
     // (keep-alive の単位は worktree であって session ではない)。
     await worktreeCard(window, "keep-alive-idle").click();
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "src" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "kept.ts" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "src", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "kept.ts", exact: true }).click();
     await expectPreviewPath(window, "src/kept.ts");
     await worktreeCard(window, "keep-alive-active").click();
     await worktreeCard(window, "keep-alive-idle").click();
     await expect(
-      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Files" }),
+      sessionView.getByRole("tab", { name: "Files", exact: true, selected: true }),
     ).toBeVisible();
     await expectPreviewPath(window, "src/kept.ts");
 
@@ -142,24 +143,20 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     }, ids.active);
     expect(preparation.ok).toBe(true);
     const stoppedCard = worktreeCard(window, "keep-alive-active");
-    await expect(stoppedCard.locator('[aria-label^="Codex primary session active"]')).toHaveCount(
-      0,
-    );
+    await expect(stoppedCard.getByLabel(/^Codex primary session active/)).toHaveCount(0);
     await expect(stoppedCard).toContainText("no session");
     await stoppedCard.click();
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    await expect(sessionView.locator(".new-session-action", { hasText: "Codex" })).toBeVisible();
+    await expect(sessionHome(window)).toBeVisible();
+    await expect(newSessionButton(window, "Codex")).toBeVisible();
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
     await expect(
-      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" }),
+      sessionView.getByRole("tab", { name: "Changes", exact: true, selected: true }),
     ).toBeVisible();
-    await expect(sessionView.locator(".source-line.diff-added")).toContainText(
-      "changed while hidden",
-    );
+    await expect(sessionView.getByRole("insertion")).toContainText("changed while hidden");
 
     // 削除直前の表示状態を作り、同じ path/name で作り直しても前の instance を引き継がないことを確認する。
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "README.md" }).click();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "README.md", exact: true }).click();
     await expectPreviewPath(window, "README.md");
 
     git(["worktree", "remove", "--force", activeWorktreePath], repoDir);
@@ -170,9 +167,9 @@ test("worktree の表示状態は session の有無に関わらず保持され�
     await worktreeCard(window, "keep-alive-active").click();
 
     await expect(
-      sessionView.locator(".panel-tabs .tab.selected", { hasText: "Changes" }),
+      sessionView.getByRole("tab", { name: "Changes", exact: true, selected: true }),
     ).toBeVisible();
-    await expect(sessionView.locator(".preview-panel")).toHaveCount(0);
+    await expect(codePanel(window)).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -195,30 +192,30 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     const sessionView = visibleWorktreeView(window);
 
     // Files: src を展開する
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".file-tree-row", { hasText: "src" }).click();
-    await expect(sessionView.locator(".file-tree-name", { hasText: "needle.ts" })).toBeVisible();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("treeitem", { name: "src", exact: true }).click();
+    await expect(
+      sessionView.getByRole("treeitem", { name: "needle.ts", exact: true }),
+    ).toBeVisible();
 
     // Changes を経由して Search を開き、検索語を入力する
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Changes" }).click();
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Search" }).click();
-    await sessionView
-      .locator(".code-search-input-wrap .text-input")
-      .fill("YURU_TAB_KEEPALIVE_NEEDLE");
-    await expect(sessionView.locator(".code-search-status")).toContainText("1 matches", {
+    await sessionView.getByRole("tab", { name: "Changes", exact: true }).click();
+    await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
+    await window.getByPlaceholder("Search code").fill("YURU_TAB_KEEPALIVE_NEEDLE");
+    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
       timeout: 10_000,
     });
 
     // Files に戻ると展開状態が残っている (unmount されていない)
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await expect(sessionView.locator(".file-tree-name", { hasText: "needle.ts" })).toBeVisible();
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await expect(
+      sessionView.getByRole("treeitem", { name: "needle.ts", exact: true }),
+    ).toBeVisible();
 
     // Search に戻ると検索語・結果が残っている (再検索し直しにならない)
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Search" }).click();
-    await expect(sessionView.locator(".code-search-input-wrap .text-input")).toHaveValue(
-      "YURU_TAB_KEEPALIVE_NEEDLE",
-    );
-    await expect(sessionView.locator(".code-search-status")).toContainText("1 matches");
+    await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
+    await expect(window.getByPlaceholder("Search code")).toHaveValue("YURU_TAB_KEEPALIVE_NEEDLE");
+    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches");
 
     // 検索結果は取得した時点のスナップショットとして扱う: 裏でマッチが増えるファイル変更が
     // あっても、query を打ち直さない限りタブに戻っただけでは再検索しない。
@@ -227,10 +224,10 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
       path.join(repoDir, "src/needle.ts"),
       "export const YURU_TAB_KEEPALIVE_NEEDLE = true;\nexport const YURU_TAB_KEEPALIVE_NEEDLE_2 = true;\n",
     );
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await sessionView.locator(".panel-tabs .tab", { hasText: "Search" }).click();
-    await expect(sessionView.locator(".code-search-status")).toContainText("1 matches");
-    await expect(sessionView.locator(".code-search-match-row")).toHaveCount(1);
+    await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
+    await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
+    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches");
+    await expect(codeSearch(window).getByRole("button")).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -255,7 +252,7 @@ test("訪問済み worktree で外部 API から開始した session をタブ�
 
     // session がない状態で一度訪問し、WorktreeView の shell を keep-alive 対象にする。
     await card.click();
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
+    await expect(sessionHome(window)).toBeVisible();
     await openMainTerminal(window);
 
     const runDir = path.join(context.yuruHome, "run");
@@ -288,15 +285,15 @@ test("訪問済み worktree で外部 API から開始した session をタブ�
         },
       },
     );
-    await expect(card.locator('[aria-label^="Codex primary session active"]')).toBeVisible({
+    await expect(card.getByLabel(/^Codex primary session active/)).toBeVisible({
       timeout: 15_000,
     });
 
     // 外部開始ではこの WorktreeView の startTerminalRuntime を通らないため、現在タブは
     // ホームのまま変えない。runtime は props からタブに追加され、そこから選択できる。
     await card.click();
-    await expect(sessionView.locator(".terminal-session-start")).toBeVisible();
-    await sessionView.locator(".session-tab:not(.session-tab-home)").click();
+    await expect(sessionHome(window)).toBeVisible();
+    await terminalRuntimeTabs(window).click();
     await expect(sessionView.locator(".xterm")).toContainText("OpenAI Codex", {
       timeout: 15_000,
     });

@@ -4,9 +4,11 @@ import path from "node:path";
 import { createServer } from "node:http";
 import {
   closeYuru,
+  codePanel,
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
+  fileSearch,
   git,
   launchWindow,
   openMainTerminal,
@@ -38,19 +40,19 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       await openMainTerminal(window);
       if (entry === "Search") {
         await window.keyboard.press("Meta+P");
-        await window.locator(".file-search .text-input").fill("sample.PDF");
-        await window.locator(".file-search-row", { hasText: "sample.PDF" }).click();
+        await window.getByPlaceholder("Search files by name").fill("sample.PDF");
+        await fileSearch(window).getByRole("option", { name: "sample.PDF" }).click();
       } else {
-        await window.locator(".panel-tabs .tab", { hasText: entry }).click();
+        await window.getByRole("tab", { name: entry, exact: true }).click();
         await window
-          .locator(entry === "Files" ? ".file-tree-row" : ".change-item", { hasText: "sample.PDF" })
+          .getByRole(entry === "Files" ? "treeitem" : "option", { name: "sample.PDF" })
           .click();
       }
       await expectPreviewPath(window, "sample.PDF");
       const viewer = await nativeViewer(window);
       await expect(viewer.getByText("/ 2", { exact: true })).toBeVisible();
-      await expect(window.locator(".pdf-preview-frame")).toHaveCount(1);
-      await expect(window.locator(".preview-header .line-stat")).toBeHidden();
+      await expect(window.getByTitle(/^PDF preview of /)).toHaveCount(1);
+      await expect(codePanel(window).getByText(/^[+-]\d+$/)).toHaveCount(0);
       await expect(
         window.getByRole("button", { name: "Binary files cannot be edited" }),
       ).toBeDisabled();
@@ -84,18 +86,18 @@ test("PDF の更新に追従し、削除された PDF は元の版を表示す�
     app = launched.app;
     const window = launched.window;
     await openMainTerminal(window);
-    await window.locator(".change-item", { hasText: "live.pdf" }).click();
+    await window.getByRole("option", { name: "live.pdf" }).click();
     let viewer = await nativeViewer(window);
     await expect(viewer.getByText("/ 2", { exact: true })).toBeVisible();
-    const oldUrl = await window.locator(".pdf-preview-frame").getAttribute("src");
+    const oldUrl = await window.getByTitle(/^PDF preview of /).getAttribute("src");
     await writeFile(path.join(repoDir, "live.pdf"), makePdf(3));
-    await expect(window.locator(".pdf-preview-frame")).not.toHaveAttribute("src", oldUrl!, {
+    await expect(window.getByTitle(/^PDF preview of /)).not.toHaveAttribute("src", oldUrl!, {
       timeout: 10_000,
     });
     viewer = await nativeViewer(window);
     await expect(viewer.getByText("/ 3", { exact: true })).toBeVisible();
     await rm(path.join(repoDir, "live.pdf"));
-    await expect(window.locator(".pdf-preview-frame")).not.toHaveAttribute("src", oldUrl!, {
+    await expect(window.getByTitle(/^PDF preview of /)).not.toHaveAttribute("src", oldUrl!, {
       timeout: 10_000,
     });
     await expect
@@ -110,7 +112,7 @@ test("PDF の更新に追従し、削除された PDF は元の版を表示す�
         { timeout: 10_000 },
       )
       .toBe(true);
-    await expect(window.locator(".pdf-preview-frame")).toHaveCount(1);
+    await expect(window.getByTitle(/^PDF preview of /)).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -147,7 +149,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
       };
     });
     await openMainTerminal(window);
-    await window.locator(".change-item", { hasText: "unsafe.pdf" }).click();
+    await window.getByRole("option", { name: "unsafe.pdf" }).click();
     await nativeViewer(window);
     await expect
       .poll(() =>
@@ -171,7 +173,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
         })),
       ).toEqual({ api: "undefined", node: "undefined" });
     }
-    const source = await window.locator(".pdf-preview-frame").getAttribute("src");
+    const source = await window.getByTitle(/^PDF preview of /).getAttribute("src");
     const nativeFrame = window.frames().find((frame) => frame.url() === viewerUrl)!;
     // trusted なビューアからの試行でも、許可された PDF 以外は main 側で遮断する。
     expect(
@@ -185,7 +187,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
       }, endpoint),
     ).toBe("blocked");
     // ページ全体が外部リンクの PDF を実際にクリックしても、ブラウザ起動・外部通信を起こさない。
-    await window.locator(".pdf-preview-frame").click({ position: { x: 180, y: 180 } });
+    await window.getByTitle(/^PDF preview of /).click({ position: { x: 180, y: 180 } });
     await nativeFrame.evaluate(() => {
       window.open("https://example.invalid/pdf-popup");
     });
@@ -197,7 +199,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
     expect(nativeFrame.url()).toBe(viewerUrl);
     expect(requests).toEqual([]);
     await window.getByRole("button", { name: "Close code panel" }).click();
-    await expect(window.locator(".pdf-preview-frame")).toHaveCount(0);
+    await expect(window.getByTitle(/^PDF preview of /)).toHaveCount(0);
     expect(
       await app.evaluate(
         async ({ session }, url) => (await session.defaultSession.fetch(url)).status,
@@ -226,11 +228,11 @@ test("大きすぎる PDF は読み込む前に理由を表示する", async () 
     app = launched.app;
     const window = launched.window;
     await openMainTerminal(window);
-    await window.locator(".change-item", { hasText: "large.pdf" }).click();
+    await window.getByRole("option", { name: "large.pdf" }).click();
     await expect(
       window.getByText("PDF files larger than 50 MiB cannot be previewed"),
     ).toBeVisible();
-    await expect(window.locator(".pdf-preview-frame")).toHaveCount(0);
+    await expect(window.getByTitle(/^PDF preview of /)).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();

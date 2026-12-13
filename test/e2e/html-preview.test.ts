@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator } from "playwright/test";
 import {
   closeYuru,
+  codeSearch,
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
@@ -8,8 +9,8 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
-  writeFiles,
   worktreeCard,
+  writeFiles,
 } from "./helpers";
 
 async function stubOpenExternal(app: ElectronApplication): Promise<() => Promise<string[]>> {
@@ -58,20 +59,20 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       const appUrl = window.url();
       await openMainTerminal(window);
 
-      await window.locator(".panel-tabs .tab", { hasText: entry }).click();
+      await window.getByRole("tab", { name: entry, exact: true }).click();
       if (entry === "Files") {
-        await window.locator(".file-tree-row", { hasText: "index.html" }).click();
+        await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
       } else if (entry === "Changes") {
-        await window.locator(".change-item", { hasText: "index.html" }).click();
+        await window.getByRole("option", { name: "index.html" }).click();
       } else {
-        await window.locator(".code-search-input-wrap .text-input").fill("HTML link preview");
-        await window.locator(".code-search-match-row").click();
+        await window.getByPlaceholder("Search code").fill("HTML link preview");
+        await codeSearch(window).getByRole("button").click();
         await window.getByRole("button", { name: "Preview", exact: true }).click();
       }
 
       await expectPreviewPath(window, "index.html");
-      const preview = window.frameLocator(".html-preview-frame");
-      await expect(preview.locator("h1")).toHaveText("HTML link preview");
+      const preview = window.getByTitle(/^Preview of /).contentFrame();
+      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
       const expectedUrls: string[] = [];
       const clicks: Array<[string, string, Parameters<Locator["click"]>[0]]> = [
         ["#external span", "https://example.com/normal", {}],
@@ -85,7 +86,7 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
         await preview.locator(selector).click(options);
         expectedUrls.push(url);
         await expect.poll(openedUrls).toEqual(expectedUrls);
-        await expect(preview.locator("h1")).toHaveText("HTML link preview");
+        await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
       }
 
       await preview.locator("#external").focus();
@@ -94,16 +95,18 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       await expect.poll(openedUrls).toEqual(expectedUrls);
 
       await preview.locator("#anchor").click();
-      await expect.poll(() => preview.locator("h1").evaluate(() => location.hash)).toBe("#heading");
+      await expect
+        .poll(() => preview.getByRole("heading", { level: 1 }).evaluate(() => location.hash))
+        .toBe("#heading");
       await preview.locator("#file").click();
       await preview.locator("#file-blank").click();
       await preview.locator("#chrome").click();
       await preview.locator("#data").click();
       await preview.locator("#script").click();
       await preview.locator("#relative").click();
-      await expect(preview.locator("h1")).toHaveText("Other page");
+      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("Other page");
       await preview.getByText("back", { exact: true }).click();
-      await expect(preview.locator("h1")).toHaveText("HTML link preview");
+      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
       expect(await openedUrls()).toEqual(expectedUrls);
       expect(window.url()).toBe(appUrl);
       expect(app.windows()).toHaveLength(1);
@@ -143,9 +146,9 @@ test("HTML の自動処理・偽クリック・通常のボタンから外部ブ
     const window = launched.window;
     const openedUrls = await stubOpenExternal(app);
     await openMainTerminal(window);
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await window.locator(".file-tree-row", { hasText: "index.html" }).click();
-    const preview = window.frameLocator(".html-preview-frame");
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
+    const preview = window.getByTitle(/^Preview of /).contentFrame();
     await expect(preview.locator("#status")).toHaveText("ready");
     expect(await openedUrls()).toEqual([]);
 
@@ -192,23 +195,24 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
     const window = launched.window;
     const openedUrls = await stubOpenExternal(app);
     await openMainTerminal(window);
-    await window.locator(".panel-tabs .tab", { hasText: "Files" }).click();
-    await window.locator(".file-tree-row", { hasText: "index.html" }).click();
-    const preview = window.frameLocator(".html-preview-frame");
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
+    const preview = window.getByTitle(/^Preview of /).contentFrame();
     await preview.getByText("other page", { exact: true }).click();
-    await expect(preview.locator("h1")).toHaveText("other");
+    await expect(preview.getByRole("heading", { level: 1 })).toHaveText("other");
     await preview.locator("#external").click();
     await expect.poll(openedUrls).toEqual(["https://example.com/other"]);
 
+    // 隠れた iframe の中は役割では探せないので、文書の body で中のスクリプトを呼ぶ。
     await preview
-      .locator("h1")
+      .locator("body")
       .evaluate(() => (window as unknown as { armAttack(): void }).armAttack());
     await worktreeCard(window, "html-links-second").click();
-    await expect(window.locator(".html-preview-frame")).toBeHidden();
+    await expect(window.getByTitle(/^Preview of /)).toBeHidden();
     await expect
       .poll(() =>
         preview
-          .locator("h1")
+          .locator("body")
           .evaluate(() => (window as unknown as { attackFinished: boolean }).attackFinished),
       )
       .toBe(true);

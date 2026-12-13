@@ -61,10 +61,11 @@ export function WorktreeRemovalDialog({
   };
 
   const isForce = forceReason !== null;
+  const title = isForce ? "Force remove worktree" : "Remove worktree";
   const hasOpenPullRequest = pullRequest?.state === "open" || pullRequest?.state === "draft";
 
   return (
-    <Modal onClose={() => !busy && onClose()} topOffset={topOffset}>
+    <Modal label={title} onClose={() => !busy && onClose()} topOffset={topOffset}>
       <div className={`removal-dialog ${blockingProcesses ? "processes" : ""}`}>
         <div className={`removal-dialog-head ${isForce ? "danger" : ""}`}>
           {isForce ? (
@@ -72,7 +73,7 @@ export function WorktreeRemovalDialog({
           ) : (
             <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
           )}
-          {isForce ? "Force remove worktree" : "Remove worktree"}
+          {title}
         </div>
         <div className="removal-dialog-body">
           <div className="removal-target">
@@ -114,7 +115,7 @@ export function WorktreeRemovalDialog({
             <>
               {forceReason === "dirty" ? (
                 <>
-                  <div className="removal-note force">
+                  <div className="removal-note force" role="note">
                     This worktree has <b>uncommitted work</b>, so it can&apos;t be removed normally.
                     Forcing will throw it away.
                   </div>
@@ -125,7 +126,7 @@ export function WorktreeRemovalDialog({
                 </>
               ) : (
                 <>
-                  <div className="removal-note force">
+                  <div className="removal-note force" role="note">
                     This worktree has an <b>initialized submodule</b>, so Git requires force to
                     remove it.
                   </div>
@@ -138,7 +139,7 @@ export function WorktreeRemovalDialog({
             </>
           ) : hasOpenPullRequest ? (
             <>
-              <div className="removal-note pr">
+              <div className="removal-note pr" role="note">
                 This worktree has an <b>open pull request</b>. Removing it won&apos;t touch the PR
                 or the branch — but you&apos;ll lose the link to this work in Yuru.
               </div>

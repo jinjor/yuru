@@ -77,6 +77,7 @@ export function WorktreeFileTree({
         </div>
       )}
       height={height}
+      label="Files"
       ref={ref}
       rootPath={worktreePath}
       rowOptions={(node) => {
@@ -84,6 +85,7 @@ export function WorktreeFileTree({
         const isIgnored = isIgnoredPath(node.path, treeIgnoredPaths);
         return {
           absolutePath: toAbsolutePath(worktreePath, node.path),
+          description: isIgnored ? "Ignored" : undefined,
           isSelected: previewPath === node.path,
           nameClassName: `${statusClass} ${isIgnored ? "ignored" : ""} ${isTestFile(node.path) ? "test-file" : ""}`,
           onContextMenu: (event) => {

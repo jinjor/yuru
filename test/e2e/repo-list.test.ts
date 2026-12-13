@@ -5,17 +5,24 @@ import path from "node:path";
 import {
   closeYuru,
   createCommittedRepo,
-  createEmptyRepo,
   createE2eContext,
+  createEmptyRepo,
   createGitWorktree,
+  errorsRow,
   git,
   gitOutput,
   launchWindow,
+  primarySessionButton,
+  primarySessionRows,
   readMetadata,
   registerRepo,
+  repoGroup,
+  repoGroups,
   seedClaudeStoredSession,
-  visibleWorktreeView,
+  sidebar,
+  suggestedSessions,
   worktreeCard,
+  worktreeCards,
   writeMetadata,
 } from "./helpers";
 
@@ -27,8 +34,8 @@ test("repo 未登録なら空状態とセッション未選択メッセージが
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".sidebar-section .empty-state")).toHaveText("No repositories");
-    await expect(window.locator(".app-empty .empty-state")).toContainText("Select a worktree");
+    await expect(sidebar(window).getByText("No repositories", { exact: true })).toBeVisible();
+    await expect(window.getByRole("main")).toContainText("Select a worktree");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -45,19 +52,19 @@ test("登録済み repo は名前と path と main terminal カードを表示�
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".repo-name")).toHaveText(path.basename(repoDir));
-    await expect(window.locator(".repo-path")).toHaveText(repoDir);
-    await expect(window.locator(".repo-row-new-btn")).toBeEnabled();
+    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText(
+      path.basename(repoDir),
+    );
+    await expect(sidebar(window).getByText(repoDir, { exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "New worktree" })).toBeEnabled();
 
     const mainCard = worktreeCard(window, "terminal");
     await expect(mainCard).toContainText("main");
     await expect(mainCard).toContainText("terminal");
     const headCommittedAt =
       Number(gitOutput(["show", "-s", "--format=%ct", "HEAD"], repoDir).trim()) * 1000;
-    await expect(mainCard.locator(".task-worktree-head-time")).toHaveText(
-      formatHeadCommittedAt(headCommittedAt),
-    );
-    await expect(window.locator(".task-worktree-card")).toHaveCount(1);
+    await expect(mainCard.getByRole("time")).toHaveText(formatHeadCommittedAt(headCommittedAt));
+    await expect(worktreeCards(window)).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -82,7 +89,9 @@ test("コミット無し repo は main worktree を no commits 表示にする",
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".repo-name")).toHaveText(path.basename(repoDir));
+    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText(
+      path.basename(repoDir),
+    );
     await expect(worktreeCard(window, "(no commits)")).toContainText("terminal");
   } finally {
     await closeYuru(app);
@@ -107,9 +116,9 @@ test("複数 repo を登録するとそれぞれの repo 行を表示する", as
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".repo-row")).toHaveCount(2);
-    await expect(window.locator(".repo-path", { hasText: firstRepo })).toBeVisible();
-    await expect(window.locator(".repo-path", { hasText: secondRepo })).toBeVisible();
+    await expect(repoGroups(window)).toHaveCount(2);
+    await expect(sidebar(window).getByText(firstRepo, { exact: true })).toBeVisible();
+    await expect(sidebar(window).getByText(secondRepo, { exact: true })).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -135,11 +144,11 @@ test("branch・detached・metadata 無しの task worktree を一覧表示する
 
     const featureCard = worktreeCard(window, "feature/list-row");
     await expect(featureCard).toBeVisible();
-    await expect(featureCard.locator(".task-worktree-branch-icon")).toBeVisible();
+    await expect(featureCard.locator(".lucide-git-branch")).toBeVisible();
     await expect(featureCard).toContainText("no session");
     await expect(featureCard).toHaveAttribute("title", featurePath);
     await expect(worktreeCard(window, `detached @ ${head}`)).toBeVisible();
-    await expect(window.locator(".task-worktree-card")).toHaveCount(3);
+    await expect(worktreeCards(window)).toHaveCount(3);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -162,11 +171,12 @@ test("task worktree を path の辞書順ではなく作成順で表示する", 
     const launched = await launchWindow(context);
     app = launched.app;
 
-    await expect(launched.window.locator(".task-worktree-name")).toHaveText([
-      "main",
-      "z-created-first",
-      "a-created-second",
-      "m-created-third",
+    // カードの文字は worktree 名から始まり、その後に session の状態などが続く。
+    await expect(worktreeCards(launched.window)).toHaveText([
+      /^main/,
+      /^z-created-first/,
+      /^a-created-second/,
+      /^m-created-third/,
     ]);
   } finally {
     await closeYuru(app);
@@ -203,15 +213,13 @@ test("provider store から primary と suggested Claude session の概要を表
 
     const primaryCard = worktreeCard(window, "Primary preview from store");
     await expect(
-      primaryCard.locator('[aria-label="Claude primary session inactive"]'),
+      primaryCard.getByLabel("Claude primary session inactive", { exact: true }),
     ).toBeVisible();
 
     const suggestedCard = worktreeCard(window, "suggested-row");
     await expect(suggestedCard).toContainText("no session");
     await suggestedCard.click();
-    await expect(visibleWorktreeView(window).locator(".suggested-session-action")).toContainText(
-      "Suggested preview from store",
-    );
+    await expect(suggestedSessions(window)).toContainText("Suggested preview from store");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -242,7 +250,7 @@ test("suggested session が複数ある worktree はホームに全件を並べ�
 
     const card = worktreeCard(window, "many-suggestions");
     await card.click();
-    await expect(visibleWorktreeView(window).locator(".suggested-session-action")).toHaveCount(2);
+    await expect(suggestedSessions(window)).toHaveCount(2);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -270,34 +278,25 @@ test("provider store から消えた primary session は通知して detach さ�
     const window = launched.window;
 
     const card = worktreeCard(window, "(no messages)");
-    await expect(card.locator('[aria-label="Claude primary session inactive"]')).toBeVisible();
+    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toBeVisible();
     // 選択では resume しないため、detach は Terminal からの明示 resume で起こる。
     await card.click();
-    const sessionView = visibleWorktreeView(window);
-    await sessionView
-      .locator(".session-home-row", { hasText: "Claude" })
-      .locator(".resume-primary-action")
-      .click();
+    await primarySessionButton(primarySessionRows(window).filter({ hasText: "Claude" })).click();
 
-    const toast = window.locator(".error-toast");
+    const toast = window.getByRole("alert");
     await expect(toast).toContainText("This session no longer exists.");
     await expect(toast).toContainText(
       "claude session missing-claude-session was not found in saved conversations.",
     );
 
-    await expect(sessionView.locator(".session-home-row", { hasText: "Claude" })).toHaveCount(0);
-    await expect(sessionView.locator(".session-home-row", { hasText: "Codex" })).toBeVisible();
-    await expect(window.locator(".sidebar-errors-row .error-count-badge:not(.warning)")).toHaveText(
-      "1",
-    );
+    await expect(primarySessionRows(window).filter({ hasText: "Claude" })).toHaveCount(0);
+    await expect(primarySessionRows(window).filter({ hasText: "Codex" })).toBeVisible();
+    await expect(errorsRow(window).getByLabel(/ errors$/)).toHaveText("1");
 
-    await toast.locator(".icon-button").click();
+    await toast.getByRole("button", { name: "Dismiss notification" }).click();
     await expect(toast).toHaveCount(0);
 
-    await sessionView
-      .locator(".session-home-row", { hasText: "Codex" })
-      .locator(".resume-primary-action")
-      .click();
+    await primarySessionButton(primarySessionRows(window).filter({ hasText: "Codex" })).click();
     await expect(toast).toContainText(
       "codex session missing-codex-session was not found in saved conversations.",
     );
@@ -329,10 +328,10 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".repo-path")).toHaveText([firstRepo, secondRepo]);
+    await expect(repoGroups(window)).toContainText([firstRepo, secondRepo]);
 
-    const secondRow = window.locator(".repo-group", { hasText: secondRepo }).locator(".repo-row");
-    const firstGroupBox = await window.locator(".repo-group").first().boundingBox();
+    const secondRow = repoGroup(window, secondRepo).getByRole("heading");
+    const firstGroupBox = await repoGroups(window).first().boundingBox();
     const secondRowBox = await secondRow.boundingBox();
     expect(firstGroupBox).not.toBeNull();
     expect(secondRowBox).not.toBeNull();
@@ -344,7 +343,7 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
     await window.mouse.move(startX, startY - firstGroupBox!.height, { steps: 8 });
     await window.mouse.up();
 
-    await expect(window.locator(".repo-path")).toHaveText([secondRepo, firstRepo]);
+    await expect(repoGroups(window)).toContainText([secondRepo, firstRepo]);
     await expect
       .poll(async () => (await readMetadata(context)).repos.map((repo) => repo.id))
       .toEqual(["repo-2", "repo-1"]);
@@ -371,46 +370,44 @@ test("最後の移動と同じフレームで離しても離した位置に並�
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".repo-path")).toHaveText([firstRepo, secondRepo]);
+    await expect(repoGroups(window)).toContainText([firstRepo, secondRepo]);
 
-    const firstGroupBox = await window.locator(".repo-group").first().boundingBox();
-    const secondRowBox = await window
-      .locator(".repo-group", { hasText: secondRepo })
-      .locator(".repo-row")
-      .boundingBox();
+    const firstGroupBox = await repoGroups(window).first().boundingBox();
+    const secondRowBox = await repoGroup(window, secondRepo).getByRole("heading").boundingBox();
     expect(firstGroupBox).not.toBeNull();
     expect(secondRowBox).not.toBeNull();
 
     // pointermove と pointerup を同じフレームで続けて起こす。ドラッグ開始のしきい値を
     // 越えるだけの移動の直後に一気に上まで動かして離しても、離した位置が使われる。
-    await window.evaluate(
-      ({ x, startY, thresholdY, endY }) => {
-        const row = document.querySelectorAll(".repo-group")[1].querySelector(".repo-row");
-        const pointer = (type: string, clientY: number) =>
-          new PointerEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            clientX: x,
-            clientY,
-            button: 0,
-            buttons: type === "pointerup" ? 0 : 1,
-            pointerId: 1,
-            isPrimary: true,
-          });
-        row?.dispatchEvent(pointer("pointerdown", startY));
-        window.dispatchEvent(pointer("pointermove", thresholdY));
-        window.dispatchEvent(pointer("pointermove", endY));
-        window.dispatchEvent(pointer("pointerup", endY));
-      },
-      {
-        x: secondRowBox!.x + secondRowBox!.width / 2,
-        startY: secondRowBox!.y + secondRowBox!.height / 2,
-        thresholdY: secondRowBox!.y + secondRowBox!.height / 2 - 6,
-        endY: secondRowBox!.y + secondRowBox!.height / 2 - firstGroupBox!.height,
-      },
-    );
+    await repoGroup(window, secondRepo)
+      .getByRole("heading")
+      .evaluate(
+        (row, { x, startY, thresholdY, endY }) => {
+          const pointer = (type: string, clientY: number) =>
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: x,
+              clientY,
+              button: 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              pointerId: 1,
+              isPrimary: true,
+            });
+          row.dispatchEvent(pointer("pointerdown", startY));
+          window.dispatchEvent(pointer("pointermove", thresholdY));
+          window.dispatchEvent(pointer("pointermove", endY));
+          window.dispatchEvent(pointer("pointerup", endY));
+        },
+        {
+          x: secondRowBox!.x + secondRowBox!.width / 2,
+          startY: secondRowBox!.y + secondRowBox!.height / 2,
+          thresholdY: secondRowBox!.y + secondRowBox!.height / 2 - 6,
+          endY: secondRowBox!.y + secondRowBox!.height / 2 - firstGroupBox!.height,
+        },
+      );
 
-    await expect(window.locator(".repo-path")).toHaveText([secondRepo, firstRepo]);
+    await expect(repoGroups(window)).toContainText([secondRepo, firstRepo]);
     await expect
       .poll(async () => (await readMetadata(context)).repos.map((repo) => repo.id))
       .toEqual(["repo-2", "repo-1"]);
@@ -439,12 +436,8 @@ test("worktree カードをドラッグすると並びが変わり metadata に�
     app = launched.app;
     const window = launched.window;
 
-    await expect(window.locator(".task-worktree-name")).toHaveText([
-      "main",
-      "first",
-      "second",
-      "third",
-    ]);
+    // カードの文字は worktree 名から始まり、その後に session の状態などが続く。
+    await expect(worktreeCards(window)).toHaveText([/^main/, /^first/, /^second/, /^third/]);
 
     const firstCardBox = await worktreeCard(window, "first").boundingBox();
     const thirdCardBox = await worktreeCard(window, "third").boundingBox();
@@ -457,14 +450,9 @@ test("worktree カードをドラッグすると並びが変わり metadata に�
     await window.mouse.move(startX, firstCardBox!.y + firstCardBox!.height / 2, { steps: 8 });
     await window.mouse.up();
 
-    await expect(window.locator(".task-worktree-name")).toHaveText([
-      "main",
-      "third",
-      "first",
-      "second",
-    ]);
+    await expect(worktreeCards(window)).toHaveText([/^main/, /^third/, /^first/, /^second/]);
     // 並び替えは選択を変えない。
-    await expect(window.locator(".task-worktree-card.selected")).toHaveCount(0);
+    await expect(sidebar(window).getByRole("option", { selected: true })).toHaveCount(0);
     await expect
       .poll(async () =>
         (await readMetadata(context)).repos[0].worktreeOrder?.map((worktreePath) =>
