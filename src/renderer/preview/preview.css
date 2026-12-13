@@ -257,10 +257,6 @@
       border: 0;
       /* 読み込み前とリサイズ中に見える面。HTML 側が背景を持てばそれで覆われる。 */
       background: var(--bg-app);
-
-      :is(.is-pane-dragging, .is-reorder-dragging, .is-file-transfer-dragging) & {
-        pointer-events: none;
-      }
     }
 
     /* before/after の枠。画像・音声・動画で共有し、違うのは枠の中身の描き方だけ */

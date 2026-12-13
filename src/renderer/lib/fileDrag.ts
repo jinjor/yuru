@@ -11,7 +11,6 @@ export function beginPastePathDrag(
   dataTransfer.effectAllowed = "copy";
   dataTransfer.setData(PASTE_PATH_DRAG_TYPE, path);
   source.classList.add("file-transfer-dragging");
-  document.body.classList.add("is-file-transfer-dragging");
 }
 
 // Finder などアプリの外へドロップしたとき、Chromium がこのファイルをドロップ先へダウンロードする
@@ -37,7 +36,6 @@ function fileUrl(absolutePath: string): string {
 
 export function endPastePathDrag(source: HTMLElement): void {
   source.classList.remove("file-transfer-dragging");
-  document.body.classList.remove("is-file-transfer-dragging");
 }
 
 export function hasPastePathDrag(dataTransfer: DataTransfer): boolean {

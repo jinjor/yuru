@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { coverDuringDrag } from "./dragOverlay";
 import { clamp } from "./layout";
 import "./Reorder.css";
 
@@ -18,10 +19,6 @@ const DRAG_THRESHOLD_PX = 4;
 // スクロールコンテナの端から何 px を自動スクロールの反応域にするか。端で最大速度になる。
 const AUTO_SCROLL_ZONE_PX = 28;
 const AUTO_SCROLL_MAX_SPEED_PX = 14;
-// ドラッグ中はポインタが iframe に入ると move / up が届かなくなるため、
-// pane のリサイズと同じく body の class で当たり判定を切る。
-const DRAGGING_BODY_CLASS = "is-reorder-dragging";
-
 type ReorderAxis = "vertical" | "horizontal";
 
 interface ReorderItemMetrics {
@@ -326,6 +323,7 @@ function runReorderDrag({
   const startY = startEvent.clientY;
   const startPosition = axisAccess.pointerPosition(startEvent);
   let session: DragSession | null = null;
+  let uncover: (() => void) | null = null;
 
   // ポインタの位置から落ちる位置を決め直す。ポインタが動いた時と、止まったまま
   // 自動スクロールした時の両方から呼ぶ。
@@ -360,9 +358,9 @@ function runReorderDrag({
     }
     cancelAnimationFrame(session.frameId);
     session = null;
-    document.body.classList.remove(DRAGGING_BODY_CLASS);
+    uncover?.();
+    uncover = null;
     document.body.style.userSelect = "";
-    document.body.style.cursor = "";
     onViewChange(null);
   };
 
@@ -380,9 +378,8 @@ function runReorderDrag({
       return;
     }
     session = started;
-    document.body.classList.add(DRAGGING_BODY_CLASS);
     document.body.style.userSelect = "none";
-    document.body.style.cursor = "grabbing";
+    uncover = coverDuringDrag("grabbing");
     applyPointer(started, axisAccess.pointerPosition(moveEvent));
     step();
   };

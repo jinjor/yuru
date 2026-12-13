@@ -353,6 +353,62 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
   }
 });
 
+test("repo 行を HTML プレビューの上までドラッグして離しても並び替わる", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const firstRepo = await createCommittedRepo(context, {
+      "index.html": "<!doctype html>\n<html><body><p>mock</p></body></html>\n",
+    });
+    const secondRepo = await createCommittedRepo(context);
+    await writeMetadata(context, {
+      repos: [
+        { id: "repo-1", repoPath: firstRepo },
+        { id: "repo-2", repoPath: secondRepo },
+      ],
+      taskWorktrees: [],
+    });
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+
+    await repoGroup(window, firstRepo).getByRole("option").click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
+    const preview = window.getByTitle(/^Preview of /);
+    await expect(preview).toBeVisible();
+
+    const firstRowBox = await repoGroup(window, firstRepo).getByRole("heading").boundingBox();
+    const secondGroupBox = await repoGroup(window, secondRepo).boundingBox();
+    const previewBox = await preview.boundingBox();
+    expect(firstRowBox).not.toBeNull();
+    expect(secondGroupBox).not.toBeNull();
+    expect(previewBox).not.toBeNull();
+    const startX = firstRowBox!.x + firstRowBox!.width / 2;
+    const startY = firstRowBox!.y + firstRowBox!.height / 2;
+    // 2 つ目の repo group の高さの分だけ下へ動かすと末尾に落ちる。離す位置は横にずらして
+    // プレビューの iframe の上にする。
+    const dropX = previewBox!.x + previewBox!.width / 2;
+    const dropY = startY + secondGroupBox!.height;
+    expect(dropY).toBeGreaterThan(previewBox!.y);
+    expect(dropY).toBeLessThan(previewBox!.y + previewBox!.height);
+
+    await window.mouse.move(startX, startY);
+    await window.mouse.down();
+    await window.mouse.move(startX, startY + 10, { steps: 2 });
+    await window.mouse.move(dropX, dropY, { steps: 8 });
+    await window.mouse.up();
+
+    await expect(repoGroups(window)).toContainText([secondRepo, firstRepo]);
+    await expect
+      .poll(async () => (await readMetadata(context)).repos.map((repo) => repo.id))
+      .toEqual(["repo-2", "repo-1"]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
 test("最後の移動と同じフレームで離しても離した位置に並び替わる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;

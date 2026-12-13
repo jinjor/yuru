@@ -1211,6 +1211,21 @@
       "git symbolic-ref": 1,
       "zsh": 1
     },
+    "repo-list.test.ts › repo 行を HTML プレビューの上までドラッグして離しても並び替わる": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 4,
+      "git merge-base": 1,
+      "git remote": 2,
+      "git rev-parse": 29,
+      "git show": 4,
+      "git status": 1,
+      "git symbolic-ref": 6,
+      "git worktree list": 6,
+      "zsh": 1
+    },
     "repo-list.test.ts › repo 行をドラッグすると並びが変わり metadata にも保存される": {
       "agy": 1,
       "claude": 2,
