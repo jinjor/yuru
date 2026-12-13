@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import type { AppErrorNotice } from "../../shared/errors";
 import { ErrorLogModal } from "./ErrorLogModal";
 import { useLive } from "../lib/useLive";
+import "./errors.css";
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noErrorNotices: AppErrorNotice[] = [];
@@ -18,7 +19,7 @@ export function ErrorsRow() {
     <>
       <button
         type="button"
-        className={`sidebar-footer-row sidebar-errors-row${errorCount > 0 ? " has-errors" : ""}`}
+        className={`sidebar-errors-row${errorCount > 0 ? " has-errors" : ""}`}
         onClick={() => setIsLogOpen(true)}
       >
         <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />

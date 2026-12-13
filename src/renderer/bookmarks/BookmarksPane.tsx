@@ -9,6 +9,7 @@ import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import "./BookmarksPane.css";
 
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
@@ -58,7 +59,7 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
     <div className="bookmark-row">
       <button
         type="button"
-        className={`code-search-match-row bookmark-open${isImage ? " has-thumbnail" : ""}`}
+        className={`bookmark-open${isImage ? " has-thumbnail" : ""}`}
         title={isImage ? bookmark.imagePath : bookmark.url}
         onClick={onOpen}
       >

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../shared/plan-usage";
 import { AGENT_LABELS } from "../../shared/agents";
 import { formatRemaining } from "./planUsageRemaining";
+import { ProviderDot } from "../sessions/SessionProviderDot";
 import { useLive } from "../lib/useLive";
+import "./ProviderPlanUsageRows.css";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;
@@ -37,10 +39,7 @@ export function ProviderPlanUsageRows() {
       {usages.map((usage) => (
         <div className="plan-usage-row" key={usage.provider} title={rowTitle(usage)}>
           <span className="plan-usage-provider">
-            <span
-              className={`session-provider-dot provider-${usage.provider}`}
-              aria-hidden="true"
-            />
+            <ProviderDot provider={usage.provider} />
             {AGENT_LABELS[usage.provider]}
           </span>
           {usage.state === "ok" ? (

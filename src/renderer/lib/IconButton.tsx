@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import "./IconButton.css";
 
 interface IconButtonProps {
   children: ReactNode;

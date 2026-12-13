@@ -2,6 +2,7 @@ import { GitBranch } from "lucide-react";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { TerminalTabs, type TerminalTabsProps } from "./TerminalTabs";
 import { invoke } from "../lib/ipc";
+import { PanelHeader } from "../lib/PanelHeader";
 import { useLive } from "../lib/useLive";
 
 interface TerminalBarProps extends TerminalTabsProps {
@@ -20,7 +21,7 @@ export function TerminalBar({
 }: TerminalBarProps) {
   const currentGitHub = useLive("worktrees:pullRequest", worktreeId).value ?? null;
   return (
-    <div className="panel-header terminal-bar">
+    <PanelHeader className="terminal-bar">
       <TerminalTabs
         worktreeSessions={worktreeSessions}
         selectedTerminalRuntimeId={selectedTerminalRuntimeId}
@@ -45,6 +46,6 @@ export function TerminalBar({
           />
         )}
       </div>
-    </div>
+    </PanelHeader>
   );
 }

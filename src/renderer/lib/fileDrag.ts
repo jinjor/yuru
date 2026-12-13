@@ -1,3 +1,5 @@
+import "./fileDrag.css";
+
 const PASTE_PATH_DRAG_TYPE = "application/x-yuru-paste-path";
 
 // path はターミナルへドロップしたときに貼るパス。worktree 内は相対パス、外は絶対パス。

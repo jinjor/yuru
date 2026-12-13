@@ -13,6 +13,7 @@ import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";
 import { MediaPreview } from "./MediaPreview";
 import { PdfPreview } from "./PdfPreview";
+import "./preview.css";
 
 function isPathChangedInScope(
   states: readonly GitPathState[],

@@ -1,0 +1,447 @@
+@layer features {
+  .preview-panel {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-app);
+    min-height: 0;
+
+    .preview-header {
+      gap: 10px;
+    }
+
+    /* ファイル名 + ディレクトリ を隣接で左にまとめる */
+    .preview-filemeta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .preview-filename {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 質感は Changes と揃える (subtle・mono・小さめ)。あふれたら後ろ省略、全パスは title で出す。 */
+    .preview-dir {
+      min-width: 0;
+      flex: 1;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview-scope-label {
+      flex-shrink: 0;
+      padding: 2px 7px;
+      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+
+      span {
+        color: var(--text);
+        font-family: var(--font-mono);
+      }
+    }
+
+    /* モード切替: アイコンのセグメント (コンパクト) */
+    .preview-mode-segment {
+      display: inline-flex;
+      flex-shrink: 0;
+      gap: 2px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--viewer-gutter);
+    }
+
+    .preview-mode-btn {
+      width: 30px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition:
+        color 120ms ease,
+        background 120ms ease;
+
+      &:hover:not(:disabled):not(.active) {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      &.active {
+        background: var(--bg-selected);
+        color: var(--text);
+      }
+
+      &:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+    }
+
+    .reviewed-toggle {
+      height: 24px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &.on {
+        color: var(--success);
+        background: rgba(122, 215, 161, 0.12);
+        border-color: rgba(122, 215, 161, 0.5);
+      }
+    }
+
+    .reviewed-toggle-dot {
+      width: 12px;
+      height: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid currentColor;
+      border-radius: 999px;
+    }
+
+    .preview-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    /* Source Viewer (shared base for code + diff) */
+    .source-viewer-wrap {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    .source-viewer {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background: var(--viewer-bg);
+      color: var(--text);
+
+      ::selection {
+        background: var(--viewer-selection);
+      }
+    }
+
+    .source-viewer-content {
+      display: table;
+      min-width: 100%;
+      border-collapse: collapse;
+    }
+
+    .source-line {
+      display: table-row;
+      line-height: 1.6;
+      font-family: var(--font-mono);
+      font-size: 12px;
+
+      /* Diff line backgrounds */
+      &.highlight {
+        background: var(--bg-selected);
+
+        .source-gutter {
+          background: color-mix(in srgb, var(--bg-selected) 55%, var(--viewer-gutter));
+        }
+      }
+
+      &.diff-added {
+        background: var(--viewer-add);
+
+        .source-gutter {
+          background: color-mix(in srgb, var(--viewer-add) 55%, var(--viewer-gutter));
+        }
+      }
+
+      &.diff-deleted {
+        background: var(--viewer-remove);
+
+        .source-gutter {
+          background: color-mix(in srgb, var(--viewer-remove) 52%, var(--viewer-gutter));
+        }
+      }
+    }
+
+    .source-gutter {
+      display: table-cell;
+      text-align: right;
+      width: 7ch;
+      min-width: 7ch;
+      max-width: 7ch;
+      padding: 0 8px 0 0;
+      color: var(--text-subtle);
+      background: var(--viewer-gutter);
+      border-right: 1px solid rgba(255, 255, 255, 0.04);
+      user-select: none;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+
+    .source-code {
+      display: table-cell;
+      position: relative;
+      overflow-x: clip;
+      padding: 0 0 0 8px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Diff overview ruler (minimap-style change markers) */
+    .diff-overview-ruler {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 10px;
+      pointer-events: none;
+    }
+
+    .diff-overview-mark {
+      position: absolute;
+      right: 0;
+      width: 100%;
+      min-height: 2px;
+      opacity: 0.4;
+
+      &.diff-added {
+        background: var(--success);
+      }
+
+      &.diff-deleted {
+        background: var(--danger);
+      }
+    }
+
+    /* HTML / PDF preview (sandboxed iframe) */
+    .html-preview-frame,
+    .pdf-preview-frame {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      /* 読み込み前とリサイズ中に見える面。HTML 側が背景を持てばそれで覆われる。 */
+      background: var(--bg-app);
+
+      :is(.is-pane-dragging, .is-reorder-dragging, .is-file-transfer-dragging) & {
+        pointer-events: none;
+      }
+    }
+
+    /* before/after の枠。画像・音声・動画で共有し、違うのは枠の中身の描き方だけ */
+    .diff-side-columns {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .diff-side {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .diff-side-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+
+      &.added {
+        color: var(--success);
+      }
+
+      &.deleted {
+        color: var(--danger);
+      }
+    }
+
+    .diff-side-meta {
+      color: var(--text-subtle);
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+
+    /* Image preview */
+    .image-preview {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      background: var(--viewer-bg);
+    }
+
+    /* 透過部分が背景と区別できるようにチェッカー柄を敷く */
+    .image-stage {
+      position: relative;
+      max-width: 100%;
+      border: 1px solid var(--border);
+      background-color: #1b1f27;
+      background-image:
+        linear-gradient(45deg, #262c37 25%, transparent 25%),
+        linear-gradient(-45deg, #262c37 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #262c37 75%),
+        linear-gradient(-45deg, transparent 75%, #262c37 75%);
+      background-size: 16px 16px;
+      background-position:
+        0 0,
+        0 8px,
+        8px -8px,
+        -8px 0;
+
+      /* 自然サイズが分からない画像用。座標系を作らず成り行きで置く */
+      &.auto {
+        display: flex;
+      }
+    }
+
+    .image-auto {
+      display: block;
+      max-width: 100%;
+    }
+
+    .image-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+    }
+
+    /* Media preview (音声・動画。再生はブラウザのコントロールに任せる) */
+    .media-preview {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      background: var(--viewer-bg);
+
+      audio {
+        width: 100%;
+        /* Chromium の音声コントロールの高さ。読み込みの前後で枠の高さが動かないように固定する */
+        height: 40px;
+
+        /*
+         * 音声コントロールは既定でグレーのピルになり、アプリの中で明るく浮く。地の色だけ寄せる。
+         * 標準外の疑似要素なので、将来効かなくなっても既定のグレーに戻るだけで再生は壊れない。
+         * 動画のコントロールは映像の上の黒帯なので、こちらは触らない。
+         */
+        &::-webkit-media-controls-panel {
+          background-color: var(--bg-panel);
+        }
+      }
+
+      video {
+        width: 100%;
+        max-height: 420px;
+        background: #000;
+        border: 1px solid var(--border);
+      }
+    }
+
+    /* 再生できない側に出す。大きすぎる・コーデック非対応・取得できない */
+    .media-placeholder {
+      width: 100%;
+      padding: 24px 16px;
+      border: 1px solid var(--border);
+      background: var(--viewer-gutter);
+      color: var(--text-subtle);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    /* In-file find */
+    .find-bar {
+      position: absolute;
+      top: 8px;
+      right: 18px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .find-input {
+      width: 160px;
+      padding: 2px 6px;
+      background: var(--viewer-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+
+      &:focus {
+        border-color: var(--border-strong);
+      }
+    }
+
+    .find-count {
+      min-width: 5ch;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .source-find-match {
+      background: #4c3916;
+      border-radius: 2px;
+
+      &.active {
+        background: #7d5a14;
+        outline: 1px solid #ffd479;
+      }
+    }
+  }
+}

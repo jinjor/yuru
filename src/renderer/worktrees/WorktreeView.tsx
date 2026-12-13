@@ -16,6 +16,7 @@ import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
 import { clamp, runPointerDrag } from "../lib/layout";
 import { useLive } from "../lib/useLive";
+import "./worktrees.css";
 
 interface WorktreeViewProps {
   repo: RepoListItem;

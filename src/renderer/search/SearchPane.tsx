@@ -9,9 +9,11 @@ import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import "./SearchPane.css";
 
 interface SearchPaneProps {
   focusRequest: number;
+  narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   worktreeId: string;
@@ -50,6 +52,7 @@ function formatCodeSearchError(error: CodeSearchError | UnexpectedError): string
 
 export function SearchPane({
   focusRequest,
+  narrow,
   onPreviewSelectionChange,
   previewSelection,
   worktreeId,
@@ -193,7 +196,7 @@ export function SearchPane({
   };
 
   return (
-    <div className="code-search-pane">
+    <div className={`code-search-pane${narrow ? " narrow" : ""}`}>
       <div className="code-search-input-wrap">
         <TextInput
           ref={inputRef}

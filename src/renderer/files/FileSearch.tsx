@@ -4,6 +4,7 @@ import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import "./files.css";
 
 interface FileSearchProps {
   onSelectFile: (path: string) => void;

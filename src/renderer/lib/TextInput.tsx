@@ -1,4 +1,5 @@
 import type { KeyboardEvent, Ref } from "react";
+import "./TextInput.css";
 
 interface TextInputProps {
   autoFocus?: boolean;

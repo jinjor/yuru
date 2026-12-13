@@ -1,0 +1,194 @@
+@layer features {
+  /* Worktree removal confirmation dialog */
+  .removal-dialog {
+    width: 430px;
+    max-width: 100%;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+
+    &.processes {
+      width: 500px;
+    }
+
+    .removal-dialog-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+
+      svg {
+        flex-shrink: 0;
+        color: var(--text-muted);
+      }
+
+      &.danger svg {
+        color: var(--danger);
+      }
+    }
+
+    .removal-dialog-body {
+      padding: 16px 18px;
+    }
+
+    .removal-target {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-app);
+      margin-bottom: 14px;
+    }
+
+    .removal-target-name {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+      white-space: nowrap;
+
+      svg {
+        color: var(--text-subtle);
+      }
+    }
+
+    .removal-target-dir {
+      flex: 1;
+      min-width: 0;
+      color: var(--text-subtle);
+      font-size: 11px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .removal-text {
+      margin: 0;
+      line-height: 1.65;
+      color: var(--text-muted);
+
+      b {
+        color: var(--text);
+        font-weight: 600;
+      }
+    }
+
+    .removal-process-summary {
+      margin-bottom: 12px;
+    }
+
+    .removal-process-list {
+      max-height: 280px;
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      list-style: none;
+    }
+
+    .removal-process-item {
+      display: grid;
+      grid-template-columns: 8px minmax(0, 1fr);
+      gap: 9px;
+      padding: 10px 11px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .removal-process-mark {
+      width: 6px;
+      height: 6px;
+      margin-top: 5px;
+      border-radius: 50%;
+      background: var(--text-subtle);
+    }
+
+    .removal-process-content {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .removal-process-meta {
+      color: var(--text-subtle);
+      font-size: 10.5px;
+    }
+
+    .removal-process-command {
+      display: block;
+      padding: 0;
+      color: var(--text);
+      background: transparent;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .removal-process-caution {
+      display: flex;
+      gap: 6px;
+      margin: 12px 0 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.5;
+
+      svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: var(--warning);
+      }
+    }
+
+    .removal-note {
+      border-radius: 8px;
+      padding: 11px 13px;
+      margin: 0 0 12px;
+      line-height: 1.65;
+      font-size: 12px;
+
+      &.pr {
+        border: 1px solid rgba(122, 215, 161, 0.3);
+        background: rgba(59, 122, 81, 0.12);
+        color: var(--text);
+
+        b {
+          color: #aee9c2;
+        }
+      }
+
+      &.force {
+        border: 1px solid var(--danger);
+        background: rgba(240, 143, 134, 0.1);
+        color: var(--text);
+
+        b {
+          color: #fff;
+        }
+      }
+    }
+
+    .removal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 13px 18px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+  }
+}

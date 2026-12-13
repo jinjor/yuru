@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
+import "./yuru-update.css";
 
 interface YuruUpdateRestartDialogProps {
   onCancel: () => void;

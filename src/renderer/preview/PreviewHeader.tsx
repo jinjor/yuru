@@ -3,6 +3,7 @@ import type { GitLineStat } from "../../shared/changes";
 import type { FileViewMode } from "./fileViewMode";
 import { LineStatLabel } from "../lib/LineStatLabel";
 import { IconButton } from "../lib/IconButton";
+import { PanelHeader } from "../lib/PanelHeader";
 
 interface PreviewHeaderProps {
   baseBranch?: string;
@@ -47,7 +48,7 @@ export function PreviewHeader({
   const { name, dir } = splitPath(path);
 
   return (
-    <div className="panel-header preview-header">
+    <PanelHeader className="preview-header">
       <div className="preview-filemeta">
         <span className="preview-filename">{name}</span>
         {dir && (
@@ -111,6 +112,6 @@ export function PreviewHeader({
       <IconButton label="Close code panel" onClick={onClose}>
         <X size={14} strokeWidth={2} />
       </IconButton>
-    </div>
+    </PanelHeader>
   );
 }

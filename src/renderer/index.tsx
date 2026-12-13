@@ -1,8 +1,8 @@
+import "./base.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "./errors/AppErrorBoundary";
 import { ErrorToastProvider } from "./lib/ErrorToast";
-import "./style.css";
 import { send } from "./lib/ipc";
 
 // 描画エラー (ErrorBoundary 行き) 以外の uncaught error / unhandled rejection は

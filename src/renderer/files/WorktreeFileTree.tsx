@@ -18,6 +18,7 @@ interface WorktreeFileTreeProps {
   changedFiles: readonly GitFileStatus[];
   gitPathStates: readonly GitPathState[];
   height: number;
+  narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
@@ -31,6 +32,7 @@ export function WorktreeFileTree({
   changedFiles,
   gitPathStates,
   height,
+  narrow,
   onPreviewSelectionChange,
   previewSelection,
   ref,
@@ -46,7 +48,7 @@ export function WorktreeFileTree({
       header={({ collapseAll, expandOnlyToShow, status }) => (
         // パネルが狭いときは、CSS がラベルを隠してアイコンだけにする。
         // 何のボタンかは title の tooltip に残る。
-        <div className="panel-subactions">
+        <div className={`panel-subactions${narrow ? " narrow" : ""}`}>
           <span className="panel-subactions-label panel-wide-only">Files</span>
           <div className="panel-header-actions">
             <Button

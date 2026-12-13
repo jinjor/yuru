@@ -9,6 +9,13 @@ import {
   parseSourceFile,
   resolveRelativeModule,
 } from "./source-files.mjs";
+import {
+  collectKeyframes,
+  collectSelectorClasses,
+  listCssFiles,
+  parseCssNodes,
+  splitSelectorList,
+} from "./css-files.mjs";
 import { isReceiverOf, memberAccesses, namedClasses, publicMethods } from "./class-members.mjs";
 
 const PROCESS_DIRECTORIES = new Set(["main", "renderer", "preload"]);
@@ -202,7 +209,87 @@ export function loadProject(rootDirectory) {
     });
     return { file: toPosix(path.relative(root, absolutePath)), text, parseResult, imports };
   });
-  return { root, files };
+  const cssFiles = listCssFiles(root).map((absolutePath) => {
+    const text = fs.readFileSync(absolutePath, "utf8");
+    return {
+      file: toPosix(path.relative(root, absolutePath)),
+      text,
+      nodes: parseCssNodes(text),
+    };
+  });
+  return { root, files, cssFiles };
+}
+
+const CSS_LAYER_ORDER = "@layer base, lib, features";
+const CSS_SINGLE_CLASS = /^\.([a-zA-Z_-][a-zA-Z0-9_-]*)$/;
+const CSS_HIGHLIGHT_PSEUDO = /^::highlight\(([a-zA-Z_-][a-zA-Z0-9_-]*)\)$/;
+
+function expectedCssLayer(file) {
+  if (file === "renderer/base.css") {
+    return "base";
+  }
+  if (isUnder(file, "renderer/lib")) {
+    return "lib";
+  }
+  return "features";
+}
+
+// renderer のファイルが属する機能（renderer/<feature> または renderer 直下）。lib なら null。
+function rendererFeatureOwner(file) {
+  if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
+    return null;
+  }
+  const parts = file.split("/");
+  return parts.length >= 3 ? `renderer/${parts[1]}` : "renderer";
+}
+
+// 相対 CSS import を root 基準の POSIX パスに解決する。相対の .css でなければ null。
+function resolveRelativeCssImport(fromFile, specifier) {
+  if (!specifier.startsWith(".") || !specifier.endsWith(".css")) {
+    return null;
+  }
+  return path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
+}
+
+// JSX の className 属性に現れるクラス名トークンを集める。テンプレート文字列で式に隣接する断片は除く。
+function collectJsxClassTokens(parseResult) {
+  const tokens = new Set();
+  const addWords = (value) => {
+    for (const token of value.split(/\s+/)) {
+      if (token.length > 0) {
+        tokens.add(token);
+      }
+    }
+  };
+
+  visitNodes(parseResult.program, (node) => {
+    if (
+      node.type !== "JSXAttribute" ||
+      node.name?.type !== "JSXIdentifier" ||
+      node.name.name !== "className" ||
+      !node.value
+    ) {
+      return;
+    }
+    visitNodes(node.value, (child) => {
+      if (child.type === "Literal" && typeof child.value === "string") {
+        addWords(child.value);
+      } else if (child.type === "TemplateLiteral") {
+        child.quasis.forEach((quasi, index) => {
+          let raw = quasi.value?.raw ?? "";
+          if (index > 0) {
+            raw = raw.replace(/^\S+/, "");
+          }
+          if (!quasi.tail) {
+            raw = raw.replace(/\S+$/, "");
+          }
+          addWords(raw);
+        });
+      }
+    });
+  });
+
+  return tokens;
 }
 
 function bareModuleName(specifier) {
@@ -1305,6 +1392,292 @@ export const rules = [
           violations.push({ file, detail: `uses ${attribute} shared across files` });
         }
       }
+      return violations;
+    },
+  },
+  {
+    id: "css-layers",
+    rule: "renderer の CSS ファイルは、renderer/base.css の先頭で @layer base, lib, features; を 1 回だけ宣言し、すべての規則を置き場所に応じた @layer ブロックの中に書く（base.css は base、renderer/lib は lib、それ以外は features）。",
+    reason:
+      "どの CSS がどの順で読み込まれても、土台 → 共通コンポーネント → 機能 の優先順位が崩れないようにする。@layer の外に規則を書くと全レイヤーより強くなり、この順序が壊れる。",
+    fix: "ファイル全体を置き場所に応じた @layer ブロックで囲む。レイヤー順の宣言（@layer base, lib, features;）は renderer/base.css の先頭だけに置き、renderer/index.tsx の先頭で import する。",
+    check(project) {
+      const violations = [];
+      const rendererCss = project.cssFiles.filter(({ file }) => isUnder(file, "renderer"));
+      for (const { file, nodes } of rendererCss) {
+        const expected = expectedCssLayer(file);
+        const isBase = file === "renderer/base.css";
+        if (isBase) {
+          const first = nodes[0];
+          const normalized = first?.prelude.replace(/\s+/g, " ");
+          if (first?.kind !== "statement" || normalized !== CSS_LAYER_ORDER) {
+            violations.push({
+              file,
+              detail: `must start with "${CSS_LAYER_ORDER};"`,
+            });
+          }
+        }
+        nodes.forEach((node, index) => {
+          const normalized = node.prelude.replace(/\s+/g, " ");
+          if (node.kind === "statement") {
+            if (isBase && index === 0 && normalized === CSS_LAYER_ORDER) {
+              return;
+            }
+            violations.push({ file, detail: `has top-level statement "${normalized}"` });
+            return;
+          }
+          const layerMatch = /^@layer\s+([a-zA-Z_-][a-zA-Z0-9_-]*)$/.exec(normalized);
+          if (!layerMatch) {
+            violations.push({ file, detail: `has unlayered block "${normalized}"` });
+          } else if (layerMatch[1] !== expected) {
+            violations.push({
+              file,
+              detail: `uses @layer ${layerMatch[1]}, expected @layer ${expected}`,
+            });
+          }
+        });
+      }
+      const hasBaseCss = rendererCss.some(({ file }) => file === "renderer/base.css");
+      const entry = project.files.find(({ file }) => file === "renderer/index.tsx");
+      if (hasBaseCss && entry) {
+        const firstImport = entry.parseResult.module.staticImports[0]?.moduleRequest.value;
+        if (firstImport !== "./base.css") {
+          violations.push({
+            file: entry.file,
+            detail: 'must import "./base.css" first',
+          });
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "css-scoped-selectors",
+    rule: "lib と features の CSS では、@layer 直下のセレクタを単一のクラス（.foo）で始め、要素セレクタや子孫セレクタを書かない。同じトップレベルのクラスを複数ファイルで重複させず、他の lib ファイルや他の機能のトップレベルクラスも参照しない。",
+    reason:
+      "CSS の @layer は名前空間ではない。要素タグや他ファイルのクラスをトップレベルに書くと、別のコンポーネントの見た目を意図せず壊す。自分のルートクラスを起点にしてネストすれば、影響範囲を自分のコンポーネントに閉じ込められる。",
+    fix: "要素や子孫の指定は、そのコンポーネント自身のルートクラス（.my-component { ... }）の中にネストする。別の機能と共有する見た目なら renderer/lib に移すか、相手のコンポーネントを使う。",
+    check(project) {
+      const violations = [];
+      const rendererCss = project.cssFiles.filter(
+        ({ file }) => isUnder(file, "renderer") && file !== "renderer/base.css",
+      );
+      // ルートクラスごとの定義元 CSS ファイル。
+      const rootClassFiles = new Map();
+      // ::highlight(name) ごとの定義元 CSS ファイル。
+      const highlightFiles = new Map();
+      // CSS ファイルごとのメタ情報（層・持ち主・参照クラス）。
+      const cssMeta = [];
+
+      for (const { file, text, nodes } of rendererCss) {
+        const layer = expectedCssLayer(file);
+        const owner = layer === "lib" ? file : rendererFeatureOwner(file);
+        const rootClasses = new Set();
+
+        for (const node of nodes) {
+          if (node.kind !== "block" || !/^@layer\s+/.test(node.prelude)) {
+            continue;
+          }
+          for (const child of parseCssNodes(node.body)) {
+            if (child.kind !== "block") {
+              violations.push({
+                file,
+                detail: `has top-level statement "${child.prelude}" inside @layer`,
+              });
+              continue;
+            }
+            if (/^@keyframes\b/i.test(child.prelude)) {
+              continue;
+            }
+            if (child.prelude.startsWith("@")) {
+              violations.push({
+                file,
+                detail: `uses top-level ${child.prelude.split(/\s+/)[0]} outside a root class`,
+              });
+              continue;
+            }
+            for (const selector of splitSelectorList(child.prelude)) {
+              const highlightMatch = CSS_HIGHLIGHT_PSEUDO.exec(selector);
+              if (highlightMatch) {
+                const name = highlightMatch[1];
+                highlightFiles.set(name, [...(highlightFiles.get(name) ?? []), file]);
+                continue;
+              }
+              const classMatch = CSS_SINGLE_CLASS.exec(selector);
+              if (!classMatch) {
+                violations.push({
+                  file,
+                  detail: `uses non-class top-level selector "${selector}"`,
+                });
+                continue;
+              }
+              const className = classMatch[1];
+              rootClasses.add(className);
+              rootClassFiles.set(className, [...(rootClassFiles.get(className) ?? []), file]);
+            }
+          }
+        }
+
+        cssMeta.push({
+          file,
+          layer,
+          owner,
+          rootClasses,
+          referencedClasses: collectSelectorClasses(text),
+        });
+      }
+
+      for (const [className, files] of rootClassFiles) {
+        const unique = [...new Set(files)];
+        if (unique.length > 1) {
+          for (const file of unique) {
+            violations.push({ file, detail: `defines duplicate root class .${className}` });
+          }
+        }
+      }
+
+      for (const [name, files] of highlightFiles) {
+        const unique = [...new Set(files)];
+        if (unique.length > 1) {
+          for (const file of unique) {
+            violations.push({ file, detail: `defines duplicate ::highlight(${name})` });
+          }
+        }
+      }
+
+      // 単独所有のルートクラスについて、所有者と層を引ける表。
+      const rootClassOwner = new Map();
+      for (const meta of cssMeta) {
+        for (const className of meta.rootClasses) {
+          if (new Set(rootClassFiles.get(className)).size === 1) {
+            rootClassOwner.set(className, {
+              file: meta.file,
+              layer: meta.layer,
+              owner: meta.owner,
+            });
+          }
+        }
+      }
+
+      // CSS 同士の越境チェック（lib 同士・lib → features・features → 別 features）。
+      for (const meta of cssMeta) {
+        for (const className of meta.referencedClasses) {
+          const target = rootClassOwner.get(className);
+          if (!target || target.owner === meta.owner) {
+            continue;
+          }
+          // features が lib のクラスをネスト内で参照するのは許可。
+          if (meta.layer === "features" && target.layer === "lib") {
+            continue;
+          }
+          violations.push({
+            file: meta.file,
+            detail: `references .${className} owned by ${target.file}`,
+          });
+        }
+      }
+
+      // TSX の className から別機能のルートクラスを直接借りていないか検査する。
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        const fileOwner = rendererFeatureOwner(file);
+        for (const token of collectJsxClassTokens(parseResult)) {
+          const target = rootClassOwner.get(token);
+          if (!target || target.layer !== "features") {
+            continue;
+          }
+          if (fileOwner !== target.owner) {
+            violations.push({
+              file,
+              detail: `uses class .${token} owned by ${target.file}`,
+            });
+          }
+        }
+      }
+
+      return violations;
+    },
+  },
+  {
+    id: "css-keyframes",
+    rule: "同じ名前の @keyframes を複数の CSS ファイルに書かない。features 層の @keyframes は機能フォルダ名で始める（sessions/ なら sessions-...）。共通アニメーションは renderer/base.css に置く。",
+    reason:
+      "@keyframes は CSS 全体で同じ名前空間を共有するため、別ファイルと同名になると後から読み込まれた定義が上書きする。",
+    fix: "機能固有の @keyframes は <機能フォルダ名>-... に改名する。複数機能で共有するものは renderer/base.css に移す。",
+    check(project) {
+      const violations = [];
+      const filesByKeyframe = new Map();
+
+      for (const { file, text } of project.cssFiles) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        const feature = file.match(/^renderer\/([^/]+)\//)?.[1];
+        const isFeature = feature !== undefined && feature !== "lib";
+
+        for (const name of collectKeyframes(text)) {
+          filesByKeyframe.set(name, [...(filesByKeyframe.get(name) ?? []), file]);
+          if (isFeature && !name.startsWith(`${feature}-`)) {
+            violations.push({
+              file,
+              detail: `defines @keyframes ${name} without "${feature}-" prefix`,
+            });
+          }
+        }
+      }
+
+      for (const [name, files] of filesByKeyframe) {
+        const unique = [...new Set(files)];
+        if (unique.length > 1) {
+          for (const file of unique) {
+            violations.push({ file, detail: `defines duplicate @keyframes ${name}` });
+          }
+        }
+      }
+
+      return violations;
+    },
+  },
+  {
+    id: "css-colocation",
+    rule: "renderer の CSS ファイルは同じディレクトリのコードからだけ import し、どこからも import されない CSS ファイルを残さない。",
+    reason:
+      "別ディレクトリから CSS を直接 import するとスタイルとコンポーネントの持ち主がずれる。どこからも import されない CSS が残ると死んだスタイルになる。",
+    fix: "CSS ファイルはそれを使うコンポーネントと同じディレクトリに置いて import する。不要な CSS ファイルは消す。",
+    check(project) {
+      const violations = [];
+      const rendererCssSet = new Set(
+        project.cssFiles.filter(({ file }) => isUnder(file, "renderer")).map(({ file }) => file),
+      );
+      const importedCss = new Set();
+
+      for (const { file, imports } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        for (const { specifier } of imports) {
+          const targetCss = resolveRelativeCssImport(file, specifier);
+          if (!targetCss) {
+            continue;
+          }
+          importedCss.add(targetCss);
+          if (path.posix.dirname(file) !== path.posix.dirname(targetCss)) {
+            violations.push({
+              file,
+              detail: `imports ${targetCss} from another directory`,
+            });
+          }
+        }
+      }
+
+      for (const cssFile of rendererCssSet) {
+        if (!importedCss.has(cssFile)) {
+          violations.push({ file: cssFile, detail: "is not imported by any file" });
+        }
+      }
+
       return violations;
     },
   },

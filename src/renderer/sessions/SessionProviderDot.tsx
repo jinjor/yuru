@@ -1,11 +1,16 @@
 import { type WorktreeSessionState, type AgentActivityState } from "../../shared/sessions";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
+import "./SessionProviderDot.css";
 
 interface SessionProviderDotProps {
   kind: "primary" | "suggested";
   provider: AgentId;
   state: WorktreeSessionState;
   activityState: AgentActivityState;
+}
+
+export function ProviderDot({ provider }: { provider: AgentId }) {
+  return <span className={`session-provider-dot provider-${provider}`} aria-hidden="true" />;
 }
 
 export function SessionProviderDot({

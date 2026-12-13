@@ -1,0 +1,62 @@
+@layer lib {
+  .button {
+    height: 30px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      background 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+
+    &:focus-visible {
+      outline: 2px solid rgba(123, 193, 255, 0.42);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    &.primary {
+      background: #2878b5;
+      color: #fff;
+
+      &:hover:not(:disabled) {
+        background: #3390d0;
+      }
+    }
+
+    &.neutral {
+      background: transparent;
+      border-color: var(--border-strong);
+      color: var(--text-muted);
+
+      &:hover:not(:disabled) {
+        background: var(--bg-hover);
+        border-color: var(--accent);
+        color: var(--text);
+      }
+    }
+
+    &.danger {
+      background: rgba(240, 143, 134, 0.16);
+      border-color: rgba(240, 143, 134, 0.55);
+      color: #ffd2cc;
+
+      &:hover:not(:disabled) {
+        background: rgba(240, 143, 134, 0.26);
+      }
+    }
+  }
+}

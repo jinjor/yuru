@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { IconButton } from "./IconButton";
+import "./ErrorToast.css";
 
 const AUTO_DISMISS_MS = 5000;
 

@@ -28,9 +28,7 @@ test("repo 未登録なら空状態とセッション未選択メッセージが
     const window = launched.window;
 
     await expect(window.locator(".sidebar-section .empty-state")).toHaveText("No repositories");
-    await expect(window.locator(".terminal-container .empty-state")).toContainText(
-      "Select a worktree",
-    );
+    await expect(window.locator(".app-empty .empty-state")).toContainText("Select a worktree");
   } finally {
     await closeYuru(app);
     await context.cleanup();

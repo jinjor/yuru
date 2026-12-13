@@ -5,6 +5,7 @@ import { IconButton } from "../lib/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import "./yuru-update.css";
 
 const idleState: YuruUpdateState = { phase: "idle" };
 
@@ -32,7 +33,7 @@ export function YuruUpdateRow() {
   };
 
   return (
-    <div className="sidebar-footer-row sidebar-update-row">
+    <div className="sidebar-update-row">
       <button
         type="button"
         className="sidebar-update-main"

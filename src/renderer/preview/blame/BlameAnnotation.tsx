@@ -4,6 +4,7 @@ import type { GitBlame, GitBlameCommit } from "../../../shared/preview";
 import { GitHubBadge } from "../../github/GitHubBadge";
 import { formatRelativeTime } from "../../lib/format";
 import { invoke } from "../../lib/ipc";
+import "./BlameAnnotation.css";
 
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;

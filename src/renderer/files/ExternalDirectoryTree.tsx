@@ -11,6 +11,7 @@ interface ExternalDirectoryTreeProps {
   // 表示するディレクトリの絶対パス。
   directoryPath: string;
   height: number;
+  narrow: boolean;
   // ✕ が押されたとき、またはディレクトリが消えたときに呼ぶ。
   onClose: () => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
@@ -25,6 +26,7 @@ interface ExternalDirectoryTreeProps {
 export function ExternalDirectoryTree({
   directoryPath,
   height,
+  narrow,
   onClose,
   onPreviewSelectionChange,
   previewSelection,
@@ -37,7 +39,7 @@ export function ExternalDirectoryTree({
   return (
     <FileTreeList
       header={({ collapseAll, status }) => (
-        <div className="external-tree-header">
+        <div className={`external-tree-header${narrow ? " narrow" : ""}`}>
           <Folder className="external-tree-icon" size={14} />
           <span className="external-tree-title" title={directoryPath}>
             <span className="external-tree-name">{name}</span>

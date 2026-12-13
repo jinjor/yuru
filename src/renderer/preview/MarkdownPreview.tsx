@@ -6,8 +6,9 @@ import { getHighlighter } from "./highlight";
 import { findTextRanges } from "./markdownFind";
 import { renderMarkdown } from "./markdownRender";
 import { invoke } from "../lib/ipc";
+import "./MarkdownPreview.css";
 
-// CSS Custom Highlight API に登録する名前。style.css の ::highlight() と対で使う。
+// CSS Custom Highlight API に登録する名前。MarkdownPreview.css の ::highlight() と対で使う。
 const matchHighlightName = "markdown-find";
 const activeMatchHighlightName = "markdown-find-active";
 

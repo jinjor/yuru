@@ -10,6 +10,7 @@ import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag } from "../lib/fileDrag";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import "./ChangesPane.css";
 
 interface ChangesPaneProps {
   committedChanges: GitCommittedChanges | null;

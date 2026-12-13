@@ -6,6 +6,7 @@ import { toRootRelativePath } from "../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
 import type { FileTreeHandle } from "./FileTreeList";
 import { WorktreeFileTree } from "./WorktreeFileTree";
+import "./files.css";
 
 export interface FilesPaneHandle {
   // ディレクトリを展開して見せる。path は worktree 内なら worktree 基準の相対パス、外なら絶対パス。
@@ -17,6 +18,7 @@ interface FilesPaneProps {
   changedFiles: readonly GitFileStatus[];
   gitPathStates: readonly GitPathState[];
   height: number;
+  narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FilesPaneHandle>;
@@ -30,6 +32,7 @@ export function FilesPane({
   changedFiles,
   gitPathStates,
   height,
+  narrow,
   onPreviewSelectionChange,
   previewSelection,
   ref,
@@ -86,6 +89,7 @@ export function FilesPane({
           changedFiles={changedFiles}
           gitPathStates={gitPathStates}
           height={height}
+          narrow={narrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
           ref={worktreeTreeRef}
@@ -98,6 +102,7 @@ export function FilesPane({
           key={externalDirectoryPath}
           directoryPath={externalDirectoryPath}
           height={height}
+          narrow={narrow}
           onClose={closeExternalDirectory}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}

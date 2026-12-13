@@ -10,6 +10,7 @@ import { EmptyState } from "./lib/EmptyState";
 import { clamp, runPointerDrag } from "./lib/layout";
 import { collectKeepAliveWorktrees, findWorktree } from "./worktrees/repoListState";
 import { useLive } from "./lib/useLive";
+import "./App.css";
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noRepos: RepoListItem[] = [];
@@ -95,7 +96,7 @@ export function App() {
         </Activity>
       ))}
       {!selectedWorktreeId && (
-        <main className="terminal-container">
+        <main className="app-empty">
           <EmptyState>Select a worktree</EmptyState>
         </main>
       )}

@@ -1,0 +1,49 @@
+@layer lib {
+  .tab {
+    height: var(--tab-pill-height);
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition:
+      background 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    &.selected {
+      color: var(--text);
+      background: rgba(123, 193, 255, 0.14);
+      border-color: rgba(123, 193, 255, 0.3);
+    }
+
+    &:has(.tab-select:focus-visible) {
+      outline: 2px solid rgba(123, 193, 255, 0.42);
+      outline-offset: 1px;
+    }
+
+    .tab-select {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: inherit;
+      cursor: pointer;
+      outline: none;
+    }
+  }
+}

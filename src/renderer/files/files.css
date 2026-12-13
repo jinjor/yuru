@@ -1,0 +1,248 @@
+@layer features {
+  .panel-subactions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+
+    .panel-subactions-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-subtle);
+    }
+
+    .panel-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    /* タブ列がラベルを出せない幅になったら、パネルの中のほかのラベルも同じように畳む。 */
+    .panel-narrow-only {
+      display: none;
+    }
+
+    &.narrow {
+      .panel-wide-only {
+        display: none;
+      }
+
+      .panel-narrow-only {
+        display: inline-flex;
+      }
+
+      .button {
+        padding: 0 8px;
+      }
+    }
+  }
+
+  /* worktree の外のディレクトリを表示している間の、Files のヘッダ。
+     worktree のツリーでないことが分かるよう、アクセント色をごく薄く敷く。 */
+  .external-tree-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(123, 193, 255, 0.06);
+
+    .external-tree-icon {
+      flex-shrink: 0;
+      color: var(--accent);
+    }
+
+    .external-tree-title {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .external-tree-name {
+      flex-shrink: 0;
+      max-width: 100%;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .external-tree-parent {
+      min-width: 0;
+      font-size: 11px;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .panel-narrow-only {
+      display: none;
+    }
+
+    &.narrow {
+      .panel-wide-only {
+        display: none;
+      }
+
+      .panel-narrow-only {
+        display: inline-flex;
+      }
+
+      .button {
+        padding: 0 8px;
+      }
+    }
+  }
+
+  /* File tree */
+  .file-tree {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: auto;
+
+    .file-tree-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+      padding: 0 12px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 120ms ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      &.selected {
+        background: rgba(123, 193, 255, 0.1);
+      }
+    }
+
+    .file-tree-caret {
+      width: 14px;
+      flex-shrink: 0;
+      color: var(--text-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .file-tree-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 13px;
+
+      &.directory {
+        color: var(--text);
+      }
+
+      &.file {
+        color: #c4cddd;
+      }
+
+      &.modified {
+        color: var(--warning);
+      }
+
+      &.added {
+        color: var(--success);
+      }
+
+      &.conflicted {
+        color: var(--danger);
+      }
+
+      &.ignored {
+        color: #566275;
+      }
+
+      &.test-file {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-decoration-color: var(--text-subtle);
+        text-underline-offset: 2px;
+      }
+    }
+  }
+
+  /* File Search */
+  .file-search {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    width: 560px;
+    max-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+
+    .file-search-input-wrap {
+      padding: 12px 12px 0;
+    }
+
+    .file-search-results {
+      margin-top: 8px;
+      padding: 4px 8px 8px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+    }
+
+    .file-search-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-width: 0;
+
+      &.selected {
+        background: rgba(123, 193, 255, 0.14);
+      }
+    }
+
+    .file-search-name {
+      color: var(--text);
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+      max-width: 60%;
+    }
+
+    .file-search-path {
+      color: var(--text-subtle);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .file-search-match {
+      color: #ffd580;
+      font-weight: 600;
+    }
+
+    .file-search-match-subtle {
+      color: #c79f52;
+      font-weight: 600;
+    }
+  }
+}

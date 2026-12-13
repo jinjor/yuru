@@ -10,6 +10,7 @@ import { TerminalBar } from "./TerminalBar";
 import { TerminalHome } from "./TerminalHome";
 import { TerminalPanel } from "./TerminalPanel";
 import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
+import "./sessions.css";
 
 interface TerminalContainerProps {
   worktree: WorktreeListItem;

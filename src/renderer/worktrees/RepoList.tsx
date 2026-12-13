@@ -23,6 +23,7 @@ import { WorktreeRemovalDialog } from "./WorktreeRemovalDialog";
 import { findWorktree, sortReposByIds, sortTaskWorktreesByPaths } from "./repoListState";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import "./worktrees.css";
 
 interface RepoListProps {
   // 購読している一覧。

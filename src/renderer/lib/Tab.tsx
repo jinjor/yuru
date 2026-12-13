@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./Tab.css";
 
 interface TabProps {
   children: ReactNode;

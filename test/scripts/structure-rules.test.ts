@@ -724,3 +724,111 @@ test("service のクラスを、ほかの service の内部ファイルから im
     "main/services/worktrees/helper.ts: imports Errors from main/services/errors/index.ts",
   ]);
 });
+
+test("renderer の CSS は base.css でレイヤー順を宣言し、置き場所に応じた @layer の中に書く", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/index.tsx": 'import { App } from "./App";\nimport "./base.css";\nconsole.log(App);\n',
+    "renderer/App.tsx": 'export const App = () => null;\n',
+    "renderer/base.css": "@layer base { :root { color-scheme: dark; } }\n",
+    "renderer/lib/Button.css": "@layer features { .button { color: red; } }\n.raw { color: blue; }\n",
+    "renderer/search/SearchPane.css": "@layer features { .code-search-pane { display: flex; } }\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "css-layers"), [
+    'renderer/base.css: must start with "@layer base, lib, features;"',
+    'renderer/index.tsx: must import "./base.css" first',
+    'renderer/lib/Button.css: has unlayered block ".raw"',
+    "renderer/lib/Button.css: uses @layer features, expected @layer lib",
+  ]);
+});
+
+test("lib・features の CSS は単一のルートクラス起点でネストし、重複や越境参照を禁止する", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/base.css": "@layer base, lib, features;\n@layer base { :root { color: white; } }\n",
+    "renderer/lib/Button.css": "@layer lib { .button { color: white; } }\n",
+    "renderer/lib/Tab.css":
+      "@layer lib { .tab { .button { color: red; } } button { color: blue; } }\n",
+    "renderer/search/SearchPane.css": [
+      "@layer features {",
+      "  .code-search-pane {",
+      "    .button { padding: 0; }",
+      "    @media (max-width: 400px) { .row { display: none; } }",
+      "  }",
+      "  .shared-box { display: flex; }",
+      "  .code-search-pane .outer { color: red; }",
+      "  @container (max-width: 200px) { .x { display: none; } }",
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/bookmarks/BookmarksPane.css": [
+      "@layer features {",
+      "  .bookmarks-pane { .code-search-pane { color: red; } }",
+      "  .shared-box { display: block; }",
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/bookmarks/BookmarksPane.tsx": [
+      "export function BookmarksPane() {",
+      '  return <div className="bookmarks-pane code-search-pane button" />;',
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/preview/MarkdownPreview.css": [
+      "@layer features {",
+      "  .markdown-preview-wrap { display: flex; }",
+      "  ::highlight(markdown-find) { background: yellow; }",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "css-scoped-selectors"), [
+    "renderer/bookmarks/BookmarksPane.css: defines duplicate root class .shared-box",
+    "renderer/bookmarks/BookmarksPane.css: references .code-search-pane owned by renderer/search/SearchPane.css",
+    "renderer/bookmarks/BookmarksPane.tsx: uses class .code-search-pane owned by renderer/search/SearchPane.css",
+    "renderer/lib/Tab.css: references .button owned by renderer/lib/Button.css",
+    'renderer/lib/Tab.css: uses non-class top-level selector "button"',
+    "renderer/search/SearchPane.css: defines duplicate root class .shared-box",
+    'renderer/search/SearchPane.css: uses non-class top-level selector ".code-search-pane .outer"',
+    "renderer/search/SearchPane.css: uses top-level @container outside a root class",
+  ]);
+});
+
+test("@keyframes は重複を禁止し、features 層では機能フォルダ名の接頭辞を必須にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/base.css":
+      "@layer base, lib, features;\n@layer base { @keyframes spin { to { transform: rotate(360deg); } } }\n",
+    "renderer/sessions/Dot.css": [
+      "@layer features {",
+      "  .dot { animation: sessions-pulse 1s infinite; }",
+      "  @keyframes sessions-pulse { to { opacity: 1; } }",
+      "  @keyframes blink { to { opacity: 0; } }",
+      "  @keyframes spin { to { transform: rotate(360deg); } }",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "css-keyframes"), [
+    "renderer/base.css: defines duplicate @keyframes spin",
+    "renderer/sessions/Dot.css: defines @keyframes blink without \"sessions-\" prefix",
+    "renderer/sessions/Dot.css: defines @keyframes spin without \"sessions-\" prefix",
+    "renderer/sessions/Dot.css: defines duplicate @keyframes spin",
+  ]);
+});
+
+test("renderer の CSS は同じディレクトリからだけ import し、未使用の CSS ファイルを違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/search/SearchPane.css": "@layer features { .code-search-pane { display: flex; } }\n",
+    "renderer/search/SearchPane.tsx":
+      'import "./SearchPane.css";\nexport const SearchPane = () => null;\n',
+    "renderer/bookmarks/BookmarksPane.tsx":
+      'import "../search/SearchPane.css";\nexport const BookmarksPane = () => null;\n',
+    "renderer/bookmarks/Unused.css": "@layer features { .unused { display: none; } }\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "css-colocation"), [
+    "renderer/bookmarks/BookmarksPane.tsx: imports renderer/search/SearchPane.css from another directory",
+    "renderer/bookmarks/Unused.css: is not imported by any file",
+  ]);
+});

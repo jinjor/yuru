@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { clamp } from "./layout";
+import "./Reorder.css";
 
 // これ未満で離したら並び替えではなくクリック。
 const DRAG_THRESHOLD_PX = 4;

@@ -1,0 +1,44 @@
+@layer lib {
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-subtle);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      background 120ms ease,
+      border-color 120ms ease;
+
+    &.md {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+    }
+
+    &.sm {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--bg-hover);
+      border-color: var(--border);
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(123, 193, 255, 0.42);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}

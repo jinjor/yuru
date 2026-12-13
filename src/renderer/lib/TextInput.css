@@ -1,0 +1,21 @@
+@layer lib {
+  .text-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg-app);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    outline: none;
+
+    &:focus {
+      border-color: var(--accent);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}

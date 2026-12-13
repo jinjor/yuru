@@ -1,4 +1,5 @@
 import type { GitLineStat } from "../../shared/changes";
+import "./LineStatLabel.css";
 
 export function LineStatLabel({ lineStat }: { lineStat: GitLineStat }) {
   if (lineStat.added === 0 && lineStat.deleted === 0) {

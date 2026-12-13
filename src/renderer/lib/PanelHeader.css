@@ -1,0 +1,11 @@
+@layer lib {
+  .panel-header {
+    position: relative;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+}

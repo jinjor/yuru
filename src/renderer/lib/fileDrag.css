@@ -1,0 +1,18 @@
+@layer lib {
+  /* ファイル行から Terminal へパスを運ぶ transfer drag。並び替えと同じ浮き方に揃える。 */
+  .file-transfer-dragging {
+    position: relative;
+    z-index: 3;
+    opacity: 0.95;
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      0 14px 28px rgba(0, 0, 0, 0.55);
+
+    .is-file-transfer-dragging & {
+      &,
+      * {
+        cursor: grabbing;
+      }
+    }
+  }
+}

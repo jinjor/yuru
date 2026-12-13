@@ -6,6 +6,7 @@ import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import "./WorktreeRemovalDialog.css";
 
 interface WorktreeRemovalDialogProps {
   worktree: WorktreeListItem;

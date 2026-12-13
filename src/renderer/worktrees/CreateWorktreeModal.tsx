@@ -7,6 +7,7 @@ import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import "./CreateWorktreeModal.css";
 
 // worktree の作成方法。new-branch は HEAD から新しい branch を切り、
 // from-origin は origin の同名 branch を取り込む。

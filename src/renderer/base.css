@@ -1,0 +1,69 @@
+@layer base, lib, features;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* Base backgrounds */
+    --bg-app: #11151d;
+    --bg-panel: #181d27;
+    --bg-hover: #262f3f;
+    --bg-selected: #2f4058;
+
+    /* Borders */
+    --border: #2f394a;
+    --border-strong: #445068;
+
+    /* Text */
+    --text: #d8e1ef;
+    --text-muted: #91a0b8;
+    --text-subtle: #63718a;
+
+    /* Accents */
+    --accent: #7bc1ff;
+    --success: #7ad7a1;
+    --warning: #e2c08d;
+    --danger: #f08f86;
+
+    /* Controls */
+    --tab-pill-height: 30px;
+    --tab-pill-badge-height: 18px;
+
+    /* Viewer */
+    --viewer-bg: #0f141c;
+    --viewer-gutter: #131a24;
+    --viewer-add: rgba(34, 94, 59, 0.34);
+    --viewer-remove: rgba(113, 38, 38, 0.34);
+    --viewer-selection: rgba(124, 179, 255, 0.28);
+
+    /* Mono font stack */
+    --font-mono: "SFMono-Regular", Menlo, Monaco, monospace;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-app);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

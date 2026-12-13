@@ -5,6 +5,7 @@ import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
+import "./errors.css";
 
 interface ErrorLogModalProps {
   notices: AppErrorNotice[];

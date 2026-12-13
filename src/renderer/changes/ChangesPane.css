@@ -1,0 +1,137 @@
+@layer features {
+  .changes-list {
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 10px;
+
+    .change-section {
+      padding-bottom: 8px;
+
+      & + & {
+        margin-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.09);
+      }
+    }
+
+    .change-section-header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      width: 100%;
+      padding: 12px 16px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      text-align: left;
+
+      /* header 自体は space-between なので、合計行数だけを右端に寄せる */
+      .line-stat {
+        margin-left: auto;
+      }
+    }
+
+    .change-section-toggle {
+      cursor: pointer;
+    }
+
+    .change-section-chevron {
+      position: absolute;
+      left: 2px;
+      top: 14px;
+      display: inline-flex;
+      color: var(--text-subtle);
+    }
+
+    .change-section-label {
+      flex-shrink: 0;
+    }
+
+    /* ブランチ名は長くなりうる。右端の行数を押し出さないよう、ここで省略する。 */
+    .change-section-base {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-subtle);
+      font-family: var(--font-mono);
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .change-section-no-base {
+      padding: 4px 16px 12px;
+      color: var(--text-subtle);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .change-item {
+      padding: 5px 16px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 120ms ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      &.selected {
+        background: rgba(123, 193, 255, 0.1);
+      }
+
+      /* テストファイルは下線で示す。色は git の状態が使い切っているため使えない。
+         下線と打ち消し線は同じ text-decoration を奪い合うので、
+         レビュー済みの規則を後に置いて打ち消し線を優先させる。 */
+      &.test-file .change-filename {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-decoration-color: var(--text-subtle);
+        text-underline-offset: 2px;
+      }
+
+      &.reviewed .change-filename {
+        color: var(--text-subtle);
+        text-decoration: line-through;
+        text-decoration-thickness: 1.5px;
+        text-decoration-color: currentColor;
+      }
+    }
+
+    .change-status {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 14px;
+      text-align: center;
+    }
+
+    .change-path {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .change-filename {
+      color: var(--text);
+    }
+
+    .change-dir {
+      color: var(--text-subtle);
+      font-size: 11px;
+      margin-left: 8px;
+    }
+  }
+}

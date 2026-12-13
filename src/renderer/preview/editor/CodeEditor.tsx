@@ -13,6 +13,7 @@ import { changeTracker, setOriginalEffect } from "./changeGutter";
 import { editorFind, findEditorMatches, setEditorFindEffect } from "./find";
 import { loadLanguageExtension } from "./language";
 import { editorThemeExtensions } from "./theme";
+import "./CodeEditor.css";
 
 const WRITE_DEBOUNCE_MS = 500;
 

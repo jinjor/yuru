@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./Button.css";
 
 // アプリ全体で使う、ラベル付きの操作ボタン。
 // primary は実行、neutral は取り消しや補助操作、danger は破壊的な操作に使う。

@@ -25,6 +25,7 @@ import { ChangesPane } from "../changes/ChangesPane";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
 import { SearchPane } from "../search/SearchPane";
+import { PanelHeader } from "../lib/PanelHeader";
 import { Tab } from "../lib/Tab";
 import { useLive } from "../lib/useLive";
 
@@ -183,13 +184,15 @@ export function ExplorerPanel({
         ? "count"
         : "icon";
 
+  const isNarrow = tabStage !== "label";
+
   return (
     <aside
       ref={panelRef}
-      className={`changes-panel ${tabStage === "label" ? "" : "narrow"}`}
+      className={`changes-panel${isNarrow ? " narrow" : ""}`}
       style={{ width, minWidth: width }}
     >
-      <div ref={headerRef} className="panel-header panel-header-stack">
+      <PanelHeader ref={headerRef} className="panel-header-stack">
         <div ref={tabsRef} className="panel-tabs">
           {tabItems.map((item) => (
             <Tab
@@ -206,7 +209,7 @@ export function ExplorerPanel({
           <ExplorerTabProbe items={tabItems} stage="label" ref={labelProbeRef} />
           <ExplorerTabProbe items={tabItems} stage="count" ref={countProbeRef} />
         </div>
-      </div>
+      </PanelHeader>
       <Activity mode={activeTab === "changes" ? "visible" : "hidden"}>
         <ChangesPane
           committedChanges={committedChanges}
@@ -221,6 +224,7 @@ export function ExplorerPanel({
       <Activity mode={activeTab === "search" ? "visible" : "hidden"}>
         <SearchPane
           focusRequest={searchFocusRequest}
+          narrow={isNarrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
           worktreeId={worktreeId}
@@ -238,6 +242,7 @@ export function ExplorerPanel({
           changedFiles={changedFiles}
           gitPathStates={gitPathStates}
           height={contentHeight || 400}
+          narrow={isNarrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
           ref={filesPaneRef}
