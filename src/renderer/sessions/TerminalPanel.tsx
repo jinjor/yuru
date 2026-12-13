@@ -51,11 +51,9 @@ export function TerminalPanel({
   }, [onPathLinkActivate, worktreeId]);
 
   // URL リンクをクリックしたら開くだけでなくブックマークにも登録する。
-  // 重複は main 側で除外される。失敗は Error Center に記録されるのでここでは握らない。
+  // 重複は main 側で除外される。
   const registerUrlBookmark = useCallback((url: string): void => {
-    void invoke("bookmarks:add", worktreeIdRef.current, url).catch((error: unknown) => {
-      console.error("Failed to bookmark terminal URL.", error);
-    });
+    void invoke("bookmarks:add", worktreeIdRef.current, url);
   }, []);
 
   const fitTerminal = useCallback((): void => {
@@ -91,9 +89,7 @@ export function TerminalPanel({
       linkHandler: {
         activate(_event, uri): void {
           registerUrlBookmark(uri);
-          void invoke("externalUrl:open", uri).catch((error) => {
-            console.error("Failed to open terminal URL.", error);
-          });
+          void invoke("externalUrl:open", uri);
         },
       },
       theme: {
@@ -129,9 +125,7 @@ export function TerminalPanel({
             activate(): void {
               if (entry.kind === "url") {
                 registerUrlBookmark(entry.url);
-                void invoke("externalUrl:open", entry.url).catch((error) => {
-                  console.error("Failed to open terminal URL.", error);
-                });
+                void invoke("externalUrl:open", entry.url);
                 return;
               }
 
@@ -192,29 +186,25 @@ export function TerminalPanel({
 
       fitTerminal();
       term.focus();
-      void invoke("sessions:attachPty", terminalRuntimeId)
-        .then((scrollback) => {
-          if (disposed || !terminalRef.current) {
-            return;
-          }
+      void invoke("sessions:attachPty", terminalRuntimeId).then((result) => {
+        if (disposed || !terminalRef.current) {
+          return;
+        }
+        if (!result.ok) {
+          fitTerminal();
+          return;
+        }
 
-          term.reset();
-          term.write(scrollback, () => {
-            if (disposed) {
-              return;
-            }
-
-            fitTerminal();
-            void invoke("sessions:readyPty", terminalRuntimeId);
-          });
-        })
-        .catch(() => {
+        term.reset();
+        term.write(result.data, () => {
           if (disposed) {
             return;
           }
 
           fitTerminal();
+          void invoke("sessions:readyPty", terminalRuntimeId);
         });
+      });
     });
 
     return () => {

@@ -110,7 +110,7 @@ const worktrees = new Worktrees(
   { repos, gitHub, errors },
 );
 
-const worktreeFiles = new WorktreeFiles({ errors, repos, worktrees });
+const worktreeFiles = new WorktreeFiles({ repos, worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
 
 const changes = new Changes({ errors, worktrees });

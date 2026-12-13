@@ -1,4 +1,4 @@
-import type { Bookmark } from "../../../shared/bookmarks.js";
+import type { Bookmark, BookmarkError } from "../../../shared/bookmarks.js";
 import type { Result } from "../../../shared/result.js";
 import type { ExternalUrl } from "../external-url/index.js";
 import type { GitHub, GitHubStatus, GitHubSubscription } from "../github/index.js";
@@ -7,7 +7,7 @@ import {
   bookmarkImagePath,
   deleteBookmarkImage,
   saveBookmarkImage,
-  unsupportedImageMessage,
+  supportedImageFormatLabels,
 } from "./image.js";
 import {
   addBookmarks,
@@ -20,7 +20,7 @@ import {
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
 import { fail, ok } from "../../result.js";
-import type { AppError, Errors } from "../errors/index.js";
+import type { Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
   // その worktree のブックマークが変わったことを画面に知らせる。
@@ -28,11 +28,6 @@ interface BookmarksDependencies {
   // どの worktree のブックマークも変わったかもしれないことを画面に知らせる。
   notifyAllChanged(): void;
 }
-
-const worktreeUnavailable = {
-  code: "invalid_path",
-  message: "Selected worktree is no longer available.",
-} as const;
 
 // worktree ごとのブックマーク。
 export class Bookmarks {
@@ -80,33 +75,16 @@ export class Bookmarks {
   }
 
   // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。
-  async add(
-    worktreeId: string,
-    url: string,
-  ): Promise<Result<void, { message: string; detail?: string }>> {
+  async add(worktreeId: string, url: string): Promise<Result<void, BookmarkError>> {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
     if (!parsedUrl || !this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)) {
-      const appError: AppError = {
-        code: "invalid_path",
-        message: "Only http/https/chrome URLs can be bookmarked.",
-        detail: url,
-      };
-      this.errors.recordAppError(appError);
-      return fail(appError);
+      return fail({ kind: "invalid-url", url });
     }
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      this.errors.recordAppError(worktreeUnavailable);
-      return fail(worktreeUnavailable);
+      return fail({ kind: "worktree-unavailable" });
     }
-    let added: Bookmark[];
-    try {
-      added = addBookmarks(worktreePath, [url]);
-    } catch (error) {
-      const appError = this.errors.toAppError(error);
-      this.errors.recordAppError(appError);
-      return fail(appError);
-    }
+    const added = addBookmarks(worktreePath, [url]);
     if (added.length === 0) {
       return ok(undefined);
     }
@@ -117,93 +95,54 @@ export class Bookmarks {
   }
 
   // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
-  async addImage(
-    worktreeId: string,
-    dataUrl: string,
-  ): Promise<Result<void, { message: string; detail?: string }>> {
+  async addImage(worktreeId: string, dataUrl: string): Promise<Result<void, BookmarkError>> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      this.errors.recordAppError(worktreeUnavailable);
-      return fail(worktreeUnavailable);
+      return fail({ kind: "worktree-unavailable" });
     }
-    let url: string | null;
-    try {
-      url = saveBookmarkImage(dataUrl);
-    } catch (error) {
-      const appError = this.errors.toAppError(error);
-      this.errors.recordAppError(appError);
-      return fail(appError);
-    }
+    const url = saveBookmarkImage(dataUrl);
     if (!url) {
-      const appError: AppError = { code: "invalid_path", message: unsupportedImageMessage };
-      this.errors.recordAppError(appError);
-      return fail(appError);
+      return fail({ kind: "unsupported-image", supportedFormats: supportedImageFormatLabels });
     }
     try {
       addImageBookmark(worktreePath, url, "Pasted image");
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
       deleteBookmarkImage(url, this.errors);
-      const appError = this.errors.toAppError(error);
-      this.errors.recordAppError(appError);
-      return fail(appError);
+      throw error;
     }
     this.dependencies.notifyChanged(worktreePath);
     return ok(undefined);
   }
 
-  async remove(worktreeId: string, url: string): Promise<Result<void>> {
+  async remove(worktreeId: string, url: string): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return this.errors.failAndReport(worktreeUnavailable);
+      throw new Error("Selected worktree is no longer available.");
     }
-    try {
-      const removed = removeBookmark(worktreePath, url);
-      deleteImages(removed ? [removed] : [], this.errors);
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
+    const removed = removeBookmark(worktreePath, url);
+    deleteImages(removed ? [removed] : [], this.errors);
     this.dependencies.notifyChanged(worktreePath);
     this.watchGitHubItems();
-    return ok(undefined);
   }
 
   async rename(
     worktreeId: string,
     url: string,
     title: string,
-  ): Promise<Result<void, { message: string; detail?: string }>> {
+  ): Promise<Result<void, BookmarkError>> {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      const appError: AppError = {
-        code: "invalid_path",
-        message: "Bookmark title can't be empty.",
-      };
-      this.errors.recordAppError(appError);
-      return fail(appError);
+      return fail({ kind: "empty-title" });
     }
     if (this.gitHub.parseItemUrl(url)) {
-      const appError: AppError = {
-        code: "invalid_path",
-        message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
-        detail: url,
-      };
-      this.errors.recordAppError(appError);
-      return fail(appError);
+      return fail({ kind: "github-title-managed", url });
     }
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      this.errors.recordAppError(worktreeUnavailable);
-      return fail(worktreeUnavailable);
+      return fail({ kind: "worktree-unavailable" });
     }
-    let changed: boolean;
-    try {
-      changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
-    } catch (error) {
-      const appError = this.errors.toAppError(error);
-      this.errors.recordAppError(appError);
-      return fail(appError);
-    }
+    const changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
     if (changed) {
       this.dependencies.notifyChanged(worktreePath);
     }

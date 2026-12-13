@@ -1,6 +1,5 @@
 import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
-import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/electron/menu.js";
 import type { Repos } from "../repos/index.js";
@@ -10,8 +9,6 @@ import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { watchTreeDirectory } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
-import { fail, ok } from "../../result.js";
-import type { Errors } from "../errors/index.js";
 
 // Files のツリーの根は renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
 function assertAbsoluteTreeRoot(rootPath: string): void {
@@ -22,12 +19,10 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
-  private readonly errors: Errors;
   private readonly repos: Repos;
   private readonly worktrees: Worktrees;
 
-  constructor(services: { errors: Errors; repos: Repos; worktrees: Worktrees }) {
-    this.errors = services.errors;
+  constructor(services: { repos: Repos; worktrees: Worktrees }) {
     this.repos = services.repos;
     this.worktrees = services.worktrees;
   }
@@ -37,28 +32,20 @@ export class WorktreeFiles {
     return await listDirectory(rootPath, relativePath);
   }
 
-  async listAll(worktreeId: string): Promise<Result<string[]>> {
+  async listAll(worktreeId: string): Promise<string[]> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return ok([]);
+      return [];
     }
-    try {
-      return ok(await listAllFiles(worktreePath));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
-    }
+    return await listAllFiles(worktreePath);
   }
 
-  listRecent(worktreeId: string): Result<string[]> {
+  listRecent(worktreeId: string): string[] {
     const repo = this.repos.findByWorktreeId(worktreeId);
     if (!repo) {
-      return ok([]);
+      return [];
     }
-    try {
-      return ok(loadRecentFiles(repo.repoPath));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
+    return loadRecentFiles(repo.repoPath);
   }
 
   recordRecent(worktreeId: string, filePath: string): void {
@@ -74,20 +61,19 @@ export class WorktreeFiles {
     addRecentFile(repo.repoPath, filePath);
   }
 
-  async write(worktreeId: string, filePath: string, content: string): Promise<Result<void>> {
+  async write(worktreeId: string, filePath: string, content: string): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return fail(null);
+      return;
     }
     try {
       await writeFile(worktreePath, filePath, content);
-      return ok(undefined);
     } catch (error) {
-      // 編集中に削除された等で対象が無いのは想定内の競合。error center に出さず静かに失敗。
+      // 編集中に削除された等で対象が無いのは想定内の競合。error center に出さず静かに終える。
       if (isErrnoException(error) && error.code === "ENOENT") {
-        return fail(null);
+        return;
       }
-      return this.errors.failAndReport(this.errors.toAppError(error));
+      throw error;
     }
   }
 

@@ -1,5 +1,5 @@
 import type { Result } from "../../../shared/result.js";
-import type { CodeSearchResult } from "../../../shared/code-search.js";
+import type { CodeSearchError, CodeSearchResult } from "../../../shared/code-search.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   CODE_SEARCH_RESULT_LIMIT,
@@ -24,15 +24,12 @@ export class CodeSearch {
   async search(
     worktreeId: string,
     query: string,
-  ): Promise<Result<CodeSearchResult, { message: string; detail?: string }>> {
+  ): Promise<Result<CodeSearchResult, CodeSearchError>> {
     this.cancel(worktreeId);
 
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return fail({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
+      return fail({ kind: "worktree-unavailable" });
     }
 
     const controller = new AbortController();
@@ -48,7 +45,8 @@ export class CodeSearch {
       if (isCodeSearchCancelledError(error)) {
         return ok(createEmptyCodeSearchResult(query, CODE_SEARCH_RESULT_LIMIT));
       }
-      return fail(this.errors.toAppError(error, { command: "rg" }));
+      const appError = this.errors.toAppError(error, { command: "rg" });
+      return fail({ kind: "search-failed", message: appError.message, detail: appError.detail });
     } finally {
       if (this.activeSearches.get(worktreeId) === controller) {
         this.activeSearches.delete(worktreeId);

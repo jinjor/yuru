@@ -19,10 +19,8 @@ const formats = new Map([
   ["image/webp", { extension: ".webp", label: "WebP" }],
 ]);
 
-// saveBookmarkImage が null を返したときに出す文言。
-export const unsupportedImageMessage = `Only ${[...formats.values()]
-  .map((format) => format.label)
-  .join(", ")} images can be bookmarked.`;
+// saveBookmarkImage が受け付ける形式の表示名。
+export const supportedImageFormatLabels = [...formats.values()].map((format) => format.label);
 
 // data URL (RFC 2397) のうち、FileReader.readAsDataURL が作る base64 形式だけを受ける。
 const dataUrlPattern = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/;

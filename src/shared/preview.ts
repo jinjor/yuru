@@ -1,7 +1,6 @@
 import Type from "typebox";
 import { FilePath, Oid, Url, WorktreeId } from "./arg-names.js";
 import { GitDiffScope } from "./changes.js";
-import type { Result } from "./result.js";
 
 export interface GitDiffDocument {
   path: string;
@@ -72,16 +71,16 @@ export const previewContract = {
   invokes: {
     "preview:readDiffDocument": {
       args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-      result: Type.Unsafe<Result<GitDiffDocument | null>>({}),
+      result: Type.Unsafe<GitDiffDocument | null>({}),
     },
     // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
     "preview:blame": {
       args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-      result: Type.Unsafe<Result<GitBlame | null>>({}),
+      result: Type.Unsafe<GitBlame | null>({}),
     },
     "preview:commitMessage": {
       args: Type.Tuple([WorktreeId, Oid]),
-      result: Type.Unsafe<Result<string | null>>({}),
+      result: Type.Unsafe<string | null>({}),
     },
   },
   sends: {

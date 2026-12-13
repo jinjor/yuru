@@ -1,6 +1,5 @@
 import Type from "typebox";
 import { Oid, WorktreeId } from "./arg-names.js";
-import type { Result } from "./result.js";
 
 // commit に紐づく PR 1 件。カードに出す分だけを持つ。
 export interface PullRequestSummary {
@@ -36,7 +35,7 @@ export const gitHubContract = {
     // repository でない・通信失敗) は null。
     "github:findPullRequestsContainingCommit": {
       args: Type.Tuple([WorktreeId, Oid]),
-      result: Type.Unsafe<Result<PullRequestSummary[] | null>>({}),
+      result: Type.Unsafe<PullRequestSummary[] | null>({}),
     },
   },
 };

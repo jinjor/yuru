@@ -34,33 +34,28 @@ export function WorktreeRemovalDialog({
     processesToStop?: WorktreeProcessInfo[],
   ): Promise<void> => {
     setBusy(true);
-    try {
-      const result = await invoke(
-        "worktrees:prepareRemoval",
-        worktree.worktreeId,
-        force,
-        processesToStop?.map(({ pid, command }) => ({ pid, command })),
-      );
-      setBusy(false);
-      if (!result.ok) {
+    const result = await invoke(
+      "worktrees:prepareRemoval",
+      worktree.worktreeId,
+      force,
+      processesToStop?.map(({ pid, command }) => ({ pid, command })),
+    );
+    setBusy(false);
+    if (!result.ok) {
+      return;
+    }
+    switch (result.data.status) {
+      case "ready":
+        onReady(worktree.worktreeId, force);
         return;
-      }
-      switch (result.data.status) {
-        case "ready":
-          onReady(worktree.worktreeId, force);
-          return;
-        case "dirty":
-        case "submodule":
-          setBlockingProcesses(null);
-          setForceReason(result.data.status);
-          return;
-        case "process_alive":
-          setBlockingProcesses(result.data.processes);
-          return;
-      }
-    } catch (error) {
-      setBusy(false);
-      console.error("Failed to prepare worktree removal.", error);
+      case "dirty":
+      case "submodule":
+        setBlockingProcesses(null);
+        setForceReason(result.data.status);
+        return;
+      case "process_alive":
+        setBlockingProcesses(result.data.processes);
+        return;
     }
   };
 

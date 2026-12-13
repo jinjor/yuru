@@ -76,9 +76,42 @@ test("invoke は認めない送り元からだと処理せずに投げる", asyn
   const listener = ipcMain.handled.get("errors:clear");
 
   await assert.rejects(async () => listener?.(rejected), /not accepted/);
-  await listener?.(accepted);
+  assert.deepEqual(await listener?.(accepted), { ok: true, data: undefined });
 
   assert.equal(cleared, true);
+});
+
+test("invoke は素の戻り値を ok で包み、想定外の例外は記録して unexpected で返す", async (t) => {
+  const errors = register(t, {
+    "sessions:hasWorking": () => true,
+    "errors:clear": () => {
+      throw new Error("boom", { cause: "details" });
+    },
+  });
+
+  assert.deepEqual(await ipcMain.handled.get("sessions:hasWorking")?.(accepted), {
+    ok: true,
+    data: true,
+  });
+  assert.deepEqual(await ipcMain.handled.get("errors:clear")?.(accepted), {
+    ok: false,
+    error: { kind: "unexpected", message: "boom", detail: "details" },
+  });
+  assert.equal(errors.listErrorNotices().length, 1);
+  assert.equal(errors.listErrorNotices()[0].message, "boom");
+  assert.equal(errors.listErrorNotices()[0].detail, "details");
+});
+
+test("固有エラーを宣言した invoke は Result をそのまま返し、Error ログには積まない", async (t) => {
+  const errors = register(t, {
+    "bookmarks:add": () => ({ ok: false, error: { kind: "invalid-url", url: "ftp://x" } }),
+  });
+
+  assert.deepEqual(await ipcMain.handled.get("bookmarks:add")?.(accepted, "w1", "ftp://x"), {
+    ok: false,
+    error: { kind: "invalid-url", url: "ftp://x" },
+  });
+  assert.equal(errors.listErrorNotices().length, 0);
 });
 
 test("契約にない名前の処理は、組み立ての誤りとして登録の時に投げる", () => {
@@ -88,7 +121,7 @@ test("契約にない名前の処理は、組み立ての誤りとして登録�
         { invoke: {}, send: {} },
         { "sessions:resizePty": () => {} },
         () => true,
-        () => {},
+        () => ({ message: "" }),
       ),
     /sessions:resizePty is not in the IPC contract/,
   );

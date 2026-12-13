@@ -1,8 +1,6 @@
 import os from "os";
 import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
-import type { Result } from "../../../shared/result.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
-import { ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
 // 問い合わせる単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
@@ -370,12 +368,12 @@ export async function findPullRequestsContainingCommit(
   repoPath: string,
   oid: string,
   errors: Errors,
-): Promise<Result<PullRequestSummary[] | null>> {
+): Promise<PullRequestSummary[] | null> {
   const repoSlug = await getGitHubRepoSlug(repoPath);
   if (!repoSlug) {
-    return ok(null);
+    return null;
   }
-  return ok(await fetchPullRequestsContainingCommit(repoSlug, oid, errors));
+  return await fetchPullRequestsContainingCommit(repoSlug, oid, errors);
 }
 
 async function fetchPullRequestsContainingCommit(

@@ -1,6 +1,5 @@
 import path from "path";
 import type { GitDiffScope } from "../../../shared/changes.js";
-import type { Result } from "../../../shared/result.js";
 import type {
   GitBlame,
   GitDiffDocument,
@@ -15,7 +14,6 @@ import type { Changes, ChangesSnapshot } from "../changes/index.js";
 import type { Errors } from "../errors/index.js";
 import type { ExternalUrl } from "../external-url/index.js";
 import type { Worktrees } from "../worktrees/index.js";
-import { ok } from "../../result.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import {
   HTML_PREVIEW_CSP,
@@ -205,29 +203,7 @@ export class Preview {
     };
   }
 
-  diffDocument(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<GitDiffDocument | null> {
-    return this.loadDiffDocument(worktreeId, filePath, scope);
-  }
-
-  async readDiffDocument(
-    worktreeId: string,
-    filePath: string,
-    scope?: GitDiffScope,
-  ): Promise<Result<GitDiffDocument | null>> {
-    try {
-      return ok(await this.loadDiffDocument(worktreeId, filePath, scope));
-    } catch (error) {
-      return this.errors.failAndReport(
-        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
-      );
-    }
-  }
-
-  private async loadDiffDocument(
+  async diffDocument(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
@@ -249,33 +225,25 @@ export class Preview {
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ): Promise<Result<GitBlame | null>> {
+  ): Promise<GitBlame | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
     if (!worktreePath || path.isAbsolute(filePath)) {
-      return ok(null);
+      return null;
     }
-    try {
-      const content = await this.changes.readCurrentDiffContent(worktreePath, filePath, scope);
-      if (content === null) {
-        return ok(null);
-      }
-      return ok(await getGitBlame(worktreePath, filePath, content));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
+    const content = await this.changes.readCurrentDiffContent(worktreePath, filePath, scope);
+    if (content === null) {
+      return null;
     }
+    return await getGitBlame(worktreePath, filePath, content);
   }
 
-  async commitMessage(worktreeId: string, oid: string): Promise<Result<string | null>> {
+  async commitMessage(worktreeId: string, oid: string): Promise<string | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return ok(null);
+      return null;
     }
-    try {
-      return ok(await getGitCommitMessage(worktreePath, oid));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
-    }
+    return await getGitCommitMessage(worktreePath, oid);
   }
 
   // 画像・音声・動画の前後の版。中身ではなく、読み取り元と版の識別子を返す。

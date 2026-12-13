@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  CodeSearchError,
   CodeSearchFileResult,
   CodeSearchMatch,
   CodeSearchRange,
 } from "../../shared/code-search";
+import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
@@ -35,6 +37,19 @@ interface SearchRows {
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
+
+function formatCodeSearchError(error: CodeSearchError | UnexpectedError): {
+  message: string;
+  detail?: string;
+} {
+  switch (error.kind) {
+    case "worktree-unavailable":
+      return { message: "Selected worktree is no longer available." };
+    case "search-failed":
+    case "unexpected":
+      return { message: error.message, detail: error.detail };
+  }
+}
 
 export function SearchPane({
   focusRequest,
@@ -97,34 +112,21 @@ export function SearchPane({
 
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => {
-      void invoke("codeSearch:search", worktreeId, query)
-        .then((searchResult) => {
-          if (requestIdRef.current !== requestId) {
-            return;
-          }
-          lastCompletedQueryRef.current = query;
-          setIsSearching(false);
-          setSelectedIndex(0);
-          if (searchResult.ok) {
-            setResult(searchResult.data);
-            setError(null);
-          } else {
-            setResult(null);
-            setError(searchResult.error);
-          }
-        })
-        .catch((searchError: unknown) => {
-          if (requestIdRef.current !== requestId) {
-            return;
-          }
-          lastCompletedQueryRef.current = query;
-          setIsSearching(false);
-          setSelectedIndex(0);
+      void invoke("codeSearch:search", worktreeId, query).then((searchResult) => {
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
+        lastCompletedQueryRef.current = query;
+        setIsSearching(false);
+        setSelectedIndex(0);
+        if (searchResult.ok) {
+          setResult(searchResult.data);
+          setError(null);
+        } else {
           setResult(null);
-          setError({
-            message: searchError instanceof Error ? searchError.message : "Code search failed.",
-          });
-        });
+          setError(formatCodeSearchError(searchResult.error));
+        }
+      });
     }, SEARCH_DEBOUNCE_MS);
 
     return () => {

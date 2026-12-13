@@ -94,6 +94,14 @@ export function toAppError(error: unknown, options?: { command?: string }): AppE
     };
   }
 
+  if (error instanceof Error && typeof error.cause === "string" && error.cause.length > 0) {
+    return {
+      code: "unknown",
+      message: error.message || "Unknown error.",
+      detail: error.cause,
+    };
+  }
+
   const message = detail || "Unknown error.";
   return {
     code: "unknown",

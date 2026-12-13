@@ -70,13 +70,7 @@ export function RepoList({
   const handleReorderRepos = useCallback(
     (repoIds: string[]): void => {
       const settle = showReposUntilSettled((current) => sortReposByIds(current, repoIds));
-      invoke("repos:reorder", repoIds)
-        .then(settle)
-        .catch((error) => {
-          // 書き込みは main が error center に残す。ここでは一覧を実態に戻すだけ。
-          console.error("Failed to reorder repos.", error);
-          settle();
-        });
+      void invoke("repos:reorder", repoIds).then(settle);
     },
     [showReposUntilSettled],
   );
@@ -87,13 +81,7 @@ export function RepoList({
         sortTaskWorktreesByPaths(current, repoId, worktreePaths),
       );
       // ドラッグ中に worktree が増減していた場合、並びは書かれない。どちらでも購読している一覧に戻す。
-      invoke("worktrees:reorder", repoId, worktreePaths)
-        .then(settle)
-        .catch((error) => {
-          // 書き込みの失敗は main が error center に残す。ここでは一覧を実態に戻すだけ。
-          console.error("Failed to reorder worktrees.", error);
-          settle();
-        });
+      void invoke("worktrees:reorder", repoId, worktreePaths).then(settle);
     },
     [showReposUntilSettled],
   );
@@ -109,9 +97,6 @@ export function RepoList({
           if (result.ok) {
             onWorktreeRemoved(worktreeId);
           }
-        })
-        .catch((error) => {
-          console.error("Failed to remove worktree.", error);
         })
         .finally(() => {
           setRemovingWorktreeIds((prev) => {

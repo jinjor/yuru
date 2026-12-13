@@ -168,8 +168,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
   assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
 
   // setFileReviewed は Review の変更通知だけを送り、Changes の git status は増やさない。
-  const result = await review.setFileReviewed(worktreeId, "a.ts", "unstaged", true);
-  assert.equal(result.ok, true);
+  await review.setFileReviewed(worktreeId, "a.ts", "unstaged", true);
   assert.deepEqual(reviewChangedEvents, [worktreeId, worktreeId]);
   assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
 

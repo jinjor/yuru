@@ -205,10 +205,7 @@ test("同じ inactive session を同時に resume しても runtime は 1 件だ
     expect(succeeded.length).toBeGreaterThan(0);
     expect(new Set(succeeded.map((result) => result.data.terminalRuntimeId)).size).toBe(1);
     for (const result of rejected) {
-      expect(result.error).toEqual({
-        code: "command_failed",
-        message: "This session is already starting.",
-      });
+      expect(result.error).toEqual({ kind: "already-starting" });
     }
     const started = succeeded[0];
     if (!started?.ok) {

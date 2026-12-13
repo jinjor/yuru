@@ -1,7 +1,6 @@
 import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
 import { GitDiffScope } from "./changes.js";
-import type { Result } from "./result.js";
 
 export interface GitWorkingReviewCheck {
   path: string;
@@ -23,7 +22,7 @@ export const reviewContract = {
         Type.Union([GitDiffScope, Type.Undefined()]),
         Type.Boolean() /* reviewed */,
       ]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
   },
   topics: {

@@ -1,7 +1,8 @@
 import Type, { type Static } from "typebox";
 import { WorktreeId } from "./arg-names.js";
 import { AgentId } from "./agents.js";
-import type { Result } from "./result.js";
+
+export type SessionStartError = { kind: "already-starting" };
 
 export const TerminalRuntimeId = Type.String();
 export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
@@ -71,35 +72,29 @@ export const sessionsContract = {
     // 保存しない。
     "sessions:reorderPrimary": {
       args: Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
     "sessions:resumePrimary": {
       args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
-        {},
-      ),
+      result: Type.Unsafe<WorktreeSessionSelection>({}),
+      error: Type.Unsafe<SessionStartError>({}),
     },
     "sessions:resumeSuggested": {
       args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
-        {},
-      ),
+      result: Type.Unsafe<WorktreeSessionSelection>({}),
+      error: Type.Unsafe<SessionStartError>({}),
     },
     "sessions:detachPrimary": {
       args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
     "sessions:create": {
       args: Type.Tuple([WorktreeId, AgentId]),
-      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
-        {},
-      ),
+      result: Type.Unsafe<WorktreeSessionSelection>({}),
     },
     "sessions:openTerminal": {
       args: Type.Tuple([WorktreeId]),
-      result: Type.Unsafe<Result<WorktreeSessionSelection, { message: string; detail?: string }>>(
-        {},
-      ),
+      result: Type.Unsafe<WorktreeSessionSelection>({}),
     },
     "sessions:killTerminalRuntime": {
       args: Type.Tuple([TerminalRuntimeId]),

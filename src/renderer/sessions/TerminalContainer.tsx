@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { InvokeResult } from "../../shared/ipc";
-import type { TerminalRuntimeId } from "../../shared/sessions";
+import type { InvokeResponse } from "../../shared/ipc";
+import type { UnexpectedError } from "../../shared/result";
+import type { SessionStartError, TerminalRuntimeId } from "../../shared/sessions";
 import type { WorktreeListItem } from "../../shared/worktrees";
 import type { ErrorToastProps } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
@@ -19,6 +20,15 @@ interface TerminalContainerProps {
 }
 
 // worktree のターミナルの欄。タブの下で、選んだ runtime のターミナルとホームを切り替える。
+function formatSessionStartError(
+  error: SessionStartError | UnexpectedError,
+): ErrorToastProps["error"] {
+  if (error.kind === "already-starting") {
+    return { message: "This session is already starting." };
+  }
+  return { message: error.message, detail: error.detail };
+}
+
 export function TerminalContainer({
   worktree,
   githubRepoSlug,
@@ -60,13 +70,7 @@ export function TerminalContainer({
     const settle = (): void => {
       setPendingOrder((prev) => (prev?.token === token ? null : prev));
     };
-    invoke("sessions:reorderPrimary", worktreeId, agentSessionKeys)
-      .then(settle)
-      .catch((error: unknown) => {
-        // 書き込みの失敗は main が error center に残す。ここでは表示を実態に戻すだけ。
-        console.error("Failed to reorder primary sessions.", error);
-        settle();
-      });
+    void invoke("sessions:reorderPrimary", worktreeId, agentSessionKeys).then(settle);
   };
 
   // resume / promote / 新規 session / standalone terminal 開始 / detach の共通ガード。
@@ -77,7 +81,7 @@ export function TerminalContainer({
   const startTerminalRuntime = useCallback(
     async (
       start: () => Promise<
-        InvokeResult<
+        InvokeResponse<
           | "sessions:create"
           | "sessions:resumePrimary"
           | "sessions:resumeSuggested"
@@ -92,7 +96,7 @@ export function TerminalContainer({
       try {
         const result = await start();
         if (!result.ok) {
-          onError(result.error);
+          onError(formatSessionStartError(result.error));
           return;
         }
         // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
@@ -131,8 +135,6 @@ export function TerminalContainer({
     killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
     try {
       await invoke("sessions:killTerminalRuntime", terminalRuntimeId);
-    } catch (error) {
-      console.error("Failed to kill terminal runtime.", error);
     } finally {
       killingTerminalRuntimeIdsRef.current.delete(terminalRuntimeId);
     }

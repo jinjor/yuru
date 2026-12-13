@@ -1,4 +1,5 @@
 import Type, { type Static, type TSchema } from "typebox";
+import type { Result, UnexpectedError } from "./result.js";
 import { agentsContract } from "./agents.js";
 import { bookmarksContract } from "./bookmarks.js";
 import { changesContract } from "./changes.js";
@@ -49,7 +50,7 @@ export const invokes = {
     args: Type.Tuple([SubscriptionId]),
     result: Type.Unsafe<void>({}),
   },
-} satisfies Record<string, { args: TSchema; result: TSchema }>;
+} satisfies Record<string, { args: TSchema; result: TSchema; error?: TSchema }>;
 
 // renderer から main への、返事を待たない通知。
 export const sends = {
@@ -88,14 +89,31 @@ export interface Events extends SessionsEvents {
 
 export type InvokeName = keyof typeof invokes;
 export type InvokeArgs<K extends InvokeName> = Static<(typeof invokes)[K]["args"]>;
-export type InvokeResult<K extends InvokeName> = Static<(typeof invokes)[K]["result"]>;
+type InvokeResult<K extends InvokeName> = Static<(typeof invokes)[K]["result"]>;
+// 契約に固有エラー (error) を宣言した invoke だけがその型を持つ。宣言が無ければ never。
+type InvokeDomainError<K extends InvokeName> = K extends InvokeName
+  ? (typeof invokes)[K] extends { error: infer E extends TSchema }
+    ? Static<E>
+    : never
+  : never;
+// renderer が invoke() で受け取る返事。常に 1 段の Result に揃える。
+export type InvokeResponse<K extends InvokeName> = Result<
+  InvokeResult<K>,
+  InvokeDomainError<K> | UnexpectedError
+>;
 export type SendName = keyof typeof sends;
 export type SendArgs<K extends SendName> = Static<(typeof sends)[K]["args"]>;
 type IpcName = InvokeName | SendName;
-// invoke か send 1 つを処理する関数の形。誰から届いたかは受け取らない。invoke なら返事を返し、
-// send なら何も返さない。
+// invoke か send 1 つを処理する関数の形。誰から届いたかは受け取らない。
+// 固有エラーの宣言が無い invoke は素の値を返し、宣言がある invoke だけ Result を返す。
 export type IpcHandler<K extends IpcName> = K extends InvokeName
-  ? (...args: InvokeArgs<K>) => InvokeResult<K> | Promise<InvokeResult<K>>
+  ? [InvokeDomainError<K>] extends [never]
+    ? (...args: InvokeArgs<K>) => InvokeResult<K> | Promise<InvokeResult<K>>
+    : (
+        ...args: InvokeArgs<K>
+      ) =>
+        | Result<InvokeResult<K>, InvokeDomainError<K>>
+        | Promise<Result<InvokeResult<K>, InvokeDomainError<K>>>
   : K extends SendName
     ? (...args: SendArgs<K>) => void
     : never;
@@ -110,7 +128,7 @@ export type IpcHandlers = { [K in IpcName]: IpcHandler<K> };
 export type TopicTypes = { [K in TopicName]: { params: TopicParams<K>; value: TopicValue<K> } };
 // preload が renderer に出す橋。channel ごとの関数は持たない。
 export interface YuruBridge {
-  invoke<K extends InvokeName>(name: K, ...args: InvokeArgs<K>): Promise<InvokeResult<K>>;
+  invoke<K extends InvokeName>(name: K, ...args: InvokeArgs<K>): Promise<InvokeResponse<K>>;
   send<K extends SendName>(name: K, ...args: SendArgs<K>): void;
   on<K extends EventName>(name: K, listener: (...args: Events[K]) => void): () => void;
 }

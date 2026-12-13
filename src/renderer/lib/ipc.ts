@@ -1,7 +1,7 @@
 import type {
   InvokeArgs,
   InvokeName,
-  InvokeResult,
+  InvokeResponse,
   EventName,
   Events,
   SendArgs,
@@ -17,7 +17,7 @@ import type {
 export function invoke<K extends InvokeName>(
   name: K,
   ...args: InvokeArgs<K>
-): Promise<InvokeResult<K>> {
+): Promise<InvokeResponse<K>> {
   return window.yuru.invoke(name, ...args);
 }
 

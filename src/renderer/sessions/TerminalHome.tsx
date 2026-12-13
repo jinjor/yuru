@@ -46,9 +46,9 @@ export function TerminalHome({
   const [installedAgents, setInstalledAgents] = useState(noInstalledAgents);
   useEffect(() => {
     let cancelled = false;
-    void invoke("agents:listInstalled").then((agentIds) => {
-      if (!cancelled) {
-        setInstalledAgents(agentIds);
+    void invoke("agents:listInstalled").then((result) => {
+      if (!cancelled && result.ok) {
+        setInstalledAgents(result.data);
       }
     });
     return () => {

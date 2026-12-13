@@ -20,7 +20,11 @@ export function YuruUpdateRow() {
   // 動いている session を止めてしまう時だけ確認を挟む。何が動いているかは
   // 左ペインのドットに出ているので、確認には並べない。
   const requestRestart = async (): Promise<void> => {
-    if (await invoke("sessions:hasWorking")) {
+    const result = await invoke("sessions:hasWorking");
+    if (!result.ok) {
+      return;
+    }
+    if (result.data) {
       setIsRestartConfirmOpen(true);
       return;
     }
@@ -38,9 +42,7 @@ export function YuruUpdateRow() {
             startUpdate();
             return;
           }
-          void requestRestart().catch((error: unknown) => {
-            console.error("Failed to check for working sessions.", error);
-          });
+          void requestRestart();
         }}
         title={state.reason}
       >
@@ -85,13 +87,9 @@ function rowLabel(state: YuruUpdateState): string {
 }
 
 function startUpdate(): void {
-  invoke("yuruUpdate:start").catch((error: unknown) => {
-    console.error("Failed to start the update.", error);
-  });
+  void invoke("yuruUpdate:start");
 }
 
 function restart(): void {
-  invoke("yuruUpdate:restart").catch((error: unknown) => {
-    console.error("Failed to restart for the update.", error);
-  });
+  void invoke("yuruUpdate:restart");
 }

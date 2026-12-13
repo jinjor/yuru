@@ -1,6 +1,4 @@
 import type { AppErrorNotice, AppErrorSeverity } from "../../../shared/errors.js";
-import type { Result } from "../../../shared/result.js";
-import { fail } from "../../result.js";
 import { toAppError, type AppError } from "./app-error.js";
 
 const MAX_ERRORS = 25;
@@ -43,18 +41,6 @@ export class Errors {
 
   recordAppWarning(error: AppError): AppErrorNotice {
     return this.record(error, "warning");
-  }
-
-  // 利用者の操作の失敗。エラーログにも残す。
-  failAndReport(error: AppError): Result<never> {
-    this.recordAppError(error);
-    return fail(null);
-  }
-
-  // 利用者の作業を止めない失敗。warning としてエラーログに残す。
-  failAndWarn(error: AppError): Result<never> {
-    this.recordAppWarning(error);
-    return fail(null);
   }
 
   dismissErrorNotice(id: string): boolean {

@@ -30,6 +30,7 @@ import {
 import type { StartedTerminal, TerminalRuntimeInfo } from "./terminal/runtime.js";
 import { TerminalRuntimes } from "./terminal/terminal-runtimes.js";
 import type {
+  SessionStartError,
   SuggestedSessionListItem,
   WorktreeSessionSelection,
   SuggestedWorktreeSession,
@@ -37,7 +38,6 @@ import type {
 } from "../../../shared/sessions.js";
 import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
-import type { AppError } from "../errors/index.js";
 import { toSessionKey } from "../../session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import type { Repos } from "../repos/index.js";
@@ -295,53 +295,47 @@ export class Sessions {
   async resumePrimarySession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    const result = await this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return result;
+  ): Promise<Result<WorktreeSessionSelection, SessionStartError>> {
+    try {
+      return await this.resumePrimaryWorktreeSession(worktreeId, agentSessionKey);
+    } finally {
+      await this.events.worktreeSessionsChanged(worktreeId);
+    }
   }
 
   // 並び替えは renderer が持っているホームの全 primary session を順に送る。書けなかった時は
   // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
-  async reorderPrimarySessions(
-    worktreeId: string,
-    agentSessionKeys: string[],
-  ): Promise<Result<void>> {
+  async reorderPrimarySessions(worktreeId: string, agentSessionKeys: string[]): Promise<void> {
     const worktree = await this.services.worktrees.find(worktreeId);
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
-      return fail(null);
+      return;
     }
     await this.events.worktreeSessionsChanged(worktreeId);
-    return ok(undefined);
   }
 
   async resumeSuggestedSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    const result = await this.resumeSuggestedWorktreeSession(worktreeId, agentSessionKey);
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return result;
+  ): Promise<Result<WorktreeSessionSelection, SessionStartError>> {
+    try {
+      return await this.resumeSuggestedWorktreeSession(worktreeId, agentSessionKey);
+    } finally {
+      await this.events.worktreeSessionsChanged(worktreeId);
+    }
   }
 
   // primary session の strong link だけを外す。worktree・Git の変更・provider store の
   // session 履歴には触れない。active な terminal runtime を持つ間は外させない
   // (UI は inactive の時だけ detach を出すが、一覧が古い場合はここで拒否して error center に出す)。
-  async detachPrimarySession(worktreeId: string, agentSessionKey: string): Promise<Result<void>> {
+  async detachPrimarySession(worktreeId: string, agentSessionKey: string): Promise<void> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      return this.services.errors.failAndReport({
-        code: "unknown",
-        message: "This primary session no longer exists.",
-      });
+      throw new Error("This primary session no longer exists.");
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
     if (activeTerminalRuntimeId !== undefined) {
-      return this.services.errors.failAndReport({
-        code: "unknown",
-        message: "This session is still running. Exit it in the terminal before detaching.",
-      });
+      throw new Error("This session is still running. Exit it in the terminal before detaching.");
     }
 
     detachPrimarySessionByPath(target.project, {
@@ -349,7 +343,6 @@ export class Sessions {
       agentSessionId: target.agentSessionId,
     });
     await this.events.worktreeSessionsChanged(worktreeId);
-    return ok(undefined);
   }
 
   // worktree が消えた。その worktree との primary session の結びつきを消す。同じ path に
@@ -367,10 +360,12 @@ export class Sessions {
   async createSessionForWorktree(
     worktreeId: string,
     provider: AgentId,
-  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    const result = await this.createWorktreeSession(worktreeId, provider);
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return result;
+  ): Promise<WorktreeSessionSelection> {
+    try {
+      return await this.createWorktreeSession(worktreeId, provider);
+    } finally {
+      await this.events.worktreeSessionsChanged(worktreeId);
+    }
   }
 
   private async createWorktreeSession(
@@ -378,49 +373,38 @@ export class Sessions {
     provider: AgentId,
     initialPrompt?: string,
     model?: string,
-  ): Promise<Result<WorktreeSessionSelection, AppError>> {
+  ): Promise<WorktreeSessionSelection> {
     const worktree = await this.services.worktrees.find(worktreeId);
     if (!worktree) {
-      const appError: AppError = {
-        code: "unknown",
-        message: "This worktree no longer exists.",
-      };
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
+      throw new Error("This worktree no longer exists.");
     }
 
     const agent = this.services.agents.get(provider);
-    try {
-      upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
-      const launch = await agent.createWorktreeLaunch(
-        this.createContextForExistingWorktree(worktree, initialPrompt, model),
-      );
-      // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
-      // 答えられるようにするため。ID は裏で待ち、分かったら runtime に付ける。
-      const info: TerminalRuntimeInfo = {
-        provider: agent.id,
-        agentSessionId: null,
-        launchWorktreePath: launch.worktreePath,
-        startedAt: Date.now(),
-      };
-      const started = this.startProviderTerminal(
-        agent,
-        launch,
-        "Failed to create worktree session",
-        worktree.repoPath,
-        info,
-      );
-      void this.resolveSessionId(agent, started.terminalRuntimeId, launch, {
-        terminal: started.terminal,
-        pid: started.pid,
-        startedAt: info.startedAt,
-      });
-      return ok({ worktreeId, terminalRuntimeId: started.terminalRuntimeId });
-    } catch (error) {
-      const appError = this.services.errors.toAppError(error, { command: agent.command });
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
-    }
+    upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
+    const launch = await agent.createWorktreeLaunch(
+      this.createContextForExistingWorktree(worktree, initialPrompt, model),
+    );
+    // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
+    // 答えられるようにするため。ID は裏で待ち、分かったら runtime に付ける。
+    const info: TerminalRuntimeInfo = {
+      provider: agent.id,
+      agentSessionId: null,
+      launchWorktreePath: launch.worktreePath,
+      startedAt: Date.now(),
+    };
+    const started = this.startProviderTerminal(
+      agent,
+      launch,
+      "Failed to create worktree session",
+      worktree.repoPath,
+      info,
+    );
+    void this.resolveSessionId(agent, started.terminalRuntimeId, launch, {
+      terminal: started.terminal,
+      pid: started.pid,
+      startedAt: info.startedAt,
+    });
+    return { worktreeId, terminalRuntimeId: started.terminalRuntimeId };
   }
 
   async createSessionForWorktreePath(
@@ -447,8 +431,8 @@ export class Sessions {
       return fail(appError);
     }
     if (!repo) {
-      const appError: AppError = {
-        code: "unknown",
+      const appError = {
+        code: "unknown" as const,
         message: `Worktree "${worktreePath}" does not belong to a repository registered in Yuru.`,
       };
       this.services.errors.recordAppError(appError);
@@ -457,69 +441,65 @@ export class Sessions {
 
     const resolvedWorktreePath = path.resolve(worktreePath);
     const worktreeId = toWorktreeId(repo.id, resolvedWorktreePath);
-    const result = await this.createWorktreeSession(worktreeId, provider, initialPrompt, model);
-    const response = result.ok
-      ? ok({
-          worktreePath: resolvedWorktreePath,
-          provider,
-          agentSessionId:
-            this.terminalRuntimes.getInfos().get(result.data.terminalRuntimeId)?.agentSessionId ??
-            null,
-        })
-      : result;
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return response;
-  }
-
-  async openWorktreeTerminal(
-    worktreeId: string,
-  ): Promise<Result<WorktreeSessionSelection, { message: string; detail?: string }>> {
-    const result = await this.openStandaloneTerminal(worktreeId);
-    await this.events.worktreeSessionsChanged(worktreeId);
-    return result;
-  }
-
-  private async openStandaloneTerminal(
-    worktreeId: string,
-  ): Promise<Result<WorktreeSessionSelection, AppError>> {
-    const worktree = await this.services.worktrees.find(worktreeId);
-    if (!worktree) {
-      const appError: AppError = {
-        code: "unknown",
-        message: "This worktree no longer exists.",
-      };
+    try {
+      const selection = await this.createWorktreeSession(
+        worktreeId,
+        provider,
+        initialPrompt,
+        model,
+      );
+      return ok({
+        worktreePath: resolvedWorktreePath,
+        provider,
+        agentSessionId:
+          this.terminalRuntimes.getInfos().get(selection.terminalRuntimeId)?.agentSessionId ?? null,
+      });
+    } catch (error) {
+      const agent = this.services.agents.get(provider);
+      const appError = this.services.errors.toAppError(error, { command: agent.command });
       this.services.errors.recordAppError(appError);
       return fail(appError);
+    } finally {
+      await this.events.worktreeSessionsChanged(worktreeId);
+    }
+  }
+
+  async openWorktreeTerminal(worktreeId: string): Promise<WorktreeSessionSelection> {
+    try {
+      return await this.openStandaloneTerminal(worktreeId);
+    } finally {
+      await this.events.worktreeSessionsChanged(worktreeId);
+    }
+  }
+
+  private async openStandaloneTerminal(worktreeId: string): Promise<WorktreeSessionSelection> {
+    const worktree = await this.services.worktrees.find(worktreeId);
+    if (!worktree) {
+      throw new Error("This worktree no longer exists.");
     }
 
     const activeTerminalRuntimeId = this.findStandaloneTerminalRuntimeId(worktree.worktreePath);
     if (activeTerminalRuntimeId) {
-      return ok({ worktreeId, terminalRuntimeId: activeTerminalRuntimeId });
+      return { worktreeId, terminalRuntimeId: activeTerminalRuntimeId };
     }
 
-    try {
-      const info: TerminalRuntimeInfo = {
-        provider: null,
-        agentSessionId: null,
-        launchWorktreePath: worktree.worktreePath,
-        startedAt: Date.now(),
-      };
-      const { terminalRuntimeId } = this.terminalRuntimes.start({
-        cwd: worktree.worktreePath,
-        env: createTerminalEnv(process.env, this.services.agents.list(), {
-          ...this.terminalEnv,
-          repoPath: worktree.repoPath,
-          worktreePath: worktree.worktreePath,
-        }),
-        info,
-      });
-      this.emitWorktreeSessionsForRuntime(info);
-      return ok({ worktreeId, terminalRuntimeId });
-    } catch (error) {
-      const appError = this.services.errors.toAppError(error);
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
-    }
+    const info: TerminalRuntimeInfo = {
+      provider: null,
+      agentSessionId: null,
+      launchWorktreePath: worktree.worktreePath,
+      startedAt: Date.now(),
+    };
+    const { terminalRuntimeId } = this.terminalRuntimes.start({
+      cwd: worktree.worktreePath,
+      env: createTerminalEnv(process.env, this.services.agents.list(), {
+        ...this.terminalEnv,
+        repoPath: worktree.repoPath,
+        worktreePath: worktree.worktreePath,
+      }),
+      info,
+    });
+    this.emitWorktreeSessionsForRuntime(info);
+    return { worktreeId, terminalRuntimeId };
   }
 
   killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
@@ -795,13 +775,10 @@ export class Sessions {
   private async activateWorktreeSession(
     target: WorktreeSessionResumeTarget,
     options: { detachMissingPrimary: boolean },
-  ): Promise<Result<string, AppError>> {
+  ): Promise<Result<string, SessionStartError>> {
     const agentSessionKey = toSessionKey(target.provider, target.agentSessionId);
     if (this.activatingSessionKeys.has(agentSessionKey)) {
-      return fail({
-        code: "command_failed",
-        message: "This session is already starting.",
-      });
+      return fail({ kind: "already-starting" });
     }
 
     this.activatingSessionKeys.add(agentSessionKey);
@@ -815,13 +792,9 @@ export class Sessions {
           });
           void this.events.worktreeSessionsChanged(target.worktreeId);
         }
-        const appError: AppError = {
-          code: "command_failed",
-          message: "This session no longer exists.",
-          detail: `${target.provider} session ${target.agentSessionId} was not found in saved conversations.`,
-        };
-        this.services.errors.recordAppError(appError);
-        return fail(appError);
+        throw new Error("This session no longer exists.", {
+          cause: `${target.provider} session ${target.agentSessionId} was not found in saved conversations.`,
+        });
       }
 
       const launch = await agent.createResumeLaunch(target);
@@ -838,10 +811,6 @@ export class Sessions {
         },
       );
       return ok(terminalRuntimeId);
-    } catch (error) {
-      const appError = this.services.errors.toAppError(error, { command: agent.command });
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
     } finally {
       this.activatingSessionKeys.delete(agentSessionKey);
     }
@@ -850,15 +819,10 @@ export class Sessions {
   private async resumePrimaryWorktreeSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection, AppError>> {
+  ): Promise<Result<WorktreeSessionSelection, SessionStartError>> {
     const target = await this.findPrimarySessionResumeTarget(worktreeId, agentSessionKey);
     if (!target) {
-      const appError: AppError = {
-        code: "unknown",
-        message: "This primary session no longer exists.",
-      };
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
+      throw new Error("This primary session no longer exists.");
     }
 
     const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
@@ -876,15 +840,10 @@ export class Sessions {
   private async resumeSuggestedWorktreeSession(
     worktreeId: string,
     agentSessionKey: string,
-  ): Promise<Result<WorktreeSessionSelection, AppError>> {
+  ): Promise<Result<WorktreeSessionSelection, SessionStartError>> {
     const worktree = await this.services.worktrees.find(worktreeId);
     if (!worktree) {
-      const appError: AppError = {
-        code: "unknown",
-        message: "This worktree no longer exists.",
-      };
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
+      throw new Error("This worktree no longer exists.");
     }
 
     const suggestedSession = await this.findSuggestedSession(
@@ -892,12 +851,7 @@ export class Sessions {
       agentSessionKey,
     );
     if (!suggestedSession) {
-      const appError: AppError = {
-        code: "unknown",
-        message: "This suggested session no longer exists.",
-      };
-      this.services.errors.recordAppError(appError);
-      return fail(appError);
+      throw new Error("This suggested session no longer exists.");
     }
 
     this.promotePrimarySession(worktree, suggestedSession);

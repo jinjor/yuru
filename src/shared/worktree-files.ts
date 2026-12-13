@@ -1,6 +1,5 @@
 import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
-import type { Result } from "./result.js";
 
 // path はツリーのルートからの相対パス。
 export interface FileTreeNode {
@@ -27,12 +26,12 @@ export const worktreeFilesContract = {
   invokes: {
     "worktreeFiles:listAll": {
       args: Type.Tuple([WorktreeId]),
-      result: Type.Unsafe<Result<string[]>>({}),
+      result: Type.Unsafe<string[]>({}),
     },
     // Cmd+P で開いたときの初期候補。新しく開いた順の相対パス。
     "worktreeFiles:listRecent": {
       args: Type.Tuple([WorktreeId]),
-      result: Type.Unsafe<Result<string[]>>({}),
+      result: Type.Unsafe<string[]>({}),
     },
     "worktreeFiles:recordRecent": {
       args: Type.Tuple([WorktreeId, FilePath]),
@@ -51,7 +50,7 @@ export const worktreeFilesContract = {
     },
     "worktreeFiles:write": {
       args: Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
   },
   topics: {

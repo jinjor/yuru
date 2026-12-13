@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Value } from "typebox/value";
-import { BranchName } from "../../shared/worktrees";
+import { BranchName, type CreateWorktreeError } from "../../shared/worktrees";
+import type { UnexpectedError } from "../../shared/result";
 import { generateDefaultBranch } from "./defaultBranch";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
@@ -15,6 +16,20 @@ interface CreateWorktreeModalProps {
   repoPath: string;
   onCancel: () => void;
   onCreated: (worktreeId: string) => void;
+}
+
+function formatCreateWorktreeError(error: CreateWorktreeError | UnexpectedError): string {
+  switch (error.kind) {
+    case "repo-not-registered":
+      return `Repository "${error.repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`;
+    case "worktree-exists":
+      return `Worktree "${error.worktreeName}" already exists`;
+    case "branch-exists":
+      return `Branch "${error.branchName}" already exists`;
+    case "git-failed":
+    case "unexpected":
+      return error.detail ?? error.message;
+  }
 }
 
 // repo に task worktree を作るダイアログ。作れたら onCreated を呼ぶ。そのときには、作った
@@ -54,7 +69,7 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
         return;
       }
       if (!result.ok) {
-        setError(result.error.detail ?? result.error.message);
+        setError(formatCreateWorktreeError(result.error));
         return;
       }
       onCreated(result.data.worktreeId);

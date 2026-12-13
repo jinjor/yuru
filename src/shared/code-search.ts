@@ -1,6 +1,9 @@
 import Type from "typebox";
 import { WorktreeId } from "./arg-names.js";
-import type { Result } from "./result.js";
+
+export type CodeSearchError =
+  | { kind: "worktree-unavailable" }
+  | { kind: "search-failed"; message: string; detail?: string };
 
 export interface CodeSearchRange {
   start: number;
@@ -30,7 +33,8 @@ export const codeSearchContract = {
   invokes: {
     "codeSearch:search": {
       args: Type.Tuple([WorktreeId, Type.String() /* query */]),
-      result: Type.Unsafe<Result<CodeSearchResult, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<CodeSearchResult>({}),
+      error: Type.Unsafe<CodeSearchError>({}),
     },
     "codeSearch:cancel": {
       args: Type.Tuple([WorktreeId]),

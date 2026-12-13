@@ -1,7 +1,13 @@
 import Type from "typebox";
 import { Url, WorktreeId } from "./arg-names.js";
 import type { GitHubItem } from "./github.js";
-import type { Result } from "./result.js";
+
+export type BookmarkError =
+  | { kind: "invalid-url"; url: string }
+  | { kind: "unsupported-image"; supportedFormats: string[] }
+  | { kind: "empty-title" }
+  | { kind: "github-title-managed"; url: string }
+  | { kind: "worktree-unavailable" };
 
 // worktree に紐づく外部リンクのブックマーク。会話の user / assistant message に出た URL を記録する。
 // title は解決できるまで URL 文字列が仮 title として入る。
@@ -28,20 +34,23 @@ export const bookmarksContract = {
   invokes: {
     "bookmarks:add": {
       args: Type.Tuple([WorktreeId, Url]),
-      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<void>({}),
+      error: Type.Unsafe<BookmarkError>({}),
     },
     // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
     "bookmarks:addImage": {
       args: Type.Tuple([WorktreeId, Type.String() /* dataUrl */]),
-      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<void>({}),
+      error: Type.Unsafe<BookmarkError>({}),
     },
     "bookmarks:remove": {
       args: Type.Tuple([WorktreeId, Url]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
     "bookmarks:rename": {
       args: Type.Tuple([WorktreeId, Url, Type.String() /* title */]),
-      result: Type.Unsafe<Result<void, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<void>({}),
+      error: Type.Unsafe<BookmarkError>({}),
     },
   },
   topics: {

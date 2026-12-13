@@ -1,5 +1,4 @@
 import type { PullRequestSummary } from "../../../shared/github.js";
-import type { Result } from "../../../shared/result.js";
 import {
   findPullRequestsContainingCommit,
   getGitHubRepoSlug,
@@ -9,7 +8,6 @@ import {
 import { GitHubStatus } from "./github-status.js";
 import type { Errors } from "../errors/index.js";
 import type { Repos } from "../repos/index.js";
-import { ok } from "../../result.js";
 
 // GitHub への問い合わせ。その場で 1 回だけ問い合わせる操作を持ち、巡回して手元の値を最新に
 // 保つ GitHubStatus を中に持つ。
@@ -32,10 +30,10 @@ export class GitHub {
   async findPullRequestsContainingCommit(
     worktreeId: string,
     oid: string,
-  ): Promise<Result<PullRequestSummary[] | null>> {
+  ): Promise<PullRequestSummary[] | null> {
     const repo = this.repos.findByWorktreeId(worktreeId);
     if (!repo) {
-      return ok(null);
+      return null;
     }
     return findPullRequestsContainingCommit(repo.repoPath, oid, this.errors);
   }

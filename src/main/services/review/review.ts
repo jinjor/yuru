@@ -1,8 +1,6 @@
 import type { GitDiffScope } from "../../../shared/changes.js";
-import type { Result } from "../../../shared/result.js";
 import type { WorktreeReviewState } from "../../../shared/review.js";
 import { loadRawDiff } from "../../infra/git/diff.js";
-import { ok } from "../../result.js";
 import type { Changes } from "../changes/index.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
@@ -58,33 +56,25 @@ export class Review {
     filePath: string,
     scope: GitDiffScope | undefined,
     reviewed: boolean,
-  ): Promise<Result<void>> {
+  ): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return this.errors.failAndReport({
-        code: "invalid_path",
-        message: "Selected worktree is no longer available.",
-      });
+      throw new Error("Selected worktree is no longer available.");
     }
-    try {
-      if (!reviewed) {
-        setFileReview(worktreePath, filePath, null);
-      } else {
-        const base = await this.changes.resolveBaseBranch(worktreePath);
-        if (!base) {
-          throw new Error("Base branch is unknown.");
-        }
-        const layer = layerForScope(scope);
-        const [buffers, rawDiff] = await Promise.all([
-          this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
-          loadRawDiff(worktreePath, base.mergeBase, layer),
-        ]);
-        saveFileReviewRecord(worktreePath, filePath, layer, buffers, rawDiff);
+    if (!reviewed) {
+      setFileReview(worktreePath, filePath, null);
+    } else {
+      const base = await this.changes.resolveBaseBranch(worktreePath);
+      if (!base) {
+        throw new Error("Base branch is unknown.");
       }
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error, { command: "git" }));
+      const layer = layerForScope(scope);
+      const [buffers, rawDiff] = await Promise.all([
+        this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
+        loadRawDiff(worktreePath, base.mergeBase, layer),
+      ]);
+      saveFileReviewRecord(worktreePath, filePath, layer, buffers, rawDiff);
     }
     await this.events.reviewStateChanged(worktreeId);
-    return ok(undefined);
   }
 }

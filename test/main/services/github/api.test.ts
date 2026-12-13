@@ -406,33 +406,30 @@ test("findPullRequestsContainingCommit は commit に紐づく PR を全部返�
   assert.deepEqual(sentArgument("oid"), "sha-1");
   assert.deepEqual(sentArgument("owner"), "jinjor");
   assert.deepEqual(sentArgument("name"), "yuru");
-  assert.deepEqual(result, {
-    ok: true,
-    data: [
-      {
-        status: {
-          kind: "pr",
-          number: 1,
-          state: "merged",
-          isApproved: false,
-          url: "https://example.com/1",
-        },
-        title: "Add a thing",
-        bodyText: "Body of 1",
+  assert.deepEqual(result, [
+    {
+      status: {
+        kind: "pr",
+        number: 1,
+        state: "merged",
+        isApproved: false,
+        url: "https://example.com/1",
       },
-      {
-        status: {
-          kind: "pr",
-          number: 2,
-          state: "open",
-          isApproved: false,
-          url: "https://example.com/2",
-        },
-        title: "Add a thing",
-        bodyText: "",
+      title: "Add a thing",
+      bodyText: "Body of 1",
+    },
+    {
+      status: {
+        kind: "pr",
+        number: 2,
+        state: "open",
+        isApproved: false,
+        url: "https://example.com/2",
       },
-    ],
-  });
+      title: "Add a thing",
+      bodyText: "",
+    },
+  ]);
 });
 
 test("findPullRequestsContainingCommit は GitHub に無い commit を空配列にする", async () => {
@@ -444,7 +441,7 @@ test("findPullRequestsContainingCommit は GitHub に無い commit を空配列�
     errors,
   );
 
-  assert.deepEqual(result, { ok: true, data: [] });
+  assert.deepEqual(result, []);
 });
 
 test("findPullRequestsContainingCommit は想定外の形なら null を返す", async () => {
@@ -457,7 +454,7 @@ test("findPullRequestsContainingCommit は想定外の形なら null を返す",
     respondToGraphql(response);
     assert.deepEqual(
       await findPullRequestsContainingCommit(repoPath, "sha-1", errors),
-      { ok: true, data: null },
+      null,
       response,
     );
   }
@@ -470,6 +467,6 @@ test("findPullRequestsContainingCommit は GitHub に無い repo なら問い合
     errors,
   );
 
-  assert.deepEqual(result, { ok: true, data: null });
+  assert.deepEqual(result, null);
   assert.equal(vi.mocked(execAllowingFailure).mock.calls.length, 0);
 });

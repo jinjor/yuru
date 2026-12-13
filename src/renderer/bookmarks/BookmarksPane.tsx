@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
 import type { ErrorToastProps } from "../lib/ErrorToast";
-import type { Bookmark } from "../../shared/bookmarks";
+import type { Bookmark, BookmarkError } from "../../shared/bookmarks";
+import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { EmptyState } from "../lib/EmptyState";
 import { GitHubBadge } from "../github/GitHubBadge";
@@ -22,6 +23,31 @@ interface BookmarkRowProps {
   onOpen: () => void;
   onRemove: () => void;
   onStartRename: () => void;
+}
+
+function formatBookmarkError(error: BookmarkError | UnexpectedError): ErrorToastProps["error"] {
+  switch (error.kind) {
+    case "invalid-url":
+      return {
+        message: "Only http/https/chrome URLs can be bookmarked.",
+        detail: error.url,
+      };
+    case "unsupported-image":
+      return {
+        message: `Only ${error.supportedFormats.join(", ")} images can be bookmarked.`,
+      };
+    case "empty-title":
+      return { message: "Bookmark title can't be empty." };
+    case "github-title-managed":
+      return {
+        message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
+        detail: error.url,
+      };
+    case "worktree-unavailable":
+      return { message: "Selected worktree is no longer available." };
+    case "unexpected":
+      return { message: error.message, detail: error.detail };
+  }
 }
 
 // 一覧の 1 行。画像はサムネイルとタイトルを横に並べ、リンクはタイトルの下に
@@ -107,11 +133,13 @@ export function BookmarksPane({
       }
       return;
     }
-    void invoke("externalUrl:open", bookmark.url).catch((error: unknown) => {
-      onError({
-        message: "Failed to open bookmark.",
-        detail: `${bookmark.url}\n${error instanceof Error ? error.message : String(error)}`,
-      });
+    void invoke("externalUrl:open", bookmark.url).then((result) => {
+      if (!result.ok) {
+        onError({
+          message: "Failed to open bookmark.",
+          detail: `${bookmark.url}\n${result.error.detail ?? result.error.message}`,
+        });
+      }
     });
   };
 
@@ -123,7 +151,7 @@ export function BookmarksPane({
     }
     void invoke("bookmarks:rename", worktreeId, bookmark.url, title).then((result) => {
       if (!result.ok) {
-        onError(result.error);
+        onError(formatBookmarkError(result.error));
       }
     });
   };
@@ -133,7 +161,7 @@ export function BookmarksPane({
     if (attachedImage) {
       void invoke("bookmarks:addImage", worktreeId, attachedImage).then((result) => {
         if (!result.ok) {
-          onError(result.error);
+          onError(formatBookmarkError(result.error));
           return;
         }
         setAttachedImage(null);
@@ -147,7 +175,7 @@ export function BookmarksPane({
     }
     void invoke("bookmarks:add", worktreeId, url).then((result) => {
       if (!result.ok) {
-        onError(result.error);
+        onError(formatBookmarkError(result.error));
         return;
       }
       setComposeUrl("");

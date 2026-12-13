@@ -1,7 +1,15 @@
 import Type, { type Static } from "typebox";
 import { RepoId, WorktreeId } from "./arg-names.js";
 import type { GitHubPullRequest } from "./github.js";
-import type { Result } from "./result.js";
+
+export type CreateWorktreeError =
+  | { kind: "repo-not-registered"; repoPath: string }
+  | { kind: "worktree-exists"; worktreeName: string }
+  | { kind: "branch-exists"; branchName: string }
+  | { kind: "git-failed"; message: string; detail?: string };
+
+// 削除確認後に状態が変わって削除を中断した理由 (Error ログにも warning として残る)。
+export type WorktreeRemovalError = { kind: "processes-started" } | { kind: "became-dirty" };
 
 export interface CreatedTaskWorktree {
   worktreeId: string;
@@ -63,15 +71,17 @@ export const worktreesContract = {
     // 並び替え後の、その repo の全 task worktree path。今ある worktree と食い違えば保存しない。
     "worktrees:reorder": {
       args: Type.Tuple([RepoId, Type.Array(WorktreePath)]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
     },
     "worktrees:create": {
       args: Type.Tuple([RepoPath, BranchName]),
-      result: Type.Unsafe<Result<CreatedTaskWorktree, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<CreatedTaskWorktree>({}),
+      error: Type.Unsafe<CreateWorktreeError>({}),
     },
     "worktrees:createFromRemoteBranch": {
       args: Type.Tuple([RepoPath, BranchName]),
-      result: Type.Unsafe<Result<CreatedTaskWorktree, { message: string; detail?: string }>>({}),
+      result: Type.Unsafe<CreatedTaskWorktree>({}),
+      error: Type.Unsafe<CreateWorktreeError>({}),
     },
     "worktrees:prepareRemoval": {
       args: Type.Tuple(
@@ -82,11 +92,12 @@ export const worktreesContract = {
         ],
         { minItems: 2 },
       ),
-      result: Type.Unsafe<Result<WorktreeRemovalPreparationOutcome>>({}),
+      result: Type.Unsafe<WorktreeRemovalPreparationOutcome>({}),
     },
     "worktrees:executeRemoval": {
       args: Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
-      result: Type.Unsafe<Result<void>>({}),
+      result: Type.Unsafe<void>({}),
+      error: Type.Unsafe<WorktreeRemovalError>({}),
     },
   },
   topics: {
