@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import type { ErrorToastProps } from "../lib/ErrorToast";
+import { type ShowErrorToast, useErrorToast } from "../lib/ErrorToast";
 import type { Bookmark, BookmarkError } from "../../shared/bookmarks";
 import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
@@ -13,7 +13,6 @@ import { invoke } from "../lib/ipc";
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
   bookmarks: readonly Bookmark[];
-  onError: (error: ErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   worktreeId: string;
 }
@@ -25,28 +24,29 @@ interface BookmarkRowProps {
   onStartRename: () => void;
 }
 
-function formatBookmarkError(error: BookmarkError | UnexpectedError): ErrorToastProps["error"] {
+function notifyBookmarkError(
+  showErrorToast: ShowErrorToast,
+  error: BookmarkError | UnexpectedError,
+): void {
   switch (error.kind) {
     case "invalid-url":
-      return {
-        message: "Only http/https/chrome URLs can be bookmarked.",
-        detail: error.url,
-      };
+      showErrorToast("Only http/https/chrome URLs can be bookmarked.", error.url);
+      return;
     case "unsupported-image":
-      return {
-        message: `Only ${error.supportedFormats.join(", ")} images can be bookmarked.`,
-      };
+      showErrorToast(`Only ${error.supportedFormats.join(", ")} images can be bookmarked.`);
+      return;
     case "empty-title":
-      return { message: "Bookmark title can't be empty." };
+      showErrorToast("Bookmark title can't be empty.");
+      return;
     case "github-title-managed":
-      return {
-        message: "GitHub bookmarks follow the GitHub title and can't be renamed.",
-        detail: error.url,
-      };
+      showErrorToast("GitHub bookmarks follow the GitHub title and can't be renamed.", error.url);
+      return;
     case "worktree-unavailable":
-      return { message: "Selected worktree is no longer available." };
+      showErrorToast("Selected worktree is no longer available.");
+      return;
     case "unexpected":
-      return { message: error.message, detail: error.detail };
+      showErrorToast(error.message, error.detail);
+      return;
   }
 }
 
@@ -90,10 +90,10 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
 // クリックすると、リンクは既定ブラウザ、画像はプレビューで開く。
 export function BookmarksPane({
   bookmarks,
-  onError,
   onPreviewSelectionChange,
   worktreeId,
 }: BookmarksPaneProps) {
+  const showErrorToast = useErrorToast();
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [composeUrl, setComposeUrl] = useState("");
@@ -135,10 +135,10 @@ export function BookmarksPane({
     }
     void invoke("externalUrl:open", bookmark.url).then((result) => {
       if (!result.ok) {
-        onError({
-          message: "Failed to open bookmark.",
-          detail: `${bookmark.url}\n${result.error.detail ?? result.error.message}`,
-        });
+        showErrorToast(
+          "Failed to open bookmark.",
+          `${bookmark.url}\n${result.error.detail ?? result.error.message}`,
+        );
       }
     });
   };
@@ -151,7 +151,7 @@ export function BookmarksPane({
     }
     void invoke("bookmarks:rename", worktreeId, bookmark.url, title).then((result) => {
       if (!result.ok) {
-        onError(formatBookmarkError(result.error));
+        notifyBookmarkError(showErrorToast, result.error);
       }
     });
   };
@@ -161,7 +161,7 @@ export function BookmarksPane({
     if (attachedImage) {
       void invoke("bookmarks:addImage", worktreeId, attachedImage).then((result) => {
         if (!result.ok) {
-          onError(formatBookmarkError(result.error));
+          notifyBookmarkError(showErrorToast, result.error);
           return;
         }
         setAttachedImage(null);
@@ -175,7 +175,7 @@ export function BookmarksPane({
     }
     void invoke("bookmarks:add", worktreeId, url).then((result) => {
       if (!result.ok) {
-        onError(formatBookmarkError(result.error));
+        notifyBookmarkError(showErrorToast, result.error);
         return;
       }
       setComposeUrl("");

@@ -38,16 +38,13 @@ interface SearchRows {
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-function formatCodeSearchError(error: CodeSearchError | UnexpectedError): {
-  message: string;
-  detail?: string;
-} {
+function formatCodeSearchError(error: CodeSearchError | UnexpectedError): string {
   switch (error.kind) {
     case "worktree-unavailable":
-      return { message: "Selected worktree is no longer available." };
+      return "Selected worktree is no longer available.";
     case "search-failed":
     case "unexpected":
-      return { message: error.message, detail: error.detail };
+      return error.detail ?? error.message;
   }
 }
 
@@ -64,7 +61,7 @@ export function SearchPane({
     truncated: boolean;
     limit: number;
   } | null>(null);
-  const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const requestIdRef = useRef(0);
@@ -243,7 +240,7 @@ function SearchStatus({
   truncated,
   limit,
 }: {
-  error: { message: string; detail?: string } | null;
+  error: string | null;
   isSearching: boolean;
   matchCount: number;
   query: string;
@@ -252,11 +249,7 @@ function SearchStatus({
 }) {
   const trimmedQuery = query.trim();
   if (error) {
-    return (
-      <div className="code-search-status error" title={error.detail}>
-        {error.message}
-      </div>
-    );
+    return <div className="code-search-status error">{error}</div>;
   }
   if (trimmedQuery.length === 0) {
     return <div className="code-search-status">No query</div>;

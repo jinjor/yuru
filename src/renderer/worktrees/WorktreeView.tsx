@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { GitPathState } from "../../shared/changes";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { DiffPreviewPanel } from "../preview/DiffPreviewPanel";
@@ -19,7 +18,6 @@ import { clamp, runPointerDrag } from "../lib/layout";
 import { useLive } from "../lib/useLive";
 
 interface WorktreeViewProps {
-  onError: (error: ErrorToastProps["error"]) => void;
   repo: RepoListItem;
   worktree: WorktreeListItem;
 }
@@ -37,7 +35,6 @@ export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
 
 const WorktreeViewContent = memo(function WorktreeViewContent({
   githubRepoSlug,
-  onError,
   worktree,
 }: WorktreeViewContentProps) {
   const { worktreeId } = worktree;
@@ -145,7 +142,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         <TerminalContainer
           worktree={worktree}
           githubRepoSlug={githubRepoSlug}
-          onError={onError}
           onPathLinkActivate={(targetPath, line) => {
             void handlePathLinkActivate(targetPath, line);
           }}
@@ -159,7 +155,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       <ExplorerPanel
         committedChanges={committedChanges}
         gitPathStates={gitPathStates}
-        onError={onError}
         onPreviewSelectionChange={setPreviewSelection}
         previewSelection={previewSelection}
         ref={explorerPanelRef}

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "./errors/AppErrorBoundary";
+import { ErrorToastProvider } from "./lib/ErrorToast";
 import "./style.css";
 import { send } from "./lib/ipc";
 
@@ -21,6 +22,8 @@ window.addEventListener("unhandledrejection", (event) => {
 const root = createRoot(document.getElementById("root")!);
 root.render(
   <AppErrorBoundary>
-    <App />
+    <ErrorToastProvider>
+      <App />
+    </ErrorToastProvider>
   </AppErrorBoundary>,
 );

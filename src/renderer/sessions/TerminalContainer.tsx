@@ -1,9 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvokeResponse } from "../../shared/ipc";
-import type { UnexpectedError } from "../../shared/result";
-import type { SessionStartError, TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/sessions";
 import type { WorktreeListItem } from "../../shared/worktrees";
-import type { ErrorToastProps } from "../lib/ErrorToast";
+import { useErrorToast } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 import { RateLimitStopBar } from "./RateLimitStopBar";
@@ -15,27 +14,17 @@ import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
 interface TerminalContainerProps {
   worktree: WorktreeListItem;
   githubRepoSlug: string | null;
-  onError: (error: ErrorToastProps["error"]) => void;
   onPathLinkActivate: (targetPath: string, line?: number) => void;
 }
 
 // worktree のターミナルの欄。タブの下で、選んだ runtime のターミナルとホームを切り替える。
-function formatSessionStartError(
-  error: SessionStartError | UnexpectedError,
-): ErrorToastProps["error"] {
-  if (error.kind === "already-starting") {
-    return { message: "This session is already starting." };
-  }
-  return { message: error.message, detail: error.detail };
-}
-
 export function TerminalContainer({
   worktree,
   githubRepoSlug,
-  onError,
   onPathLinkActivate,
 }: TerminalContainerProps) {
   const { worktreeId } = worktree;
+  const showErrorToast = useErrorToast();
   const worktreeSessions = useLive("sessions:worktreeSessions", worktreeId).value;
   // 並び替えた primary session の並び。書き込みの返事が届くまで、タブとホームの両方で
   // 届いている並びの代わりに描く。
@@ -96,7 +85,11 @@ export function TerminalContainer({
       try {
         const result = await start();
         if (!result.ok) {
-          onError(formatSessionStartError(result.error));
+          if (result.error.kind === "already-starting") {
+            showErrorToast("This session is already starting.");
+          } else {
+            showErrorToast(result.error.message, result.error.detail);
+          }
           return;
         }
         // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
@@ -106,7 +99,7 @@ export function TerminalContainer({
         isStartingRef.current = false;
       }
     },
-    [onError],
+    [showErrorToast],
   );
 
   const detachPrimarySession = useCallback(

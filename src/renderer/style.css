@@ -3275,12 +3275,21 @@ button.github-badge {
   background: rgba(255, 255, 255, 0.015);
 }
 
-/* その場で失敗を伝える一時通知。詳細は error center にも残る。 */
-.error-toast {
+/* その場で失敗を伝える一時通知。連続して出た分は右下から縦に積む。 */
+.error-toast-stack {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 110;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.error-toast {
+  pointer-events: auto;
   max-width: min(360px, calc(100vw - 32px));
   display: flex;
   align-items: flex-start;

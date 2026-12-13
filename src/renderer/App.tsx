@@ -1,7 +1,6 @@
 import { Activity, type MouseEvent as ReactMouseEvent, useCallback, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 import type { RepoListItem } from "../shared/worktrees";
-import { ErrorToast, type ErrorToastProps } from "./lib/ErrorToast";
 import { ErrorsRow } from "./errors/ErrorsRow";
 import { ProviderPlanUsageRows } from "./usage/ProviderPlanUsageRows";
 import { RepoList } from "./worktrees/RepoList";
@@ -28,7 +27,6 @@ export function App() {
     () => new Set(),
   );
   const [sidebarWidth, setSidebarWidth] = useState(390);
-  const [toastError, setToastError] = useState<ErrorToastProps["error"] | null>(null);
   const keepAliveWorktrees = collectKeepAliveWorktrees(
     repos,
     selectedWorktreeId,
@@ -44,10 +42,6 @@ export function App() {
   // 選択を外し、作り直された worktree が勝手に選ばれないようにする。
   const deselectWorktree = useCallback((worktreeId: string): void => {
     setSelection((prev) => (prev === worktreeId ? null : prev));
-  }, []);
-
-  const dismissToast = useCallback((): void => {
-    setToastError(null);
   }, []);
 
   const handleSidebarResizeStart = useCallback(
@@ -97,7 +91,7 @@ export function App() {
           key={worktree.worktreeId}
           mode={worktree.worktreeId === selectedWorktreeId ? "visible" : "hidden"}
         >
-          <WorktreeView repo={repo} worktree={worktree} onError={setToastError} />
+          <WorktreeView repo={repo} worktree={worktree} />
         </Activity>
       ))}
       {!selectedWorktreeId && (
@@ -105,7 +99,6 @@ export function App() {
           <EmptyState>Select a worktree</EmptyState>
         </main>
       )}
-      {toastError && <ErrorToast error={toastError} onDismiss={dismissToast} />}
     </div>
   );
 }

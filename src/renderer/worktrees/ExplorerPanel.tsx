@@ -10,7 +10,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Bookmark, FileDiff, Folder, Search } from "lucide-react";
-import type { ErrorToastProps } from "../lib/ErrorToast";
 import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
 import type { GitCommittedChanges, GitPathState } from "../../shared/changes";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
@@ -96,7 +95,6 @@ export interface ExplorerPanelHandle {
 interface ExplorerPanelProps {
   committedChanges: GitCommittedChanges | null;
   gitPathStates: readonly GitPathState[];
-  onError: (error: ErrorToastProps["error"]) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
@@ -109,7 +107,6 @@ interface ExplorerPanelProps {
 export function ExplorerPanel({
   committedChanges,
   gitPathStates,
-  onError,
   onPreviewSelectionChange,
   previewSelection,
   ref,
@@ -232,7 +229,6 @@ export function ExplorerPanel({
       <Activity mode={activeTab === "bookmarks" ? "visible" : "hidden"}>
         <BookmarksPane
           bookmarks={bookmarks}
-          onError={onError}
           onPreviewSelectionChange={onPreviewSelectionChange}
           worktreeId={worktreeId}
         />
