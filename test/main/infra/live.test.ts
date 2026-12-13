@@ -15,14 +15,25 @@ function flush() {
 // テストで購読する topic の分だけ読み方を渡す。購読しない topic は読まれない。
 function createLive(sources: TestSources, { refreshOnReturn = true } = {}) {
   const sent: [string, unknown][] = [];
+  const failed: string[] = [];
+  const errors: unknown[] = [];
   const live = new Live<TestTopics>(
     topics,
     sources,
-    (subscriptionId, value) => sent.push([subscriptionId, value]),
+    (subscriptionId, update) => {
+      if (update.kind === "value") {
+        sent.push([subscriptionId, update.value]);
+      } else {
+        failed.push(subscriptionId);
+      }
+    },
     { refreshOnReturn },
-    { recordError: () => {}, recordWarning: () => {} },
+    {
+      recordError: (error) => errors.push(error),
+      recordWarning: () => {},
+    },
   );
-  return { live, sent };
+  return { live, sent, failed, errors };
 }
 
 function sentValues(sent: [string, unknown][]): unknown[] {
@@ -288,7 +299,7 @@ test("attach は購読する人がいる間だけ準備し、変わったと知�
   let notify = () => {};
   const { live, sent } = createLive({
     bookmarks: {
-      load: (worktreeId) => ({ ok: true, data: [{ worktreeId, value }] }),
+      load: (worktreeId) => [{ worktreeId, value }],
       attach: ([worktreeId], invalidate) => {
         events.push(`attach ${worktreeId}`);
         notify = invalidate;
@@ -307,7 +318,7 @@ test("attach は購読する人がいる間だけ準備し、変わったと知�
   live.unsubscribe("s2");
 
   assert.deepEqual(events, ["attach w1", "detach w1"]);
-  assert.deepEqual(sentValues(sent).at(-1), { ok: true, data: [{ worktreeId: "w1", value: "b" }] });
+  assert.deepEqual(sentValues(sent).at(-1), [{ worktreeId: "w1", value: "b" }]);
 });
 
 test("invalidate は読み直した値を送ってから解決する", async () => {
@@ -342,4 +353,61 @@ test("契約に合わない params での購読は受け付けない", () => {
 
   assert.throws(() => live.subscribe("s1", "changes:gitState", [1]), /Invalid arguments/);
   assert.deepEqual(sent, []);
+});
+
+test("読み込みが失敗したら記録して failed を送り、同じ値へ回復したら送り直す", async () => {
+  let shouldFail = false;
+  const { live, sent, failed, errors } = createLive({
+    errors: {
+      load: () => {
+        if (shouldFail) {
+          throw new Error("boom");
+        }
+        return ["a"];
+      },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  assert.deepEqual(sentValues(sent), [["a"]]);
+  assert.deepEqual(failed, []);
+
+  // 連続して失敗しても failed の通知は 1 回だけ。
+  shouldFail = true;
+  await live.invalidate("errors");
+  await live.invalidate("errors");
+  assert.deepEqual(failed, ["s1"]);
+  assert.equal(errors.length, 2);
+
+  // 失敗前と同じ値 ["a"] に回復したときも、failed を解除するため送り直す。
+  shouldFail = false;
+  await live.invalidate("errors");
+  assert.deepEqual(sentValues(sent), [["a"], ["a"]]);
+});
+
+test("古い読み込みが後から失敗しても、新しい成功を failed で上書きしない", async () => {
+  let rejectFirst!: (error: Error) => void;
+  let calls = 0;
+  const { live, sent, failed } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Promise((_, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        return Promise.resolve(["ok"]);
+      },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  await live.invalidate("errors");
+  rejectFirst(new Error("stale"));
+  await flush();
+
+  assert.deepEqual(sentValues(sent), [["ok"]]);
+  assert.deepEqual(failed, []);
 });

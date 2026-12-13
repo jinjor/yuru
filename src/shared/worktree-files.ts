@@ -60,7 +60,7 @@ export const worktreeFilesContract = {
     // 起こる)。
     "worktreeFiles:directory": {
       params: Type.Tuple([AbsolutePath, RelativePath]),
-      value: Type.Unsafe<Result<FileTreeNode[] | null>>({}),
+      value: Type.Unsafe<FileTreeNode[] | null>({}),
     },
   },
 };

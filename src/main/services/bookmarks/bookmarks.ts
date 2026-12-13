@@ -71,16 +71,12 @@ export class Bookmarks {
     });
   }
 
-  async list(worktreeId: string): Promise<Result<Bookmark[]>> {
+  async list(worktreeId: string): Promise<Bookmark[]> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return ok([]);
+      return [];
     }
-    try {
-      return ok(loadBookmarks(worktreePath).map((bookmark) => this.toView(bookmark)));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
+    return loadBookmarks(worktreePath).map((bookmark) => this.toView(bookmark));
   }
 
   // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。

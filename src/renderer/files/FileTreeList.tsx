@@ -8,26 +8,25 @@ import {
   useState,
 } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { Result } from "../../shared/result";
 import type { FileTreeNode } from "../../shared/worktree-files";
 import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../lib/fileDrag";
-import { useLive } from "../lib/useLive";
+import { useLive, type LiveState } from "../lib/useLive";
 
 // ツリーのルート自身のパス。ツリーの中のパスは、どれもルートからの相対パス。
 const ROOT_DIRECTORY_PATH = "";
 
-// ディレクトリ 1 段ぶんの購読の値。まだ届いていなければ undefined、ディレクトリが無ければ null。
-type DirectoryListing = Result<FileTreeNode[] | null> | undefined;
+// ディレクトリ 1 段ぶんの購読状態。まだ届いていなければ loading、ディレクトリが無ければ value が null。
+type DirectoryListing = LiveState<FileTreeNode[] | null>;
 
 // loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
 
 function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus {
-  if (rootListing === undefined) {
+  if (rootListing.loading) {
     return "loading";
   }
-  if (rootListing.ok && rootListing.data === null) {
+  if (!rootListing.failed && rootListing.value === null) {
     return "missing";
   }
   return listedNodes(rootListing).length > 0 ? "ready" : "empty";
@@ -35,7 +34,7 @@ function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus
 
 // 読めなかったディレクトリは空として描く。失敗は main が Error ログに残している。
 function listedNodes(listing: DirectoryListing): FileTreeNode[] {
-  return listing?.ok ? (listing.data ?? []) : [];
+  return listing.failed ? [] : (listing.value ?? []);
 }
 
 // "a/b/c" なら ["a", "a/b"]。
@@ -122,7 +121,7 @@ export function FileTreeList({
   const [expandedPaths, setExpandedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
   const [revealedSelectedPath, setRevealedSelectedPath] = useState<string | null>(null);
-  const { value: rootListing } = useLive("worktreeFiles:directory", rootPath, ROOT_DIRECTORY_PATH);
+  const rootListing = useLive("worktreeFiles:directory", rootPath, ROOT_DIRECTORY_PATH);
   const status = directoryTreeStatus(rootListing);
 
   const reveal = (request: RevealRequest): void => {
@@ -234,16 +233,10 @@ interface OpenDirectoryProps {
 // 開いているディレクトリ。中身を購読し、自分の行の下に子の行を描く。閉じるか、親の中身から
 // 消えると描かれなくなり、購読もやめる。
 function OpenDirectory({ context, depth, node }: OpenDirectoryProps) {
-  const { value: listing } = useLive("worktreeFiles:directory", context.rootPath, node.path);
+  const listing = useLive("worktreeFiles:directory", context.rootPath, node.path);
   return (
     <>
-      <FileTreeRow
-        context={context}
-        depth={depth}
-        isLoading={listing === undefined}
-        isOpen
-        node={node}
-      />
+      <FileTreeRow context={context} depth={depth} isLoading={listing.loading} isOpen node={node} />
       <FileTreeRows context={context} depth={depth + 1} nodes={listedNodes(listing)} />
     </>
   );

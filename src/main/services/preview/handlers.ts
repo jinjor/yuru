@@ -10,7 +10,7 @@ type PreviewChannel =
 export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcHandler<K> } {
   return {
     "preview:readDiffDocument": (worktreeId, filePath, scope) =>
-      preview.diffDocument(worktreeId, filePath, scope),
+      preview.readDiffDocument(worktreeId, filePath, scope),
     "preview:blame": (worktreeId, filePath, scope) => preview.blame(worktreeId, filePath, scope),
     "preview:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
     "preview:openExternal": (url) => {

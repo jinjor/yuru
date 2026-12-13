@@ -32,16 +32,9 @@ export class WorktreeFiles {
     this.worktrees = services.worktrees;
   }
 
-  async listDirectory(
-    rootPath: string,
-    relativePath: string,
-  ): Promise<Result<FileTreeNode[] | null>> {
-    try {
-      assertAbsoluteTreeRoot(rootPath);
-      return ok(await listDirectory(rootPath, relativePath));
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
+  async listDirectory(rootPath: string, relativePath: string): Promise<FileTreeNode[] | null> {
+    assertAbsoluteTreeRoot(rootPath);
+    return await listDirectory(rootPath, relativePath);
   }
 
   async listAll(worktreeId: string): Promise<Result<string[]>> {

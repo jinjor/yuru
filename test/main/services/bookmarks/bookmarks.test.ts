@@ -92,11 +92,10 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   await waitFor(
     () => gitHubStatus.get({ kind: "number", repoSlug: "jinjor/yuru", number: 75 }) !== undefined,
   );
-  const result = await bookmarks.list(worktreeId);
+  const listed = await bookmarks.list(worktreeId);
 
-  assert.ok(result.ok);
   assert.deepEqual(
-    result.data.map(({ url, title }) => [url, title]),
+    listed.map(({ url, title }) => [url, title]),
     [
       [fetchedUrl, "Current title"],
       [pendingUrl, pendingUrl],

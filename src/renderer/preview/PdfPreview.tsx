@@ -1,6 +1,5 @@
 import type { GitDiffScope } from "../../shared/changes";
 import { EmptyState } from "../lib/EmptyState";
-import { resultDataOrNull } from "../lib/result";
 import { useLive } from "../lib/useLive";
 
 interface PdfPreviewProps {
@@ -11,7 +10,7 @@ interface PdfPreviewProps {
 
 export function PdfPreview({ path, scope, worktreeId }: PdfPreviewProps) {
   const live = useLive("preview:pdf", worktreeId, path, scope ?? null);
-  const outcome = live.value === undefined ? null : resultDataOrNull(live.value);
+  const outcome = live.failed ? null : (live.value ?? null);
 
   if (live.loading) {
     return <EmptyState>Loading PDF…</EmptyState>;

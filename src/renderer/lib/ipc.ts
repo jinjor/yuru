@@ -41,22 +41,32 @@ interface LiveWatch {
   stop(): void;
 }
 
+type LiveWatchEvent<K extends TopicName> =
+  | { kind: "value"; value: TopicValue<K> }
+  | { kind: "failed" };
+
 export function watch<K extends TopicName>(
   topic: K,
   params: TopicParams<K>,
-  listener: (value: TopicValue<K>) => void,
+  listener: (event: LiveWatchEvent<K>) => void,
 ): LiveWatch {
   reportVisibility();
   const subscriptionId = crypto.randomUUID();
-  const stop = subscribe("live:value", (id, value) => {
+  const stopValue = subscribe("live:value", (id, value) => {
     if (id === subscriptionId) {
-      listener(value as TopicValue<K>);
+      listener({ kind: "value", value: value as TopicValue<K> });
+    }
+  });
+  const stopFailed = subscribe("live:failed", (id) => {
+    if (id === subscriptionId) {
+      listener({ kind: "failed" });
     }
   });
   void invoke("live:subscribe", subscriptionId, topic, params);
   return {
     stop: () => {
-      stop();
+      stopValue();
+      stopFailed();
       void invoke("live:unsubscribe", subscriptionId);
     },
   };

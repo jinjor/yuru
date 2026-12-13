@@ -205,30 +205,44 @@ export class Preview {
     };
   }
 
-  async diffDocument(
+  diffDocument(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<GitDiffDocument | null> {
+    return this.loadDiffDocument(worktreeId, filePath, scope);
+  }
+
+  async readDiffDocument(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
   ): Promise<Result<GitDiffDocument | null>> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return ok(null);
-    }
     try {
-      // worktree 外のファイル (絶対パス) は git が絡まない。
-      // 差分なしの単純表示にする (scope は来ない前提だが、来ても無視する)。
-      if (path.isAbsolute(filePath)) {
-        return ok(await getFileDocument(filePath));
-      }
-      const buffers = await this.changes.loadDiffBuffers(worktreePath, filePath, scope);
-      return ok(toGitDiffDocument(filePath, buffers));
+      return ok(await this.loadDiffDocument(worktreeId, filePath, scope));
     } catch (error) {
-      // 外部ファイルの読み取り失敗 (EACCES 等) は git の失敗ではないのでラベルを分ける。
-      // Result の失敗として返し、renderer の表示を Loading のままにしない。
       return this.errors.failAndReport(
         this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
       );
     }
+  }
+
+  private async loadDiffDocument(
+    worktreeId: string,
+    filePath: string,
+    scope?: GitDiffScope,
+  ): Promise<GitDiffDocument | null> {
+    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
+    if (!worktreePath) {
+      return null;
+    }
+    // worktree 外のファイル (絶対パス) は git が絡まない。
+    // 差分なしの単純表示にする (scope は来ない前提だが、来ても無視する)。
+    if (path.isAbsolute(filePath)) {
+      return await getFileDocument(filePath);
+    }
+    const buffers = await this.changes.loadDiffBuffers(worktreePath, filePath, scope);
+    return toGitDiffDocument(filePath, buffers);
   }
 
   async blame(
@@ -269,7 +283,7 @@ export class Preview {
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ): Promise<Result<PreviewDiffDocument | null>> {
+  ): Promise<PreviewDiffDocument | null> {
     return this.loadMediaDocument(worktreeId, filePath, scope);
   }
 
@@ -277,32 +291,26 @@ export class Preview {
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ): Promise<Result<HtmlPreviewGrant | null>> {
+  ): Promise<HtmlPreviewGrant | null> {
     const key = previewChannelKey(worktreeId, filePath, scope ?? null);
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       this.htmlPreviewGrants.clearChannelGrant(key);
-      return ok(null);
+      return null;
     }
-    try {
-      const [entry, content] = await Promise.all([
-        resolveHtmlPreviewEntry(worktreePath, filePath),
-        path.isAbsolute(filePath)
-          ? readExternalHtmlContent(filePath)
-          : this.changes
-              .readCurrentDiffContent(worktreePath, filePath, scope)
-              .then((buffer) => toHtmlContent(buffer)),
-      ]);
-      if (!entry || content === null) {
-        this.htmlPreviewGrants.clearChannelGrant(key);
-        return ok(null);
-      }
-      return ok(await this.htmlPreviewGrants.setForChannel(key, entry.root, entry.path, content));
-    } catch (error) {
-      return this.errors.failAndReport(
-        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
-      );
+    const [entry, content] = await Promise.all([
+      resolveHtmlPreviewEntry(worktreePath, filePath),
+      path.isAbsolute(filePath)
+        ? readExternalHtmlContent(filePath)
+        : this.changes
+            .readCurrentDiffContent(worktreePath, filePath, scope)
+            .then((buffer) => toHtmlContent(buffer)),
+    ]);
+    if (!entry || content === null) {
+      this.htmlPreviewGrants.clearChannelGrant(key);
+      return null;
     }
+    return await this.htmlPreviewGrants.setForChannel(key, entry.root, entry.path, content);
   }
 
   // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
@@ -325,51 +333,36 @@ export class Preview {
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ): Promise<Result<PdfPreviewOutcome>> {
+  ): Promise<PdfPreviewOutcome> {
     const key = previewChannelKey(worktreeId, filePath, scope ?? null);
     // PDF のビューアに渡すのは .pdf のファイルだけ。
     if (path.extname(filePath).toLowerCase() !== ".pdf") {
       this.pdfPreviewGrants.clearChannelGrant(key);
-      return ok({ kind: "unavailable" });
+      return { kind: "unavailable" };
     }
-    const result = await this.loadMediaDocument(worktreeId, filePath, scope);
-    if (!result.ok) {
-      return result;
-    }
-    const source = result.data?.current ?? result.data?.original;
+    const document = await this.loadMediaDocument(worktreeId, filePath, scope);
+    const source = document?.current ?? document?.original;
     if (!source) {
       this.pdfPreviewGrants.clearChannelGrant(key);
-      return ok({ kind: "unavailable" });
+      return { kind: "unavailable" };
     }
-    try {
-      return ok(
-        await this.pdfPreviewGrants.setForChannel(key, source.absolutePath, source.contentId),
-      );
-    } catch (error) {
-      return this.errors.failAndReport(this.errors.toAppError(error));
-    }
+    return await this.pdfPreviewGrants.setForChannel(key, source.absolutePath, source.contentId);
   }
 
   private async loadMediaDocument(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
-  ): Promise<Result<PreviewDiffDocument | null>> {
+  ): Promise<PreviewDiffDocument | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      return ok(null);
+      return null;
     }
-    try {
-      if (path.isAbsolute(filePath)) {
-        return ok(await getPreviewFileDocument(filePath));
-      }
-      const sources = await this.changes.resolveDiffSources(worktreePath, filePath, scope);
-      return ok(await getPreviewDiffDocument(worktreePath, filePath, sources));
-    } catch (error) {
-      return this.errors.failAndReport(
-        this.errors.toAppError(error, path.isAbsolute(filePath) ? undefined : { command: "git" }),
-      );
+    if (path.isAbsolute(filePath)) {
+      return await getPreviewFileDocument(filePath);
     }
+    const sources = await this.changes.resolveDiffSources(worktreePath, filePath, scope);
+    return await getPreviewDiffDocument(worktreePath, filePath, sources);
   }
 
   private attachWorktreeWatcher(

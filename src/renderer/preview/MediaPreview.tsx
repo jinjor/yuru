@@ -2,7 +2,6 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
-import { resultDataOrNull } from "../lib/result";
 import { formatBytes, formatDuration } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
@@ -34,7 +33,7 @@ export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
   // ファイル名と Reviewed は新しい選択に進むので、古いメディアを出したままにすると
   // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
-  const document = live.value === undefined ? null : resultDataOrNull(live.value);
+  const document = live.failed ? null : (live.value ?? null);
   const state: LoadState = live.loading
     ? { status: "loading" }
     : document === null

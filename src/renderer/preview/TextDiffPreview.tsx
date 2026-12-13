@@ -35,7 +35,7 @@ export function TextDiffPreview({
 }: TextDiffPreviewProps) {
   // 隠れていた画面に戻ったときも、新しい値が届くまでは前の中身を出し続ける。
   const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null);
-  const diffDocument = diffLive.value === undefined ? null : resultDataOrNull(diffLive.value);
+  const diffDocument = diffLive.failed ? null : (diffLive.value ?? null);
   const isLoadingDiff = diffLive.loading;
   const [tokenizedLines, setLines] = useState<SourceLine[]>([]);
   // blame を出す行。行指定で開いた行から始まりクリックで動く。行指定の強調表示とは別に持つ。

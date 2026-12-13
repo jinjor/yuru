@@ -82,6 +82,8 @@ export const topics = {
 export interface Events extends SessionsEvents {
   // 購読している値が変わった。subscriptionId は購読を始めたときに renderer が決めたもの。
   "live:value": [subscriptionId: string, value: unknown];
+  // 購読している値の読み込みに失敗した。エラーの詳細は Error ログに記録される。
+  "live:failed": [subscriptionId: string];
 }
 
 export type InvokeName = keyof typeof invokes;

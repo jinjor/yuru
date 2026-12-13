@@ -95,23 +95,23 @@ export const previewContract = {
     // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。
     "preview:diffDocument": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
-      value: Type.Unsafe<Result<GitDiffDocument | null>>({}),
+      value: Type.Unsafe<GitDiffDocument | null>({}),
     },
     // 画像・音声・動画のプレビュー。params はテキストの差分と同じ。開けない path は null。
     // 中身は含まない。
     "preview:mediaDocument": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
-      value: Type.Unsafe<Result<PreviewDiffDocument | null>>({}),
+      value: Type.Unsafe<PreviewDiffDocument | null>({}),
     },
     // HTML プレビューの配信許可。購読している間だけ有効で、購読終了時に自動解放する。
     "preview:html": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
-      value: Type.Unsafe<Result<HtmlPreviewGrant | null>>({}),
+      value: Type.Unsafe<HtmlPreviewGrant | null>({}),
     },
     // PDF プレビューの配信許可。購読している間だけ有効で、購読終了時に自動解放する。
     "preview:pdf": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
-      value: Type.Unsafe<Result<PdfPreviewOutcome>>({}),
+      value: Type.Unsafe<PdfPreviewOutcome>({}),
     },
   },
 };

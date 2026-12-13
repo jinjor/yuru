@@ -1,6 +1,5 @@
 import type { GitDiffScope } from "../../shared/changes";
 import { EmptyState } from "../lib/EmptyState";
-import { resultDataOrNull } from "../lib/result";
 import { useLive } from "../lib/useLive";
 
 interface HtmlPreviewProps {
@@ -11,7 +10,7 @@ interface HtmlPreviewProps {
 
 export function HtmlPreview({ path, scope, worktreeId }: HtmlPreviewProps) {
   const live = useLive("preview:html", worktreeId, path, scope ?? null);
-  const grant = live.value === undefined ? null : resultDataOrNull(live.value);
+  const grant = live.failed ? null : (live.value ?? null);
 
   if (live.loading || grant === null) {
     return (

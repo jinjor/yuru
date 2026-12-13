@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { GitDiffScope } from "../../shared/changes";
 import type { PreviewSide } from "../../shared/preview";
 import { formatBytes } from "../lib/format";
-import { resultDataOrNull } from "../lib/result";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
@@ -32,7 +31,7 @@ type LoadState =
 
 export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
-  const document = live.value === undefined ? null : resultDataOrNull(live.value);
+  const document = live.failed ? null : (live.value ?? null);
   // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。
   const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null]);
   const [measured, setMeasured] = useState<{

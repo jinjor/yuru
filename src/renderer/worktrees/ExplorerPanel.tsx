@@ -27,7 +27,6 @@ import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
 import { SearchPane } from "../search/SearchPane";
 import { Tab } from "../lib/Tab";
-import { resultDataOrNull } from "../lib/result";
 import { useLive } from "../lib/useLive";
 
 const noBookmarks: BookmarkItem[] = [];
@@ -148,8 +147,8 @@ export function ExplorerPanel({
   );
   useCommandShortcut({ key: "f", shift: true }, showSearch);
   // タブのカウントにも使うので、一覧の取得と購読はここが持つ。
-  const bookmarksResult = useLive("bookmarks", worktreeId).value;
-  const bookmarks = (bookmarksResult && resultDataOrNull(bookmarksResult)) ?? noBookmarks;
+  const bookmarksLive = useLive("bookmarks", worktreeId);
+  const bookmarks = bookmarksLive.failed ? noBookmarks : (bookmarksLive.value ?? noBookmarks);
 
   const [panelRef, panelSize] = useElementSize<HTMLDivElement>();
   const [headerRef, headerSize] = useElementSize<HTMLDivElement>();

@@ -49,14 +49,21 @@ interface WindowState {
   visible: boolean;
 }
 
+// 購読している側へ送る出来事。値が届いたか、読み込みに失敗したか。
+type LiveUpdate = { kind: "value"; value: unknown } | { kind: "failed" };
+
+// 最後に送った内容が「失敗」であることを表す印。同じ失敗の連続送信を避けつつ、
+// 次に前回と同じ値へ回復したときは送り直せるようにする。
+const FAILED = Symbol("failed");
+
 // 同じ topic・params の購読をまとめたもの。読み直しは 1 回で、全員に送る。
 interface Channel {
   key: string;
   topic: string;
   source: AnyTopicSource;
   params: unknown[];
-  // 購読の ID と、それぞれに最後に送った値。同じ値は送り直さない。
-  subscribers: Map<string, string | undefined>;
+  // 購読の ID と、それぞれに最後に送った値 (JSON) または失敗の印。同じ状態は送り直さない。
+  subscribers: Map<string, string | typeof FAILED | undefined>;
   // 最後に始めた読み直しの番号。追い越された古い読み直しの結果は送らない。
   loadSequence: number;
   latestLoad: Promise<void> | null;
@@ -74,7 +81,7 @@ interface Channel {
 // 購読の引数のスキーマ) と読み方を受け取る。
 export class Live<T extends Record<string, TopicType>> {
   private readonly sources: Map<string, AnyTopicSource>;
-  private readonly send: (subscriptionId: string, value: unknown) => void;
+  private readonly send: (subscriptionId: string, update: LiveUpdate) => void;
   // フォーカスが戻ったときと見え方が変わったときに、次の予約を待たずに読み直すか。
   private readonly refreshOnReturn: boolean;
   private readonly failures: LiveFailures;
@@ -86,7 +93,7 @@ export class Live<T extends Record<string, TopicType>> {
   constructor(
     contract: { readonly [K in keyof T]: { params: TSchema } },
     sources: { readonly [K in keyof T]: TopicSource<T[K]> },
-    send: (subscriptionId: string, value: unknown) => void,
+    send: (subscriptionId: string, update: LiveUpdate) => void,
     options: { refreshOnReturn: boolean },
     failures: LiveFailures,
   ) {
@@ -258,18 +265,21 @@ export class Live<T extends Record<string, TopicType>> {
     }
   }
 
-  // 読み直して、前に送った値と違う購読にだけ送る。失敗は記録する。cause は、変わったと
-  // 知らされての読み直し ("change") か、それ以外か。
+  // 読み直して、前に送った状態と違う購読にだけ送る。失敗は記録し、購読側にも知らせる。
+  // cause は、変わったと知らされての読み直し ("change") か、それ以外か。
   private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
     const warns = cause === "change" && channel.source.warnOnChangeFailure;
     channel.lastLoadedAt = Date.now();
-    const load = this.load(channel)
+    channel.loadSequence += 1;
+    const sequence = channel.loadSequence;
+    const load = this.load(channel, sequence)
       .catch((error: unknown) => {
         if (warns) {
           this.failures.recordWarning(error);
         } else {
           this.failures.recordError(error);
         }
+        this.deliver(channel, sequence, FAILED, { kind: "failed" });
       })
       .finally(() => {
         channel.lastLoadedAt = Date.now();
@@ -278,19 +288,25 @@ export class Live<T extends Record<string, TopicType>> {
     return load;
   }
 
-  private async load(channel: Channel): Promise<void> {
-    channel.loadSequence += 1;
-    const sequence = channel.loadSequence;
+  private async load(channel: Channel, sequence: number): Promise<void> {
     const value = await channel.source.load(...channel.params);
-    // 読んでいる間に購読がなくなったか、後から始めた読み直しがあれば送らない。
+    this.deliver(channel, sequence, JSON.stringify(value), { kind: "value", value });
+  }
+
+  // 読んでいる間に購読がなくなったか、後から始めた読み直しがあれば送らない。
+  private deliver(
+    channel: Channel,
+    sequence: number,
+    marker: string | typeof FAILED,
+    update: LiveUpdate,
+  ): void {
     if (this.channels.get(channel.key) !== channel || channel.loadSequence !== sequence) {
       return;
     }
-    const serialized = JSON.stringify(value);
     for (const [subscriptionId, lastSent] of channel.subscribers) {
-      if (lastSent !== serialized) {
-        channel.subscribers.set(subscriptionId, serialized);
-        this.send(subscriptionId, value);
+      if (lastSent !== marker) {
+        channel.subscribers.set(subscriptionId, marker);
+        this.send(subscriptionId, update);
       }
     }
   }

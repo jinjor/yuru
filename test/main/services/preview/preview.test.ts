@@ -106,10 +106,9 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   const { preview } = createPreviewHarness(dir);
 
   const detachHtml = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
-  const htmlResult = await preview.htmlPreview("wt-1", "index.html");
-  assert.equal(htmlResult.ok, true);
-  assert.ok(htmlResult.data);
-  const htmlUrl = htmlResult.data.url;
+  const htmlGrant = await preview.htmlPreview("wt-1", "index.html");
+  assert.ok(htmlGrant);
+  const htmlUrl = htmlGrant.url;
 
   assert.equal(preview.isActiveHtmlPreviewUrl(htmlUrl), true);
   assert.equal(
@@ -141,10 +140,9 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   assert.equal(preview.isActiveHtmlPreviewUrl(htmlUrl), false);
 
   const detachPdf = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
-  const pdfResult = await preview.pdfPreview("wt-1", "doc.pdf");
-  assert.equal(pdfResult.ok, true);
-  assert.equal(pdfResult.data.kind, "ready");
-  const pdfUrl = pdfResult.data.grant.url;
+  const pdfOutcome = await preview.pdfPreview("wt-1", "doc.pdf");
+  assert.equal(pdfOutcome.kind, "ready");
+  const pdfUrl = pdfOutcome.grant.url;
 
   // 有効な PDF URL への遷移は許可し、PDF フレームからの外部遷移は止める
   assert.equal(

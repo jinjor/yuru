@@ -48,7 +48,7 @@ export const bookmarksContract = {
     // worktree のブックマーク。
     bookmarks: {
       params: Type.Tuple([WorktreeId]),
-      value: Type.Unsafe<Result<Bookmark[]>>({}),
+      value: Type.Unsafe<Bookmark[]>({}),
     },
   },
 };

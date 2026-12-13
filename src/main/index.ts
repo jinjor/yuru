@@ -213,7 +213,13 @@ const live = new Live<TopicTypes>(
     ...reviewTopics(review),
     ...previewTopics(preview),
   },
-  (subscriptionId, value) => sendToRenderer("live:value", subscriptionId, value),
+  (subscriptionId, update) => {
+    if (update.kind === "value") {
+      sendToRenderer("live:value", subscriptionId, update.value);
+    } else {
+      sendToRenderer("live:failed", subscriptionId);
+    }
+  },
   { refreshOnReturn: saveEnergy },
   {
     recordError: (error) => errors.recordAppError(errors.toAppError(error)),
