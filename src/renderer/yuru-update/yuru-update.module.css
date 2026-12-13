@@ -1,7 +1,7 @@
 @layer features {
   /* Yuru 自身の更新。行そのものの押下 (開始・再起動) と、もう一度 update するボタンを
      併せ持つので、行は div にして中にボタンを置く */
-  .sidebar-update-row {
+  .sidebarUpdateRow {
     height: 32px;
     flex-shrink: 0;
     border: none;
@@ -15,7 +15,7 @@
     padding-right: 8px;
     cursor: default;
 
-    .sidebar-update-main {
+    .sidebarUpdateMain {
       flex: 1;
       min-width: 0;
       height: 100%;
@@ -41,12 +41,12 @@
     }
 
     .spinning {
-      animation: spin 900ms linear infinite;
+      animation: global(spin) 900ms linear infinite;
     }
   }
 
   /* 更新のための再起動の確認。作業中の session を巻き込む時だけ出す */
-  .yuru-update-dialog {
+  .yuruUpdateDialog {
     width: 430px;
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
@@ -54,7 +54,7 @@
     overflow: hidden;
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
 
-    .yuru-update-dialog-head {
+    .yuruUpdateDialogHead {
       display: flex;
       align-items: center;
       gap: 9px;
@@ -70,14 +70,14 @@
       }
     }
 
-    .yuru-update-dialog-body {
+    .yuruUpdateDialogBody {
       padding: 16px 18px;
       font-size: 12px;
       line-height: 1.65;
       color: var(--text-muted);
     }
 
-    .yuru-update-dialog-foot {
+    .yuruUpdateDialogFoot {
       display: flex;
       justify-content: flex-end;
       gap: 10px;

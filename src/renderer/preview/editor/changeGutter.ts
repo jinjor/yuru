@@ -16,6 +16,8 @@ import {
 } from "@codemirror/view";
 import { computeDiffHunks } from "../diffHunks";
 import { toChangeMarks, type ChangeKind, type ChangeMark } from "./changeMarks";
+import { createOverviewRulerElement, type OverviewRulerMark } from "../../lib/OverviewRuler";
+import styles from "./CodeEditor.module.css";
 
 // Git base (元内容) が stage / commit などで変わったときに変更行表示へ伝える effect。
 export const setOriginalEffect = StateEffect.define<string>();
@@ -56,21 +58,18 @@ export function changeTracker(initialOriginal: string): Extension {
   });
 
   const changeGutter = gutter({
-    class: "cm-change-gutter",
+    class: styles.changeGutter,
     markers: (view) => view.state.field(gutterMarkerField),
   });
 
-  // スクロールバー上に変更位置を重ねる。閲覧側 (SourceViewer) の diff-overview-ruler と
-  // 同じ CSS クラスを使い、行番号の割合で位置を近似する。
+  // スクロールバー上に変更位置を重ねる。閲覧側 (SourceViewer) と同じ帯を使い、
+  // 行番号の割合で位置を近似する。
   const overviewRuler = ViewPlugin.fromClass(
     class {
-      private readonly ruler: HTMLElement;
+      private readonly ruler = createOverviewRulerElement();
 
       constructor(view: EditorView) {
-        this.ruler = document.createElement("div");
-        this.ruler.className = "diff-overview-ruler";
-        this.ruler.setAttribute("aria-hidden", "true");
-        view.dom.appendChild(this.ruler);
+        view.dom.appendChild(this.ruler.element);
         this.render(view.state);
       }
 
@@ -81,19 +80,11 @@ export function changeTracker(initialOriginal: string): Extension {
       }
 
       destroy(): void {
-        this.ruler.remove();
+        this.ruler.element.remove();
       }
 
       private render(state: EditorState): void {
-        const totalLines = state.doc.lines;
-        this.ruler.replaceChildren();
-        for (const mark of groupRulerMarks(state.field(marksField))) {
-          const el = document.createElement("span");
-          el.className = `diff-overview-mark ${mark.kind === "added" ? "diff-added" : "diff-deleted"}`;
-          el.style.top = `${((mark.startLine - 1) / totalLines) * 100}%`;
-          el.style.height = `${(mark.lineCount / totalLines) * 100}%`;
-          this.ruler.appendChild(el);
-        }
+        this.ruler.render(groupRulerMarks(state.field(marksField)), state.doc.lines);
       }
     },
   );
@@ -121,7 +112,8 @@ class ChangeMarker extends GutterMarker {
 
   override toDOM(): HTMLElement {
     const el = document.createElement("div");
-    el.className = `cm-change-mark cm-change-mark-${this.kind}`;
+    el.className = styles.changeMark;
+    el.dataset.changeKind = this.kind;
     return el;
   }
 }
@@ -141,23 +133,18 @@ function buildGutterMarkers(marks: ChangeMark[], doc: Text): RangeSet<GutterMark
   return builder.finish();
 }
 
-interface RulerMark {
-  // 1-based の開始行
-  startLine: number;
-  lineCount: number;
-  kind: "added" | "deleted";
-}
-
 // 連続する追加行は 1 本のバーにまとめる。削除マークは削除跡の境界行を指すので 1 行分で示す。
-function groupRulerMarks(marks: ChangeMark[]): RulerMark[] {
-  const grouped: RulerMark[] = [];
+function groupRulerMarks(marks: ChangeMark[]): OverviewRulerMark[] {
+  const grouped: OverviewRulerMark[] = [];
   for (const mark of marks) {
     const kind = mark.kind === "added" ? "added" : "deleted";
+    // ChangeMark の line は 1 始まり。帯の位置は 0 始まりで数える。
+    const start = mark.line - 1;
     const last = grouped[grouped.length - 1];
-    if (last && last.kind === kind && last.startLine + last.lineCount === mark.line) {
-      last.lineCount++;
+    if (last && last.kind === kind && last.start + last.count === start) {
+      last.count++;
     } else {
-      grouped.push({ startLine: mark.line, lineCount: 1, kind });
+      grouped.push({ start, count: 1, kind });
     }
   }
   return grouped;

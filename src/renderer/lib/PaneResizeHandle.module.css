@@ -1,5 +1,5 @@
 @layer lib {
-  .pane-resize-handle {
+  .paneResizeHandle {
     position: relative;
     flex-shrink: 0;
     background: transparent;

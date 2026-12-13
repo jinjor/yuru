@@ -28,6 +28,7 @@ import { SearchPane } from "../search/SearchPane";
 import { PanelHeader } from "../lib/PanelHeader";
 import { Tab } from "../lib/Tab";
 import { useLive } from "../lib/useLive";
+import styles from "./worktrees.module.css";
 
 const noBookmarks: BookmarkItem[] = [];
 
@@ -50,9 +51,9 @@ interface ExplorerTabItem {
 function ExplorerTabContent({ item, stage }: { item: ExplorerTabItem; stage: ExplorerTabStage }) {
   return (
     <>
-      {stage === "label" ? item.label : <span className="panel-tab-icon">{item.icon}</span>}
+      {stage === "label" ? item.label : <span className={styles.panelTabIcon}>{item.icon}</span>}
       {stage !== "icon" && item.count !== undefined && item.count.value > 0 && (
-        <span className="panel-tab-count" aria-label={item.count.label}>
+        <span className={styles.panelTabCount} aria-label={item.count.label}>
           {item.count.value}
         </span>
       )}
@@ -63,7 +64,7 @@ function ExplorerTabContent({ item, stage }: { item: ExplorerTabItem; stage: Exp
 // 幅を測るためだけのタブ列。実物と同じ Tab を使うので、寸法が実物からずれない。
 // 段階を固定して置くため、実物が畳まれてもこちらの幅は動かない。これが動くと
 // 「畳む → 収まる → 戻す」の往復になる。
-// 実物と同じ .panel-tabs にはしない。そうすると「タブ列」を指す selector が
+// 実物と同じ panelTabs の class にはしない。そうすると「タブ列」を指す selector が
 // 実物と控えの両方に当たってしまう。
 function ExplorerTabProbe({
   items,
@@ -75,9 +76,9 @@ function ExplorerTabProbe({
   ref: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div ref={ref} className="panel-tabs-probe">
+    <div ref={ref} className={styles.panelTabsProbe}>
       {items.map((item) => (
-        <Tab key={item.key} label={item.label} selected={false} onSelect={noop}>
+        <Tab key={item.key} label={item.label} selected={false} onSelect={noop} compact>
           <ExplorerTabContent item={item} stage={stage} />
         </Tab>
       ))}
@@ -189,16 +190,17 @@ export function ExplorerPanel({
   return (
     <aside
       ref={panelRef}
-      className={`changes-panel${isNarrow ? " narrow" : ""}`}
+      className={styles.changesPanel}
       aria-label="Explorer"
       style={{ width, minWidth: width }}
     >
-      <PanelHeader ref={headerRef} className="panel-header-stack">
-        <div ref={tabsRef} className="panel-tabs" role="tablist">
+      <PanelHeader ref={headerRef} className={styles.panelHeaderStack}>
+        <div ref={tabsRef} className={styles.panelTabs} role="tablist">
           {tabItems.map((item) => (
             <Tab
               key={item.key}
               label={item.label}
+              compact
               selected={activeTab === item.key}
               onSelect={() => selectTab(item.key)}
             >
@@ -206,7 +208,7 @@ export function ExplorerPanel({
             </Tab>
           ))}
         </div>
-        <div className="panel-tabs-probes" aria-hidden="true">
+        <div className={styles.panelTabsProbes} aria-hidden="true">
           <ExplorerTabProbe items={tabItems} stage="label" ref={labelProbeRef} />
           <ExplorerTabProbe items={tabItems} stage="count" ref={countProbeRef} />
         </div>

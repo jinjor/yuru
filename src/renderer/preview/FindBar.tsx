@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { IconButton } from "../lib/IconButton";
+import styles from "./preview.module.css";
 
 export interface FindState {
   query: string;
@@ -87,11 +88,11 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
   };
 
   return (
-    <div className="find-bar">
+    <div className={styles.findBar}>
       <input
         ref={inputRef}
         autoFocus
-        className="find-input"
+        className={styles.findInput}
         onChange={(event) => {
           lastQueryRef.current = event.target.value;
           onChange({ query: event.target.value, activeIndex: 0 });
@@ -100,7 +101,7 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
         placeholder="Find"
         value={value.query}
       />
-      <span className="find-count" role="status">
+      <span className={styles.findCount} role="status">
         {value.query.length === 0 ? "" : `${matchCount === 0 ? 0 : activeIndex + 1}/${matchCount}`}
       </span>
       <IconButton

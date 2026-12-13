@@ -55,8 +55,12 @@ test("編集モードで編集するとディスクへ自動保存され、ガ�
       .poll(() => readFileSync(path.join(repoDir, "src/app.ts"), "utf8"), { timeout: 7_000 })
       .toContain("export const edited = true;");
 
-    await expect(window.locator(".cm-change-mark-added").first()).toBeVisible();
-    await expect(window.locator(".cm-editor .diff-overview-mark.diff-added").first()).toBeVisible();
+    // 変更の印は見た目だけのもの (aria-hidden) なので、種類を表す data 属性で探す。
+    // 行番号の横のガターと、スクロールバーの上の帯の両方に出る。
+    await expect(window.locator('.cm-gutters [data-change-kind="added"]').first()).toBeVisible();
+    await expect(
+      window.locator('.cm-editor > [aria-hidden="true"] > [data-kind="added"]').first(),
+    ).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();

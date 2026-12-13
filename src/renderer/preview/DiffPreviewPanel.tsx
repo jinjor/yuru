@@ -13,7 +13,7 @@ import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";
 import { MediaPreview } from "./MediaPreview";
 import { PdfPreview } from "./PdfPreview";
-import "./preview.css";
+import styles from "./preview.module.css";
 
 function isPathChangedInScope(
   states: readonly GitPathState[],
@@ -121,7 +121,7 @@ export function DiffPreviewPanel({
   const targetProps = { path, scope, worktreeId };
 
   return (
-    <section className="preview-panel" aria-label="Code panel">
+    <section className={styles.previewPanel} aria-label="Code panel">
       <PreviewHeader
         path={path}
         baseBranch={scope === "base" ? readyCommittedChanges?.baseBranch : undefined}
@@ -141,7 +141,7 @@ export function DiffPreviewPanel({
         }}
         onClose={onClose}
       />
-      <div className="preview-body">
+      <div className={styles.previewBody}>
         {mode === "edit" && !editDisabledReason ? (
           <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
         ) : mode === "preview" && previewKind === "image" ? (

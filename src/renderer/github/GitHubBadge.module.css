@@ -1,5 +1,5 @@
 @layer features {
-  .github-badge {
+  .githubBadge {
     display: inline-flex;
     align-items: center;
     gap: 4px;

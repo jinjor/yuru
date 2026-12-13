@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../lib/Button";
 import { send } from "../lib/ipc";
-import "./errors.css";
+import styles from "./errors.module.css";
 
 interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -34,14 +34,21 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
       return this.props.children;
     }
     return (
-      <div className="crash-screen">
-        <div className="crash-screen-inner">
-          <AlertTriangle size={26} strokeWidth={2} aria-hidden="true" className="crash-icon" />
-          <div className="crash-title">Something went wrong</div>
-          <p className="crash-text">
+      <div className={styles.crashScreen}>
+        <div className={styles.crashScreenInner}>
+          <AlertTriangle
+            size={26}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={styles.crashIcon}
+          />
+          <div className={styles.crashTitle}>Something went wrong</div>
+          <p className={styles.crashText}>
             The screen failed to render. This error is saved in the error log.
           </p>
-          <pre className="crash-error">{this.state.error.stack ?? this.state.error.message}</pre>
+          <pre className={styles.crashError}>
+            {this.state.error.stack ?? this.state.error.message}
+          </pre>
           <Button variant="primary" onClick={() => location.reload()}>
             Reload
           </Button>

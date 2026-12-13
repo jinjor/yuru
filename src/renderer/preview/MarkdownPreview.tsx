@@ -6,9 +6,9 @@ import { getHighlighter } from "./highlight";
 import { findTextRanges } from "./markdownFind";
 import { renderMarkdown } from "./markdownRender";
 import { invoke } from "../lib/ipc";
-import "./MarkdownPreview.css";
+import styles from "./MarkdownPreview.module.css";
 
-// CSS Custom Highlight API に登録する名前。MarkdownPreview.css の ::highlight() と対で使う。
+// CSS Custom Highlight API に登録する名前。MarkdownPreview.module.css の ::highlight() と対で使う。
 const matchHighlightName = "markdown-find";
 const activeMatchHighlightName = "markdown-find-active";
 
@@ -102,12 +102,12 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
   };
 
   return (
-    <div className="markdown-preview-wrap">
+    <div className={styles.markdownPreviewWrap}>
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
-      <div ref={scrollRef} className="markdown-preview" role="document" onClick={handleClick}>
+      <div ref={scrollRef} className={styles.markdownPreview} role="document" onClick={handleClick}>
         <div
           ref={bodyRef}
-          className="markdown-preview-body"
+          className={styles.markdownPreviewBody}
           dangerouslySetInnerHTML={renderedHtml}
         />
       </div>

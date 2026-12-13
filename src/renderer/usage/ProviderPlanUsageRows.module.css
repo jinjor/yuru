@@ -1,29 +1,29 @@
 @layer features {
   /* provider ごとのプラン利用状況。worktree に紐づかないアプリ全体の情報なので、
      同じくアプリ全体の情報である Errors 行と並べて sidebar のフッタに置く */
-  .plan-usage {
+  .planUsage {
     flex-shrink: 0;
     border-top: 1px solid var(--border);
     padding: 4px 12px 5px;
     font-size: 12px;
     container-type: inline-size;
 
-    .plan-usage-heading,
-    .plan-usage-row {
+    .planUsageHeading,
+    .planUsageRow {
       height: 22px;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .plan-usage-heading {
+    .planUsageHeading {
       height: 16px;
       color: var(--text-subtle);
       font-size: 10px;
       letter-spacing: 0.04em;
     }
 
-    .plan-usage-provider {
+    .planUsageProvider {
       flex: 1 1 auto;
       /* sidebar を最小幅まで縮めても provider が分かるように、名前の分は残す。 */
       min-width: 68px;
@@ -36,8 +36,8 @@
       white-space: nowrap;
     }
 
-    .plan-usage-window-label,
-    .plan-usage-window {
+    .planUsageWindowLabel,
+    .planUsageWindow {
       width: 96px;
       display: flex;
       justify-content: flex-end;
@@ -45,12 +45,12 @@
       font-family: var(--font-mono);
     }
 
-    .plan-usage-window-label {
+    .planUsageWindowLabel {
       font-family: inherit;
       justify-content: center;
     }
 
-    .plan-usage-percent {
+    .planUsagePercent {
       width: 34px;
       text-align: right;
       color: var(--text);
@@ -60,25 +60,25 @@
       }
     }
 
-    .plan-usage-remaining {
+    .planUsageRemaining {
       width: 46px;
       text-align: right;
       color: var(--text-subtle);
     }
 
-    .plan-usage-unavailable {
+    .planUsageUnavailable {
       color: var(--text-subtle);
     }
 
     /* sidebar は 220px まで縮められる。そこまで狭いと使用率と残り時間は並ばないので、
        残り時間を落として使用率を優先する (リセット時刻は行の tooltip に残る)。 */
     @container (max-width: 280px) {
-      .plan-usage-remaining {
+      .planUsageRemaining {
         display: none;
       }
 
-      .plan-usage-window-label,
-      .plan-usage-window {
+      .planUsageWindowLabel,
+      .planUsageWindow {
         width: 44px;
       }
     }

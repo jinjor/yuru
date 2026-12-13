@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import "./IconButton.css";
+import styles from "./IconButton.module.css";
 
 interface IconButtonProps {
   children: ReactNode;
@@ -15,6 +15,11 @@ interface IconButtonProps {
 }
 
 // アプリ全体で使う、アイコンだけのボタン。閉じる・破棄・メニュー・送りなどに使う。
+const SIZE_CLASSES: Record<"sm" | "md", string> = {
+  sm: styles.sm,
+  md: styles.md,
+};
+
 export function IconButton({
   children,
   className,
@@ -27,7 +32,7 @@ export function IconButton({
   return (
     <button
       type="button"
-      className={`icon-button ${size}${className ? ` ${className}` : ""}`}
+      className={`${styles.iconButton} ${SIZE_CLASSES[size]}${className ? ` ${className}` : ""}`}
       disabled={disabled}
       onClick={onClick}
       aria-label={label}

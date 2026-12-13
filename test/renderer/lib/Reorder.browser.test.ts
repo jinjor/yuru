@@ -92,7 +92,8 @@ async function renderList(sizes = [50, 50, 50, 50], withHandle = false): Promise
 
 function itemElement(itemId: string): HTMLElement {
   const inner = host?.querySelector<HTMLElement>(`[data-item-id="${itemId}"]`);
-  const wrapper = inner?.closest<HTMLElement>(".reorder-item");
+  // ReorderItem が中身を包む要素。ずらす transform はここに付く。
+  const wrapper = inner?.parentElement;
   if (!wrapper) {
     throw new Error(`No item ${itemId}`);
   }

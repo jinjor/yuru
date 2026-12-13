@@ -4,7 +4,7 @@ import type { GitBlame, GitBlameCommit } from "../../../shared/preview";
 import { GitHubBadge } from "../../github/GitHubBadge";
 import { formatRelativeTime } from "../../lib/format";
 import { invoke } from "../../lib/ipc";
-import "./BlameAnnotation.css";
+import styles from "./BlameAnnotation.module.css";
 
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;
@@ -39,14 +39,14 @@ export function BlameAnnotation({
 }: BlameAnnotationProps) {
   if (load.status === "loading") {
     return (
-      <span className="blame-annotation" role="note">
+      <span className={styles.blameAnnotation} role="note">
         Loading blame…
       </span>
     );
   }
   if (load.status === "failed") {
     return (
-      <span className="blame-annotation" role="note">
+      <span className={styles.blameAnnotation} role="note">
         Blame is not available
       </span>
     );
@@ -62,7 +62,7 @@ export function BlameAnnotation({
   }
   if (commitIndex === null) {
     return (
-      <span className="blame-annotation" role="note">
+      <span className={styles.blameAnnotation} role="note">
         Not committed yet
       </span>
     );
@@ -70,7 +70,7 @@ export function BlameAnnotation({
   const commit = load.blame.commits[commitIndex];
   if (commit.historyTruncated) {
     return (
-      <span className="blame-annotation" role="note">
+      <span className={styles.blameAnnotation} role="note">
         No history in this shallow clone
       </span>
     );
@@ -128,7 +128,7 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
 
   return (
     <span
-      className="blame-annotation interactive"
+      className={`${styles.blameAnnotation} ${styles.interactive}`}
       role="note"
       onMouseMove={() => {
         if (!willBeOpenRef.current) {
@@ -169,32 +169,34 @@ function BlameCard({
     <div
       ref={showPopover}
       popover="manual"
-      className="blame-card"
+      className={styles.blameCard}
       role="dialog"
       aria-label="Commit details"
     >
-      <div className="blame-card-message">{message}</div>
-      <div className="blame-card-meta">
+      <div className={styles.blameCardMessage}>{message}</div>
+      <div className={styles.blameCardMeta}>
         <span>{commit.author}</span>
         <span>{new Date(commit.authorTime).toLocaleString()}</span>
-        <span className="blame-card-oid">{commit.oid.slice(0, 7)}</span>
+        <span className={styles.blameCardOid}>{commit.oid.slice(0, 7)}</span>
       </div>
       {pullRequests && pullRequests.length > 0 && (
-        <ul className="blame-card-pull-requests">
+        <ul className={styles.blameCardPullRequests}>
           {pullRequests.map(({ status, title, bodyText }) => (
-            <li key={status.url} className="blame-card-pull-request">
-              <div className="blame-card-pull-request-heading">
+            <li key={status.url}>
+              <div className={styles.blameCardPullRequestHeading}>
                 <GitHubBadge item={status} onClick={() => openPullRequest(status.url)} />
                 <button
                   type="button"
-                  className="blame-card-pull-request-title"
+                  className={styles.blameCardPullRequestTitle}
                   title={status.url}
                   onClick={() => openPullRequest(status.url)}
                 >
                   {title}
                 </button>
               </div>
-              {bodyText.trim() && <p className="blame-card-pull-request-body">{bodyText.trim()}</p>}
+              {bodyText.trim() && (
+                <p className={styles.blameCardPullRequestBody}>{bodyText.trim()}</p>
+              )}
             </li>
           ))}
         </ul>

@@ -10,8 +10,7 @@ import {
   resolveRelativeModule,
 } from "./source-files.mjs";
 import {
-  collectKeyframes,
-  collectSelectorClasses,
+  collectLocalClasses,
   listCssFiles,
   parseCssNodes,
   splitSelectorList,
@@ -234,15 +233,6 @@ function expectedCssLayer(file) {
   return "features";
 }
 
-// renderer のファイルが属する機能（renderer/<feature> または renderer 直下）。lib なら null。
-function rendererFeatureOwner(file) {
-  if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
-    return null;
-  }
-  const parts = file.split("/");
-  return parts.length >= 3 ? `renderer/${parts[1]}` : "renderer";
-}
-
 // 相対 CSS import を root 基準の POSIX パスに解決する。相対の .css でなければ null。
 function resolveRelativeCssImport(fromFile, specifier) {
   if (!specifier.startsWith(".") || !specifier.endsWith(".css")) {
@@ -251,45 +241,115 @@ function resolveRelativeCssImport(fromFile, specifier) {
   return path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
 }
 
-// JSX の className 属性に現れるクラス名トークンを集める。テンプレート文字列で式に隣接する断片は除く。
-function collectJsxClassTokens(parseResult) {
-  const tokens = new Set();
-  const addWords = (value) => {
-    for (const token of value.split(/\s+/)) {
-      if (token.length > 0) {
-        tokens.add(token);
-      }
+function isCssModule(file) {
+  return file.endsWith(".module.css");
+}
+
+const CLASS_ATTRIBUTE = /^(class|className|[a-zA-Z]+ClassName)$/;
+
+// class 名を置く場所 (className などの属性・プロパティ・変数、.className への代入、classList の操作) に
+// 文字列で書かれた class 名を集める。条件の比較などに使う文字列は、class 名の位置ではないので数えない。
+function collectPlainClassStrings(parseResult) {
+  const strings = [];
+  const visitValue = (node) => {
+    if (!node) {
+      return;
+    }
+    switch (node.type) {
+      case "Literal":
+        if (typeof node.value === "string" && node.value.trim() !== "") {
+          strings.push(node.value.trim());
+        }
+        return;
+      case "TemplateLiteral":
+        for (const quasi of node.quasis) {
+          const raw = quasi.value?.raw ?? "";
+          if (raw.trim() !== "") {
+            strings.push(raw.trim());
+          }
+        }
+        node.expressions.forEach(visitValue);
+        return;
+      case "ConditionalExpression":
+        visitValue(node.consequent);
+        visitValue(node.alternate);
+        return;
+      case "LogicalExpression":
+        if (node.operator !== "&&") {
+          visitValue(node.left);
+        }
+        visitValue(node.right);
+        return;
+      case "ArrayExpression":
+        node.elements.forEach(visitValue);
+        return;
+      case "ParenthesizedExpression":
+        visitValue(node.expression);
+        return;
+      case "BinaryExpression":
+        if (node.operator === "+") {
+          visitValue(node.left);
+          visitValue(node.right);
+        }
+        return;
+      case "CallExpression":
+        // [...].filter(...).join(" ") の形。並べた中身を見る。
+        if (node.callee?.type === "MemberExpression") {
+          visitValue(node.callee.object);
+        }
+        return;
+      default:
+        return;
     }
   };
 
   visitNodes(parseResult.program, (node) => {
     if (
-      node.type !== "JSXAttribute" ||
-      node.name?.type !== "JSXIdentifier" ||
-      node.name.name !== "className" ||
-      !node.value
+      node.type === "JSXAttribute" &&
+      node.name?.type === "JSXIdentifier" &&
+      CLASS_ATTRIBUTE.test(node.name.name) &&
+      node.value
     ) {
+      visitValue(node.value.type === "JSXExpressionContainer" ? node.value.expression : node.value);
       return;
     }
-    visitNodes(node.value, (child) => {
-      if (child.type === "Literal" && typeof child.value === "string") {
-        addWords(child.value);
-      } else if (child.type === "TemplateLiteral") {
-        child.quasis.forEach((quasi, index) => {
-          let raw = quasi.value?.raw ?? "";
-          if (index > 0) {
-            raw = raw.replace(/^\S+/, "");
-          }
-          if (!quasi.tail) {
-            raw = raw.replace(/\S+$/, "");
-          }
-          addWords(raw);
-        });
-      }
-    });
+    if (
+      node.type === "Property" &&
+      !node.computed &&
+      node.key?.type === "Identifier" &&
+      CLASS_ATTRIBUTE.test(node.key.name)
+    ) {
+      visitValue(node.value);
+      return;
+    }
+    if (
+      node.type === "VariableDeclarator" &&
+      node.id?.type === "Identifier" &&
+      CLASS_ATTRIBUTE.test(node.id.name)
+    ) {
+      visitValue(node.init);
+      return;
+    }
+    if (
+      node.type === "AssignmentExpression" &&
+      node.left?.type === "MemberExpression" &&
+      !node.left.computed &&
+      node.left.property?.name === "className"
+    ) {
+      visitValue(node.right);
+      return;
+    }
+    if (
+      node.type === "CallExpression" &&
+      node.callee?.type === "MemberExpression" &&
+      node.callee.object?.type === "MemberExpression" &&
+      node.callee.object.property?.name === "classList"
+    ) {
+      node.arguments.forEach(visitValue);
+    }
   });
 
-  return tokens;
+  return strings;
 }
 
 function bareModuleName(specifier) {
@@ -1453,27 +1513,19 @@ export const rules = [
   },
   {
     id: "css-scoped-selectors",
-    rule: "lib と features の CSS では、@layer 直下のセレクタを単一のクラス（.foo）で始め、要素セレクタや子孫セレクタを書かない。同じトップレベルのクラスを複数ファイルで重複させず、他の lib ファイルや他の機能のトップレベルクラスも参照しない。",
+    rule: "CSS Modules の @layer 直下のセレクタは、単一のクラス（.foo）にする。要素や子孫はそのクラスの中にネストして書く。::highlight(name) は同じ名前を複数ファイルで定義しない。",
     reason:
-      "CSS の @layer は名前空間ではない。要素タグや他ファイルのクラスをトップレベルに書くと、別のコンポーネントの見た目を意図せず壊す。自分のルートクラスを起点にしてネストすれば、影響範囲を自分のコンポーネントに閉じ込められる。",
-    fix: "要素や子孫の指定は、そのコンポーネント自身のルートクラス（.my-component { ... }）の中にネストする。別の機能と共有する見た目なら renderer/lib に移すか、相手のコンポーネントを使う。",
+      "CSS Modules が閉じ込めるのはクラス名だけで、要素セレクタや :global() はファイルの外に効く。自分のクラスを起点にしてネストすれば、影響範囲を自分のコンポーネントに閉じ込められる。::highlight の名前は CSS Modules でも全体で共有される。",
+    fix: "要素や子孫の指定は、そのコンポーネント自身のクラス（.myComponent { ... }）の中にネストする。ほかのライブラリの class は、ネストした中で :global(.name) と書く。",
     check(project) {
       const violations = [];
-      const rendererCss = project.cssFiles.filter(
-        ({ file }) => isUnder(file, "renderer") && file !== "renderer/base.css",
-      );
-      // ルートクラスごとの定義元 CSS ファイル。
-      const rootClassFiles = new Map();
       // ::highlight(name) ごとの定義元 CSS ファイル。
       const highlightFiles = new Map();
-      // CSS ファイルごとのメタ情報（層・持ち主・参照クラス）。
-      const cssMeta = [];
 
-      for (const { file, text, nodes } of rendererCss) {
-        const layer = expectedCssLayer(file);
-        const owner = layer === "lib" ? file : rendererFeatureOwner(file);
-        const rootClasses = new Set();
-
+      for (const { file, nodes } of project.cssFiles) {
+        if (!isCssModule(file)) {
+          continue;
+        }
         for (const node of nodes) {
           if (node.kind !== "block" || !/^@layer\s+/.test(node.prelude)) {
             continue;
@@ -1503,35 +1555,13 @@ export const rules = [
                 highlightFiles.set(name, [...(highlightFiles.get(name) ?? []), file]);
                 continue;
               }
-              const classMatch = CSS_SINGLE_CLASS.exec(selector);
-              if (!classMatch) {
+              if (!CSS_SINGLE_CLASS.test(selector)) {
                 violations.push({
                   file,
                   detail: `uses non-class top-level selector "${selector}"`,
                 });
-                continue;
               }
-              const className = classMatch[1];
-              rootClasses.add(className);
-              rootClassFiles.set(className, [...(rootClassFiles.get(className) ?? []), file]);
             }
-          }
-        }
-
-        cssMeta.push({
-          file,
-          layer,
-          owner,
-          rootClasses,
-          referencedClasses: collectSelectorClasses(text),
-        });
-      }
-
-      for (const [className, files] of rootClassFiles) {
-        const unique = [...new Set(files)];
-        if (unique.length > 1) {
-          for (const file of unique) {
-            violations.push({ file, detail: `defines duplicate root class .${className}` });
           }
         }
       }
@@ -1545,94 +1575,101 @@ export const rules = [
         }
       }
 
-      // 単独所有のルートクラスについて、所有者と層を引ける表。
-      const rootClassOwner = new Map();
-      for (const meta of cssMeta) {
-        for (const className of meta.rootClasses) {
-          if (new Set(rootClassFiles.get(className)).size === 1) {
-            rootClassOwner.set(className, {
-              file: meta.file,
-              layer: meta.layer,
-              owner: meta.owner,
-            });
-          }
-        }
-      }
-
-      // CSS 同士の越境チェック（lib 同士・lib → features・features → 別 features）。
-      for (const meta of cssMeta) {
-        for (const className of meta.referencedClasses) {
-          const target = rootClassOwner.get(className);
-          if (!target || target.owner === meta.owner) {
-            continue;
-          }
-          // features が lib のクラスをネスト内で参照するのは許可。
-          if (meta.layer === "features" && target.layer === "lib") {
-            continue;
-          }
-          violations.push({
-            file: meta.file,
-            detail: `references .${className} owned by ${target.file}`,
-          });
-        }
-      }
-
-      // TSX の className から別機能のルートクラスを直接借りていないか検査する。
-      for (const { file, parseResult } of project.files) {
-        if (!isUnder(file, "renderer")) {
-          continue;
-        }
-        const fileOwner = rendererFeatureOwner(file);
-        for (const token of collectJsxClassTokens(parseResult)) {
-          const target = rootClassOwner.get(token);
-          if (!target || target.layer !== "features") {
-            continue;
-          }
-          if (fileOwner !== target.owner) {
-            violations.push({
-              file,
-              detail: `uses class .${token} owned by ${target.file}`,
-            });
-          }
-        }
-      }
-
       return violations;
     },
   },
   {
-    id: "css-keyframes",
-    rule: "同じ名前の @keyframes を複数の CSS ファイルに書かない。features 層の @keyframes は機能フォルダ名で始める（sessions/ なら sessions-...）。共通アニメーションは renderer/base.css に置く。",
+    id: "css-modules",
+    rule: 'renderer の CSS は renderer/base.css を除いて CSS Modules（*.module.css）にし、import styles from "./X.module.css" で読み込む。class は styles.name で、その CSS に書いたクラスだけを指す。CSS に書いたクラスは、どこかで styles.name として使う。className などに class 名を文字列で書かない。',
     reason:
-      "@keyframes は CSS 全体で同じ名前空間を共有するため、別ファイルと同名になると後から読み込まれた定義が上書きする。",
-    fix: "機能固有の @keyframes は <機能フォルダ名>-... に改名する。複数機能で共有するものは renderer/base.css に移す。",
+      "class 名を文字列で書くと、CSS 側の名前と食い違っても型検査でも実行時にも気づけない。CSS Modules と、使う名前と書いた名前の突き合わせで、効いていない class と使われていない CSS を見つけられる。",
+    fix: 'CSS を X.module.css に改名し、import styles from "./X.module.css" で読み込んで className={styles.name} と書く。styles[...] や styles そのものの受け渡しはせず、種類ごとの class は Record<種類, string> の表に styles.name を並べて引く。使っていないクラスは CSS から消す。',
     check(project) {
       const violations = [];
-      const filesByKeyframe = new Map();
-
+      const localClassesByModule = new Map();
       for (const { file, text } of project.cssFiles) {
         if (!isUnder(file, "renderer")) {
           continue;
         }
-        const feature = file.match(/^renderer\/([^/]+)\//)?.[1];
-        const isFeature = feature !== undefined && feature !== "lib";
+        if (file === "renderer/base.css") {
+          continue;
+        }
+        if (!isCssModule(file)) {
+          violations.push({ file, detail: "is not a CSS Module (*.module.css)" });
+          continue;
+        }
+        localClassesByModule.set(file, collectLocalClasses(text));
+      }
 
-        for (const name of collectKeyframes(text)) {
-          filesByKeyframe.set(name, [...(filesByKeyframe.get(name) ?? []), file]);
-          if (isFeature && !name.startsWith(`${feature}-`)) {
-            violations.push({
-              file,
-              detail: `defines @keyframes ${name} without "${feature}-" prefix`,
-            });
+      // module ごとの、styles.name として使われた名前。
+      const usedClassesByModule = new Map();
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        const bindings = new Map();
+        for (const declaration of parseResult.module.staticImports) {
+          const target = resolveRelativeCssImport(file, declaration.moduleRequest.value);
+          if (!target || !isCssModule(target)) {
+            continue;
           }
+          const defaultEntry = declaration.entries.find(
+            (entry) => entry.importName.kind === "Default",
+          );
+          if (!defaultEntry) {
+            violations.push({ file, detail: `imports ${target} without a default import` });
+            continue;
+          }
+          bindings.set(defaultEntry.localName.value, target);
+        }
+
+        const handledIdentifiers = new Set();
+        visitNodes(parseResult.program, (node) => {
+          if (node.type === "ImportDeclaration") {
+            for (const specifier of node.specifiers ?? []) {
+              handledIdentifiers.add(specifier.local);
+            }
+            return;
+          }
+          if (
+            node.type === "MemberExpression" &&
+            node.object?.type === "Identifier" &&
+            bindings.has(node.object.name)
+          ) {
+            handledIdentifiers.add(node.object);
+            const target = bindings.get(node.object.name);
+            if (node.computed || node.property?.type !== "Identifier") {
+              violations.push({ file, detail: `reads ${node.object.name}[...] of ${target}` });
+              return;
+            }
+            const name = node.property.name;
+            const used = usedClassesByModule.get(target) ?? new Set();
+            used.add(name);
+            usedClassesByModule.set(target, used);
+            if (!(localClassesByModule.get(target) ?? new Set()).has(name)) {
+              violations.push({ file, detail: `uses .${name} not defined in ${target}` });
+            }
+            return;
+          }
+          if (
+            node.type === "Identifier" &&
+            bindings.has(node.name) &&
+            !handledIdentifiers.has(node)
+          ) {
+            violations.push({ file, detail: `passes ${node.name} of ${bindings.get(node.name)}` });
+          }
+        });
+
+        for (const literal of collectPlainClassStrings(parseResult)) {
+          violations.push({ file, detail: `writes class "${literal}" as a string` });
         }
       }
 
-      for (const [name, files] of filesByKeyframe) {
-        const unique = [...new Set(files)];
-        if (unique.length > 1) {
-          for (const file of unique) {
-            violations.push({ file, detail: `defines duplicate @keyframes ${name}` });
+      for (const [file, classes] of localClassesByModule) {
+        const used = usedClassesByModule.get(file) ?? new Set();
+        for (const name of classes) {
+          if (!used.has(name)) {
+            violations.push({ file, detail: `defines .${name} that is never used` });
           }
         }
       }

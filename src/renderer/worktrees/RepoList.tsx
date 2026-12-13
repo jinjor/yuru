@@ -23,7 +23,7 @@ import { WorktreeRemovalDialog } from "./WorktreeRemovalDialog";
 import { findWorktree, sortReposByIds, sortTaskWorktreesByPaths } from "./repoListState";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import "./worktrees.css";
+import styles from "./worktrees.module.css";
 
 interface RepoListProps {
   // 購読している一覧。
@@ -137,13 +137,13 @@ export function RepoList({
       <ReorderGroup itemIds={repos.map((repo) => repo.id)} onReorder={handleReorderRepos}>
         <div
           ref={listRef}
-          className="repo-list"
+          className={styles.repoList}
           role="list"
           aria-label="Repos"
           onClick={() => setOpenMenuWorktreeId(null)}
         >
           {repos.map((repo) => (
-            <ReorderItem key={repo.id} id={repo.id}>
+            <ReorderItem key={repo.id} id={repo.id} draggingClassName={styles.repoGroupDragging}>
               <RepoGroup
                 repo={repo}
                 selectedWorktreeId={selectedWorktreeId}
@@ -222,19 +222,19 @@ function RepoGroup({
   );
 
   return (
-    <div className="repo-group" role="listitem" aria-label={repo.repoPath}>
+    <div className={styles.repoGroup} role="listitem" aria-label={repo.repoPath}>
       {/* 掴むのは repo のヘッダ行だけで、動くのは配下の worktree を含む repo group 全体。 */}
       <ReorderHandle>
-        <div className="repo-row" title={repo.repoPath}>
-          <div className="repo-row-text">
-            <span className="repo-name" role="heading" aria-level={3}>
+        <div className={styles.repoRow} title={repo.repoPath}>
+          <div className={styles.repoRowText}>
+            <span className={styles.repoName} role="heading" aria-level={3}>
               {repo.repoPath.split("/").pop() || repo.repoPath}
             </span>
-            <span className="repo-path">{repo.repoPath}</span>
+            <span className={styles.repoPath}>{repo.repoPath}</span>
           </div>
           <ReorderIgnore>
             <IconButton
-              className="repo-row-new-btn"
+              className={styles.repoRowNewBtn}
               label="New worktree"
               onClick={() => onCreateWorktree(repo.repoPath)}
             >
@@ -249,11 +249,15 @@ function RepoGroup({
         onReorder={(worktreePaths) => onReorderWorktrees(repo.id, worktreePaths)}
       >
         {/* 選んだ worktree の画面を右に出す。選ばれている 1 枚が aria-selected になる。 */}
-        <div className="repo-task-worktrees" role="listbox" aria-label="Worktrees">
+        <div className={styles.repoTaskWorktrees} role="listbox" aria-label="Worktrees">
           {/* main worktree は常に先頭なので掴めず、落とす先にもならない。 */}
           {renderCard(repo.mainWorktree)}
           {repo.taskWorktrees.map((worktree) => (
-            <ReorderItem key={worktree.worktreeId} id={worktree.worktreePath}>
+            <ReorderItem
+              key={worktree.worktreeId}
+              id={worktree.worktreePath}
+              draggingClassName={styles.taskWorktreeCardDragging}
+            >
               {renderCard(worktree)}
             </ReorderItem>
           ))}
@@ -317,12 +321,12 @@ function WorktreeCard({
   return (
     <div
       className={[
-        "task-worktree-card",
-        primarySession ? "has-primary" : "no-primary",
-        isPrimarySessionActive ? "active" : "inactive",
-        isSelected ? "selected" : "",
-        isMenuOpen ? "action-open" : "",
-        isRemoving ? "removing" : "",
+        styles.taskWorktreeCard,
+        primarySession ? styles.hasPrimary : "",
+        isPrimarySessionActive ? "" : styles.inactive,
+        isSelected ? styles.selected : "",
+        isMenuOpen ? styles.actionOpen : "",
+        isRemoving ? styles.removing : "",
       ].join(" ")}
       title={worktree.worktreePath}
       role="option"
@@ -335,7 +339,7 @@ function WorktreeCard({
       {showOverflowMenu && (
         <ReorderIgnore>
           <IconButton
-            className="task-worktree-overflow"
+            className={styles.taskWorktreeOverflow}
             label="More actions"
             onClick={(event) => {
               event.stopPropagation();
@@ -357,14 +361,14 @@ function WorktreeCard({
           />
         </ReorderIgnore>
       )}
-      <div className="task-worktree-summary">
-        <span className="task-worktree-heading">
-          <span className="task-worktree-name" title={worktreeLabelText(worktree)}>
+      <div className={styles.taskWorktreeSummary}>
+        <span className={styles.taskWorktreeHeading}>
+          <span className={styles.taskWorktreeName} title={worktreeLabelText(worktree)}>
             {renderWorktreeLabel(worktree)}
           </span>
           {worktree.isMainWorktree === true && worktree.headCommittedAt !== undefined && (
             <time
-              className="task-worktree-head-time"
+              className={styles.taskWorktreeHeadTime}
               dateTime={new Date(worktree.headCommittedAt).toISOString()}
             >
               {formatHeadCommittedAt(worktree.headCommittedAt)}
@@ -373,14 +377,14 @@ function WorktreeCard({
           {pullRequest && <GitHubBadge item={pullRequest} />}
         </span>
         {isRemoving ? (
-          <span className="task-worktree-removing">
+          <span className={styles.taskWorktreeRemoving}>
             <LoaderCircle size={12} strokeWidth={2} aria-hidden="true" />
             Removing…
           </span>
         ) : primarySession ? (
           <PrimarySessionSummary primarySession={primarySession} />
         ) : (
-          <span className="task-worktree-hint">
+          <span className={styles.taskWorktreeHint}>
             {worktree.isMainWorktree === true ? "terminal" : "no session"}
           </span>
         )}
@@ -396,14 +400,14 @@ interface PrimarySessionSummaryProps {
 function PrimarySessionSummary({ primarySession }: PrimarySessionSummaryProps) {
   const preview = primarySession.preview || "(no messages)";
   return (
-    <span className="task-worktree-session-row">
+    <span className={styles.taskWorktreeSessionRow}>
       <SessionProviderDot
         kind="primary"
         provider={primarySession.provider}
         state={primarySession.state}
         activityState={primarySession.activityState}
       />
-      <span className="task-worktree-session-preview" title={preview}>
+      <span className={styles.taskWorktreeSessionPreview} title={preview}>
         {preview}
       </span>
     </span>
@@ -417,10 +421,10 @@ interface WorktreeCardMenuProps {
 
 function WorktreeCardMenu({ onRemove, onClick }: WorktreeCardMenuProps) {
   return (
-    <div className="task-worktree-menu" role="menu" onClick={onClick}>
+    <div className={styles.taskWorktreeMenu} role="menu" onClick={onClick}>
       <button
         type="button"
-        className="task-worktree-menu-item danger"
+        className={styles.taskWorktreeMenuItem}
         role="menuitem"
         onClick={onRemove}
         title="Remove this worktree"
@@ -440,7 +444,7 @@ function renderWorktreeLabel(worktree: WorktreeListItem): ReactNode {
   return (
     <>
       <GitBranch
-        className="task-worktree-branch-icon"
+        className={styles.taskWorktreeBranchIcon}
         size={12}
         strokeWidth={2}
         aria-hidden="true"

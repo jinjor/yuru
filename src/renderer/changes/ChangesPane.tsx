@@ -10,7 +10,7 @@ import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag } from "../lib/fileDrag";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import "./ChangesPane.css";
+import styles from "./ChangesPane.module.css";
 
 interface ChangesPaneProps {
   committedChanges: GitCommittedChanges | null;
@@ -65,7 +65,7 @@ export function ChangesPane({
 
   if (sections.length === 0 && !showsNoBase) {
     return (
-      <div className="changes-list">
+      <div className={styles.changesList}>
         <EmptyState>No changes</EmptyState>
       </div>
     );
@@ -73,7 +73,7 @@ export function ChangesPane({
 
   // 選んだファイルをプレビューに開く一覧。git の段ごとのまとまりを group にする。
   return (
-    <div className="changes-list" role="listbox" aria-label="Changed files">
+    <div className={styles.changesList} role="listbox" aria-label="Changed files">
       {conflictedSection && (
         <ChangeSectionView
           section={conflictedSection}
@@ -83,11 +83,11 @@ export function ChangesPane({
         />
       )}
       {showsNoBase && (
-        <section className="change-section" role="group" aria-labelledby={noBaseLabelId}>
-          <div className="change-section-header" role="heading" aria-level={3}>
+        <section className={styles.changeSection} role="group" aria-labelledby={noBaseLabelId}>
+          <div className={styles.changeSectionHeader} role="heading" aria-level={3}>
             <span id={noBaseLabelId}>Committed</span>
           </div>
-          <div className="change-section-no-base">Base branch is unknown.</div>
+          <div className={styles.changeSectionNoBase}>Base branch is unknown.</div>
         </section>
       )}
       {regularSections.map((section) => (
@@ -130,33 +130,33 @@ function ChangeSectionView({
   const headerContents = (
     <>
       {onExpandedChange && (
-        <span className="change-section-chevron" aria-hidden="true">
+        <span className={styles.changeSectionChevron} aria-hidden="true">
           {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
       )}
-      <span className="change-section-label" id={labelId}>
+      <span className={styles.changeSectionLabel} id={labelId}>
         {section.label}
       </span>
       {section.key === "base" && baseBranch && (
-        <span className="change-section-base">{baseBranch}</span>
+        <span className={styles.changeSectionBase}>{baseBranch}</span>
       )}
-      <LineStatLabel lineStat={section.totalLineStat} />
+      <LineStatLabel lineStat={section.totalLineStat} className={styles.changeSectionLineStat} />
     </>
   );
 
   return (
-    <section className="change-section" role="group" aria-labelledby={labelId}>
+    <section className={styles.changeSection} role="group" aria-labelledby={labelId}>
       {onExpandedChange ? (
         <button
           type="button"
-          className="change-section-header change-section-toggle"
+          className={`${styles.changeSectionHeader} ${styles.changeSectionToggle}`}
           onClick={() => onExpandedChange(!expanded)}
           aria-expanded={expanded}
         >
           {headerContents}
         </button>
       ) : (
-        <div className="change-section-header" role="heading" aria-level={3}>
+        <div className={styles.changeSectionHeader} role="heading" aria-level={3}>
           {headerContents}
         </div>
       )}
@@ -170,7 +170,7 @@ function ChangeSectionView({
           return (
             <div
               key={`${section.label}:${file.path}`}
-              className={`change-item ${isSelected ? "selected" : ""} ${file.reviewed ? "reviewed" : ""} ${isTestFile(file.path) ? "test-file" : ""}`}
+              className={`${styles.changeItem} ${isSelected ? styles.selected : ""} ${file.reviewed ? styles.reviewed : ""} ${isTestFile(file.path) ? styles.testFile : ""}`}
               role="option"
               aria-selected={isSelected}
               aria-description={file.reviewed ? "Reviewed" : undefined}
@@ -185,12 +185,12 @@ function ChangeSectionView({
               }
               onClick={() => onPreviewSelectionChange({ path: file.path, scope })}
             >
-              <span className="change-status" style={{ color: statusColor(file.status) }}>
+              <span className={styles.changeStatus} style={{ color: statusColor(file.status) }}>
                 {statusLabel(file.status)}
               </span>
-              <span className="change-path" title={file.path}>
-                <span className="change-filename">{name}</span>
-                {dir && <span className="change-dir">{dir}</span>}
+              <span className={styles.changePath} title={file.path}>
+                <span className={styles.changeFilename}>{name}</span>
+                {dir && <span className={styles.changeDir}>{dir}</span>}
               </span>
               {file.lineStat && <LineStatLabel lineStat={file.lineStat} />}
             </div>

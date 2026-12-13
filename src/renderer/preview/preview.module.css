@@ -1,17 +1,17 @@
 @layer features {
-  .preview-panel {
+  .previewPanel {
     min-width: 0;
     display: flex;
     flex-direction: column;
     background: var(--bg-app);
     min-height: 0;
 
-    .preview-header {
+    .previewHeader {
       gap: 10px;
     }
 
     /* ファイル名 + ディレクトリ を隣接で左にまとめる */
-    .preview-filemeta {
+    .previewFilemeta {
       min-width: 0;
       flex: 1;
       display: flex;
@@ -19,7 +19,7 @@
       gap: 8px;
     }
 
-    .preview-filename {
+    .previewFilename {
       color: var(--text);
       font-size: 13px;
       font-weight: 600;
@@ -28,7 +28,7 @@
     }
 
     /* 質感は Changes と揃える (subtle・mono・小さめ)。あふれたら後ろ省略、全パスは title で出す。 */
-    .preview-dir {
+    .previewDir {
       min-width: 0;
       flex: 1;
       font-size: 11px;
@@ -39,7 +39,7 @@
       text-overflow: ellipsis;
     }
 
-    .preview-scope-label {
+    .previewScopeLabel {
       flex-shrink: 0;
       padding: 2px 7px;
       color: var(--text-muted);
@@ -56,7 +56,7 @@
     }
 
     /* モード切替: アイコンのセグメント (コンパクト) */
-    .preview-mode-segment {
+    .previewModeSegment {
       display: inline-flex;
       flex-shrink: 0;
       gap: 2px;
@@ -66,7 +66,7 @@
       background: var(--viewer-gutter);
     }
 
-    .preview-mode-btn {
+    .previewModeBtn {
       width: 30px;
       height: 22px;
       display: inline-flex;
@@ -97,7 +97,7 @@
       }
     }
 
-    .reviewed-toggle {
+    .reviewedToggle {
       height: 24px;
       padding: 0 10px;
       display: inline-flex;
@@ -120,7 +120,7 @@
       }
     }
 
-    .reviewed-toggle-dot {
+    .reviewedToggleDot {
       width: 12px;
       height: 12px;
       display: inline-flex;
@@ -130,14 +130,14 @@
       border-radius: 999px;
     }
 
-    .preview-body {
+    .previewBody {
       flex: 1;
       min-height: 0;
       display: flex;
     }
 
     /* Source Viewer (shared base for code + diff) */
-    .source-viewer-wrap {
+    .sourceViewerWrap {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -145,7 +145,7 @@
       position: relative;
     }
 
-    .source-viewer {
+    .sourceViewer {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -158,13 +158,13 @@
       }
     }
 
-    .source-viewer-content {
+    .sourceViewerContent {
       display: table;
       min-width: 100%;
       border-collapse: collapse;
     }
 
-    .source-line {
+    .sourceLine {
       display: table-row;
       line-height: 1.6;
       font-family: var(--font-mono);
@@ -174,29 +174,29 @@
       &.highlight {
         background: var(--bg-selected);
 
-        .source-gutter {
+        .sourceGutter {
           background: color-mix(in srgb, var(--bg-selected) 55%, var(--viewer-gutter));
         }
       }
 
-      &.diff-added {
+      &.diffAdded {
         background: var(--viewer-add);
 
-        .source-gutter {
+        .sourceGutter {
           background: color-mix(in srgb, var(--viewer-add) 55%, var(--viewer-gutter));
         }
       }
 
-      &.diff-deleted {
+      &.diffDeleted {
         background: var(--viewer-remove);
 
-        .source-gutter {
+        .sourceGutter {
           background: color-mix(in srgb, var(--viewer-remove) 52%, var(--viewer-gutter));
         }
       }
     }
 
-    .source-gutter {
+    .sourceGutter {
       display: table-cell;
       text-align: right;
       width: 7ch;
@@ -211,7 +211,7 @@
       vertical-align: top;
     }
 
-    .source-code {
+    .sourceCode {
       display: table-cell;
       position: relative;
       overflow-x: clip;
@@ -220,35 +220,9 @@
       word-break: break-all;
     }
 
-    /* Diff overview ruler (minimap-style change markers) */
-    .diff-overview-ruler {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 10px;
-      pointer-events: none;
-    }
-
-    .diff-overview-mark {
-      position: absolute;
-      right: 0;
-      width: 100%;
-      min-height: 2px;
-      opacity: 0.4;
-
-      &.diff-added {
-        background: var(--success);
-      }
-
-      &.diff-deleted {
-        background: var(--danger);
-      }
-    }
-
     /* HTML / PDF preview (sandboxed iframe) */
-    .html-preview-frame,
-    .pdf-preview-frame {
+    .htmlPreviewFrame,
+    .pdfPreviewFrame {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -260,13 +234,13 @@
     }
 
     /* before/after の枠。画像・音声・動画で共有し、違うのは枠の中身の描き方だけ */
-    .diff-side-columns {
+    .diffSideColumns {
       display: flex;
       align-items: flex-start;
       gap: 16px;
     }
 
-    .diff-side {
+    .diffSide {
       flex: 1;
       min-width: 0;
       display: flex;
@@ -275,29 +249,21 @@
       gap: 8px;
     }
 
-    .diff-side-label {
+    .diffSideLabel {
       color: var(--text-muted);
       font-size: 11px;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-
-      &.added {
-        color: var(--success);
-      }
-
-      &.deleted {
-        color: var(--danger);
-      }
     }
 
-    .diff-side-meta {
+    .diffSideMeta {
       color: var(--text-subtle);
       font-size: 12px;
       font-family: var(--font-mono);
     }
 
     /* Image preview */
-    .image-preview {
+    .imagePreview {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -309,7 +275,7 @@
     }
 
     /* 透過部分が背景と区別できるようにチェッカー柄を敷く */
-    .image-stage {
+    .imageStage {
       position: relative;
       max-width: 100%;
       border: 1px solid var(--border);
@@ -332,12 +298,12 @@
       }
     }
 
-    .image-auto {
+    .imageAuto {
       display: block;
       max-width: 100%;
     }
 
-    .image-layer {
+    .imageLayer {
       position: absolute;
       top: 0;
       left: 0;
@@ -345,7 +311,7 @@
     }
 
     /* Media preview (音声・動画。再生はブラウザのコントロールに任せる) */
-    .media-preview {
+    .mediaPreview {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -379,7 +345,7 @@
     }
 
     /* 再生できない側に出す。大きすぎる・コーデック非対応・取得できない */
-    .media-placeholder {
+    .mediaPlaceholder {
       width: 100%;
       padding: 24px 16px;
       border: 1px solid var(--border);
@@ -390,7 +356,7 @@
     }
 
     /* In-file find */
-    .find-bar {
+    .findBar {
       position: absolute;
       top: 8px;
       right: 18px;
@@ -405,7 +371,7 @@
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
     }
 
-    .find-input {
+    .findInput {
       width: 160px;
       padding: 2px 6px;
       background: var(--viewer-bg);
@@ -421,7 +387,7 @@
       }
     }
 
-    .find-count {
+    .findCount {
       min-width: 5ch;
       text-align: center;
       font-size: 11px;
@@ -431,7 +397,7 @@
     }
 
     /* mark の既定の文字色 (黒) を使わず、トークンの色を残す。 */
-    .source-find-match {
+    .sourceFindMatch {
       color: inherit;
       background: #4c3916;
       border-radius: 2px;

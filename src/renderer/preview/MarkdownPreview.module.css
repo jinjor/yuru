@@ -1,13 +1,13 @@
 @layer features {
   /* Markdown preview */
-  .markdown-preview-wrap {
+  .markdownPreviewWrap {
     flex: 1;
     min-width: 0;
     min-height: 0;
     display: flex;
     position: relative;
 
-    .markdown-preview {
+    .markdownPreview {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -16,7 +16,7 @@
       color: var(--text);
     }
 
-    .markdown-preview-body {
+    .markdownPreviewBody {
       max-width: 860px;
       padding: 20px 28px 48px;
       font-size: 14px;
@@ -133,7 +133,7 @@
         background: var(--viewer-gutter);
       }
 
-      .md-frontmatter {
+      :global(.md-frontmatter) {
         margin: 0 0 1.5em;
         border: 1px solid var(--border);
         border-radius: 8px;
@@ -180,7 +180,7 @@
         }
       }
 
-      .md-frontmatter-error {
+      :global(.md-frontmatter-error) {
         padding: 8px 10px 10px;
         color: var(--danger);
 
@@ -192,7 +192,7 @@
       }
 
       /* 追加・変更されたブロックは、左の余白に縦バーだけを出す (本文レイアウトはずらさない)。 */
-      .md-changed {
+      :global(.md-changed) {
         position: relative;
 
         &::before {
@@ -209,14 +209,14 @@
 
       /* 削除箇所のマーカー。VSCode 風に、左の余白へ小さな赤い三角だけを出す (中身は出せない)。
          同じ場所で追加もあったときに重ならないよう、緑の変更バーより左の列に置く。 */
-      .md-removed {
+      :global(.md-removed) {
         position: relative;
         height: 0;
         margin: 0.5em 0;
       }
 
-      .md-removed::before,
-      .md-removed-inside::after {
+      :global(.md-removed)::before,
+      :global(.md-removed-inside)::after {
         content: "";
         position: absolute;
         left: -27px;
@@ -227,13 +227,13 @@
         border-color: transparent transparent transparent var(--danger);
       }
 
-      .md-removed::before {
+      :global(.md-removed)::before {
         top: 50%;
         transform: translateY(-50%);
       }
 
       /* ブロックの途中で行が消えた場合。位置を割り込ませられないので、ブロック先頭の行に印を出す。 */
-      .md-removed-inside {
+      :global(.md-removed-inside) {
         position: relative;
 
         &::after {

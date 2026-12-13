@@ -151,8 +151,9 @@ export function splitSelectorList(selectorText) {
   return selectors;
 }
 
-// CSS 内のセレクタに現れるクラス名（.foo の foo）をすべて集める。プロパティ値や keyframes は対象外。
-export function collectSelectorClasses(cssText) {
+// CSS Modules のセレクタに現れる、そのファイルのクラス名（.foo の foo）を集める。
+// :global(...) の中はほかのライブラリの class なので数えない。プロパティ値や keyframes は対象外。
+export function collectLocalClasses(cssText) {
   const classes = new Set();
 
   function visit(text) {
@@ -164,9 +165,11 @@ export function collectSelectorClasses(cssText) {
         continue;
       }
       if (!node.prelude.startsWith("@")) {
-        // 文字列リテラル（[attr=".foo"] 等）を除いてからクラス名を取り出す。
-        const withoutStrings = node.prelude.replace(/"(?:\\.|[^"])*"|'(?:\\.|[^'])*'/g, "");
-        for (const match of withoutStrings.matchAll(/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/g)) {
+        // 文字列リテラル（[attr=".foo"] 等）と :global(...) を除いてからクラス名を取り出す。
+        const local = node.prelude
+          .replace(/"(?:\\.|[^"])*"|'(?:\\.|[^'])*'/g, "")
+          .replace(/:global\([^)]*\)/g, "");
+        for (const match of local.matchAll(/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/g)) {
           classes.add(match[1]);
         }
       }
@@ -176,28 +179,4 @@ export function collectSelectorClasses(cssText) {
 
   visit(cssText);
   return classes;
-}
-
-// CSS 内のすべての @keyframes 定義の名前を集める。
-export function collectKeyframes(cssText) {
-  const names = [];
-
-  function visit(text) {
-    for (const node of parseCssNodes(text)) {
-      if (node.kind !== "block") {
-        continue;
-      }
-      const match = /^@keyframes\s+([a-zA-Z_-][a-zA-Z0-9_-]*)$/.exec(node.prelude);
-      if (match) {
-        names.push(match[1]);
-        continue;
-      }
-      if (node.prelude.startsWith("@")) {
-        visit(node.body);
-      }
-    }
-  }
-
-  visit(cssText);
-  return names;
 }

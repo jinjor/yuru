@@ -4,6 +4,7 @@ import { type DragEvent, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import { invoke, send, subscribe } from "../lib/ipc";
+import styles from "./sessions.module.css";
 
 interface TerminalPanelProps {
   currentGitHubRepoSlug: string | null;
@@ -76,7 +77,7 @@ export function TerminalPanel({
     }
 
     const container = document.createElement("div");
-    container.className = "terminal";
+    container.className = styles.terminal;
     container.style.display = "block";
 
     const term = new Terminal({
@@ -235,7 +236,7 @@ export function TerminalPanel({
   return (
     <div
       ref={containerRef}
-      className={`terminal-host ${fileDropTarget.isDragOver ? "file-drop-target" : ""}`}
+      className={`${styles.terminalHost} ${fileDropTarget.isDragOver ? styles.fileDropTarget : ""}`}
       onDragEnter={fileDropTarget.onDragEnter}
       onDragLeave={fileDropTarget.onDragLeave}
       onDragOver={fileDropTarget.onDragOver}

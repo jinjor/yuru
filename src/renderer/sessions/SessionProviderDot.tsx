@@ -1,6 +1,6 @@
 import { type WorktreeSessionState, type AgentActivityState } from "../../shared/sessions";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
-import "./SessionProviderDot.css";
+import styles from "./SessionProviderDot.module.css";
 
 interface SessionProviderDotProps {
   kind: "primary" | "suggested";
@@ -9,8 +9,26 @@ interface SessionProviderDotProps {
   activityState: AgentActivityState;
 }
 
+// provider ごとの色。
+const PROVIDER_CLASSES: Record<AgentId, string> = {
+  claude: styles.providerClaude,
+  codex: styles.providerCodex,
+  devin: styles.providerDevin,
+  antigravity: styles.providerAntigravity,
+};
+
+const STATE_CLASSES: Record<WorktreeSessionState, string> = {
+  active: styles.active,
+  inactive: styles.inactive,
+};
+
 export function ProviderDot({ provider }: { provider: AgentId }) {
-  return <span className={`session-provider-dot provider-${provider}`} aria-hidden="true" />;
+  return (
+    <span
+      className={`${styles.sessionProviderDot} ${PROVIDER_CLASSES[provider]}`}
+      aria-hidden="true"
+    />
+  );
 }
 
 export function SessionProviderDot({
@@ -19,7 +37,6 @@ export function SessionProviderDot({
   state,
   activityState,
 }: SessionProviderDotProps) {
-  const activityClass = state === "active" ? `activity-${activityState}` : "";
   const stateLabel = state === "active" ? `${state} · ${activityState}` : state;
   const providerName = AGENT_LABELS[provider];
   const kindLabel = kind === "suggested" ? "suggested session" : "primary session";
@@ -31,11 +48,11 @@ export function SessionProviderDot({
   return (
     <span
       className={[
-        "session-provider-dot",
-        `provider-${provider}`,
-        kind === "suggested" ? "suggested" : "",
-        state,
-        activityClass,
+        styles.sessionProviderDot,
+        PROVIDER_CLASSES[provider],
+        kind === "suggested" ? styles.suggested : "",
+        STATE_CLASSES[state],
+        state === "active" && activityState === "working" ? styles.activityWorking : "",
       ]
         .filter(Boolean)
         .join(" ")}

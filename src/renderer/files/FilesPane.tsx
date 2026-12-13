@@ -6,7 +6,6 @@ import { toRootRelativePath } from "../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
 import type { FileTreeHandle } from "./FileTreeList";
 import { WorktreeFileTree } from "./WorktreeFileTree";
-import "./files.css";
 
 export interface FilesPaneHandle {
   // ディレクトリを展開して見せる。path は worktree 内なら worktree 基準の相対パス、外なら絶対パス。

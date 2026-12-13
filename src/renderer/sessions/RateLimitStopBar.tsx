@@ -2,6 +2,7 @@ import type { TerminalRuntimeId } from "../../shared/sessions";
 import { AGENT_LABELS } from "../../shared/agents";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
+import styles from "./sessions.module.css";
 
 interface RateLimitStopBarProps {
   terminalRuntimeId: TerminalRuntimeId;
@@ -24,15 +25,15 @@ export function RateLimitStopBar({ terminalRuntimeId }: RateLimitStopBarProps) {
     return null;
   }
   return (
-    <div className="rate-limit-stop-bar">
-      <span className="rate-limit-stop-bar-state">
+    <div className={styles.rateLimitStopBar}>
+      <span className={styles.rateLimitStopBarState}>
         {AGENT_LABELS[stop.provider]} limit reached
         {stop.resetsAt !== null && ` · resets ${formatResetsAt(stop.resetsAt)}`}
       </span>
       {stop.resetsAt === null ? (
-        <span className="rate-limit-stop-bar-continue">Reset time unavailable</span>
+        <span className={styles.rateLimitStopBarContinue}>Reset time unavailable</span>
       ) : (
-        <label className="rate-limit-stop-bar-continue">
+        <label className={styles.rateLimitStopBarContinue}>
           <input
             type="checkbox"
             checked={stop.continueWhenReset}

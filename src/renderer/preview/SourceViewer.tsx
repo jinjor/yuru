@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import type { ThemedToken } from "shiki";
 import { FindBar, type FindState } from "./FindBar";
+import { OverviewRuler, type OverviewRulerMark } from "../lib/OverviewRuler";
+import styles from "./preview.module.css";
 
 export interface SourceLine {
   tokens: ThemedToken[];
@@ -10,9 +12,13 @@ export interface SourceLine {
   diff?: "added" | "deleted";
 }
 
+const DIFF_CLASSES: Record<NonNullable<SourceLine["diff"]>, string> = {
+  added: styles.diffAdded,
+  deleted: styles.diffDeleted,
+};
+
 interface SourceViewerProps {
   lines: SourceLine[];
-  className?: string;
   scrollToLine?: number;
   // クリックで動く行 (表示側の行番号)。行指定で開いた行の強調表示 (scrollToLine) とは別に持ち、
   // 見た目は focusedLineEnd だけで表す。
@@ -24,7 +30,6 @@ interface SourceViewerProps {
 
 export function SourceViewer({
   lines,
-  className,
   scrollToLine,
   focusedLine,
   onFocusLine,
@@ -52,7 +57,7 @@ export function SourceViewer({
     // target (e.g. an unchanged file), reset to the top.
     const target = scrollToLine
       ? container.querySelector(`[data-line="${scrollToLine}"]`)
-      : container.querySelector(".diff-added, .diff-deleted");
+      : container.querySelector('[role="insertion"], [role="deletion"]');
     if (target) {
       target.scrollIntoView({ block: "center" });
       return;
@@ -77,10 +82,10 @@ export function SourceViewer({
   };
 
   return (
-    <div className="source-viewer-wrap">
+    <div className={styles.sourceViewerWrap}>
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
-      <div ref={scrollRef} className={`source-viewer ${className ?? ""}`} role="code">
-        <div className="source-viewer-content" onClick={handleClick}>
+      <div ref={scrollRef} className={styles.sourceViewer} role="code">
+        <div className={styles.sourceViewerContent} onClick={handleClick}>
           {lines.map((line, index) => (
             <SourceLineRow
               key={index}
@@ -98,20 +103,7 @@ export function SourceViewer({
           ))}
         </div>
       </div>
-      {markers.length > 0 && (
-        <div className="diff-overview-ruler" aria-hidden="true">
-          {markers.map((marker, index) => (
-            <span
-              key={index}
-              className={`diff-overview-mark diff-${marker.diff}`}
-              style={{
-                top: `${(marker.start / lines.length) * 100}%`,
-                height: `${(marker.count / lines.length) * 100}%`,
-              }}
-            />
-          ))}
-        </div>
-      )}
+      {markers.length > 0 && <OverviewRuler marks={markers} totalLines={lines.length} />}
     </div>
   );
 }
@@ -142,15 +134,15 @@ const SourceLineRow = memo(function SourceLineRow({
 }: SourceLineRowProps) {
   return (
     <div
-      className={`source-line ${line.diff ? `diff-${line.diff}` : ""} ${highlighted ? "highlight" : ""}`}
+      className={`${styles.sourceLine} ${line.diff ? DIFF_CLASSES[line.diff] : ""} ${highlighted ? styles.highlight : ""}`}
       data-line={line.lineNumber}
       role={line.lineNumber === undefined ? undefined : "group"}
       aria-label={line.lineNumber === undefined ? undefined : `Line ${line.lineNumber}`}
       aria-current={highlighted || undefined}
     >
-      <span className="source-gutter">{line.lineNumber ?? ""}</span>
+      <span className={styles.sourceGutter}>{line.lineNumber ?? ""}</span>
       <span
-        className="source-code"
+        className={styles.sourceCode}
         role={
           line.diff === "added" ? "insertion" : line.diff === "deleted" ? "deletion" : undefined
         }
@@ -261,7 +253,7 @@ function renderTokenWithMatches(
       <mark
         key={start}
         ref={isActiveHead ? activeMatchRef : undefined}
-        className={`source-find-match ${isActive ? "active" : ""}`}
+        className={`${styles.sourceFindMatch} ${isActive ? styles.active : ""}`}
         aria-current={isActive || undefined}
       >
         {token.content.slice(start - tokenStart, end - tokenStart)}
@@ -279,14 +271,8 @@ function renderTokenWithMatches(
   );
 }
 
-interface DiffMarker {
-  start: number;
-  count: number;
-  diff: "added" | "deleted";
-}
-
-function computeDiffMarkers(lines: SourceLine[]): DiffMarker[] {
-  const markers: DiffMarker[] = [];
+function computeDiffMarkers(lines: SourceLine[]): OverviewRulerMark[] {
+  const markers: OverviewRulerMark[] = [];
 
   for (let index = 0; index < lines.length; index++) {
     const diff = lines[index].diff;
@@ -294,10 +280,10 @@ function computeDiffMarkers(lines: SourceLine[]): DiffMarker[] {
       continue;
     }
     const last = markers[markers.length - 1];
-    if (last && last.diff === diff && last.start + last.count === index) {
+    if (last && last.kind === diff && last.start + last.count === index) {
       last.count++;
     } else {
-      markers.push({ start: index, count: 1, diff });
+      markers.push({ start: index, count: 1, kind: diff });
     }
   }
 

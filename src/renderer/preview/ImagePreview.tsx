@@ -5,6 +5,7 @@ import { formatBytes } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
+import styles from "./preview.module.css";
 
 interface ImagePreviewProps {
   path: string;
@@ -92,7 +93,7 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
       return <EmptyState>Image preview is not available</EmptyState>;
     }
     return (
-      <div className="image-preview">
+      <div className={styles.imagePreview}>
         <ImageSideView
           layer={layer}
           box={layer.size}
@@ -104,8 +105,8 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
 
   const box = combinedSize(original, current);
   return (
-    <div className="image-preview">
-      <div className="diff-side-columns">
+    <div className={styles.imagePreview}>
+      <div className={styles.diffSideColumns}>
         <ImageSideView layer={original} box={box} label="Before" />
         <ImageSideView layer={current} box={box} label="After" />
       </div>
@@ -124,11 +125,11 @@ function ImageSideView({
   label: string | null;
 }) {
   return (
-    <div className="diff-side" role="figure" aria-label={label ?? undefined}>
-      {label && <div className={`diff-side-label ${label.toLowerCase()}`}>{label}</div>}
+    <div className={styles.diffSide} role="figure" aria-label={label ?? undefined}>
+      {label && <div className={styles.diffSideLabel}>{label}</div>}
       {box && layer.size ? (
         <div
-          className="image-stage"
+          className={styles.imageStage}
           style={{
             // 拡大はせず、パネルが狭いときだけ縮める。
             width: `min(100%, ${box.width}px)`,
@@ -137,7 +138,7 @@ function ImageSideView({
         >
           {/* box に対する相対サイズで左上に置く。寸法が違っても倍率がそろい、差がそのまま見える。 */}
           <img
-            className="image-layer"
+            className={styles.imageLayer}
             src={previewFileUrl(layer.image)}
             alt=""
             style={{
@@ -147,11 +148,11 @@ function ImageSideView({
           />
         </div>
       ) : (
-        <div className="image-stage auto">
-          <img className="image-auto" src={previewFileUrl(layer.image)} alt="" />
+        <div className={`${styles.imageStage} ${styles.auto}`}>
+          <img className={styles.imageAuto} src={previewFileUrl(layer.image)} alt="" />
         </div>
       )}
-      <div className="diff-side-meta">{describeLayer(layer)}</div>
+      <div className={styles.diffSideMeta}>{describeLayer(layer)}</div>
     </div>
   );
 }

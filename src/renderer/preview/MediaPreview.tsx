@@ -6,6 +6,7 @@ import { formatBytes, formatDuration } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
 import { previewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
+import styles from "./preview.module.css";
 
 interface MediaPreviewProps {
   path: string;
@@ -61,7 +62,7 @@ export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
       return <EmptyState>Media preview is not available</EmptyState>;
     }
     return (
-      <div className="media-preview">
+      <div className={styles.mediaPreview}>
         <MediaSideView
           kind={kind}
           media={media}
@@ -72,8 +73,8 @@ export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
   }
 
   return (
-    <div className="media-preview">
-      <div className="diff-side-columns">
+    <div className={styles.mediaPreview}>
+      <div className={styles.diffSideColumns}>
         <MediaSideView kind={kind} media={original} label="Before" />
         <MediaSideView kind={kind} media={current} label="After" />
       </div>
@@ -135,16 +136,16 @@ function MediaSideView({
   };
 
   return (
-    <div className="diff-side" role="figure" aria-label={label ?? undefined}>
-      {label && <div className={`diff-side-label ${label.toLowerCase()}`}>{label}</div>}
+    <div className={styles.diffSide} role="figure" aria-label={label ?? undefined}>
+      {label && <div className={styles.diffSideLabel}>{label}</div>}
       {failed ? (
-        <div className="media-placeholder">This file cannot be played here</div>
+        <div className={styles.mediaPlaceholder}>This file cannot be played here</div>
       ) : kind === "audio" ? (
         <audio {...mediaProps} />
       ) : (
         <video {...mediaProps} />
       )}
-      <div className="diff-side-meta">{describeSide(media.byteLength, measured)}</div>
+      <div className={styles.diffSideMeta}>{describeSide(media.byteLength, measured)}</div>
     </div>
   );
 }

@@ -54,7 +54,6 @@ export function TextDiffPreview({
   const lines = originalContent === null && currentContent === null ? [] : tokenizedLines;
   const fileSize = diffDocument?.size ?? null;
   const isBinary = diffDocument?.isBinary ?? false;
-  const hasChanges = originalContent !== currentContent;
 
   const isExternal = isExternalPath(path);
   // Markdown プレビューの変更マーク。
@@ -124,7 +123,6 @@ export function TextDiffPreview({
       ) : (
         <SourceViewer
           lines={lines}
-          className={hasChanges ? "diff-viewer" : ""}
           scrollToLine={line}
           focusedLine={canFocusLine ? focusedLine : undefined}
           onFocusLine={canFocusLine ? focusLine : undefined}

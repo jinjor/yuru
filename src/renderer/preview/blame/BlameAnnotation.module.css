@@ -2,7 +2,7 @@
   /* Blame annotation on the focused line, and its hover card */
   /* 注記は折り返しの計算に入れない。コードの最後の文字の後ろから右へ伸ばし、入りきらない分は
      行の右端で切る。 */
-  .blame-annotation {
+  .blameAnnotation {
     position: absolute;
     margin-left: 3ch;
     color: color-mix(in srgb, var(--text-subtle) 65%, transparent);
@@ -14,7 +14,7 @@
       cursor: default;
     }
 
-    .blame-card {
+    .blameCard {
       position-anchor: --blame-annotation;
       position-area: block-end span-inline-end;
       position-try-fallbacks:
@@ -42,11 +42,11 @@
       user-select: text;
     }
 
-    .blame-card-message {
+    .blameCardMessage {
       white-space: pre-wrap;
     }
 
-    .blame-card-meta {
+    .blameCardMeta {
       display: flex;
       flex-wrap: wrap;
       gap: 4px 10px;
@@ -55,11 +55,11 @@
       font-size: 11px;
     }
 
-    .blame-card-oid {
+    .blameCardOid {
       font-family: var(--font-mono);
     }
 
-    .blame-card-pull-requests {
+    .blameCardPullRequests {
       list-style: none;
       display: flex;
       flex-direction: column;
@@ -69,14 +69,14 @@
       border-top: 1px solid var(--border);
     }
 
-    .blame-card-pull-request-heading {
+    .blameCardPullRequestHeading {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
 
-    .blame-card-pull-request-title {
+    .blameCardPullRequestTitle {
       min-width: 0;
       padding: 0;
       border: 0;
@@ -91,7 +91,7 @@
       }
     }
 
-    .blame-card-pull-request-body {
+    .blameCardPullRequestBody {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;

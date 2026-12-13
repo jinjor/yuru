@@ -4,6 +4,7 @@ import type { FileViewMode } from "./fileViewMode";
 import { LineStatLabel } from "../lib/LineStatLabel";
 import { IconButton } from "../lib/IconButton";
 import { PanelHeader } from "../lib/PanelHeader";
+import styles from "./preview.module.css";
 
 interface PreviewHeaderProps {
   baseBranch?: string;
@@ -48,27 +49,27 @@ export function PreviewHeader({
   const { name, dir } = splitPath(path);
 
   return (
-    <PanelHeader className="preview-header">
-      <div className="preview-filemeta">
-        <span className="preview-filename" role="heading" aria-level={2}>
+    <PanelHeader className={styles.previewHeader}>
+      <div className={styles.previewFilemeta}>
+        <span className={styles.previewFilename} role="heading" aria-level={2}>
           {name}
         </span>
         {dir && (
-          <span className="preview-dir" title={path}>
+          <span className={styles.previewDir} title={path}>
             {dir}
           </span>
         )}
       </div>
       {baseBranch && (
-        <span className="preview-scope-label">
+        <span className={styles.previewScopeLabel}>
           from <span>{baseBranch}</span>
         </span>
       )}
-      <div className="preview-mode-segment" role="group" aria-label="View mode">
+      <div className={styles.previewModeSegment} role="group" aria-label="View mode">
         {showPreview && (
           <button
             type="button"
-            className={`preview-mode-btn ${mode === "preview" ? "active" : ""}`}
+            className={`${styles.previewModeBtn} ${mode === "preview" ? styles.active : ""}`}
             onClick={() => onModeChange("preview")}
             aria-pressed={mode === "preview"}
             title="Preview"
@@ -78,7 +79,7 @@ export function PreviewHeader({
         )}
         <button
           type="button"
-          className={`preview-mode-btn ${mode === "view" ? "active" : ""}`}
+          className={`${styles.previewModeBtn} ${mode === "view" ? styles.active : ""}`}
           onClick={() => onModeChange("view")}
           aria-pressed={mode === "view"}
           title="View"
@@ -87,7 +88,7 @@ export function PreviewHeader({
         </button>
         <button
           type="button"
-          className={`preview-mode-btn ${mode === "edit" ? "active" : ""}`}
+          className={`${styles.previewModeBtn} ${mode === "edit" ? styles.active : ""}`}
           onClick={() => onModeChange("edit")}
           disabled={!canEdit}
           aria-pressed={mode === "edit"}
@@ -99,12 +100,12 @@ export function PreviewHeader({
       {reviewed !== undefined && (
         <button
           type="button"
-          className={`reviewed-toggle ${reviewed ? "on" : ""}`}
+          className={`${styles.reviewedToggle} ${reviewed ? styles.on : ""}`}
           onClick={() => onReviewedChange(!reviewed)}
           disabled={reviewPending}
           aria-pressed={reviewed}
         >
-          <span className="reviewed-toggle-dot" aria-hidden="true">
+          <span className={styles.reviewedToggleDot} aria-hidden="true">
             {reviewed && <Check size={8} strokeWidth={4} />}
           </span>
           Reviewed

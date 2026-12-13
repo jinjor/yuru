@@ -9,7 +9,7 @@ import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
-import "./SearchPane.css";
+import styles from "./SearchPane.module.css";
 
 interface SearchPaneProps {
   focusRequest: number;
@@ -197,11 +197,11 @@ export function SearchPane({
 
   return (
     <div
-      className={`code-search-pane${narrow ? " narrow" : ""}`}
+      className={`${styles.codeSearchPane}${narrow ? ` ${styles.narrow}` : ""}`}
       role="search"
       aria-label="Code search"
     >
-      <div className="code-search-input-wrap">
+      <div className={styles.codeSearchInputWrap}>
         <TextInput
           ref={inputRef}
           autoFocus
@@ -219,7 +219,7 @@ export function SearchPane({
         truncated={result?.truncated ?? false}
         limit={result?.limit ?? 0}
       />
-      <div className="code-search-results" ref={listRef}>
+      <div className={styles.codeSearchResults} ref={listRef}>
         {searchRows.files.map(({ file, matches }) => (
           <SearchFileGroup
             key={file.path}
@@ -257,34 +257,34 @@ function SearchStatus({
   const trimmedQuery = query.trim();
   if (error) {
     return (
-      <div className="code-search-status error" role="status">
+      <div className={`${styles.codeSearchStatus} ${styles.error}`} role="status">
         {error}
       </div>
     );
   }
   if (trimmedQuery.length === 0) {
     return (
-      <div className="code-search-status" role="status">
+      <div className={styles.codeSearchStatus} role="status">
         No query
       </div>
     );
   }
   if (isSearching) {
     return (
-      <div className="code-search-status" role="status">
+      <div className={styles.codeSearchStatus} role="status">
         Searching...
       </div>
     );
   }
   if (matchCount === 0) {
     return (
-      <div className="code-search-status" role="status">
+      <div className={styles.codeSearchStatus} role="status">
         No results
       </div>
     );
   }
   return (
-    <div className="code-search-status" role="status">
+    <div className={styles.codeSearchStatus} role="status">
       {truncated ? `Showing first ${limit} matches` : `${matchCount} matches`}
     </div>
   );
@@ -308,25 +308,25 @@ function SearchFileGroup({
   worktreeId: string;
 }) {
   return (
-    <section className="code-search-file-group" role="group" aria-label={file.path}>
+    <section className={styles.codeSearchFileGroup} role="group" aria-label={file.path}>
       <div
-        className="code-search-file-header"
+        className={styles.codeSearchFileHeader}
         title={file.path}
         onContextMenu={(event) => {
           event.preventDefault();
           void invoke("worktreeFiles:showPathMenu", worktreeId, file.path);
         }}
       >
-        <span className="code-search-file-name">{basename(file.path)}</span>
-        <span className="code-search-file-dir">{dirname(file.path)}</span>
-        <span className="code-search-file-count">{file.matches.length}</span>
+        <span className={styles.codeSearchFileName}>{basename(file.path)}</span>
+        <span className={styles.codeSearchFileDir}>{dirname(file.path)}</span>
+        <span className={styles.codeSearchFileCount}>{file.matches.length}</span>
       </div>
       {matches.map(({ index, match }) => (
         <button
           key={`${file.path}:${match.lineNumber}:${index}`}
-          className={`code-search-match-row ${selectedIndex === index ? "selected" : ""} ${
+          className={`${styles.codeSearchMatchRow} ${selectedIndex === index ? styles.selected : ""} ${
             previewSelection?.path === file.path && previewSelection?.line === match.lineNumber
-              ? "previewed"
+              ? styles.previewed
               : ""
           }`}
           data-code-search-index={index}
@@ -334,7 +334,7 @@ function SearchFileGroup({
           onMouseMove={() => onMatchHover(index)}
           type="button"
         >
-          <span className="code-search-line">
+          <span className={styles.codeSearchLine}>
             {renderHighlightedLine(match.line, match.ranges)}
           </span>
         </button>
@@ -355,7 +355,7 @@ function renderHighlightedLine(line: string, ranges: CodeSearchRange[]): React.R
       parts.push(line.slice(cursor, range.start));
     }
     parts.push(
-      <span key={index} className="code-search-highlight">
+      <span key={index} className={styles.codeSearchHighlight}>
         {line.slice(range.start, range.end)}
       </span>,
     );

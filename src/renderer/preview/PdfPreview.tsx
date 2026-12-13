@@ -1,6 +1,7 @@
 import type { GitDiffScope } from "../../shared/changes";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive } from "../lib/useLive";
+import styles from "./preview.module.css";
 
 interface PdfPreviewProps {
   path: string;
@@ -26,7 +27,7 @@ export function PdfPreview({ path, scope, worktreeId }: PdfPreviewProps) {
   // 専用 origin・PDF 固定の MIME・main の通信/遷移制限で隔離し、preload API は公開しない。
   return (
     <iframe
-      className="pdf-preview-frame"
+      className={styles.pdfPreviewFrame}
       src={`${outcome.grant.url}#view=FitH&navpanes=0`}
       referrerPolicy="no-referrer"
       title={`PDF preview of ${path}`}

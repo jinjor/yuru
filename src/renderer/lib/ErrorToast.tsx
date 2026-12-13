@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { IconButton } from "./IconButton";
-import "./ErrorToast.css";
+import styles from "./ErrorToast.module.css";
 
 const AUTO_DISMISS_MS = 5000;
 
@@ -50,7 +50,7 @@ export function ErrorToastProvider({ children }: { children: ReactNode }) {
     <ErrorToastContext value={showErrorToast}>
       {children}
       {toasts.length > 0 && (
-        <div className="error-toast-stack">
+        <div className={styles.errorToastStack}>
           {toasts.map((toast) => (
             <ErrorToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
           ))}
@@ -74,11 +74,11 @@ function ErrorToastItem({
   }, [id, onDismiss]);
 
   return (
-    <div className="error-toast" role="alert">
-      <CircleAlert className="error-toast-icon" size={16} strokeWidth={2} aria-hidden="true" />
-      <span className="error-toast-body">
-        <span className="error-toast-message">{toast.message}</span>
-        {toast.detail && <span className="error-toast-detail">{toast.detail}</span>}
+    <div className={styles.errorToast} role="alert">
+      <CircleAlert className={styles.errorToastIcon} size={16} strokeWidth={2} aria-hidden="true" />
+      <span className={styles.errorToastBody}>
+        <span className={styles.errorToastMessage}>{toast.message}</span>
+        {toast.detail && <span className={styles.errorToastDetail}>{toast.detail}</span>}
       </span>
       <IconButton label="Dismiss notification" onClick={() => onDismiss(id)} size="sm">
         <X size={14} strokeWidth={2} aria-hidden="true" />

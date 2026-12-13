@@ -1,5 +1,5 @@
 @layer lib {
-  .drag-overlay {
+  .dragOverlay {
     position: fixed;
     inset: 0;
     z-index: 1000;

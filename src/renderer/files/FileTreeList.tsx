@@ -12,6 +12,7 @@ import type { FileTreeNode } from "../../shared/worktree-files";
 import { EmptyState } from "../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../lib/fileDrag";
 import { useLive, type LiveState } from "../lib/useLive";
+import styles from "./files.module.css";
 
 // ツリーのルート自身のパス。ツリーの中のパスは、どれもルートからの相対パス。
 const ROOT_DIRECTORY_PATH = "";
@@ -189,7 +190,7 @@ export function FileTreeList({
           setExpandedPaths(new Set(paths.flatMap(ancestorPaths)));
         },
       })}
-      <div className="file-tree" role="tree" aria-label={label} style={{ height }}>
+      <div className={styles.fileTree} role="tree" aria-label={label} style={{ height }}>
         {status === "loading" ? (
           <EmptyState>Loading files...</EmptyState>
         ) : status === "ready" ? (
@@ -285,7 +286,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
   return (
     <div
       ref={rowRef}
-      className={`file-tree-row ${isSelected ? "selected" : ""}`}
+      className={`${styles.fileTreeRow} ${isSelected ? styles.selected : ""}`}
       role="treeitem"
       aria-level={depth + 1}
       aria-selected={isSelected}
@@ -303,7 +304,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
       onClick={isDirectory ? () => toggle(node.path) : onFileClick}
       style={{ height: 28, paddingLeft: 12 + depth * 12 }}
     >
-      <span className={`file-tree-caret ${isDirectory ? "directory" : "file"}`}>
+      <span className={`${styles.fileTreeCaret} ${isDirectory ? styles.directory : styles.file}`}>
         {isDirectory ? (
           isOpen ? (
             <ChevronDown size={15} strokeWidth={2.4} />
@@ -312,7 +313,9 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
           )
         ) : null}
       </span>
-      <span className={`file-tree-name ${node.kind} ${nameClassName ?? ""}`}>
+      <span
+        className={`${styles.fileTreeName} ${isDirectory ? styles.directory : styles.file} ${nameClassName ?? ""}`}
+      >
         {node.name}
         {isLoading && <span aria-hidden="true">...</span>}
       </span>

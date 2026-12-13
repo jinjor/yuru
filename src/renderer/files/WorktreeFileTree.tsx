@@ -7,12 +7,20 @@ import {
   buildIgnoredPathSet,
   buildTreeStatusMap,
   isIgnoredPath,
-  treeStatusClass,
+  treeStatus,
+  type TreeStatus,
 } from "../lib/gitStatus";
 import { Button } from "../lib/Button";
 import { toAbsolutePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../lib/ipc";
+import styles from "./files.module.css";
+
+const TREE_STATUS_CLASSES: Record<TreeStatus, string> = {
+  modified: styles.modified,
+  added: styles.added,
+  conflicted: styles.conflicted,
+};
 
 interface WorktreeFileTreeProps {
   changedFiles: readonly GitFileStatus[];
@@ -48,30 +56,32 @@ export function WorktreeFileTree({
       header={({ collapseAll, expandOnlyToShow, status }) => (
         // パネルが狭いときは、CSS がラベルを隠してアイコンだけにする。
         // 何のボタンかは title の tooltip に残る。
-        <div className={`panel-subactions${narrow ? " narrow" : ""}`}>
-          <span className="panel-subactions-label panel-wide-only">Files</span>
-          <div className="panel-header-actions">
+        <div className={`${styles.panelSubactions}${narrow ? ` ${styles.narrow}` : ""}`}>
+          <span className={`${styles.panelSubactionsLabel} ${styles.panelWideOnly}`}>Files</span>
+          <div className={styles.panelHeaderActions}>
             <Button
+              className={styles.panelActionButton}
               onClick={() => {
                 expandOnlyToShow(changedFiles.map((file) => file.path));
               }}
               disabled={changedFiles.length === 0}
               title="Expand only the directories that contain changed files"
             >
-              <span className="panel-narrow-only">
+              <span className={styles.panelNarrowOnly}>
                 <FolderGit2 size={14} />
               </span>
-              <span className="panel-wide-only">Changed dirs</span>
+              <span className={styles.panelWideOnly}>Changed dirs</span>
             </Button>
             <Button
+              className={styles.panelActionButton}
               onClick={collapseAll}
               disabled={status !== "ready"}
               title="Collapse all directories"
             >
-              <span className="panel-narrow-only">
+              <span className={styles.panelNarrowOnly}>
                 <ChevronsDownUp size={14} />
               </span>
-              <span className="panel-wide-only">Collapse all</span>
+              <span className={styles.panelWideOnly}>Collapse all</span>
             </Button>
           </div>
         </div>
@@ -81,13 +91,13 @@ export function WorktreeFileTree({
       ref={ref}
       rootPath={worktreePath}
       rowOptions={(node) => {
-        const statusClass = treeStatusClass(treeStatusByPath.get(node.path));
+        const status = treeStatus(treeStatusByPath.get(node.path));
         const isIgnored = isIgnoredPath(node.path, treeIgnoredPaths);
         return {
           absolutePath: toAbsolutePath(worktreePath, node.path),
           description: isIgnored ? "Ignored" : undefined,
           isSelected: previewPath === node.path,
-          nameClassName: `${statusClass} ${isIgnored ? "ignored" : ""} ${isTestFile(node.path) ? "test-file" : ""}`,
+          nameClassName: `${status ? TREE_STATUS_CLASSES[status] : ""} ${isIgnored ? styles.ignored : ""} ${isTestFile(node.path) ? styles.testFile : ""}`,
           onContextMenu: (event) => {
             event.preventDefault();
             void invoke("worktreeFiles:showPathMenu", worktreeId, node.path);

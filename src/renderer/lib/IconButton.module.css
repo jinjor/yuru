@@ -1,5 +1,5 @@
 @layer lib {
-  .icon-button {
+  .iconButton {
     display: inline-flex;
     align-items: center;
     justify-content: center;

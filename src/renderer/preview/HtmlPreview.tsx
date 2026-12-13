@@ -1,6 +1,7 @@
 import type { GitDiffScope } from "../../shared/changes";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive } from "../lib/useLive";
+import styles from "./preview.module.css";
 
 interface HtmlPreviewProps {
   path: string;
@@ -20,7 +21,7 @@ export function HtmlPreview({ path, scope, worktreeId }: HtmlPreviewProps) {
 
   return (
     <iframe
-      className="html-preview-frame"
+      className={styles.htmlPreviewFrame}
       src={grant.url}
       sandbox="allow-scripts allow-same-origin"
       referrerPolicy="no-referrer"

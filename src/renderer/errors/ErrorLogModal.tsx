@@ -1,11 +1,11 @@
 import { AlertTriangle, CircleAlert, X } from "lucide-react";
-import type { AppErrorNotice } from "../../shared/errors";
+import type { AppErrorNotice, AppErrorSeverity } from "../../shared/errors";
 import { Button } from "../lib/Button";
 import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
-import "./errors.css";
+import styles from "./errors.module.css";
 
 interface ErrorLogModalProps {
   notices: AppErrorNotice[];
@@ -20,26 +20,34 @@ function formatNoticeTime(timestamp: number): string {
   )}:${pad(date.getSeconds())}`;
 }
 
+const SEVERITY_CLASSES: Record<AppErrorSeverity, string> = {
+  error: styles.error,
+  warning: styles.warning,
+};
+
 export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
   const errorCount = notices.filter((notice) => notice.severity === "error").length;
   const warningCount = notices.length - errorCount;
 
   return (
     <Modal label="Errors" onClose={onClose} topOffset={120}>
-      <div className="error-log">
-        <div className="error-log-header">
-          <span className="error-log-title">Errors</span>
+      <div className={styles.errorLog}>
+        <div className={styles.errorLogHeader}>
+          <span className={styles.errorLogTitle}>Errors</span>
           {errorCount > 0 && (
-            <span className="error-count-badge" aria-label={`${errorCount} errors`}>
+            <span className={styles.errorCountBadge} aria-label={`${errorCount} errors`}>
               {errorCount}
             </span>
           )}
           {warningCount > 0 && (
-            <span className="error-count-badge warning" aria-label={`${warningCount} warnings`}>
+            <span
+              className={`${styles.errorCountBadge} ${styles.warning}`}
+              aria-label={`${warningCount} warnings`}
+            >
               {warningCount}
             </span>
           )}
-          <div className="error-log-header-actions">
+          <div className={styles.errorLogHeaderActions}>
             {notices.length > 0 && (
               <Button onClick={() => void invoke("errors:clear")}>Clear all</Button>
             )}
@@ -51,25 +59,25 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
         {notices.length === 0 ? (
           <EmptyState>No errors</EmptyState>
         ) : (
-          <div className="error-log-list" role="list">
+          <div className={styles.errorLogList} role="list">
             {notices.map((notice) => (
-              <div key={notice.id} className="error-log-row" role="listitem">
-                <span className="error-log-time">{formatNoticeTime(notice.timestamp)}</span>
-                <span className={`error-log-sev ${notice.severity}`}>
+              <div key={notice.id} className={styles.errorLogRow} role="listitem">
+                <span className={styles.errorLogTime}>{formatNoticeTime(notice.timestamp)}</span>
+                <span className={`${styles.errorLogSev} ${SEVERITY_CLASSES[notice.severity]}`}>
                   {notice.count > 1 ? (
-                    <span className="error-log-count-pill">{notice.count}</span>
+                    <span className={styles.errorLogCountPill}>{notice.count}</span>
                   ) : notice.severity === "error" ? (
                     <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
                   ) : (
                     <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
                   )}
                 </span>
-                <span className="error-log-body">
-                  <span className="error-log-message">{notice.message}</span>
-                  {notice.detail && <span className="error-log-detail">{notice.detail}</span>}
+                <span className={styles.errorLogBody}>
+                  <span className={styles.errorLogMessage}>{notice.message}</span>
+                  {notice.detail && <span className={styles.errorLogDetail}>{notice.detail}</span>}
                 </span>
                 <IconButton
-                  className="error-log-dismiss-btn"
+                  className={styles.errorLogDismissBtn}
                   label="Dismiss"
                   onClick={() => void invoke("errors:dismiss", notice.id)}
                   size="sm"

@@ -1,6 +1,6 @@
 @layer features {
   /* Worktree removal confirmation dialog */
-  .removal-dialog {
+  .removalDialog {
     width: 430px;
     max-width: 100%;
     background: var(--bg-panel);
@@ -13,7 +13,7 @@
       width: 500px;
     }
 
-    .removal-dialog-head {
+    .removalDialogHead {
       display: flex;
       align-items: center;
       gap: 9px;
@@ -33,11 +33,11 @@
       }
     }
 
-    .removal-dialog-body {
+    .removalDialogBody {
       padding: 16px 18px;
     }
 
-    .removal-target {
+    .removalTarget {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -48,7 +48,7 @@
       margin-bottom: 14px;
     }
 
-    .removal-target-name {
+    .removalTargetName {
       display: flex;
       align-items: center;
       gap: 5px;
@@ -63,7 +63,7 @@
       }
     }
 
-    .removal-target-dir {
+    .removalTargetDir {
       flex: 1;
       min-width: 0;
       color: var(--text-subtle);
@@ -74,7 +74,7 @@
       text-overflow: ellipsis;
     }
 
-    .removal-text {
+    .removalText {
       margin: 0;
       line-height: 1.65;
       color: var(--text-muted);
@@ -85,11 +85,11 @@
       }
     }
 
-    .removal-process-summary {
+    .removalProcessSummary {
       margin-bottom: 12px;
     }
 
-    .removal-process-list {
+    .removalProcessList {
       max-height: 280px;
       display: grid;
       gap: 6px;
@@ -99,7 +99,7 @@
       list-style: none;
     }
 
-    .removal-process-item {
+    .removalProcessItem {
       display: grid;
       grid-template-columns: 8px minmax(0, 1fr);
       gap: 9px;
@@ -108,7 +108,7 @@
       background: rgba(255, 255, 255, 0.025);
     }
 
-    .removal-process-mark {
+    .removalProcessMark {
       width: 6px;
       height: 6px;
       margin-top: 5px;
@@ -116,19 +116,19 @@
       background: var(--text-subtle);
     }
 
-    .removal-process-content {
+    .removalProcessContent {
       min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    .removal-process-meta {
+    .removalProcessMeta {
       color: var(--text-subtle);
       font-size: 10.5px;
     }
 
-    .removal-process-command {
+    .removalProcessCommand {
       display: block;
       padding: 0;
       color: var(--text);
@@ -139,7 +139,7 @@
       overflow-wrap: anywhere;
     }
 
-    .removal-process-caution {
+    .removalProcessCaution {
       display: flex;
       gap: 6px;
       margin: 12px 0 0;
@@ -154,7 +154,7 @@
       }
     }
 
-    .removal-note {
+    .removalNote {
       border-radius: 8px;
       padding: 11px 13px;
       margin: 0 0 12px;
@@ -182,7 +182,7 @@
       }
     }
 
-    .removal-foot {
+    .removalFoot {
       display: flex;
       justify-content: flex-end;
       gap: 10px;

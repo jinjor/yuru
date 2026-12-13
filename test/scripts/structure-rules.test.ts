@@ -728,107 +728,126 @@ test("service のクラスを、ほかの service の内部ファイルから im
 test("renderer の CSS は base.css でレイヤー順を宣言し、置き場所に応じた @layer の中に書く", (t) => {
   const root = createSourceTree(t, {
     "renderer/index.tsx": 'import { App } from "./App";\nimport "./base.css";\nconsole.log(App);\n',
-    "renderer/App.tsx": 'export const App = () => null;\n',
+    "renderer/App.tsx": "export const App = () => null;\n",
     "renderer/base.css": "@layer base { :root { color-scheme: dark; } }\n",
-    "renderer/lib/Button.css": "@layer features { .button { color: red; } }\n.raw { color: blue; }\n",
-    "renderer/search/SearchPane.css": "@layer features { .code-search-pane { display: flex; } }\n",
+    "renderer/lib/Button.module.css":
+      "@layer features { .button { color: red; } }\n.raw { color: blue; }\n",
+    "renderer/search/SearchPane.module.css":
+      "@layer features { .codeSearchPane { display: flex; } }\n",
   });
 
   assert.deepEqual(violationsOf(root, "css-layers"), [
     'renderer/base.css: must start with "@layer base, lib, features;"',
     'renderer/index.tsx: must import "./base.css" first',
-    'renderer/lib/Button.css: has unlayered block ".raw"',
-    "renderer/lib/Button.css: uses @layer features, expected @layer lib",
+    'renderer/lib/Button.module.css: has unlayered block ".raw"',
+    "renderer/lib/Button.module.css: uses @layer features, expected @layer lib",
   ]);
 });
 
-test("lib・features の CSS は単一のルートクラス起点でネストし、重複や越境参照を禁止する", (t) => {
+test("CSS Modules の @layer 直下は単一のクラスにし、::highlight の名前の重複を禁止する", (t) => {
   const root = createSourceTree(t, {
     "renderer/base.css": "@layer base, lib, features;\n@layer base { :root { color: white; } }\n",
-    "renderer/lib/Button.css": "@layer lib { .button { color: white; } }\n",
-    "renderer/lib/Tab.css":
-      "@layer lib { .tab { .button { color: red; } } button { color: blue; } }\n",
-    "renderer/search/SearchPane.css": [
+    "renderer/lib/Tab.module.css":
+      "@layer lib { .tab { :global(.cm-editor) { color: red; } } button { color: blue; } }\n",
+    "renderer/search/SearchPane.module.css": [
       "@layer features {",
-      "  .code-search-pane {",
-      "    .button { padding: 0; }",
+      "  .codeSearchPane {",
       "    @media (max-width: 400px) { .row { display: none; } }",
       "  }",
-      "  .shared-box { display: flex; }",
-      "  .code-search-pane .outer { color: red; }",
+      "  .codeSearchPane .outer { color: red; }",
+      "  :global(.xterm) { color: red; }",
       "  @container (max-width: 200px) { .x { display: none; } }",
+      "  @keyframes search-pulse { to { opacity: 1; } }",
+      "  ::highlight(find) { background: yellow; }",
       "}",
       "",
     ].join("\n"),
-    "renderer/bookmarks/BookmarksPane.css": [
+    "renderer/preview/MarkdownPreview.module.css": [
       "@layer features {",
-      "  .bookmarks-pane { .code-search-pane { color: red; } }",
-      "  .shared-box { display: block; }",
-      "}",
-      "",
-    ].join("\n"),
-    "renderer/bookmarks/BookmarksPane.tsx": [
-      "export function BookmarksPane() {",
-      '  return <div className="bookmarks-pane code-search-pane button" />;',
-      "}",
-      "",
-    ].join("\n"),
-    "renderer/preview/MarkdownPreview.css": [
-      "@layer features {",
-      "  .markdown-preview-wrap { display: flex; }",
-      "  ::highlight(markdown-find) { background: yellow; }",
+      "  .markdownPreviewWrap { display: flex; }",
+      "  ::highlight(find) { background: yellow; }",
       "}",
       "",
     ].join("\n"),
   });
 
   assert.deepEqual(violationsOf(root, "css-scoped-selectors"), [
-    "renderer/bookmarks/BookmarksPane.css: defines duplicate root class .shared-box",
-    "renderer/bookmarks/BookmarksPane.css: references .code-search-pane owned by renderer/search/SearchPane.css",
-    "renderer/bookmarks/BookmarksPane.tsx: uses class .code-search-pane owned by renderer/search/SearchPane.css",
-    "renderer/lib/Tab.css: references .button owned by renderer/lib/Button.css",
-    'renderer/lib/Tab.css: uses non-class top-level selector "button"',
-    "renderer/search/SearchPane.css: defines duplicate root class .shared-box",
-    'renderer/search/SearchPane.css: uses non-class top-level selector ".code-search-pane .outer"',
-    "renderer/search/SearchPane.css: uses top-level @container outside a root class",
+    'renderer/lib/Tab.module.css: uses non-class top-level selector "button"',
+    "renderer/preview/MarkdownPreview.module.css: defines duplicate ::highlight(find)",
+    "renderer/search/SearchPane.module.css: defines duplicate ::highlight(find)",
+    'renderer/search/SearchPane.module.css: uses non-class top-level selector ".codeSearchPane .outer"',
+    'renderer/search/SearchPane.module.css: uses non-class top-level selector ":global(.xterm)"',
+    "renderer/search/SearchPane.module.css: uses top-level @container outside a root class",
   ]);
 });
 
-test("@keyframes は重複を禁止し、features 層では機能フォルダ名の接頭辞を必須にする", (t) => {
+test("CSS Modules のクラスは styles.name で使い、書いていない名前・使っていないクラス・文字列の class を違反にする", (t) => {
   const root = createSourceTree(t, {
-    "renderer/base.css":
-      "@layer base, lib, features;\n@layer base { @keyframes spin { to { transform: rotate(360deg); } } }\n",
-    "renderer/sessions/Dot.css": [
+    "renderer/base.css": "@layer base, lib, features;\n",
+    "renderer/lib/Legacy.css": "@layer lib { .legacy { color: red; } }\n",
+    "renderer/search/SearchPane.module.css": [
       "@layer features {",
-      "  .dot { animation: sessions-pulse 1s infinite; }",
-      "  @keyframes sessions-pulse { to { opacity: 1; } }",
-      "  @keyframes blink { to { opacity: 0; } }",
-      "  @keyframes spin { to { transform: rotate(360deg); } }",
+      "  .codeSearchPane {",
+      "    &.narrow { color: red; }",
+      "    :global(.cm-editor) { color: blue; }",
+      '    [data-kind="a.b"] { color: green; }',
+      "  }",
+      "  .unused { display: none; }",
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/search/SearchPane.tsx": [
+      'import styles from "./SearchPane.module.css";',
+      "export function SearchPane({ narrow, state }: { narrow: boolean; state: string }) {",
+      "  return (",
+      "    <div",
+      '      className={`${styles.codeSearchPane} ${narrow ? styles.narrow : ""} ${styles.missing}`}',
+      "    >",
+      '      <span className={state === "active" ? styles.narrow : "plain"} />',
+      "    </div>",
+      "  );",
+      "}",
+      "",
+    ].join("\n"),
+    "renderer/search/searchDom.ts": [
+      'import "./SearchPane.module.css";',
+      'import other from "./SearchPane.module.css";',
+      "export function mark(element: HTMLElement, key: string) {",
+      '  element.classList.add("marked");',
+      "  element.className = other[key];",
+      "  const draggingClassName = `dragging ${other.narrow}`;",
+      "  return [draggingClassName, other];",
       "}",
       "",
     ].join("\n"),
   });
 
-  assert.deepEqual(violationsOf(root, "css-keyframes"), [
-    "renderer/base.css: defines duplicate @keyframes spin",
-    "renderer/sessions/Dot.css: defines @keyframes blink without \"sessions-\" prefix",
-    "renderer/sessions/Dot.css: defines @keyframes spin without \"sessions-\" prefix",
-    "renderer/sessions/Dot.css: defines duplicate @keyframes spin",
+  assert.deepEqual(violationsOf(root, "css-modules"), [
+    "renderer/lib/Legacy.css: is not a CSS Module (*.module.css)",
+    "renderer/search/SearchPane.module.css: defines .unused that is never used",
+    "renderer/search/SearchPane.tsx: uses .missing not defined in renderer/search/SearchPane.module.css",
+    'renderer/search/SearchPane.tsx: writes class "plain" as a string',
+    "renderer/search/searchDom.ts: imports renderer/search/SearchPane.module.css without a default import",
+    "renderer/search/searchDom.ts: passes other of renderer/search/SearchPane.module.css",
+    "renderer/search/searchDom.ts: reads other[...] of renderer/search/SearchPane.module.css",
+    'renderer/search/searchDom.ts: writes class "dragging" as a string',
+    'renderer/search/searchDom.ts: writes class "marked" as a string',
   ]);
 });
 
 test("renderer の CSS は同じディレクトリからだけ import し、未使用の CSS ファイルを違反にする", (t) => {
   const root = createSourceTree(t, {
-    "renderer/search/SearchPane.css": "@layer features { .code-search-pane { display: flex; } }\n",
+    "renderer/search/SearchPane.module.css":
+      "@layer features { .codeSearchPane { display: flex; } }\n",
     "renderer/search/SearchPane.tsx":
-      'import "./SearchPane.css";\nexport const SearchPane = () => null;\n',
+      'import styles from "./SearchPane.module.css";\nexport const SearchPane = () => styles.codeSearchPane;\n',
     "renderer/bookmarks/BookmarksPane.tsx":
-      'import "../search/SearchPane.css";\nexport const BookmarksPane = () => null;\n',
-    "renderer/bookmarks/Unused.css": "@layer features { .unused { display: none; } }\n",
+      'import styles from "../search/SearchPane.module.css";\nexport const BookmarksPane = () => styles.codeSearchPane;\n',
+    "renderer/bookmarks/Unused.module.css": "@layer features { .unused { display: none; } }\n",
   });
 
   assert.deepEqual(violationsOf(root, "css-colocation"), [
-    "renderer/bookmarks/BookmarksPane.tsx: imports renderer/search/SearchPane.css from another directory",
-    "renderer/bookmarks/Unused.css: is not imported by any file",
+    "renderer/bookmarks/BookmarksPane.tsx: imports renderer/search/SearchPane.module.css from another directory",
+    "renderer/bookmarks/Unused.module.css: is not imported by any file",
   ]);
 });

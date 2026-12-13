@@ -1,5 +1,5 @@
 @layer features {
-  .panel-subactions {
+  .panelSubactions {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -7,14 +7,14 @@
     padding: 8px 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 
-    .panel-subactions-label {
+    .panelSubactionsLabel {
       font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--text-subtle);
     }
 
-    .panel-header-actions {
+    .panelHeaderActions {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -22,20 +22,20 @@
     }
 
     /* タブ列がラベルを出せない幅になったら、パネルの中のほかのラベルも同じように畳む。 */
-    .panel-narrow-only {
+    .panelNarrowOnly {
       display: none;
     }
 
     &.narrow {
-      .panel-wide-only {
+      .panelWideOnly {
         display: none;
       }
 
-      .panel-narrow-only {
+      .panelNarrowOnly {
         display: inline-flex;
       }
 
-      .button {
+      .panelActionButton {
         padding: 0 8px;
       }
     }
@@ -43,7 +43,7 @@
 
   /* worktree の外のディレクトリを表示している間の、Files のヘッダ。
      worktree のツリーでないことが分かるよう、アクセント色をごく薄く敷く。 */
-  .external-tree-header {
+  .externalTreeHeader {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -51,12 +51,12 @@
     border-top: 1px solid rgba(255, 255, 255, 0.05);
     background: rgba(123, 193, 255, 0.06);
 
-    .external-tree-icon {
+    .externalTreeIcon {
       flex-shrink: 0;
       color: var(--accent);
     }
 
-    .external-tree-title {
+    .externalTreeTitle {
       flex: 1;
       min-width: 0;
       display: flex;
@@ -65,7 +65,7 @@
       overflow: hidden;
     }
 
-    .external-tree-name {
+    .externalTreeName {
       flex-shrink: 0;
       max-width: 100%;
       font-size: 12px;
@@ -76,7 +76,7 @@
       text-overflow: ellipsis;
     }
 
-    .external-tree-parent {
+    .externalTreeParent {
       min-width: 0;
       font-size: 11px;
       color: var(--text-subtle);
@@ -85,33 +85,33 @@
       text-overflow: ellipsis;
     }
 
-    .panel-narrow-only {
+    .panelNarrowOnly {
       display: none;
     }
 
     &.narrow {
-      .panel-wide-only {
+      .panelWideOnly {
         display: none;
       }
 
-      .panel-narrow-only {
+      .panelNarrowOnly {
         display: inline-flex;
       }
 
-      .button {
+      .panelActionButton {
         padding: 0 8px;
       }
     }
   }
 
   /* File tree */
-  .file-tree {
+  .fileTree {
     flex: 1;
     min-height: 0;
     width: 100%;
     overflow: auto;
 
-    .file-tree-row {
+    .fileTreeRow {
       display: flex;
       align-items: center;
       gap: 4px;
@@ -131,7 +131,7 @@
       }
     }
 
-    .file-tree-caret {
+    .fileTreeCaret {
       width: 14px;
       flex-shrink: 0;
       color: var(--text-subtle);
@@ -140,7 +140,7 @@
       justify-content: center;
     }
 
-    .file-tree-name {
+    .fileTreeName {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -170,7 +170,7 @@
         color: #566275;
       }
 
-      &.test-file {
+      &.testFile {
         text-decoration: underline;
         text-decoration-thickness: 1px;
         text-decoration-color: var(--text-subtle);
@@ -180,7 +180,7 @@
   }
 
   /* File Search */
-  .file-search {
+  .fileSearch {
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
     border-radius: 12px;
@@ -191,18 +191,18 @@
     overflow: hidden;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
 
-    .file-search-input-wrap {
+    .fileSearchInputWrap {
       padding: 12px 12px 0;
     }
 
-    .file-search-results {
+    .fileSearchResults {
       margin-top: 8px;
       padding: 4px 8px 8px;
       overflow-y: auto;
       border-top: 1px solid var(--border);
     }
 
-    .file-search-row {
+    .fileSearchRow {
       display: flex;
       align-items: baseline;
       gap: 10px;
@@ -216,7 +216,7 @@
       }
     }
 
-    .file-search-name {
+    .fileSearchName {
       color: var(--text);
       font-size: 13px;
       white-space: nowrap;
@@ -226,7 +226,7 @@
       max-width: 60%;
     }
 
-    .file-search-path {
+    .fileSearchPath {
       color: var(--text-subtle);
       font-size: 11px;
       white-space: nowrap;
@@ -235,12 +235,12 @@
       min-width: 0;
     }
 
-    .file-search-match {
+    .fileSearchMatch {
       color: #ffd580;
       font-weight: 600;
     }
 
-    .file-search-match-subtle {
+    .fileSearchMatchSubtle {
       color: #c79f52;
       font-weight: 600;
     }

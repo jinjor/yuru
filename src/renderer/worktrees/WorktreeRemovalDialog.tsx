@@ -6,7 +6,7 @@ import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import "./WorktreeRemovalDialog.css";
+import styles from "./WorktreeRemovalDialog.module.css";
 
 interface WorktreeRemovalDialogProps {
   worktree: WorktreeListItem;
@@ -66,8 +66,8 @@ export function WorktreeRemovalDialog({
 
   return (
     <Modal label={title} onClose={() => !busy && onClose()} topOffset={topOffset}>
-      <div className={`removal-dialog ${blockingProcesses ? "processes" : ""}`}>
-        <div className={`removal-dialog-head ${isForce ? "danger" : ""}`}>
+      <div className={`${styles.removalDialog} ${blockingProcesses ? styles.processes : ""}`}>
+        <div className={`${styles.removalDialogHead} ${isForce ? styles.danger : ""}`}>
           {isForce ? (
             <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
           ) : (
@@ -75,19 +75,19 @@ export function WorktreeRemovalDialog({
           )}
           {title}
         </div>
-        <div className="removal-dialog-body">
-          <div className="removal-target">
-            <span className="removal-target-name">
+        <div className={styles.removalDialogBody}>
+          <div className={styles.removalTarget}>
+            <span className={styles.removalTargetName}>
               <GitBranch size={12} strokeWidth={2} aria-hidden="true" />
               {worktreeLabelText(worktree)}
             </span>
-            <span className="removal-target-dir" title={worktree.worktreePath}>
+            <span className={styles.removalTargetDir} title={worktree.worktreePath}>
               {worktree.worktreePath}
             </span>
           </div>
           {blockingProcesses ? (
             <>
-              <p className="removal-text removal-process-summary">
+              <p className={`${styles.removalText} ${styles.removalProcessSummary}`}>
                 <b>
                   {blockingProcesses.length} process{blockingProcesses.length === 1 ? "" : "es"}{" "}
                   {blockingProcesses.length === 1 ? "is" : "are"} still using this worktree.
@@ -95,18 +95,18 @@ export function WorktreeRemovalDialog({
                 {blockingProcesses.length === 1 ? "It" : "They"} must be stopped before the worktree
                 can be removed.
               </p>
-              <ul className="removal-process-list">
+              <ul className={styles.removalProcessList}>
                 {blockingProcesses.map((processInfo) => (
-                  <li key={processInfo.pid} className="removal-process-item">
-                    <span className="removal-process-mark" aria-hidden="true" />
-                    <div className="removal-process-content">
-                      <code className="removal-process-command">{processInfo.command}</code>
-                      <span className="removal-process-meta">PID {processInfo.pid}</span>
+                  <li key={processInfo.pid} className={styles.removalProcessItem}>
+                    <span className={styles.removalProcessMark} aria-hidden="true" />
+                    <div className={styles.removalProcessContent}>
+                      <code className={styles.removalProcessCommand}>{processInfo.command}</code>
+                      <span className={styles.removalProcessMeta}>PID {processInfo.pid}</span>
                     </div>
                   </li>
                 ))}
               </ul>
-              <p className="removal-process-caution">
+              <p className={styles.removalProcessCaution}>
                 <AlertTriangle size={13} strokeWidth={2} aria-hidden="true" />
                 Stopping {blockingProcesses.length === 1 ? "it" : "them"} may discard unsaved work.
               </p>
@@ -115,22 +115,22 @@ export function WorktreeRemovalDialog({
             <>
               {forceReason === "dirty" ? (
                 <>
-                  <div className="removal-note force" role="note">
+                  <div className={`${styles.removalNote} ${styles.force}`} role="note">
                     This worktree has <b>uncommitted work</b>, so it can&apos;t be removed normally.
                     Forcing will throw it away.
                   </div>
-                  <p className="removal-text">
+                  <p className={styles.removalText}>
                     <b>Uncommitted changes and untracked files will be discarded.</b> The{" "}
                     <b>branch</b> and <b>session history</b> are kept.
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="removal-note force" role="note">
+                  <div className={`${styles.removalNote} ${styles.force}`} role="note">
                     This worktree has an <b>initialized submodule</b>, so Git requires force to
                     remove it.
                   </div>
-                  <p className="removal-text">
+                  <p className={styles.removalText}>
                     <b>The submodule checkout and any local changes in it will be discarded.</b> The{" "}
                     <b>branch</b> and <b>session history</b> are kept.
                   </p>
@@ -139,23 +139,23 @@ export function WorktreeRemovalDialog({
             </>
           ) : hasOpenPullRequest ? (
             <>
-              <div className="removal-note pr" role="note">
+              <div className={`${styles.removalNote} ${styles.pr}`} role="note">
                 This worktree has an <b>open pull request</b>. Removing it won&apos;t touch the PR
                 or the branch — but you&apos;ll lose the link to this work in Yuru.
               </div>
-              <p className="removal-text">
+              <p className={styles.removalText}>
                 Removes the worktree and its list entry. The <b>PR</b>, <b>branch</b>, and{" "}
                 <b>session history</b> are kept.
               </p>
             </>
           ) : (
-            <p className="removal-text">
+            <p className={styles.removalText}>
               Removes the <b>worktree directory</b> and its entry from this list. The <b>branch</b>{" "}
               and <b>session history</b> are kept — you can resume them later.
             </p>
           )}
         </div>
-        <div className="removal-foot">
+        <div className={styles.removalFoot}>
           {blockingProcesses ? (
             <>
               <Button onClick={onClose} disabled={busy}>

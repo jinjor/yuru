@@ -1,12 +1,12 @@
 @layer features {
-  .worktree-view-column {
+  .worktreeViewColumn {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 
-    &.has-preview {
+    &.hasPreview {
       > :first-child {
         flex: 0 0 var(--preview-size, 60%);
         min-height: 0;
@@ -19,7 +19,7 @@
     }
   }
 
-  .worktree-view-split-handle {
+  .worktreeViewSplitHandle {
     z-index: 2;
 
     &::before {
@@ -28,32 +28,27 @@
   }
 
   /* Explorer panel */
-  .changes-panel {
+  .changesPanel {
     background: var(--bg-panel);
     display: flex;
     flex-direction: column;
     overflow: hidden;
 
-    .panel-header-stack {
+    .panelHeaderStack {
       align-items: stretch;
       flex-direction: column;
     }
 
     /* タブ 4 つに件数が 2 つ付くと、ラベルのままでは既定の幅をほぼ埋めてしまう。
-       このタブ列だけ、間とピルの内側を詰めてラベルを出せる幅を広げる
-       (.tab は session のタブ列とも共有しているので、そちらには効かせない)。 */
-    .panel-tabs,
-    .panel-tabs-probe {
+       このタブ列だけ、間を詰めてラベルを出せる幅を広げる (ピルの内側は Tab の compact で詰める)。 */
+    .panelTabs,
+    .panelTabsProbe {
       display: flex;
       align-items: center;
       gap: 4px;
-
-      .tab-select {
-        padding: 0 8px;
-      }
     }
 
-    .panel-tab-count {
+    .panelTabCount {
       min-width: 18px;
       height: var(--tab-pill-badge-height);
       padding: 0 5px;
@@ -67,19 +62,19 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
-    .panel-tabs .tab.selected .panel-tab-count {
+    .panelTabs [aria-selected="true"] .panelTabCount {
       background: rgba(123, 193, 255, 0.22);
     }
 
     /* タブ列の段階 (ラベル / アイコンと件数 / アイコンだけ) は ExplorerPanel が幅を測って決める。
        要る幅は件数の桁数で変わるため、固定の閾値では余裕があるうちから畳むことになる。 */
-    .panel-tab-icon {
+    .panelTabIcon {
       display: inline-flex;
     }
 
     /* 段階を決めるための控えのタブ列。実物と違って縮まないので、実物が畳まれても
        幅が動かない。動くと「畳む → 収まる → 戻す」の往復になる。 */
-    .panel-tabs-probes {
+    .panelTabsProbes {
       position: absolute;
       top: 0;
       left: 0;
@@ -87,13 +82,13 @@
       pointer-events: none;
     }
 
-    .panel-tabs-probe {
+    .panelTabsProbe {
       width: max-content;
     }
   }
 
   /* Repo list */
-  .repo-list {
+  .repoList {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -102,23 +97,24 @@
     overflow-x: hidden;
     padding-bottom: 12px;
 
-    .repo-group {
+    .repoGroup {
       border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 
-      /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる */
-      .reorder-dragging > & {
+      /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる。
+         repoGroupDragging は、掴まれている間だけ ReorderItem が group を包む要素に付ける。 */
+      .repoGroupDragging > & {
         background: #1d2532;
         border-radius: 10px;
         border-bottom-color: transparent;
 
         /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
-        .repo-task-worktrees {
+        .repoTaskWorktrees {
           opacity: 0.35;
         }
       }
     }
 
-    .repo-row {
+    .repoRow {
       padding: 8px 16px;
       display: flex;
       flex-direction: row;
@@ -127,7 +123,7 @@
       min-width: 0;
     }
 
-    .repo-row-text {
+    .repoRowText {
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -135,7 +131,7 @@
       flex: 1;
     }
 
-    .repo-row-new-btn {
+    .repoRowNewBtn {
       border-color: var(--border-strong);
       color: var(--text);
 
@@ -144,7 +140,7 @@
       }
     }
 
-    .repo-name {
+    .repoName {
       font-size: 13px;
       color: var(--text);
       overflow: hidden;
@@ -152,7 +148,7 @@
       white-space: nowrap;
     }
 
-    .repo-path {
+    .repoPath {
       font-size: 11px;
       color: var(--text-subtle);
       overflow: hidden;
@@ -160,14 +156,14 @@
       white-space: nowrap;
     }
 
-    .repo-task-worktrees {
+    .repoTaskWorktrees {
       display: flex;
       flex-direction: column;
       padding: 0 16px 8px;
       gap: 8px;
     }
 
-    .task-worktree-card {
+    .taskWorktreeCard {
       position: relative;
       display: flex;
       flex-direction: column;
@@ -182,7 +178,7 @@
         box-shadow 120ms ease;
 
       &:hover,
-      &.action-open {
+      &.actionOpen {
         border-color: var(--border-strong);
       }
 
@@ -204,36 +200,37 @@
         opacity: 0.72;
       }
 
-      &.inactive:not(.selected) .task-worktree-session-preview {
+      &.inactive:not(.selected) .taskWorktreeSessionPreview {
         color: var(--text-subtle);
       }
 
-      &.has-primary .task-worktree-summary {
+      &.hasPrimary .taskWorktreeSummary {
         min-height: 60px;
       }
 
-      &:hover .task-worktree-overflow,
-      &.selected .task-worktree-overflow,
-      &.action-open .task-worktree-overflow {
+      &:hover .taskWorktreeOverflow,
+      &.selected .taskWorktreeOverflow,
+      &.actionOpen .taskWorktreeOverflow {
         opacity: 1;
         pointer-events: auto;
       }
 
-      /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。 */
-      .reorder-dragging > & {
+      /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。
+         taskWorktreeCardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
+      .taskWorktreeCardDragging > & {
         box-shadow:
           0 0 0 1px var(--border-strong),
           0 14px 28px rgba(0, 0, 0, 0.55);
 
         /* 掴んでいる間はホバーで出る副操作を隠す */
-        .task-worktree-overflow {
+        .taskWorktreeOverflow {
           opacity: 0;
           pointer-events: none;
         }
       }
     }
 
-    .task-worktree-summary {
+    .taskWorktreeSummary {
       min-height: 48px;
       padding: 9px 12px 8px;
       display: flex;
@@ -243,14 +240,14 @@
       min-width: 0;
     }
 
-    .task-worktree-heading {
+    .taskWorktreeHeading {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
 
-    .task-worktree-name {
+    .taskWorktreeName {
       display: block;
       flex: 1;
       min-width: 0;
@@ -263,20 +260,20 @@
       white-space: nowrap;
     }
 
-    .task-worktree-branch-icon {
+    .taskWorktreeBranchIcon {
       vertical-align: -2px;
       margin-right: 5px;
       color: var(--text-subtle);
     }
 
-    .task-worktree-head-time {
+    .taskWorktreeHeadTime {
       flex-shrink: 0;
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
     }
 
-    .task-worktree-hint {
+    .taskWorktreeHint {
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
@@ -285,7 +282,7 @@
       white-space: nowrap;
     }
 
-    .task-worktree-removing {
+    .taskWorktreeRemoving {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -294,18 +291,18 @@
       line-height: 1.15;
 
       svg {
-        animation: spin 900ms linear infinite;
+        animation: global(spin) 900ms linear infinite;
       }
     }
 
-    .task-worktree-session-row {
+    .taskWorktreeSessionRow {
       display: flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
     }
 
-    .task-worktree-session-preview {
+    .taskWorktreeSessionPreview {
       min-width: 0;
       flex: 1;
       font-size: 12px;
@@ -317,7 +314,7 @@
     }
 
     /* Worktree card overflow menu (removal entry) */
-    .task-worktree-overflow {
+    .taskWorktreeOverflow {
       position: absolute;
       top: 7px;
       right: 7px;
@@ -327,7 +324,7 @@
       transition: opacity 120ms ease;
     }
 
-    .task-worktree-menu {
+    .taskWorktreeMenu {
       position: absolute;
       top: 34px;
       right: 7px;
@@ -340,7 +337,7 @@
       padding: 5px;
     }
 
-    .task-worktree-menu-item {
+    .taskWorktreeMenuItem {
       width: 100%;
       display: flex;
       align-items: center;

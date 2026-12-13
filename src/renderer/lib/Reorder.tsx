@@ -12,13 +12,14 @@ import {
 } from "react";
 import { coverDuringDrag } from "./dragOverlay";
 import { clamp } from "./layout";
-import "./Reorder.css";
+import styles from "./Reorder.module.css";
 
 // これ未満で離したら並び替えではなくクリック。
 const DRAG_THRESHOLD_PX = 4;
 // スクロールコンテナの端から何 px を自動スクロールの反応域にするか。端で最大速度になる。
 const AUTO_SCROLL_ZONE_PX = 28;
 const AUTO_SCROLL_MAX_SPEED_PX = 14;
+
 type ReorderAxis = "vertical" | "horizontal";
 
 interface ReorderItemMetrics {
@@ -184,11 +185,14 @@ export function ReorderGroup({
 interface ReorderItemProps {
   id: string;
   children: ReactNode;
+  // 掴まれている間だけ、項目を包む要素に足す class。中身の側が、掴まれている間の見た目を
+  // 「この class の直下の自分」として書く。
+  draggingClassName?: string;
 }
 
 // 並び替え対象の 1 項目。中身は任意の UI でよい。内側に ReorderHandle を置かなければ
 // 項目全体がドラッグの開始点になり、置いた場合は ReorderHandle の中だけになる。
-export function ReorderItem({ id, children }: ReorderItemProps) {
+export function ReorderItem({ id, children, draggingClassName }: ReorderItemProps) {
   const group = useContext(ReorderGroupContext);
   if (!group) {
     throw new Error("ReorderItem must be used inside a ReorderGroup.");
@@ -217,25 +221,22 @@ export function ReorderItem({ id, children }: ReorderItemProps) {
     };
   }, []);
 
+  const itemState = toItemState(view, id);
   const itemContext = useMemo<ReorderItemContextValue>(
     () => ({ startDrag, registerHandle }),
     [startDrag, registerHandle],
   );
 
-  const stateClass = toItemClassName(view, id);
-  const className = [
-    "reorder-item",
-    axis === "horizontal" ? "reorder-item-horizontal" : "",
-    stateClass,
-  ]
-    .filter((name) => name !== "")
-    .join(" ");
-
   return (
     <ReorderItemContext value={itemContext}>
       <div
         ref={setRef}
-        className={className}
+        className={[
+          styles.reorderItem,
+          axis === "horizontal" ? styles.reorderItemHorizontal : "",
+          itemState === "dragging" ? `${styles.dragging} ${draggingClassName ?? ""}` : "",
+          itemState === "shift" ? styles.shift : "",
+        ].join(" ")}
         style={toItemStyle(view, id)}
         onPointerDown={(event) => {
           if (handleCountRef.current > 0) {
@@ -439,11 +440,12 @@ function suppressNextClick(): void {
   setTimeout(() => window.removeEventListener("click", swallowClick, true), 0);
 }
 
-function toItemClassName(view: DragView | null, itemId: string): string {
+// ドラッグ中の、項目を包む要素の状態。掴んでいる項目は dragging、どく側は shift。
+function toItemState(view: DragView | null, itemId: string): "dragging" | "shift" | undefined {
   if (!view) {
-    return "";
+    return undefined;
   }
-  return itemId === view.itemId ? "reorder-dragging" : "reorder-shift";
+  return itemId === view.itemId ? "dragging" : "shift";
 }
 
 function toItemStyle(view: DragView | null, itemId: string): CSSProperties | undefined {

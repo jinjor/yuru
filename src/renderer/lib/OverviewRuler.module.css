@@ -1,0 +1,26 @@
+@layer lib {
+  .overviewRuler {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    pointer-events: none;
+
+    .overviewRulerMark {
+      position: absolute;
+      right: 0;
+      width: 100%;
+      min-height: 2px;
+      opacity: 0.4;
+
+      &[data-kind="added"] {
+        background: var(--success);
+      }
+
+      &[data-kind="deleted"] {
+        background: var(--danger);
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 @layer features {
-  .session-provider-dot {
+  .sessionProviderDot {
     width: 9px;
     height: 9px;
     border-radius: 999px;
@@ -11,56 +11,56 @@
       box-shadow 120ms ease,
       filter 120ms ease;
 
-    &.provider-claude {
+    &.providerClaude {
       background: #d68949;
       box-shadow: 0 0 0 1px rgba(255, 180, 98, 0.24);
     }
 
-    &.provider-codex {
+    &.providerCodex {
       background: #64b8f5;
       box-shadow: 0 0 0 1px rgba(123, 193, 255, 0.24);
     }
 
-    &.provider-devin {
+    &.providerDevin {
       background: #10b981;
       box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.24);
     }
 
-    &.provider-antigravity {
+    &.providerAntigravity {
       background: #a3e635;
       box-shadow: 0 0 0 1px rgba(182, 240, 82, 0.24);
     }
 
     &.active {
-      &.provider-claude {
+      &.providerClaude {
         background: #ffbf80;
         box-shadow:
           0 0 0 1px rgba(255, 180, 98, 0.35),
           0 0 10px rgba(255, 180, 98, 0.28);
       }
 
-      &.provider-codex {
+      &.providerCodex {
         background: #8cd0ff;
         box-shadow:
           0 0 0 1px rgba(123, 193, 255, 0.35),
           0 0 10px rgba(123, 193, 255, 0.28);
       }
 
-      &.provider-devin {
+      &.providerDevin {
         background: #34d399;
         box-shadow:
           0 0 0 1px rgba(52, 211, 153, 0.35),
           0 0 10px rgba(52, 211, 153, 0.28);
       }
 
-      &.provider-antigravity {
+      &.providerAntigravity {
         background: #c7f464;
         box-shadow:
           0 0 0 1px rgba(182, 240, 82, 0.35),
           0 0 10px rgba(182, 240, 82, 0.28);
       }
 
-      &.activity-working {
+      &.activityWorking {
         animation: sessions-provider-dot-working 1.1s ease-in-out infinite;
 
         @media (prefers-reduced-motion: reduce) {
@@ -78,49 +78,49 @@
     &.suggested {
       background: transparent;
 
-      &.provider-claude {
+      &.providerClaude {
         background: transparent;
         box-shadow: inset 0 0 0 1.5px #d68949;
       }
 
-      &.provider-codex {
+      &.providerCodex {
         background: transparent;
         box-shadow: inset 0 0 0 1.5px #64b8f5;
       }
 
-      &.provider-devin {
+      &.providerDevin {
         background: transparent;
         box-shadow: inset 0 0 0 1.5px #10b981;
       }
 
-      &.provider-antigravity {
+      &.providerAntigravity {
         background: transparent;
         box-shadow: inset 0 0 0 1.5px #a3e635;
       }
 
       &.active {
-        &.provider-claude {
+        &.providerClaude {
           background: #ffbf80;
           box-shadow:
             0 0 0 1px rgba(255, 180, 98, 0.35),
             0 0 10px rgba(255, 180, 98, 0.28);
         }
 
-        &.provider-codex {
+        &.providerCodex {
           background: #8cd0ff;
           box-shadow:
             0 0 0 1px rgba(123, 193, 255, 0.35),
             0 0 10px rgba(123, 193, 255, 0.28);
         }
 
-        &.provider-devin {
+        &.providerDevin {
           background: #34d399;
           box-shadow:
             0 0 0 1px rgba(52, 211, 153, 0.35),
             0 0 10px rgba(52, 211, 153, 0.28);
         }
 
-        &.provider-antigravity {
+        &.providerAntigravity {
           background: #c7f464;
           box-shadow:
             0 0 0 1px rgba(182, 240, 82, 0.35),

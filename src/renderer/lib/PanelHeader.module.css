@@ -1,5 +1,5 @@
 @layer lib {
-  .panel-header {
+  .panelHeader {
     position: relative;
     padding: 12px 16px;
     display: flex;

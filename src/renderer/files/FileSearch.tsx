@@ -4,7 +4,7 @@ import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
-import "./files.css";
+import styles from "./files.module.css";
 
 interface FileSearchProps {
   onSelectFile: (path: string) => void;
@@ -138,8 +138,8 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
 
   return (
     <Modal label="Search files" onClose={onClose} topOffset={100}>
-      <div className="file-search">
-        <div className="file-search-input-wrap">
+      <div className={styles.fileSearch}>
+        <div className={styles.fileSearchInputWrap}>
           <TextInput
             autoFocus
             onChange={(value) => {
@@ -151,7 +151,7 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
             value={query}
           />
         </div>
-        <div className="file-search-results" ref={listRef} role="listbox" aria-label="Files">
+        <div className={styles.fileSearchResults} ref={listRef} role="listbox" aria-label="Files">
           {results.map((result, index) => (
             <FileSearchRow
               key={result.candidate.path}
@@ -187,19 +187,19 @@ function FileSearchRow({
   const { candidate, basenameMatches, dirMatches } = result;
   return (
     <div
-      className={`file-search-row ${isSelected ? "selected" : ""}`}
+      className={`${styles.fileSearchRow} ${isSelected ? styles.selected : ""}`}
       data-file-search-index={index}
       role="option"
       aria-selected={isSelected}
       onClick={onClick}
       onMouseMove={onHover}
     >
-      <span className="file-search-name">
-        {renderHighlighted(candidate.basename, basenameMatches, "file-search-match")}
+      <span className={styles.fileSearchName}>
+        {renderHighlighted(candidate.basename, basenameMatches, styles.fileSearchMatch)}
       </span>
       {candidate.dir.length > 0 && (
-        <span className="file-search-path">
-          {renderHighlighted(candidate.dir, dirMatches, "file-search-match-subtle")}
+        <span className={styles.fileSearchPath}>
+          {renderHighlighted(candidate.dir, dirMatches, styles.fileSearchMatchSubtle)}
         </span>
       )}
     </div>

@@ -43,7 +43,10 @@ export function statusLabel(status: string): string {
   }
 }
 
-export function treeStatusClass(status?: string): string {
+// ファイルツリーで色分けする変更の種類。色分けしない状態なら null。
+export type TreeStatus = "modified" | "added" | "conflicted";
+
+export function treeStatus(status?: string): TreeStatus | null {
   switch (status) {
     case "M":
       return "modified";
@@ -54,7 +57,7 @@ export function treeStatusClass(status?: string): string {
     case "!":
       return "conflicted";
     default:
-      return "";
+      return null;
   }
 }
 

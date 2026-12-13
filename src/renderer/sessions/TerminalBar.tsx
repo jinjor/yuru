@@ -4,6 +4,7 @@ import { TerminalTabs, type TerminalTabsProps } from "./TerminalTabs";
 import { invoke } from "../lib/ipc";
 import { PanelHeader } from "../lib/PanelHeader";
 import { useLive } from "../lib/useLive";
+import styles from "./sessions.module.css";
 
 interface TerminalBarProps extends TerminalTabsProps {
   currentBranch: string | null;
@@ -21,7 +22,7 @@ export function TerminalBar({
 }: TerminalBarProps) {
   const currentGitHub = useLive("worktrees:pullRequest", worktreeId).value ?? null;
   return (
-    <PanelHeader className="terminal-bar">
+    <PanelHeader className={styles.terminalBar}>
       <TerminalTabs
         worktreeSessions={worktreeSessions}
         selectedTerminalRuntimeId={selectedTerminalRuntimeId}
@@ -29,9 +30,9 @@ export function TerminalBar({
         onKillTerminalRuntime={onKillTerminalRuntime}
         onReorderPrimarySessions={onReorderPrimarySessions}
       />
-      <div className="terminal-bar-meta">
+      <div className={styles.terminalBarMeta}>
         {currentBranch && (
-          <span className="terminal-bar-branch">
+          <span className={styles.terminalBarBranch}>
             <GitBranch size={11} strokeWidth={2} />
             {currentBranch}
           </span>

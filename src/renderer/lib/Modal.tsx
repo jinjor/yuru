@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import "./Modal.css";
+import styles from "./Modal.module.css";
 
 interface ModalProps {
   // ダイアログの読み上げ用の名前。見出しがあれば、その文言を渡す。
@@ -28,9 +28,9 @@ export function Modal({ label, onClose, topOffset, children }: ModalProps) {
   }, [onClose]);
 
   return createPortal(
-    <div className="modal" style={{ paddingTop: topOffset }}>
-      <div className="modal-backdrop" onClick={onClose} />
-      <div className="modal-content" role="dialog" aria-modal="true" aria-label={label}>
+    <div className={styles.modal} style={{ paddingTop: topOffset }}>
+      <div className={styles.modalBackdrop} onClick={onClose} />
+      <div className={styles.modalContent} role="dialog" aria-modal="true" aria-label={label}>
         {children}
       </div>
     </div>,

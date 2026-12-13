@@ -1,0 +1,83 @@
+@layer features {
+  /* Code editor (CodeMirror, edit mode) */
+  .codeEditorWrap {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    position: relative;
+
+    .codeEditor {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+
+      :global(.cm-editor) {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+      }
+
+      /* 変更行マークのガター: 行番号の右、コードの隣に細く出す */
+      .changeGutter {
+        width: 8px;
+        padding: 0;
+
+        :global(.cm-gutterElement) {
+          display: flex;
+          justify-content: flex-end;
+          padding: 0;
+        }
+      }
+    }
+
+    /* 変更の種類は data-change-kind で表す。 */
+    .changeMark {
+      position: relative;
+      width: 100%;
+      height: 100%;
+
+      /* 追加 / 変更行: 緑の縦バー (コード側に寄せる) */
+      &[data-change-kind="added"] {
+        width: 3px;
+        margin-left: auto;
+        background: var(--success);
+      }
+
+      /* 削除: 赤い三角。削除があった境界 (この行の上端) に出す */
+      &[data-change-kind="deleted"]::before,
+      &[data-change-kind="deleted-end"]::before {
+        content: "";
+        position: absolute;
+        right: 0;
+        border-style: solid;
+        border-color: transparent;
+      }
+
+      &[data-change-kind="deleted"]::before {
+        top: 0;
+        border-width: 4px 3px 0 3px;
+        border-top-color: var(--danger);
+      }
+
+      &[data-change-kind="deleted-end"]::before {
+        bottom: 0;
+        border-width: 0 3px 4px 3px;
+        border-bottom-color: var(--danger);
+      }
+    }
+
+    /* mark の既定の文字色 (黒) を使わず、トークンの色を残す。 */
+    .findMatch {
+      color: inherit;
+      background: #4c3916;
+      border-radius: 2px;
+
+      &.active {
+        background: #7d5a14;
+        outline: 1px solid #ffd479;
+      }
+    }
+  }
+}

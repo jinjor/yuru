@@ -10,7 +10,7 @@ import { TerminalBar } from "./TerminalBar";
 import { TerminalHome } from "./TerminalHome";
 import { TerminalPanel } from "./TerminalPanel";
 import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
-import "./sessions.css";
+import styles from "./sessions.module.css";
 
 interface TerminalContainerProps {
   worktree: WorktreeListItem;
@@ -152,7 +152,7 @@ export function TerminalContainer({
   }, [isMainWorktree, startTerminalRuntime, worktreeId]);
 
   return (
-    <div className="terminal-container">
+    <div className={styles.terminalContainer}>
       <TerminalBar
         currentBranch={worktree.branch}
         worktreeSessions={displayedWorktreeSessions}

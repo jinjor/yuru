@@ -13,7 +13,7 @@ import { changeTracker, setOriginalEffect } from "./changeGutter";
 import { editorFind, findEditorMatches, setEditorFindEffect } from "./find";
 import { loadLanguageExtension } from "./language";
 import { editorThemeExtensions } from "./theme";
-import "./CodeEditor.css";
+import styles from "./CodeEditor.module.css";
 
 const WRITE_DEBOUNCE_MS = 500;
 
@@ -167,9 +167,9 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
   }, [requestedActiveIndex, documentVersion, query]);
 
   return (
-    <div className="code-editor-wrap">
+    <div className={styles.codeEditorWrap}>
       <FindBar value={find} matchCount={findMatchCount} onChange={handleFindChange} />
-      <div ref={hostRef} className="code-editor" />
+      <div ref={hostRef} className={styles.codeEditor} />
     </div>
   );
 }

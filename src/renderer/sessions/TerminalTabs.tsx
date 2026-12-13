@@ -6,6 +6,7 @@ import { IconButton } from "../lib/IconButton";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { Tab } from "../lib/Tab";
 import { toPrimarySessionOrder } from "./primarySessionOrder";
+import styles from "./sessions.module.css";
 
 export interface TerminalTabsProps {
   // まだ届いていなければ undefined。
@@ -61,9 +62,10 @@ export function TerminalTabs({
 
   return (
     <ReorderGroup itemIds={tabKeys} axis="horizontal" onReorder={handleReorderTabs}>
-      <div className="session-tabs" role="tablist">
+      <div className={styles.sessionTabs} role="tablist">
         <Tab
-          className="session-tab session-tab-home"
+          className={`${styles.sessionTab} ${styles.sessionTabHome}`}
+          compact
           label="Home"
           selected={selectedTerminalRuntimeId === null}
           onSelect={() => onSelectTerminalRuntime(null)}
@@ -79,14 +81,14 @@ export function TerminalTabs({
           const agentSessionKey = session?.agentSessionKey;
           const tab = (
             <Tab
-              className="session-tab"
+              className={styles.sessionTab}
               label={label}
               selected={selected}
               onSelect={() => onSelectTerminalRuntime(terminalRuntimeId)}
               trailing={
                 <ReorderIgnore>
                   <IconButton
-                    className="session-tab-close"
+                    className={styles.sessionTabClose}
                     label={`Kill runtime: ${label}`}
                     title="Kill runtime"
                     size="sm"
@@ -105,11 +107,15 @@ export function TerminalTabs({
                   activityState={session.activityState}
                 />
               )}
-              <span className="session-tab-label">{label}</span>
+              <span className={styles.sessionTabLabel}>{label}</span>
             </Tab>
           );
           return agentSessionKey ? (
-            <ReorderItem key={terminalRuntimeId} id={agentSessionKey}>
+            <ReorderItem
+              key={terminalRuntimeId}
+              id={agentSessionKey}
+              draggingClassName={styles.sessionTabDragging}
+            >
               {tab}
             </ReorderItem>
           ) : (

@@ -5,7 +5,7 @@ import { IconButton } from "../lib/IconButton";
 import { YuruUpdateRestartDialog } from "./YuruUpdateRestartDialog";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import "./yuru-update.css";
+import styles from "./yuru-update.module.css";
 
 const idleState: YuruUpdateState = { phase: "idle" };
 
@@ -33,10 +33,10 @@ export function YuruUpdateRow() {
   };
 
   return (
-    <div className="sidebar-update-row">
+    <div className={styles.sidebarUpdateRow}>
       <button
         type="button"
-        className="sidebar-update-main"
+        className={styles.sidebarUpdateMain}
         disabled={isDisabled}
         onClick={() => {
           if (!isReady) {
@@ -71,7 +71,9 @@ export function YuruUpdateRow() {
 
 function YuruUpdateRowIcon({ phase }: { phase: YuruUpdateState["phase"] }) {
   if (phase === "updating") {
-    return <LoaderCircle className="spinning" size={12} strokeWidth={2} aria-hidden="true" />;
+    return (
+      <LoaderCircle className={styles.spinning} size={12} strokeWidth={2} aria-hidden="true" />
+    );
   }
   return <ArrowDownToLine size={12} strokeWidth={2} aria-hidden="true" />;
 }

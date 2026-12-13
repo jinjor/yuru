@@ -1,6 +1,6 @@
 @layer lib {
   /* その場で失敗を伝える一時通知。連続して出た分は右下から縦に積む。 */
-  .error-toast-stack {
+  .errorToastStack {
     position: fixed;
     right: 16px;
     bottom: 16px;
@@ -11,7 +11,7 @@
     gap: 8px;
     pointer-events: none;
 
-    .error-toast {
+    .errorToast {
       pointer-events: auto;
       max-width: min(360px, calc(100vw - 32px));
       display: flex;
@@ -28,13 +28,13 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 
-    .error-toast-icon {
+    .errorToastIcon {
       flex-shrink: 0;
       margin-top: 2px;
       color: var(--danger);
     }
 
-    .error-toast-body {
+    .errorToastBody {
       min-width: 0;
       flex: 1;
       display: flex;
@@ -42,11 +42,11 @@
       gap: 3px;
     }
 
-    .error-toast-message {
+    .errorToastMessage {
       overflow-wrap: anywhere;
     }
 
-    .error-toast-detail {
+    .errorToastDetail {
       color: var(--text-muted);
       font-family: var(--font-mono);
       font-size: 11px;

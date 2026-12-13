@@ -1,4 +1,4 @@
-import "./fileDrag.css";
+import styles from "./fileDrag.module.css";
 
 const PASTE_PATH_DRAG_TYPE = "application/x-yuru-paste-path";
 
@@ -10,7 +10,7 @@ export function beginPastePathDrag(
 ): void {
   dataTransfer.effectAllowed = "copy";
   dataTransfer.setData(PASTE_PATH_DRAG_TYPE, path);
-  source.classList.add("file-transfer-dragging");
+  source.classList.add(styles.fileTransferDragging);
 }
 
 // Finder などアプリの外へドロップしたとき、Chromium がこのファイルをドロップ先へダウンロードする
@@ -35,7 +35,7 @@ function fileUrl(absolutePath: string): string {
 }
 
 export function endPastePathDrag(source: HTMLElement): void {
-  source.classList.remove("file-transfer-dragging");
+  source.classList.remove(styles.fileTransferDragging);
 }
 
 export function hasPastePathDrag(dataTransfer: DataTransfer): boolean {

@@ -4,7 +4,7 @@ import { AGENT_LABELS } from "../../shared/agents";
 import { formatRemaining } from "./planUsageRemaining";
 import { ProviderDot } from "../sessions/SessionProviderDot";
 import { useLive } from "../lib/useLive";
-import "./ProviderPlanUsageRows.css";
+import styles from "./ProviderPlanUsageRows.module.css";
 
 // リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;
@@ -30,15 +30,15 @@ export function ProviderPlanUsageRows() {
     return null;
   }
   return (
-    <div className="plan-usage">
-      <div className="plan-usage-heading">
-        <span className="plan-usage-provider" />
-        <span className="plan-usage-window-label">5h</span>
-        <span className="plan-usage-window-label">7d</span>
+    <div className={styles.planUsage}>
+      <div className={styles.planUsageHeading}>
+        <span className={styles.planUsageProvider} />
+        <span className={styles.planUsageWindowLabel}>5h</span>
+        <span className={styles.planUsageWindowLabel}>7d</span>
       </div>
       {usages.map((usage) => (
-        <div className="plan-usage-row" key={usage.provider} title={rowTitle(usage)}>
-          <span className="plan-usage-provider">
+        <div className={styles.planUsageRow} key={usage.provider} title={rowTitle(usage)}>
+          <span className={styles.planUsageProvider}>
             <ProviderDot provider={usage.provider} />
             {AGENT_LABELS[usage.provider]}
           </span>
@@ -50,7 +50,7 @@ export function ProviderPlanUsageRows() {
           ) : (
             // 取れなかったときは前回の数字を残さず、理由に置き換える。
             // 古い数字が残ると、取れていないことに気づけない。
-            <span className="plan-usage-unavailable">{unavailableLabel(usage.state)}</span>
+            <span className={styles.planUsageUnavailable}>{unavailableLabel(usage.state)}</span>
           )}
         </div>
       ))}
@@ -63,17 +63,19 @@ function PlanUsageCell({ window, now }: { window: PlanUsageWindow | null; now: n
   // (Codex は 5 時間枠を持たない)。取得できていない場合は行ごと別表示になる。
   if (!window) {
     return (
-      <span className="plan-usage-window">
-        <span className="plan-usage-percent">—</span>
-        <span className="plan-usage-remaining">—</span>
+      <span className={styles.planUsageWindow}>
+        <span className={styles.planUsagePercent}>—</span>
+        <span className={styles.planUsageRemaining}>—</span>
       </span>
     );
   }
   const percent = Math.round(window.usedPercent);
   return (
-    <span className="plan-usage-window">
-      <span className={`plan-usage-percent${percent >= 80 ? " high" : ""}`}>{percent}%</span>
-      <span className="plan-usage-remaining">
+    <span className={styles.planUsageWindow}>
+      <span className={`${styles.planUsagePercent}${percent >= 80 ? ` ${styles.high}` : ""}`}>
+        {percent}%
+      </span>
+      <span className={styles.planUsageRemaining}>
         {window.resetsAt === null ? "—" : formatRemaining(window.resetsAt - now)}
       </span>
     </span>

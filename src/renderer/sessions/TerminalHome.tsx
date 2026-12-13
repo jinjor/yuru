@@ -6,10 +6,11 @@ import {
   type TerminalRuntimeId,
 } from "../../shared/sessions";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
-import { SessionProviderDot } from "./SessionProviderDot";
+import { ProviderDot, SessionProviderDot } from "./SessionProviderDot";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { useLive } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
+import styles from "./sessions.module.css";
 
 const noSuggestedSessions: SuggestedSessionListItem[] = [];
 const noInstalledAgents: AgentId[] = [];
@@ -61,8 +62,8 @@ export function TerminalHome({
   const suggestedSessions =
     useLive("sessions:suggested", isMainWorktree ? null : worktreeId).value ?? noSuggestedSessions;
   return (
-    <div className="terminal-session-start" role="region" aria-label="Home">
-      <div className="terminal-session-start-panel">
+    <div className={styles.terminalSessionStart} role="region" aria-label="Home">
+      <div className={styles.terminalSessionStartPanel}>
         {isMainWorktree ? (
           <OpenTerminalSection onOpen={onOpenWorktreeTerminal} />
         ) : (
@@ -109,20 +110,17 @@ export function TerminalHome({
               </HomeSection>
             )}
             <HomeSection label="New session">
-              <div className="new-session-actions">
+              <div className={styles.newSessionActions}>
                 {installedAgents.map((provider) => (
                   <button
                     type="button"
                     key={provider}
-                    className="action-surface-row new-session-action"
+                    className={`${styles.actionSurfaceRow} ${styles.newSessionAction}`}
                     onClick={() => onCreateSessionForWorktree(provider)}
                     title={`Start new ${AGENT_LABELS[provider]} session`}
                   >
-                    <span
-                      className={`session-provider-dot provider-${provider}`}
-                      aria-hidden="true"
-                    />
-                    <span className="action-surface-row-main">{AGENT_LABELS[provider]}</span>
+                    <ProviderDot provider={provider} />
+                    <span className={styles.actionSurfaceRowMain}>{AGENT_LABELS[provider]}</span>
                   </button>
                 ))}
               </div>
@@ -138,8 +136,8 @@ export function TerminalHome({
 function HomeSection({ label, children }: { label: string; children: ReactNode }) {
   const labelId = useId();
   return (
-    <div className="action-surface-section" role="group" aria-labelledby={labelId}>
-      <div className="action-surface-label" id={labelId} role="heading" aria-level={3}>
+    <div className={styles.actionSurfaceSection} role="group" aria-labelledby={labelId}>
+      <div className={styles.actionSurfaceLabel} id={labelId} role="heading" aria-level={3}>
         {label}
       </div>
       {children}
@@ -156,12 +154,12 @@ function OpenTerminalSection({ onOpen }: OpenTerminalSectionProps) {
     <HomeSection label="Terminal">
       <button
         type="button"
-        className="action-surface-row new-session-action open-terminal-action"
+        className={`${styles.actionSurfaceRow} ${styles.newSessionAction}`}
         onClick={onOpen}
         title="Open a terminal in this worktree"
       >
         <TerminalIcon size={14} strokeWidth={2} aria-hidden="true" />
-        <span className="action-surface-row-main">Open Terminal</span>
+        <span className={styles.actionSurfaceRowMain}>Open Terminal</span>
       </button>
     </HomeSection>
   );
@@ -188,13 +186,13 @@ function PrimarySessionAction({
     primarySession.state === "active" ? terminalRuntimeId !== null : agentSessionKey !== null;
   return (
     <div
-      className={`action-surface-row primary-session-action session-home-row ${primarySession.state}`}
+      className={`${styles.actionSurfaceRow} ${styles.primarySessionAction} ${styles.sessionHomeRow} ${primarySession.state === "inactive" ? styles.inactive : ""}`}
       role="group"
       aria-label={preview}
     >
       <button
         type="button"
-        className="session-home-select resume-primary-action"
+        className={styles.sessionHomeSelect}
         disabled={!canSelect}
         onClick={() => {
           if (primarySession.state === "active" && terminalRuntimeId) {
@@ -215,11 +213,11 @@ function PrimarySessionAction({
           state={primarySession.state}
           activityState={primarySession.activityState}
         />
-        <span className="action-surface-row-text">
-          <span className="action-surface-row-main" title={preview}>
+        <span className={styles.actionSurfaceRowText}>
+          <span className={styles.actionSurfaceRowMain} title={preview}>
             {preview}
           </span>
-          <span className="action-surface-row-meta">
+          <span className={styles.actionSurfaceRowMeta}>
             {providerName} · {primarySession.state}
           </span>
         </span>
@@ -228,7 +226,7 @@ function PrimarySessionAction({
         <ReorderIgnore>
           <button
             type="button"
-            className="session-detach-action detach-primary-action"
+            className={styles.sessionDetachAction}
             onClick={() => onDetach(agentSessionKey)}
             title={`Detach this ${providerName} session from the worktree. History is kept.`}
           >
@@ -258,7 +256,7 @@ function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSession
   return (
     <button
       type="button"
-      className={`action-surface-row suggested-session-action ${suggestedSession.state}`}
+      className={`${styles.actionSurfaceRow} ${styles.suggestedSessionAction}`}
       onClick={onSelect}
       title={isActive ? `Promote active ${providerName} session` : `Resume ${providerName}`}
     >
@@ -268,11 +266,11 @@ function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSession
         state={suggestedSession.state}
         activityState={activityState}
       />
-      <span className="action-surface-row-text">
-        <span className="action-surface-row-main" title={preview}>
+      <span className={styles.actionSurfaceRowText}>
+        <span className={styles.actionSurfaceRowMain} title={preview}>
           {preview}
         </span>
-        <span className="action-surface-row-meta">{meta}</span>
+        <span className={styles.actionSurfaceRowMeta}>{meta}</span>
       </span>
     </button>
   );

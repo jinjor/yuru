@@ -1,6 +1,6 @@
 @layer features {
   /* エラーログへの導線。0 件でも見えるように置き、エラーがある時だけ danger 色にする */
-  .sidebar-errors-row {
+  .sidebarErrorsRow {
     height: 32px;
     flex-shrink: 0;
     border: none;
@@ -18,7 +18,7 @@
       background: var(--bg-hover);
     }
 
-    &.has-errors {
+    &.hasErrors {
       color: var(--text-muted);
 
       svg {
@@ -26,13 +26,13 @@
       }
     }
 
-    .sidebar-errors-badges {
+    .sidebarErrorsBadges {
       margin-left: auto;
       display: flex;
       gap: 5px;
     }
 
-    .error-count-badge {
+    .errorCountBadge {
       min-width: 18px;
       height: 17px;
       padding: 0 6px;
@@ -54,7 +54,7 @@
   }
 
   /* Error log modal */
-  .error-log {
+  .errorLog {
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
     border-radius: 12px;
@@ -65,7 +65,7 @@
     flex-direction: column;
     max-height: 60vh;
 
-    .error-log-header {
+    .errorLogHeader {
       padding: 10px 12px 10px 16px;
       display: flex;
       align-items: center;
@@ -74,23 +74,23 @@
       flex-shrink: 0;
     }
 
-    .error-log-title {
+    .errorLogTitle {
       font-size: 13px;
       font-weight: 600;
     }
 
-    .error-log-header-actions {
+    .errorLogHeaderActions {
       margin-left: auto;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .error-log-list {
+    .errorLogList {
       overflow-y: auto;
     }
 
-    .error-log-row {
+    .errorLogRow {
       padding: 10px 12px 10px 16px;
       display: flex;
       gap: 10px;
@@ -103,13 +103,13 @@
       &:hover {
         background: var(--bg-hover);
 
-        .error-log-dismiss-btn {
+        .errorLogDismissBtn {
           opacity: 1;
         }
       }
     }
 
-    .error-log-time {
+    .errorLogTime {
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text-subtle);
@@ -118,7 +118,7 @@
       padding-top: 2px;
     }
 
-    .error-log-sev {
+    .errorLogSev {
       min-width: 20px;
       display: flex;
       justify-content: center;
@@ -131,14 +131,14 @@
       &.warning {
         color: var(--warning);
 
-        .error-log-count-pill {
+        .errorLogCountPill {
           background: rgba(226, 192, 141, 0.14);
           color: var(--warning);
         }
       }
     }
 
-    .error-log-count-pill {
+    .errorLogCountPill {
       min-width: 20px;
       height: 16px;
       padding: 0 5px;
@@ -153,7 +153,7 @@
       color: var(--danger);
     }
 
-    .error-log-body {
+    .errorLogBody {
       flex: 1;
       min-width: 0;
       display: flex;
@@ -161,13 +161,13 @@
       gap: 3px;
     }
 
-    .error-log-message {
+    .errorLogMessage {
       font-size: 13px;
       line-height: 1.45;
       word-break: break-word;
     }
 
-    .error-log-detail {
+    .errorLogDetail {
       font-family: var(--font-mono);
       font-size: 11px;
       line-height: 1.55;
@@ -176,20 +176,20 @@
       white-space: pre-wrap;
     }
 
-    .error-log-dismiss-btn {
+    .errorLogDismissBtn {
       opacity: 0;
     }
   }
 
   /* 描画エラー時に ErrorBoundary が白画面の代わりに出す画面 */
-  .crash-screen {
+  .crashScreen {
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     background: var(--bg-app);
 
-    .crash-screen-inner {
+    .crashScreenInner {
       width: 480px;
       max-width: calc(100% - 48px);
       display: flex;
@@ -199,21 +199,21 @@
       gap: 10px;
     }
 
-    .crash-icon {
+    .crashIcon {
       color: var(--danger);
     }
 
-    .crash-title {
+    .crashTitle {
       font-size: 15px;
       font-weight: 700;
     }
 
-    .crash-text {
+    .crashText {
       font-size: 12px;
       color: var(--text-muted);
     }
 
-    .crash-error {
+    .crashError {
       width: 100%;
       margin-top: 6px;
       text-align: left;

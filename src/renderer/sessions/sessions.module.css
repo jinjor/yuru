@@ -1,6 +1,6 @@
 @layer features {
   /* Terminal */
-  .terminal-container {
+  .terminalContainer {
     flex: 1;
     overflow: hidden;
     position: relative;
@@ -8,54 +8,51 @@
     flex-direction: column;
     min-height: 0;
 
-    .terminal-bar {
+    .terminalBar {
       flex-shrink: 0;
     }
 
-    .session-tabs {
+    .sessionTabs {
       min-width: 0;
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    .session-tab {
+    .sessionTab {
       max-width: 180px;
 
-      /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える */
-      .reorder-dragging > & {
+      /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える。
+         sessionTabDragging は、掴まれている間だけ ReorderItem がタブを包む要素に付ける。 */
+      .sessionTabDragging > & {
         background: var(--bg-panel);
         border-color: var(--border-strong);
       }
     }
 
-    .session-tab-home {
+    .sessionTabHome {
       flex-shrink: 0;
-
-      .tab-select {
-        padding: 0 8px;
-      }
     }
 
-    .session-tab-label {
+    .sessionTabLabel {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .session-tab-close {
+    .sessionTabClose {
       margin-right: 7px;
     }
 
-    .terminal-bar-meta {
+    .terminalBarMeta {
       display: flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
     }
 
-    .terminal-bar-branch {
+    .terminalBarBranch {
       display: flex;
       align-items: center;
       gap: 3px;
@@ -67,24 +64,29 @@
       text-overflow: ellipsis;
     }
 
-    .terminal-host {
+    .terminalHost {
       flex: 1;
       position: relative;
       min-height: 0;
       padding: 4px;
       transition: box-shadow 120ms ease;
 
-      &.file-drop-target {
+      &.fileDropTarget {
         box-shadow: inset 0 0 0 1px rgba(123, 193, 255, 0.45);
       }
     }
 
     .terminal {
       height: 100%;
+
+      /* xterm.js が中に作る要素 (これも terminal という class を持つ) も、同じ高さにそろえる。 */
+      :global(.xterm) {
+        height: 100%;
+      }
     }
 
     /* Terminal の session start surface */
-    .terminal-session-start {
+    .terminalSessionStart {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
@@ -95,7 +97,7 @@
       background: var(--bg-app);
     }
 
-    .terminal-session-start-panel {
+    .terminalSessionStartPanel {
       width: min(460px, 100%);
       /* 低いウィンドウでは上の余白を詰めて、パネルが下に押し出されないようにする */
       margin-top: min(14vh, 130px);
@@ -108,13 +110,13 @@
       background: var(--bg-panel);
     }
 
-    .action-surface-section {
+    .actionSurfaceSection {
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    .action-surface-label {
+    .actionSurfaceLabel {
       font-size: 10px;
       line-height: 1.2;
       font-weight: 700;
@@ -123,13 +125,13 @@
       color: var(--text-subtle);
     }
 
-    .new-session-actions {
+    .newSessionActions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
 
-    .action-surface-row {
+    .actionSurfaceRow {
       min-width: 0;
       width: 100%;
       min-height: 36px;
@@ -145,8 +147,8 @@
       text-align: left;
     }
 
-    .primary-session-action,
-    .suggested-session-action {
+    .primarySessionAction,
+    .suggestedSessionAction {
       background: #27344d;
       cursor: pointer;
 
@@ -155,12 +157,12 @@
       }
     }
 
-    .suggested-session-action:focus-visible {
+    .suggestedSessionAction:focus-visible {
       outline: 2px solid rgba(123, 193, 255, 0.42);
       outline-offset: 2px;
     }
 
-    .session-home-row {
+    .sessionHomeRow {
       padding: 0;
       overflow: hidden;
 
@@ -169,7 +171,7 @@
       }
     }
 
-    .session-home-select {
+    .sessionHomeSelect {
       min-width: 0;
       min-height: 36px;
       display: flex;
@@ -194,7 +196,7 @@
       }
     }
 
-    .session-detach-action {
+    .sessionDetachAction {
       align-self: stretch;
       display: inline-flex;
       align-items: center;
@@ -219,7 +221,7 @@
       }
     }
 
-    .new-session-action {
+    .newSessionAction {
       background: rgba(255, 255, 255, 0.02);
       cursor: pointer;
 
@@ -233,7 +235,7 @@
       }
     }
 
-    .action-surface-row-text {
+    .actionSurfaceRowText {
       min-width: 0;
       display: flex;
       flex: 1;
@@ -241,7 +243,7 @@
       gap: 2px;
     }
 
-    .action-surface-row-main {
+    .actionSurfaceRowMain {
       min-width: 0;
       font-size: 12px;
       line-height: 1.15;
@@ -251,14 +253,14 @@
       white-space: nowrap;
     }
 
-    .action-surface-row-meta {
+    .actionSurfaceRowMeta {
       font-size: 11px;
       line-height: 1.15;
       color: var(--text-subtle);
     }
 
     /* rate limit で止まっている session の帯。止まっている間だけ出る。 */
-    .rate-limit-stop-bar {
+    .rateLimitStopBar {
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -272,14 +274,14 @@
       line-height: 1.4;
     }
 
-    .rate-limit-stop-bar-state {
+    .rateLimitStopBarState {
       color: var(--warning);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .rate-limit-stop-bar-continue {
+    .rateLimitStopBarContinue {
       display: flex;
       align-items: center;
       gap: 6px;

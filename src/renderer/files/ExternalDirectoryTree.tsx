@@ -6,6 +6,7 @@ import { IconButton } from "../lib/IconButton";
 import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../lib/ipc";
+import styles from "./files.module.css";
 
 interface ExternalDirectoryTreeProps {
   // 表示するディレクトリの絶対パス。
@@ -39,21 +40,22 @@ export function ExternalDirectoryTree({
   return (
     <FileTreeList
       header={({ collapseAll, status }) => (
-        <div className={`external-tree-header${narrow ? " narrow" : ""}`}>
-          <Folder className="external-tree-icon" size={14} />
-          <span className="external-tree-title" title={directoryPath}>
-            <span className="external-tree-name">{name}</span>
-            <span className="external-tree-parent panel-wide-only">{parent}</span>
+        <div className={`${styles.externalTreeHeader}${narrow ? ` ${styles.narrow}` : ""}`}>
+          <Folder className={styles.externalTreeIcon} size={14} />
+          <span className={styles.externalTreeTitle} title={directoryPath}>
+            <span className={styles.externalTreeName}>{name}</span>
+            <span className={`${styles.externalTreeParent} ${styles.panelWideOnly}`}>{parent}</span>
           </span>
           <Button
+            className={styles.panelActionButton}
             onClick={collapseAll}
             disabled={status !== "ready"}
             title="Collapse all directories"
           >
-            <span className="panel-narrow-only">
+            <span className={styles.panelNarrowOnly}>
               <ChevronsDownUp size={14} />
             </span>
-            <span className="panel-wide-only">Collapse all</span>
+            <span className={styles.panelWideOnly}>Collapse all</span>
           </Button>
           <IconButton label="Close and show worktree files" onClick={onClose}>
             <X size={14} />

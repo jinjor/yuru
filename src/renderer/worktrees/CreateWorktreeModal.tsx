@@ -7,7 +7,7 @@ import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
-import "./CreateWorktreeModal.css";
+import styles from "./CreateWorktreeModal.module.css";
 
 // worktree の作成方法。new-branch は HEAD から新しい branch を切り、
 // from-origin は origin の同名 branch を取り込む。
@@ -94,12 +94,12 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
 
   return (
     <Modal label="Create Worktree" onClose={close} topOffset={120}>
-      <div className="repo-picker">
-        <div className="repo-picker-header">Create Worktree</div>
-        <div className="worktree-mode-tabs" role="tablist">
+      <div className={styles.repoPicker}>
+        <div className={styles.repoPickerHeader}>Create Worktree</div>
+        <div className={styles.worktreeModeTabs} role="tablist">
           <button
             type="button"
-            className={`worktree-mode-tab${mode === "new-branch" ? " active" : ""}`}
+            className={`${styles.worktreeModeTab}${mode === "new-branch" ? ` ${styles.active}` : ""}`}
             role="tab"
             aria-selected={mode === "new-branch"}
             onClick={() => switchMode("new-branch")}
@@ -108,7 +108,7 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
           </button>
           <button
             type="button"
-            className={`worktree-mode-tab${mode === "from-origin" ? " active" : ""}`}
+            className={`${styles.worktreeModeTab}${mode === "from-origin" ? ` ${styles.active}` : ""}`}
             role="tab"
             aria-selected={mode === "from-origin"}
             onClick={() => switchMode("from-origin")}
@@ -116,7 +116,7 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
             From origin
           </button>
         </div>
-        <div className="worktree-input-row">
+        <div className={styles.worktreeInputRow}>
           <TextInput
             ref={inputRef}
             value={name}
@@ -143,17 +143,17 @@ export function CreateWorktreeModal({ repoPath, onCancel, onCreated }: CreateWor
           </Button>
         </div>
         {mode === "from-origin" && (
-          <div className="worktree-mode-hint">
+          <div className={styles.worktreeModeHint}>
             Fetches this branch from origin and checks it out
           </div>
         )}
         {name.trim() && !isValid && (
-          <div className="worktree-error" role="alert">
+          <div className={styles.worktreeError} role="alert">
             Letters, digits, dots, underscores, slashes, dashes only
           </div>
         )}
         {error && (
-          <div className="worktree-error" role="alert">
+          <div className={styles.worktreeError} role="alert">
             {error}
           </div>
         )}

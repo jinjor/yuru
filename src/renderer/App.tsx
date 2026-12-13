@@ -8,9 +8,10 @@ import { YuruUpdateRow } from "./yuru-update/YuruUpdateRow";
 import { WorktreeView } from "./worktrees/WorktreeView";
 import { EmptyState } from "./lib/EmptyState";
 import { clamp, runPointerDrag } from "./lib/layout";
+import { PaneResizeHandle } from "./lib/PaneResizeHandle";
 import { collectKeepAliveWorktrees, findWorktree } from "./worktrees/repoListState";
 import { useLive } from "./lib/useLive";
-import "./App.css";
+import styles from "./App.module.css";
 
 // 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noRepos: RepoListItem[] = [];
@@ -65,14 +66,14 @@ export function App() {
   );
 
   return (
-    <div className="app" ref={appRef}>
+    <div className={styles.app} ref={appRef}>
       <aside
-        className="sidebar"
+        className={styles.sidebar}
         style={{ width: sidebarWidth, minWidth: sidebarWidth }}
         aria-label="Sidebar"
       >
-        <div className="sidebar-section">
-          <div className="sidebar-header">
+        <div className={styles.sidebarSection}>
+          <div className={styles.sidebarHeader}>
             <h2>Repos</h2>
           </div>
           <RepoList
@@ -86,12 +87,10 @@ export function App() {
         <YuruUpdateRow />
         <ErrorsRow />
       </aside>
-      <div
-        className="pane-resize-handle vertical"
-        onMouseDown={handleSidebarResizeStart}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize sidebar"
+      <PaneResizeHandle
+        orientation="vertical"
+        label="Resize sidebar"
+        onResizeStart={handleSidebarResizeStart}
       />
       {keepAliveWorktrees.map(({ repo, worktree }) => (
         <Activity
@@ -102,7 +101,7 @@ export function App() {
         </Activity>
       ))}
       {!selectedWorktreeId && (
-        <main className="app-empty">
+        <main className={styles.appEmpty}>
           <EmptyState>Select a worktree</EmptyState>
         </main>
       )}

@@ -15,8 +15,9 @@ import { TerminalContainer } from "../sessions/TerminalContainer";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
 import { clamp, runPointerDrag } from "../lib/layout";
+import { PaneResizeHandle } from "../lib/PaneResizeHandle";
 import { useLive } from "../lib/useLive";
-import "./worktrees.css";
+import styles from "./worktrees.module.css";
 
 interface WorktreeViewProps {
   repo: RepoListItem;
@@ -114,7 +115,7 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
     <>
       <main
         ref={worktreeViewColumnRef}
-        className={`worktree-view-column ${previewSelection ? "has-preview" : ""}`}
+        className={`${styles.worktreeViewColumn} ${previewSelection ? styles.hasPreview : ""}`}
         style={
           previewSelection
             ? ({ "--preview-size": `${previewRatio * 100}%` } as CSSProperties)
@@ -134,12 +135,11 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
           />
         )}
         {previewSelection && (
-          <div
-            className="pane-resize-handle horizontal worktree-view-split-handle"
-            onMouseDown={handlePreviewResizeStart}
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize code panel"
+          <PaneResizeHandle
+            orientation="horizontal"
+            label="Resize code panel"
+            onResizeStart={handlePreviewResizeStart}
+            className={styles.worktreeViewSplitHandle}
           />
         )}
         <TerminalContainer
@@ -150,12 +150,10 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
           }}
         />
       </main>
-      <div
-        className="pane-resize-handle vertical"
-        onMouseDown={handleChangesResizeStart}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize explorer"
+      <PaneResizeHandle
+        orientation="vertical"
+        label="Resize explorer"
+        onResizeStart={handleChangesResizeStart}
       />
       <ExplorerPanel
         committedChanges={committedChanges}

@@ -9,7 +9,7 @@ import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
-import "./BookmarksPane.css";
+import styles from "./BookmarksPane.module.css";
 
 interface BookmarksPaneProps {
   // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
@@ -56,20 +56,20 @@ function notifyBookmarkError(
 function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowProps) {
   const isImage = bookmark.kind === "image";
   return (
-    <div className="bookmark-row" role="listitem">
+    <div className={styles.bookmarkRow} role="listitem">
       <button
         type="button"
-        className={`bookmark-open${isImage ? " has-thumbnail" : ""}`}
+        className={`${styles.bookmarkOpen}${isImage ? ` ${styles.hasThumbnail}` : ""}`}
         title={isImage ? bookmark.imagePath : bookmark.url}
         onClick={onOpen}
       >
-        {isImage && <img className="bookmark-thumbnail" src={bookmark.url} alt="" />}
-        <span className="bookmark-title">{bookmark.title}</span>
+        {isImage && <img className={styles.bookmarkThumbnail} src={bookmark.url} alt="" />}
+        <span className={styles.bookmarkTitle}>{bookmark.title}</span>
         {!isImage && (bookmark.status || bookmark.title !== bookmark.url) && (
-          <span className="bookmark-meta">
+          <span className={styles.bookmarkMeta}>
             {bookmark.status && <GitHubBadge item={bookmark.status} />}
             {bookmark.title !== bookmark.url && (
-              <span className="bookmark-url">{bookmark.url}</span>
+              <span className={styles.bookmarkUrl}>{bookmark.url}</span>
             )}
           </span>
         )}
@@ -203,14 +203,18 @@ export function BookmarksPane({
   };
 
   return (
-    <div className="bookmarks-pane">
-      <div ref={listRef} className="bookmarks-list" role="list" aria-label="Bookmarks">
+    <div className={styles.bookmarksPane}>
+      <div ref={listRef} className={styles.bookmarksList} role="list" aria-label="Bookmarks">
         {bookmarks.length === 0 ? (
           <EmptyState>No bookmarks</EmptyState>
         ) : (
           bookmarks.map((bookmark) =>
             editingUrl === bookmark.url ? (
-              <div className="bookmark-row bookmark-row-editing" key={bookmark.url} role="listitem">
+              <div
+                className={`${styles.bookmarkRow} ${styles.bookmarkRowEditing}`}
+                key={bookmark.url}
+                role="listitem"
+              >
                 <TextInput
                   value={editingTitle}
                   onChange={setEditingTitle}
@@ -251,13 +255,13 @@ export function BookmarksPane({
         )}
       </div>
       <div
-        className={`bookmark-compose${attachedImage ? " attached" : ""}`}
+        className={`${styles.bookmarkCompose}${attachedImage ? ` ${styles.attached}` : ""}`}
         onPaste={handleComposePaste}
       >
         {attachedImage && (
-          <div className="bookmark-compose-attachment">
-            <img className="bookmark-compose-thumbnail" src={attachedImage} alt="" />
-            <span className="bookmark-compose-label">Pasted image</span>
+          <div className={styles.bookmarkComposeAttachment}>
+            <img className={styles.bookmarkComposeThumbnail} src={attachedImage} alt="" />
+            <span className={styles.bookmarkComposeLabel}>Pasted image</span>
             <IconButton
               label="Discard image"
               size="sm"
@@ -270,6 +274,7 @@ export function BookmarksPane({
           </div>
         )}
         <TextInput
+          className={styles.bookmarkComposeInput}
           value={composeUrl}
           onChange={setComposeUrl}
           onKeyDown={(event) => {
