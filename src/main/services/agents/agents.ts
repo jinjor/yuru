@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { Agent } from "./agent.js";
 import type { AgentId } from "../../../shared/agents.js";
 import { resolveCommandPaths, type ResolvedCommand } from "../../infra/command-paths.js";
@@ -32,6 +35,17 @@ export class Agents {
     return getAgent(provider);
   }
 
+  // Yuru の skill を、どの agent の session からも使えるように置く。毎回上書きして、
+  // 動いている Yuru の API と skill の世代をそろえる。
+  async installYuruSkill(sourceSkillPath: string): Promise<void> {
+    await Promise.all([
+      installStandardSkill("yuru", sourceSkillPath),
+      ...this.list().flatMap((agent) =>
+        agent.installYuruSkill ? [agent.installYuruSkill(sourceSkillPath)] : [],
+      ),
+    ]);
+  }
+
   // インストールされている agent。ログインシェルが途中で失敗したら、確かめられなかった
   // agent は入っていないものとして扱い、失敗を error center に残す。失敗した回の結果は
   // 覚えず、次に頼まれたときに探し直す。
@@ -59,4 +73,11 @@ export class Agents {
     }
     return installed;
   }
+}
+
+// Agent Skills の仕様が決めている、クライアントをまたいで共有する user 単位の置き場所に置く。
+async function installStandardSkill(name: string, sourceSkillPath: string): Promise<void> {
+  const skillDir = path.join(os.homedir(), ".agents", "skills", name);
+  await fs.promises.mkdir(skillDir, { recursive: true });
+  await fs.promises.copyFile(sourceSkillPath, path.join(skillDir, "SKILL.md"));
 }

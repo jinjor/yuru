@@ -101,6 +101,9 @@ export interface Agent {
   // 変える (Claude の CLAUDE.md 探索など) が、利用状況はアカウント
   // 全体の話で worktree とは無関係なので、どの worktree にも紐づかない一時ディレクトリで起動する。
   loadPlanUsage(command: ResolvedCommand): Promise<PlanUsage>;
+  // Agent Skills の標準の置き場所を読まない agent が、Yuru の skill を自分の方法で受け取れるように
+  // する。標準の置き場所を読む agent は持たない (Agents がそこに置く)。
+  installYuruSkill?(sourceSkillPath: string): Promise<void>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
   createWorktreeLaunch(context: WorktreeContext): Promise<WorktreeLaunch>;
   // Prefer explicit titles or visible input prompts over output, which can

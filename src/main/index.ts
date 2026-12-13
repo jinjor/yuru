@@ -51,7 +51,6 @@ import {
   startApiServer,
   type ApiServer,
 } from "./api/server.js";
-import { materializeYuruSkill } from "./api/skill-materializer.js";
 
 let mainWindow: BrowserWindow | null = null;
 let apiServer: ApiServer | null = null;
@@ -370,7 +369,7 @@ app.whenReady().then(async () => {
   // 黙って許したりしない。
   denyBrowserPermissions();
   try {
-    await materializeYuruSkill({ sourceSkillPath: yuruSkillSourcePath });
+    await agents.installYuruSkill(yuruSkillSourcePath);
   } catch (error) {
     const appError = errors.toAppError(error);
     errors.recordAppWarning({

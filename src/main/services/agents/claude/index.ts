@@ -16,7 +16,7 @@ import {
 import { loadWorktreeContextPrompt } from "../worktree-context-prompt.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyClaudeTranscriptLine } from "./rate-limit-stop.js";
-import { getYuruClaudePluginDir } from "../../../api/skill-materializer.js";
+import { installYuruPlugin, yuruPluginDir } from "./yuru-plugin.js";
 import { loadClaudePlanUsage } from "./plan-usage.js";
 
 interface ClaudeHistoryEntry {
@@ -275,15 +275,16 @@ export const agent: Agent = {
   loadWorktreeSessionHints,
   hasStoredSession,
   loadPlanUsage: loadClaudePlanUsage,
+  installYuruSkill: installYuruPlugin,
   async createResumeLaunch(session) {
     return {
       cwd: session.cwd,
-      args: ["--plugin-dir", getYuruClaudePluginDir(), "--resume", session.agentSessionId],
+      args: ["--plugin-dir", yuruPluginDir(), "--resume", session.agentSessionId],
       worktreePath: session.project,
     };
   },
   async createWorktreeLaunch(context) {
-    const args = ["--plugin-dir", getYuruClaudePluginDir()];
+    const args = ["--plugin-dir", yuruPluginDir()];
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
