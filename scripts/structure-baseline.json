@@ -1,8 +1,8 @@
 {
-  "service-dependencies": [
-    "main/services/sessions/terminal/terminal-runtimes.ts: imports Agents from main/services/agents/index.ts"
-  ],
-  "no-unused-public-methods": [
-    "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
-  ]
+  "service-dependencies": {
+    "main/services/sessions/terminal/terminal-runtimes.ts: imports Agents from main/services/agents/index.ts": "1 秒ごとの監視が、agent の活動状態の判定と preview の読み込みに Agents を使っている。監視の置き場所から考え直す必要があり、まだ手を付けていない。"
+  },
+  "no-unused-public-methods": {
+    "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it": "決まりの誤検出。AgentTerminal のインターフェイスを通して使われているのを数えていない。型を見て判定するように直す (P36)。"
+  }
 }

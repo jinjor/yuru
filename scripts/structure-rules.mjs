@@ -1965,23 +1965,35 @@ export function checkRules(project) {
   }));
 }
 
-// baseline に載っている違反は見逃す。載っていない違反と、直ったのに載ったままの行を返す。
+// baseline は、決まりの ID ごとに、まだ直していない違反と、それをまだ直さない理由を持つ。
+// baseline に載っている違反は見逃す。載っていない違反と、直ったのに載ったままの行と、
+// 理由の書かれていない行を返す。
 export function compareWithBaseline(results, baseline) {
   return results.map(({ rule, violations }) => {
-    const known = new Set(baseline[rule.id] ?? []);
+    const reasons = baseline[rule.id] ?? {};
     const current = new Set(violations);
     return {
       rule,
-      added: violations.filter((key) => !known.has(key)),
-      fixed: [...known].filter((key) => !current.has(key)).sort(),
+      added: violations.filter((key) => !Object.hasOwn(reasons, key)),
+      fixed: Object.keys(reasons)
+        .filter((key) => !current.has(key))
+        .sort(),
+      unexplained: violations.filter(
+        (key) => Object.hasOwn(reasons, key) && reasons[key].trim() === "",
+      ),
     };
   });
 }
 
-export function toBaseline(results) {
+// 今の違反で baseline を作り直す。前の baseline に書いた理由は引き継ぎ、新しく載せる違反の
+// 理由は空にする (理由を書くまで検査は通らない)。
+export function toBaseline(results, previousBaseline) {
   return Object.fromEntries(
     results
       .filter(({ violations }) => violations.length > 0)
-      .map(({ rule, violations }) => [rule.id, violations]),
+      .map(({ rule, violations }) => [
+        rule.id,
+        Object.fromEntries(violations.map((key) => [key, previousBaseline[rule.id]?.[key] ?? ""])),
+      ]),
   );
 }

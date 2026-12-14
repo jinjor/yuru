@@ -610,8 +610,8 @@ Devin は現在の画面にある通常の入力待ちプロンプトと、画�
 
 置き場所と依存の決まりは、`npm run lint` が機械的に検査する。決まりの正は
 `scripts/structure-rules.mjs` の表で、各決まりは違反したときに理由と直し方を出す。
-すでにある違反は `scripts/structure-baseline.json` に載せて見逃し、新しい違反と、直ったのに
-載ったままの行の両方で失敗する。baseline は減る一方になる。
+すでにある違反は `scripts/structure-baseline.json` に、まだ直さない理由と一緒に載せて見逃し、
+新しい違反、直ったのに載ったままの行、理由の書かれていない行で失敗する。baseline は減る一方になる。
 
 コードの指標（`scripts/code-metrics.mjs`）は、GitHub Actions が push のたびに測り、
 `metrics` branch の `history.jsonl` に推移を積む。指標は人間が推移を見るためのもので、目標ではない。

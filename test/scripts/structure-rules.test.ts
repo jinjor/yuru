@@ -278,14 +278,19 @@ test("agents の外で agent の名前を比べると違反にする", (t) => {
   ]);
 });
 
-test("baseline に載っている違反は見逃し、新しい違反と直った行を返す", (t) => {
+test("baseline に載っている違反は見逃し、新しい違反と直った行と理由の無い行を返す", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
+    "main/c.ts": 'import { app } from "electron";\napp.quit();\n',
   });
   const results = checkRules(loadProject(root));
   const baseline = {
-    "runtime-modules": ["main/a.ts: imports electron", "main/gone.ts: imports electron"],
+    "runtime-modules": {
+      "main/a.ts: imports electron": "まだ直さない理由",
+      "main/c.ts: imports electron": " ",
+      "main/gone.ts: imports electron": "まだ直さない理由",
+    },
   };
 
   const comparison = compareWithBaseline(results, baseline).find(
@@ -294,13 +299,29 @@ test("baseline に載っている違反は見逃し、新しい違反と直っ�
 
   assert.deepEqual(comparison.added, ["main/b.ts: imports electron"]);
   assert.deepEqual(comparison.fixed, ["main/gone.ts: imports electron"]);
-  assert.deepEqual(toBaseline(results)["runtime-modules"], [
-    "main/a.ts: imports electron",
-    "main/b.ts: imports electron",
-  ]);
+  assert.deepEqual(comparison.unexplained, ["main/c.ts: imports electron"]);
 });
 
-test("CLI は baseline に無い違反で失敗し、理由と直し方を出す", (t) => {
+test("baseline を作り直すと、書いた理由は残り、新しく載る違反の理由は空になる", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
+    "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
+  });
+  const results = checkRules(loadProject(root));
+  const baseline = {
+    "runtime-modules": {
+      "main/a.ts: imports electron": "まだ直さない理由",
+      "main/gone.ts: imports electron": "まだ直さない理由",
+    },
+  };
+
+  assert.deepEqual(toBaseline(results, baseline)["runtime-modules"], {
+    "main/a.ts: imports electron": "まだ直さない理由",
+    "main/b.ts: imports electron": "",
+  });
+});
+
+test("CLI は baseline に無い違反と、理由の無い違反で失敗する", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
   });
@@ -325,6 +346,26 @@ test("CLI は baseline に無い違反で失敗し、理由と直し方を出す
     baselinePath,
     "--write-baseline",
   ]);
+  const unexplained = spawnSync(
+    process.execPath,
+    [checkStructureScript, root, "--baseline", baselinePath],
+    {
+      encoding: "utf8",
+    },
+  );
+  assert.equal(unexplained.status, 1);
+  assert.match(unexplained.stderr, /まだ直さない理由が書かれていない/);
+
+  const written: Record<string, Record<string, string>> = JSON.parse(
+    fs.readFileSync(baselinePath, "utf8"),
+  );
+  const explained = Object.fromEntries(
+    Object.entries(written).map(([ruleId, reasons]) => [
+      ruleId,
+      Object.fromEntries(Object.keys(reasons).map((key) => [key, "まだ直さない理由"])),
+    ]),
+  );
+  fs.writeFileSync(baselinePath, JSON.stringify(explained));
   const passing = spawnSync(
     process.execPath,
     [checkStructureScript, root, "--baseline", baselinePath],

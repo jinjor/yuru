@@ -194,7 +194,7 @@ function reportCycles(cycles) {
 function reportRuleResults(comparisons, rootDirectory, baselinePath) {
   const root = displayPath(path.resolve(rootDirectory));
   let failed = false;
-  for (const { rule, added, fixed } of comparisons) {
+  for (const { rule, added, fixed, unexplained } of comparisons) {
     if (added.length > 0) {
       failed = true;
       console.error(`[${rule.id}] ${rule.rule}`);
@@ -210,6 +210,15 @@ function reportRuleResults(comparisons, rootDirectory, baselinePath) {
         `[${rule.id}] 直った違反が baseline（${baselinePath}）に残っている。--write-baseline で baseline から消す:`,
       );
       for (const key of fixed) {
+        console.error(`  ${root}/${key}`);
+      }
+    }
+    if (unexplained.length > 0) {
+      failed = true;
+      console.error(
+        `[${rule.id}] baseline（${baselinePath}）の違反に、まだ直さない理由が書かれていない。理由を書く:`,
+      );
+      for (const key of unexplained) {
         console.error(`  ${root}/${key}`);
       }
     }
@@ -252,7 +261,8 @@ if (invokedUrl === import.meta.url) {
     }
     const results = checkRules(loadProject(directory));
     if (writeBaseline) {
-      fs.writeFileSync(baselinePath, `${JSON.stringify(toBaseline(results), null, 2)}\n`);
+      const baseline = toBaseline(results, readBaseline(baselinePath));
+      fs.writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
     } else {
       const comparisons = compareWithBaseline(results, readBaseline(baselinePath));
       if (reportRuleResults(comparisons, directory, baselinePath)) {

@@ -68,14 +68,19 @@ function reactLintExceptions(comments) {
 }
 
 // 構造ルールの例外として baseline に載っている違反の数。測る src の隣の scripts にある。
-// baseline が無い commit は、例外を認めていないので 0。
+// baseline が無い commit は、例外を認めていないので 0。違反は、古い commit では配列で、
+// 理由を書くようになってからは違反から理由への対応で載っている。
 function structureExceptions(root) {
   const baselinePath = path.join(path.dirname(root), "scripts", "structure-baseline.json");
   if (!fs.existsSync(baselinePath)) {
     return 0;
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
-  return sum(Object.values(baseline).map((violations) => violations.length));
+  return sum(
+    Object.values(baseline).map((violations) =>
+      Array.isArray(violations) ? violations.length : Object.keys(violations).length,
+    ),
+  );
 }
 
 // 区切りとして読む 1〜3 文字の記号 (":"、"://" など)。
