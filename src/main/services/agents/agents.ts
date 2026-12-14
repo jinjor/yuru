@@ -6,6 +6,10 @@ import type { AgentId } from "../../../shared/agents.js";
 import { resolveCommandPaths, type ResolvedCommand } from "../../infra/command-paths.js";
 import type { Errors } from "../errors/index.js";
 import { agents, getAgent } from "./registry.js";
+import {
+  findSessionsRelatedToWorktrees,
+  type SessionRelatedToWorktree,
+} from "./sessions-related-to-worktrees.js";
 
 // インストールされている agent と、その CLI の場所。
 export interface InstalledAgent {
@@ -33,6 +37,14 @@ export class Agents {
 
   get(provider: AgentId): Agent {
     return getAgent(provider);
+  }
+
+  // worktree ごとの、それに関係するセッション。作業ディレクトリが worktree の中にあるか、会話の中で
+  // worktree のパスに触れているもの。関係が強い順に並ぶ。
+  findSessionsRelatedToWorktrees(
+    worktreePaths: readonly string[],
+  ): Promise<Map<string, SessionRelatedToWorktree[]>> {
+    return findSessionsRelatedToWorktrees(this.list(), worktreePaths);
   }
 
   // Yuru の skill を、どの agent の session からも使えるように置く。毎回上書きして、

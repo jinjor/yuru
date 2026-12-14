@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
 import type { AgentId } from "../../../../src/shared/agents.ts";
-import type { Agent, WorktreeSessionHint } from "../../../../src/main/services/agents/index.ts";
+import type { Agent } from "../../../../src/main/services/agents/index.ts";
+import type { WorktreeSessionHint } from "../../../../src/main/services/agents/session-detection.ts";
 
 type StoredSessionSnapshot = Awaited<ReturnType<Agent["loadStoredSessions"]>>[number];
 

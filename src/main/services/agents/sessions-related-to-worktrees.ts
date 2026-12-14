@@ -1,8 +1,17 @@
-import type { Agents, WorktreeSessionHint } from "../agents/index.js";
-import type { SuggestedWorktreeSession } from "../../../shared/sessions.js";
+import type { Agent } from "./agent.js";
+import type { WorktreeSessionHint } from "./session-detection.js";
 import type { AgentId } from "../../../shared/agents.js";
 import { toSessionKey } from "../../session-identity.js";
 import { toWorktreePathKey } from "../../worktree-identity.js";
+
+// worktree に関係するセッション。cwd はセッションが作られた場所 (agent が記録している場所) で、
+// セッションを再開するときに使う。
+export interface SessionRelatedToWorktree {
+  provider: AgentId;
+  agentSessionId: string;
+  cwd: string;
+  timestamp: number;
+}
 
 interface WorktreeSessionScore {
   provider: AgentId;
@@ -13,18 +22,20 @@ interface WorktreeSessionScore {
   timestamp: number;
 }
 
-async function loadStoredSessionSnapshots(agents: Agents) {
-  return (await Promise.all(agents.list().map((agent) => agent.loadStoredSessions()))).flat();
+async function loadStoredSessionSnapshots(agents: readonly Agent[]) {
+  return (await Promise.all(agents.map((agent) => agent.loadStoredSessions()))).flat();
 }
 
-export async function loadSuggestedWorktreeSessions(
-  agents: Agents,
+// worktree ごとの、それに関係するセッション。作業ディレクトリが worktree の中にあるか、会話の中で
+// worktree のパスに触れているもの。関係が強い順に並べる。
+export async function findSessionsRelatedToWorktrees(
+  agents: readonly Agent[],
   worktreePaths: readonly string[],
-): Promise<Map<string, SuggestedWorktreeSession[]>> {
+): Promise<Map<string, SessionRelatedToWorktree[]>> {
   const worktreePathByKey = new Map(
     worktreePaths.map((worktreePath) => [toWorktreePathKey(worktreePath), worktreePath]),
   );
-  const suggestionsByWorktreePath = new Map<string, SuggestedWorktreeSession[]>();
+  const sessionsByWorktreePath = new Map<string, SessionRelatedToWorktree[]>();
   const snapshotsBySessionKey = new Map(
     (await loadStoredSessionSnapshots(agents)).map((snapshot) => [
       toSessionKey(snapshot.provider, snapshot.agentSessionId),
@@ -32,7 +43,7 @@ export async function loadSuggestedWorktreeSessions(
     ]),
   );
   const hints = (
-    await Promise.all(agents.list().map((agent) => agent.loadWorktreeSessionHints(worktreePaths)))
+    await Promise.all(agents.map((agent) => agent.loadWorktreeSessionHints(worktreePaths)))
   )
     .flat()
     .flatMap((hint) => {
@@ -41,17 +52,17 @@ export async function loadSuggestedWorktreeSessions(
     });
 
   for (const score of rankWorktreeSessionScores(hints, snapshotsBySessionKey)) {
-    const suggestions = suggestionsByWorktreePath.get(score.worktreePath) ?? [];
-    suggestions.push({
+    const sessions = sessionsByWorktreePath.get(score.worktreePath) ?? [];
+    sessions.push({
       provider: score.provider,
       agentSessionId: score.agentSessionId,
       cwd: score.cwd,
       timestamp: score.timestamp,
     });
-    suggestionsByWorktreePath.set(score.worktreePath, suggestions);
+    sessionsByWorktreePath.set(score.worktreePath, sessions);
   }
 
-  return suggestionsByWorktreePath;
+  return sessionsByWorktreePath;
 }
 
 function rankWorktreeSessionScores(

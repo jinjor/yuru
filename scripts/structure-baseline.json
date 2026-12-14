@@ -1,6 +1,5 @@
 {
   "service-dependencies": [
-    "main/services/sessions/suggested.ts: imports Agents from main/services/agents/index.ts",
     "main/services/sessions/terminal/terminal-runtimes.ts: imports Agents from main/services/agents/index.ts"
   ],
   "app-error-imports": [

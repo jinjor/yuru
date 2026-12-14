@@ -16,7 +16,6 @@ import {
   toSuggestedSessionListItems,
   type SessionDisplaySource,
 } from "./worktree-sessions.js";
-import { loadSuggestedWorktreeSessions } from "./suggested.js";
 import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
@@ -201,7 +200,8 @@ export class Sessions {
     let scan = this.suggestedSessionScans.get(worktreeId);
     if (!scan) {
       // 走査の失敗は Errors に入れ、提案は無いものとして扱う。
-      scan = loadSuggestedWorktreeSessions(this.services.agents, [worktreePath])
+      scan = this.services.agents
+        .findSessionsRelatedToWorktrees([worktreePath])
         .then((byWorktreePath) => byWorktreePath.get(worktreePath) ?? [])
         .catch((error: unknown) => {
           this.services.errors.recordAppError(this.services.errors.toAppError(error));
@@ -721,7 +721,7 @@ export class Sessions {
     worktreePath: string,
     agentSessionKey: string,
   ): Promise<SuggestedWorktreeSession | null> {
-    const suggestedSessions = await loadSuggestedWorktreeSessions(this.services.agents, [
+    const suggestedSessions = await this.services.agents.findSessionsRelatedToWorktrees([
       worktreePath,
     ]);
     return (

@@ -20,8 +20,6 @@ const dbPath = path.join(appDataDir, "conversation_summaries.db");
 const { agent: antigravityAgent } =
   await import("../../../../../src/main/services/agents/antigravity/index.ts");
 const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
-const { loadSuggestedWorktreeSessions } =
-  await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
 const { Errors } = await import("../../../../../src/main/services/errors/errors.ts");
 const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
@@ -145,7 +143,7 @@ test("antigravity store が無くても空を返し他 provider の一覧を壊�
   assert.equal(await antigravityAgent.hasStoredSession("missing"), false);
   assert.deepEqual(await antigravityAgent.loadWorktreeSessionHints(["/nowhere"]), []);
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, ["/nowhere"]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees(["/nowhere"]);
   assert.equal(suggestions.size, 0);
 });
 
@@ -301,7 +299,7 @@ test("workspace_uris が worktree 内の session をその worktree の suggeste
     lastModifiedAt: 1_795_000_800_000,
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -337,7 +335,7 @@ test("Yuru 起動セッション (workspace = repo root) は transcript の注�
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
   const expected = [
     {
       provider: "antigravity",
@@ -371,7 +369,7 @@ test("subagent や killed な会話は注入文の言及があっても suggeste
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
 
   assert.equal(suggestions.get(worktreePath), undefined);
   assert.equal(suggestions.get(repoPath), undefined);

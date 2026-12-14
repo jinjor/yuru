@@ -18,8 +18,6 @@ process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravit
 const { agent: devinAgent } =
   await import("../../../../../src/main/services/agents/devin/index.ts");
 const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
-const { loadSuggestedWorktreeSessions } =
-  await import("../../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
 const { Errors } = await import("../../../../../src/main/services/errors/errors.ts");
 const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
@@ -155,7 +153,7 @@ test("devin store が無くても空を返し他 provider の一覧を壊さな�
   assert.equal(await devinAgent.hasStoredSession("missing"), false);
   assert.deepEqual(await devinAgent.loadWorktreeSessionHints(["/nowhere"]), []);
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, ["/nowhere"]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees(["/nowhere"]);
   assert.equal(suggestions.size, 0);
 });
 
@@ -326,7 +324,7 @@ test("working_directory が worktree 内の session をその worktree の sugge
     lastActivityAt: 1_790_000_800_000,
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -360,7 +358,7 @@ test("Yuru 起動セッション (working_directory = repo root) は注入文の
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
   const expected = [
     {
       provider: "devin",
@@ -394,7 +392,7 @@ test("hidden session は注入文の言及があっても suggested に出ない
     ],
   });
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [repoPath, worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
 
   assert.equal(suggestions.get(worktreePath), undefined);
   assert.equal(suggestions.get(repoPath), undefined);

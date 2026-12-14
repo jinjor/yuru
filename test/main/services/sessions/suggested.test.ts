@@ -36,18 +36,13 @@ fs.writeFileSync(
   })}\n`,
 );
 
-const { loadSuggestedWorktreeSessions } =
-  await import("../../../../src/main/services/sessions/suggested.ts");
 const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 const { agent: codexAgent } = await import("../../../../src/main/services/agents/codex/index.ts");
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
 
-async function loadLastMessage(
-  provider: AgentId,
-  agentSessionId: string,
-): Promise<string | null> {
+async function loadLastMessage(provider: AgentId, agentSessionId: string): Promise<string | null> {
   return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
 }
 
@@ -405,7 +400,7 @@ test("provider worktree launch は制御入力に見える prompt もユーザ�
   }
 });
 
-test("loadSuggestedWorktreeSessions は suggested session を worktree ごとに dedup して並べる", async () => {
+test("findSessionsRelatedToWorktrees は suggested session を worktree ごとに dedup して並べる", async () => {
   const projectsDir = path.join(claudeDir, "projects", "repo");
   fs.mkdirSync(projectsDir, { recursive: true });
   const worktreeA = path.join(tempDir, "repo", ".claude", "worktrees", "task-a");
@@ -474,7 +469,7 @@ test("loadSuggestedWorktreeSessions は suggested session を worktree ごとに
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreeB, worktreeA]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([worktreeB, worktreeA]);
 
   assert.deepEqual(suggestions.get(worktreeA), [
     { provider: "claude", agentSessionId: "claude-a", cwd: worktreeA, timestamp: 0 },
@@ -492,7 +487,7 @@ test("loadSuggestedWorktreeSessions は suggested session を worktree ごとに
   ]);
 });
 
-test("loadSuggestedWorktreeSessions は 10MB を超える検索結果でも session を返す", async () => {
+test("findSessionsRelatedToWorktrees は 10MB を超える検索結果でも session を返す", async () => {
   const worktreePath = path.join(tempDir, "large-output-repo", ".yuru", "worktrees", "task-a");
   const codexSessionsDir = path.join(codexDir, "sessions", "2026", "05", "10");
   fs.mkdirSync(codexSessionsDir, { recursive: true });
@@ -517,7 +512,7 @@ test("loadSuggestedWorktreeSessions は 10MB を超える検索結果でも sess
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     {
@@ -529,7 +524,7 @@ test("loadSuggestedWorktreeSessions は 10MB を超える検索結果でも sess
   ]);
 });
 
-test("loadSuggestedWorktreeSessions は PATH に rg が無くても失敗しない", async () => {
+test("findSessionsRelatedToWorktrees は PATH に rg が無くても失敗しない", async () => {
   const previousPath = process.env.PATH;
   const emptyBinDir = path.join(tempDir, "empty-bin");
   const worktreePath = path.join(tempDir, "repo-rg-required", ".yuru", "worktrees", "task-a");
@@ -538,7 +533,7 @@ test("loadSuggestedWorktreeSessions は PATH に rg が無くても失敗しな�
 
   process.env.PATH = emptyBinDir;
   try {
-    await assert.doesNotReject(() => loadSuggestedWorktreeSessions(agents, [worktreePath]));
+    await assert.doesNotReject(() => agents.findSessionsRelatedToWorktrees([worktreePath]));
   } finally {
     if (previousPath === undefined) {
       delete process.env.PATH;
@@ -548,7 +543,7 @@ test("loadSuggestedWorktreeSessions は PATH に rg が無くても失敗しな�
   }
 });
 
-test("loadSuggestedWorktreeSessions は同じ worktreeRank なら session id で安定して並べる", async () => {
+test("findSessionsRelatedToWorktrees は同じ worktreeRank なら session id で安定して並べる", async () => {
   const worktreePath = path.join(tempDir, "repo", ".yuru", "worktrees", "ranked");
   const codexSessionsDir = path.join(codexDir, "sessions", "2026", "05", "09");
   fs.mkdirSync(codexSessionsDir, { recursive: true });
@@ -624,7 +619,7 @@ test("loadSuggestedWorktreeSessions は同じ worktreeRank なら session id で
     }),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([worktreePath]);
 
   assert.deepEqual(suggestions.get(worktreePath), [
     { provider: "codex", agentSessionId: "codex-meta", cwd: worktreePath, timestamp: 0 },
@@ -643,7 +638,7 @@ test("loadSuggestedWorktreeSessions は同じ worktreeRank なら session id で
   ]);
 });
 
-test("loadSuggestedWorktreeSessions は短い worktree 名でも Codex ログの大量一致で落ちない", async (t) => {
+test("findSessionsRelatedToWorktrees は短い worktree 名でも Codex ログの大量一致で落ちない", async (t) => {
   const repoPath = path.join(tempDir, "repo-short-noise");
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", "f40");
   const codexSessionsDir = path.join(codexDir, "sessions", "2026", "05", "short-noise");
@@ -670,12 +665,12 @@ test("loadSuggestedWorktreeSessions は短い worktree 名でも Codex ログの
     })}\n${`${noiseLine}\n`.repeat(3000)}`,
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [worktreePath]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([worktreePath]);
 
   assert.equal(suggestions.get(worktreePath), undefined);
 });
 
-test("loadSuggestedWorktreeSessions は session 内で対象 worktree の順位が高い session を先に返す", async () => {
+test("findSessionsRelatedToWorktrees は session 内で対象 worktree の順位が高い session を先に返す", async () => {
   const repoPath = path.join(tempDir, "repo-focus");
   const targetWorktree = path.join(repoPath, ".yuru", "worktrees", "target");
   const sideWorktree = path.join(repoPath, ".yuru", "worktrees", "side");
@@ -734,7 +729,7 @@ test("loadSuggestedWorktreeSessions は session 内で対象 worktree の順位�
     ),
   );
 
-  const suggestions = await loadSuggestedWorktreeSessions(agents, [targetWorktree, sideWorktree]);
+  const suggestions = await agents.findSessionsRelatedToWorktrees([targetWorktree, sideWorktree]);
 
   assert.deepEqual(
     suggestions.get(targetWorktree)?.map((session) => session.agentSessionId),
