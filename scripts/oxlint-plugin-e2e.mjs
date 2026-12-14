@@ -1,4 +1,4 @@
-// E2E テスト用の oxlint ルール。.oxlintrc.json の overrides で test/e2e にだけ効かせる。
+// E2E テスト用の oxlint ルール。test/e2e/.oxlintrc.json で test/e2e にだけ効かせる。
 
 const COMPUTED_STYLE_NAMES = new Set(["toHaveCSS", "getComputedStyle"]);
 

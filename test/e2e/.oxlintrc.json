@@ -1,0 +1,9 @@
+{
+  "categories": { "correctness": "off" },
+  "plugins": [],
+  "jsPlugins": ["../../scripts/oxlint-plugin-e2e.mjs"],
+  "rules": {
+    "yuru-e2e/no-computed-style": "error",
+    "yuru-e2e/no-role-selector": "error"
+  }
+}
