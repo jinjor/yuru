@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
 import type { Result } from "../../../shared/result.js";
-import type { AppError } from "../errors/index.js";
 import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../../infra/command-paths.js";
 import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
@@ -13,15 +12,20 @@ const REPLACE_APP_FLAG = "--replace-app";
 // 更新の出力は画面に出さず、まるごとこのファイルに書く。前半は毎回書き直し、
 // 後半 (Yuru の終了後に走るので画面がない) は同じファイルに足す。
 const UPDATE_LOG_FILE = "update.log";
-// 失敗を error center に残すときに、message の下に付ける出力の行数。
-const ERROR_DETAIL_LINE_COUNT = 20;
+// コマンドが失敗したときに、理由として返す出力の末尾の行数。
+const FAILURE_DETAIL_LINE_COUNT = 20;
+
+// 更新のコマンドを動かせなかったか、コマンドが失敗した。detail はその理由か、出力の末尾。
+interface UpdateCommandFailure {
+  detail: string | undefined;
+}
 
 export interface YuruUpdateRunner {
   // 更新の前半 (fetch / pull / audit / npm ci / build)。完了まで待つ。
-  updateCheckout(): Promise<Result<void, AppError>>;
+  updateCheckout(): Promise<Result<void, UpdateCommandFailure>>;
   // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
   // 起動できたかどうかだけを返し、完了は待たない。
-  startAppReplacement(): Promise<Result<void, AppError>>;
+  startAppReplacement(): Promise<Result<void, UpdateCommandFailure>>;
 }
 
 export function createYuruUpdateRunner(): YuruUpdateRunner {
@@ -35,7 +39,6 @@ export function createYuruUpdateRunner(): YuruUpdateRunner {
         logPath,
         append: false,
         detached: false,
-        failureMessage: "Updating Yuru failed.",
       }),
     startAppReplacement: () =>
       runUpdateCommand({
@@ -43,7 +46,6 @@ export function createYuruUpdateRunner(): YuruUpdateRunner {
         logPath,
         append: true,
         detached: true,
-        failureMessage: "Yuru could not start the update.",
       }),
   };
 }
@@ -54,16 +56,17 @@ interface UpdateCommandOptions {
   append: boolean;
   // true なら Yuru が終了しても走り続ける。終了は待たず、起動できた時点で返る。
   detached: boolean;
-  failureMessage: string;
 }
 
-async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<void, AppError>> {
+async function runUpdateCommand(
+  options: UpdateCommandOptions,
+): Promise<Result<void, UpdateCommandFailure>> {
   // Finder から起動した Electron の PATH には node も npm も git も無い。agent の起動と
   // 同じように、ログインシェルに解決させたパスと PATH で起動する。
   const { found, error } = await resolveCommandPaths(["node"]);
   const node = found.get("node");
   if (!node) {
-    return failure(options, error?.message ?? "Node.js was not found in your login shell.");
+    return failure(error?.message ?? "Node.js was not found in your login shell.");
   }
 
   let logFd: number;
@@ -71,7 +74,7 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
     fs.mkdirSync(path.dirname(options.logPath), { recursive: true });
     logFd = fs.openSync(options.logPath, options.append ? "a" : "w");
   } catch (error) {
-    return failure(options, error instanceof Error ? error.message : String(error));
+    return failure(error instanceof Error ? error.message : String(error));
   }
 
   const env = { ...process.env, PATH: node.pathEnv };
@@ -81,7 +84,7 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
       try {
         await spawnDetachedProcess(node.path, options.cliArgs, { env, stdio });
       } catch (error) {
-        return failure(options, error instanceof Error ? error.message : String(error));
+        return failure(error instanceof Error ? error.message : String(error));
       }
       return { ok: true, data: undefined };
     }
@@ -95,10 +98,10 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
       child.once("close", (code) => resolve({ code, error: spawnError }));
     });
     if (exit.error) {
-      return failure(options, exit.error.message);
+      return failure(exit.error.message);
     }
     if (exit.code !== 0) {
-      return failure(options, readLogTail(options.logPath));
+      return failure(readLogTail(options.logPath));
     }
     return { ok: true, data: undefined };
   } finally {
@@ -106,16 +109,8 @@ async function runUpdateCommand(options: UpdateCommandOptions): Promise<Result<v
   }
 }
 
-function failure(
-  options: UpdateCommandOptions,
-  detail: string | undefined,
-): Result<void, AppError> {
-  const error: AppError = {
-    code: "command_failed",
-    message: options.failureMessage,
-    detail: detail || undefined,
-  };
-  return { ok: false, error };
+function failure(detail: string | undefined): Result<void, UpdateCommandFailure> {
+  return { ok: false, error: { detail: detail || undefined } };
 }
 
 function readLogTail(logPath: string): string | undefined {
@@ -127,5 +122,5 @@ function readLogTail(logPath: string): string | undefined {
   }
 
   const lines = content.split("\n").filter((line) => line.trim() !== "");
-  return lines.slice(-ERROR_DETAIL_LINE_COUNT).join("\n") || undefined;
+  return lines.slice(-FAILURE_DETAIL_LINE_COUNT).join("\n") || undefined;
 }

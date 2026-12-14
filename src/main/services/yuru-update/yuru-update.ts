@@ -46,7 +46,11 @@ export class YuruUpdate {
     if (!result.ok) {
       // pull だけ済んで build が失敗した checkout を差し替えさせないよう、ready には戻さない。
       this.setState({ phase: "idle" });
-      this.errors.recordAppError(result.error);
+      this.errors.recordAppError({
+        code: "command_failed",
+        message: "Updating Yuru failed.",
+        detail: result.error.detail,
+      });
       return;
     }
     this.setState({ phase: "ready" });
@@ -62,7 +66,11 @@ export class YuruUpdate {
     if (!result.ok) {
       // build 済みの checkout はそのままなので、ready に留めて押し直せるようにする。
       this.restarting = false;
-      this.errors.recordAppError(result.error);
+      this.errors.recordAppError({
+        code: "command_failed",
+        message: "Yuru could not start the update.",
+        detail: result.error.detail,
+      });
       return;
     }
     this.deps.quit();

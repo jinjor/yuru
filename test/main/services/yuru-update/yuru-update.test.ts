@@ -8,7 +8,6 @@ import {
   type YuruUpdateRunner,
 } from "../../../../src/main/services/yuru-update/runner.ts";
 import { canUpdateYuru } from "../../../../src/main/services/yuru-update/can-update.ts";
-import type { AppError } from "../../../../src/main/services/errors/app-error.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
 
 // 更新の実行は偽物にする。本物は Yuru の checkout を更新し、Yuru.app を差し替える。
@@ -112,14 +111,9 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
 });
 
 test("前半が失敗したら ready にせず、失敗を記録する", async () => {
-  const error: AppError = {
-    code: "command_failed",
-    message: "Updating Yuru failed.",
-    detail: "npm ci",
-  };
   const { yuruUpdate, pushed, recorded } = createUpdater({
     runner: {
-      updateCheckout: async () => ({ ok: false, error }),
+      updateCheckout: async () => ({ ok: false, error: { detail: "npm ci" } }),
     },
   });
 
@@ -139,7 +133,7 @@ test("ready からの再実行が失敗した時も ready には戻さない", a
         runs += 1;
         return runs === 1
           ? { ok: true, data: undefined }
-          : { ok: false, error: { code: "command_failed", message: "Updating Yuru failed." } };
+          : { ok: false, error: { detail: undefined } };
       },
     },
   });
@@ -193,14 +187,13 @@ test("再起動は後半を起動してから終了する", async () => {
 });
 
 test("後半を起動できなければ終了せず、ready のまま押し直せる", async () => {
-  const error: AppError = { code: "command_failed", message: "Yuru could not start the update." };
   let attempts = 0;
   const { yuruUpdate, recorded, quits } = createUpdater({
     runner: {
       startAppReplacement: async () => {
         attempts += 1;
         return attempts === 1
-          ? { ok: false as const, error }
+          ? { ok: false as const, error: { detail: undefined } }
           : { ok: true as const, data: undefined };
       },
     },
