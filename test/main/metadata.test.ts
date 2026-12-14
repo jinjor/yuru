@@ -43,7 +43,7 @@ const { cleanupStaleTaskWorktrees } =
 const { saveTaskWorktreeOrder } =
   await import("../../src/main/services/worktrees/worktree-order.ts");
 const { toWorktreeId } = await import("../../src/main/worktree-identity.ts");
-const { toSessionKey } = await import("../../src/main/session-identity.ts");
+const { toSessionKey } = await import("../../src/main/services/sessions/session-identity.ts");
 
 function reset() {
   fs.rmSync(metadataPath, { force: true });

@@ -1,4 +1,4 @@
-import { toSessionKey } from "../../session-identity.js";
+import { toSessionKey } from "./session-identity.js";
 import { toWorktreePathKey } from "../../worktree-identity.js";
 import {
   loadMetadata,

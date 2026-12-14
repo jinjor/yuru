@@ -6,7 +6,7 @@ import type {
 import type { AgentActivityState } from "../../../shared/terminal-runtimes.js";
 import type { AgentId } from "../../../shared/agents.js";
 import type { PrimarySessionMetadata } from "../../metadata.js";
-import { toSessionKey } from "../../session-identity.js";
+import { toSessionKey } from "./session-identity.js";
 
 // session ID がまだ確定していない runtime。primary link を持てないので、起動対象の
 // worktree にだけ現れる。

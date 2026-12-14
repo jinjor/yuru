@@ -40,7 +40,7 @@ import type {
 } from "../../../shared/sessions.js";
 import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
-import { toSessionKey } from "../../session-identity.js";
+import { toSessionKey } from "./session-identity.js";
 import { createTerminalEnv, type TerminalEnvOptions } from "./terminal/env.js";
 import type { Repos } from "../repos/index.js";
 import {
