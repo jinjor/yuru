@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type {
   FullConfig,
   FullResult,
@@ -26,6 +27,9 @@ import {
 } from "./exec-count.js";
 
 const DEFAULT_SNAPSHOT_PATH = path.resolve(process.cwd(), "test/e2e/exec-counts.json");
+// exec-counts.json は毎回上書きするので、HEAD と違う内容になったら、その扱いを伝える。
+const SNAPSHOT_CHANGED_MESSAGE =
+  "test/e2e/exec-counts.json differs from HEAD. Review the diff and commit it as is if nothing grew unexpectedly.";
 const EXCLUDED_FILE_NAMES = new Set<string>(REAL_PROVIDER_E2E_FILES);
 
 function listSnapshotTargetFiles(testDir: string): Set<string> {
@@ -145,14 +149,15 @@ export default class ExecCountReporter implements Reporter {
       const baseline = readHeadBaseline(this.repoRoot, this.snapshotPath);
       const comparison = compareExecCounts(actualByTest, baseline);
 
-      const snapshotUpdated = !process.env.CI;
-      if (snapshotUpdated) {
+      let snapshotChanged = false;
+      if (!process.env.CI) {
         const next = updateExecCountSnapshot(
           readWorktreeSnapshot(this.snapshotPath) ?? baseline,
           actualByTest,
           this.isFullRun ? new Set(this.scheduledTargetTests.values()) : null,
         );
         fs.writeFileSync(this.snapshotPath, `${JSON.stringify(next, null, 2)}\n`);
+        snapshotChanged = !isDeepStrictEqual(next, baseline);
       }
 
       const failedCount = this.scheduledTargetTests.size - this.passedTargetTests.size;
@@ -168,6 +173,9 @@ export default class ExecCountReporter implements Reporter {
             heading: `E2E exec counts (no baseline in HEAD:test/e2e/exec-counts.json; ${scope}):`,
           }),
         );
+        if (snapshotChanged) {
+          console.log(SNAPSHOT_CHANGED_MESSAGE);
+        }
         return;
       }
 
@@ -183,9 +191,11 @@ export default class ExecCountReporter implements Reporter {
           heading: `E2E exec counts (vs HEAD:test/e2e/exec-counts.json; ${scope}):`,
           violations: check.violations,
           increases,
-          snapshotUpdated,
         }),
       );
+      if (snapshotChanged) {
+        console.log(SNAPSHOT_CHANGED_MESSAGE);
+      }
       if (!check.ok) {
         return Promise.resolve({ status: "failed" });
       }

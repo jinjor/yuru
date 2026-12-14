@@ -318,7 +318,6 @@ export function formatExecCountReport(
     violations?: readonly ExecCountViolation[];
     // 超えたコマンドごとの、増えたテスト。
     increases?: ReadonlyMap<string, readonly ExecCountIncrease[]>;
-    snapshotUpdated?: boolean;
   },
 ): string {
   const lines = [`\n${options.heading}`];
@@ -368,11 +367,6 @@ export function formatExecCountReport(
           `    ${increase.test}: ${increase.baseline} -> ${increase.actual} (${formatDelta(increase.actual - increase.baseline)})`,
         );
       }
-    }
-    if (options.snapshotUpdated) {
-      lines.push(
-        "  test/e2e/exec-counts.json has been updated. Review the diff and commit it if the increase is expected.",
-      );
     }
   }
 

@@ -196,7 +196,6 @@ test("formatExecCountReport はベースライン差分と上限超過メッセ�
       heading: "E2E exec counts:",
       violations: [{ target: "rg", baseline: 0, actual: 2, allowedMax: 1 }],
       increases: new Map([["rg", [{ test: "smoke.test.ts › opens", baseline: 0, actual: 2 }]]]),
-      snapshotUpdated: true,
     },
   );
   assert.match(report, /total: 4 -> 5 \(\+1\)/);
@@ -205,7 +204,6 @@ test("formatExecCountReport はベースライン差分と上限超過メッセ�
   assert.match(report, /git diff: 1 -> 0 \(-1\)/);
   assert.match(report, /EXCEEDED rg: 0 -> 2 \(\+2, allowed <= 1\)/);
   assert.match(report, /^    smoke\.test\.ts › opens: 0 -> 2 \(\+2\)$/m);
-  assert.match(report, /test\/e2e\/exec-counts\.json has been updated/);
 });
 
 function cleanGitEnv(): NodeJS.ProcessEnv {
@@ -362,6 +360,7 @@ test("ExecCountReporter は実プロバイダを除外してスナップショ�
   assert.deepEqual(readSnapshot(fixture.snapshotPath), {
     tests: { [LOCAL_KEY]: { "git diff": 1, "git status": 2 } },
   });
+  assert.match(okRun.output, /exec-counts\.json differs from HEAD/);
 
   // 上限超えはワークツリーを上書きしつつ失敗し、増えたテストを出す
   const failRun1 = runReporterOnce(t, fixture, {
@@ -379,6 +378,20 @@ test("ExecCountReporter は実プロバイダを除外してスナップショ�
     localCmds: Array.from({ length: 10 }, () => ["git", "status"]),
   });
   assert.deepEqual(await failRun2.endResult, { status: "failed" });
+});
+
+test("ExecCountReporter は HEAD と同じ内容に書き戻したときは、扱いを伝えない", async (t) => {
+  const fixture = createRepoFixture(t, { tests: { [LOCAL_KEY]: { "git status": 2 } } });
+
+  const run = runReporterOnce(t, fixture, {
+    localCmds: [
+      ["git", "status"],
+      ["git", "status"],
+    ],
+  });
+
+  assert.equal(await run.endResult, undefined);
+  assert.doesNotMatch(run.output, /differs from HEAD/);
 });
 
 test("ExecCountReporter は落ちたテストがあっても、通ったテストだけで比べて基準値を更新する", async (t) => {
@@ -438,4 +451,5 @@ test("ExecCountReporter は HEAD にベースラインが無い初回は書き�
   });
   assert.equal(await ciRun.endResult, undefined);
   assert.deepEqual(readSnapshot(ciFixture.snapshotPath), ciBaseline);
+  assert.doesNotMatch(ciRun.output, /differs from HEAD/);
 });
