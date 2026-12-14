@@ -5,7 +5,6 @@ import path from "node:path";
 const {
   indexPrimaryWorktreePathsBySessionKey,
   indexTerminalRuntimeIdsByTaskWorktreePath,
-  isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
 } = await import("../../../../../src/main/services/sessions/terminal/runtime-routing.ts");
 
@@ -52,7 +51,6 @@ test("primary session の worktree path を session key で引ける", () => {
 test("ID 判明済み provider runtime は primary session の worktree に載る", () => {
   const runtime = providerRuntime(taskA, "session-1");
 
-  assert.equal(isUnresolvedProviderRuntime(runtime), false);
   assert.equal(
     resolveTerminalRuntimeTaskWorktreePath(runtime, new Map([["codex:session-1", taskB]])),
     taskB,
@@ -69,7 +67,6 @@ test("ID 判明済み provider runtime は primary session がなければ task 
 test("ID 未確定 provider runtime は launch target worktree に暫定表示する", () => {
   const runtime = providerRuntime(taskA, null);
 
-  assert.equal(isUnresolvedProviderRuntime(runtime), true);
   assert.equal(resolveTerminalRuntimeTaskWorktreePath(runtime, new Map()), taskA);
 });
 
@@ -81,7 +78,6 @@ test("standalone terminal は launch target worktree に載る", () => {
     startedAt: 1,
   };
 
-  assert.equal(isUnresolvedProviderRuntime(runtime), false);
   assert.equal(resolveTerminalRuntimeTaskWorktreePath(runtime, new Map()), taskA);
 });
 

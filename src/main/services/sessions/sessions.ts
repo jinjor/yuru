@@ -41,7 +41,6 @@ import type { Repos } from "../repos/index.js";
 import {
   indexPrimaryWorktreePathsBySessionKey,
   indexTerminalRuntimeIdsByTaskWorktreePath,
-  isUnresolvedProviderRuntime,
   resolveTerminalRuntimeTaskWorktreePath,
 } from "./terminal/runtime-routing.js";
 import { fail, ok } from "../../result.js";
@@ -137,20 +136,25 @@ export class Sessions {
       await this.toSessionListItems(primarySessions);
     // ID 未確定の runtime は、primary が 1 件も無い間だけ「その worktree で動いている
     // session」として出す。ID が決まれば primary に attach されてこの行は消える。
-    const unresolvedTerminalRuntime =
+    // 複数あれば、最後に起動したものを出す。
+    const unresolvedRuntime =
       primarySessions.length === 0
-        ? this.getUnresolvedTerminalRuntimesByLaunchWorktreePath().get(worktreePathKey)
+        ? this.services.terminalRuntimes
+            .listUnresolvedAgentRuntimes()
+            .filter(
+              (runtime) =>
+                this.services.worktrees.toWorktreePathKey(runtime.launchWorktreePath) ===
+                worktreePathKey,
+            )
+            .at(-1)
         : undefined;
-    if (unresolvedTerminalRuntime) {
+    if (unresolvedRuntime) {
       primarySessionItems.push({
-        provider: unresolvedTerminalRuntime.provider,
+        provider: unresolvedRuntime.provider,
         agentSessionKey: null,
-        activeTerminalRuntimeId: unresolvedTerminalRuntime.terminalRuntimeId,
+        activeTerminalRuntimeId: unresolvedRuntime.terminalRuntimeId,
         state: "active",
-        activityState:
-          this.services.terminalRuntimes
-            .getActivityStates()
-            .get(unresolvedTerminalRuntime.terminalRuntimeId) ?? "waiting",
+        activityState: unresolvedRuntime.activityState,
         preview: "",
       });
     }
@@ -225,19 +229,17 @@ export class Sessions {
           .loadStoredSessionPreview(session.agentSessionId),
       ),
     );
-    const terminalRuntimeIds = this.getTerminalRuntimeIdsBySessionKey();
-    const activityStates = this.services.terminalRuntimes.getActivityStates();
     return sessions.map((session, index) => {
-      const agentSessionKey = toSessionKey(session.provider, session.agentSessionId);
-      const activeTerminalRuntimeId = terminalRuntimeIds.get(agentSessionKey) ?? null;
+      const runtime = this.services.terminalRuntimes.findAgentSessionRuntime(
+        session.provider,
+        session.agentSessionId,
+      );
       return {
         provider: session.provider,
-        agentSessionKey,
-        activeTerminalRuntimeId,
-        state: activeTerminalRuntimeId ? "active" : "inactive",
-        activityState: activeTerminalRuntimeId
-          ? (activityStates.get(activeTerminalRuntimeId) ?? "waiting")
-          : "waiting",
+        agentSessionKey: toSessionKey(session.provider, session.agentSessionId),
+        activeTerminalRuntimeId: runtime?.terminalRuntimeId ?? null,
+        state: runtime ? "active" : "inactive",
+        activityState: runtime?.activityState ?? "waiting",
         preview: previews[index]?.lastMessage ?? "",
       };
     });
@@ -330,8 +332,9 @@ export class Sessions {
       throw new Error("This primary session no longer exists.");
     }
 
-    const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId !== undefined) {
+    if (
+      this.services.terminalRuntimes.findAgentSessionRuntime(target.provider, target.agentSessionId)
+    ) {
       throw new Error("This session is still running. Exit it in the terminal before detaching.");
     }
 
@@ -497,39 +500,6 @@ export class Sessions {
     });
     this.emitWorktreeSessionsForRuntime(info);
     return { worktreeId, terminalRuntimeId };
-  }
-
-  private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {
-    const idsByKey = new Map<string, string>();
-    for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
-      if (info.provider !== null && info.agentSessionId !== null) {
-        idsByKey.set(toSessionKey(info.provider, info.agentSessionId), terminalRuntimeId);
-      }
-    }
-    return idsByKey;
-  }
-
-  private getUnresolvedTerminalRuntimesByLaunchWorktreePath(): Map<
-    string,
-    { provider: AgentId; terminalRuntimeId: string }
-  > {
-    const terminalRuntimesByWorktreePath = new Map<
-      string,
-      { provider: AgentId; terminalRuntimeId: string }
-    >();
-    for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
-      if (!isUnresolvedProviderRuntime(info)) {
-        continue;
-      }
-      terminalRuntimesByWorktreePath.set(
-        this.services.worktrees.toWorktreePathKey(info.launchWorktreePath),
-        {
-          provider: info.provider,
-          terminalRuntimeId,
-        },
-      );
-    }
-    return terminalRuntimesByWorktreePath;
   }
 
   // agent の端末を起動し、runtime として登録する。
@@ -791,9 +761,12 @@ export class Sessions {
       throw new Error("This primary session no longer exists.");
     }
 
-    const activeTerminalRuntimeId = this.getTerminalRuntimeIdsBySessionKey().get(agentSessionKey);
-    if (activeTerminalRuntimeId !== undefined) {
-      return ok({ worktreeId, terminalRuntimeId: activeTerminalRuntimeId });
+    const runtime = this.services.terminalRuntimes.findAgentSessionRuntime(
+      target.provider,
+      target.agentSessionId,
+    );
+    if (runtime) {
+      return ok({ worktreeId, terminalRuntimeId: runtime.terminalRuntimeId });
     }
 
     const result = await this.activateWorktreeSession(target, { detachMissingPrimary: true });

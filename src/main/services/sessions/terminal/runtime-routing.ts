@@ -1,16 +1,9 @@
 import type { TaskWorktreeMetadata } from "../../../metadata.js";
-import type { AgentId } from "../../../../shared/agents.js";
 import { toSessionKey } from "../session-identity.js";
 import type { TerminalRuntimeInfo } from "../../terminal-runtimes/index.js";
 
 // worktree の path は、記録の path も端末を起動した path も、Worktrees が返す正規化済みのもの。
 // 文字列のまま突き合わせる。
-
-export function isUnresolvedProviderRuntime(
-  runtime: TerminalRuntimeInfo,
-): runtime is TerminalRuntimeInfo & { provider: AgentId; agentSessionId: null } {
-  return runtime.provider !== null && runtime.agentSessionId === null;
-}
 
 export function indexPrimaryWorktreePathsBySessionKey(
   taskWorktrees: readonly TaskWorktreeMetadata[],
@@ -31,7 +24,8 @@ export function resolveTerminalRuntimeTaskWorktreePath(
   runtime: TerminalRuntimeInfo,
   primaryWorktreePathsBySessionKey: ReadonlyMap<string, string>,
 ): string | null {
-  if (runtime.provider === null || isUnresolvedProviderRuntime(runtime)) {
+  // session ID を持たない runtime (shell と、ID 未確定の agent) は、起動した worktree に出す。
+  if (runtime.agentSessionId === null) {
     return runtime.launchWorktreePath;
   }
   return (

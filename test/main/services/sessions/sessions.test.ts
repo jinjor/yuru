@@ -88,8 +88,29 @@ function createHarness(options: {
       vi.spyOn(terminalRuntimes, "getInfos").mockReturnValue(
         new Map(runtimes.map((runtime) => [runtime.terminalRuntimeId, runtime.info])),
       );
-      vi.spyOn(terminalRuntimes, "getActivityStates").mockReturnValue(
-        new Map(runtimes.map((runtime) => [runtime.terminalRuntimeId, runtime.activityState])),
+      vi.spyOn(terminalRuntimes, "findAgentSessionRuntime").mockImplementation(
+        (provider, agentSessionId) => {
+          const runtime = runtimes.find(
+            ({ info }) => info.provider === provider && info.agentSessionId === agentSessionId,
+          );
+          return runtime
+            ? { terminalRuntimeId: runtime.terminalRuntimeId, activityState: runtime.activityState }
+            : null;
+        },
+      );
+      vi.spyOn(terminalRuntimes, "listUnresolvedAgentRuntimes").mockReturnValue(
+        runtimes.flatMap(({ terminalRuntimeId, info, activityState }) =>
+          info.provider !== null && info.agentSessionId === null
+            ? [
+                {
+                  terminalRuntimeId,
+                  provider: info.provider,
+                  launchWorktreePath: info.launchWorktreePath,
+                  activityState,
+                },
+              ]
+            : [],
+        ),
       );
     },
   };
