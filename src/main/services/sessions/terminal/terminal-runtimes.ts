@@ -5,7 +5,7 @@ import type { AgentId } from "../../../../shared/agents.js";
 import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import { submitTerminalInput } from "../../../infra/terminal/terminal-input.js";
 import type { Agents } from "../../agents/index.js";
-import type { AppError, Errors } from "../../errors/index.js";
+import type { AppError } from "../../errors/index.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
@@ -149,6 +149,8 @@ interface TerminalRuntimesEvents {
   onTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void;
   // 監視が、agent の runtime の活動状態か preview の変化を見つけた。
   onActivityOrPreviewChanged(info: TerminalRuntimeInfo): void;
+  // agent のコマンドが、Yuru が止めたのではなく異常終了した。error はその報告。
+  onAgentExitedAbnormally(error: AppError): void;
 }
 
 // 動いている端末 (terminal runtime) の一覧。PTY を起動して登録し、入出力と表示との接続を
@@ -158,9 +160,9 @@ export class TerminalRuntimes {
   private readonly runtimes = new Map<TerminalRuntimeId, TerminalRuntime>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
   private readonly events: TerminalRuntimesEvents;
-  private readonly services: { agents: Agents; errors: Errors };
+  private readonly services: { agents: Agents };
 
-  constructor(events: TerminalRuntimesEvents, services: { agents: Agents; errors: Errors }) {
+  constructor(events: TerminalRuntimesEvents, services: { agents: Agents }) {
     this.events = events;
     this.services = services;
   }
@@ -214,7 +216,7 @@ export class TerminalRuntimes {
       // 最後に実行したコマンドの終了コードで終わるので、0 以外でも異常とは限らない。Yuru が
       // 止めた終了も知らせない。
       if (startupCommand && !killRequested && isAbnormalExit(exitCode, signal)) {
-        this.services.errors.recordAppError(
+        this.events.onAgentExitedAbnormally(
           abnormalExitError(startupCommand, recentOutput, exitCode, signal),
         );
       }

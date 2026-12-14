@@ -12,14 +12,18 @@ import type { Repos } from "../repos/index.js";
 // GitHub への問い合わせ。その場で 1 回だけ問い合わせる操作を持ち、巡回して手元の値を最新に
 // 保つ GitHubStatus を中に持つ。
 export class GitHub {
-  private readonly errors: Errors;
   private readonly repos: Repos;
   private readonly gitHubStatus: GitHubStatus;
 
   constructor(services: { errors: Errors; repos: Repos }) {
-    this.errors = services.errors;
+    const { errors } = services;
     this.repos = services.repos;
-    this.gitHubStatus = new GitHubStatus({ errors: services.errors });
+    this.gitHubStatus = new GitHubStatus({
+      // 巡回は利用者の操作と関係なく動くので、失敗は警告に残し、次の巡回でやり直す。
+      onFailed: (error) => {
+        errors.recordAppWarning(errors.toAppError(error));
+      },
+    });
   }
 
   getGitHubStatus(): GitHubStatus {
@@ -35,7 +39,7 @@ export class GitHub {
     if (!repo) {
       return null;
     }
-    return findPullRequestsContainingCommit(repo.repoPath, oid, this.errors);
+    return findPullRequestsContainingCommit(repo.repoPath, oid);
   }
 
   // repo の GitHub 上の owner/name。GitHub に無ければ null。

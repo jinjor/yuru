@@ -3,7 +3,6 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { getYuruHome } from "../../yuru-paths.js";
-import type { Errors } from "../errors/index.js";
 
 // 貼り付けた画像の実体を置く場所。bookmarks.json と同じ ~/.yuru の下。
 function imagesDirectory(): string {
@@ -53,15 +52,11 @@ export function bookmarkImagePath(url: string): string | null {
   return path.dirname(filePath) === imagesDirectory() ? filePath : null;
 }
 
-// ブックマークを消すときに実体も消す。消せなくてもブックマークの削除自体は成立させる。
-export function deleteBookmarkImage(url: string, errors: Errors): void {
+// ブックマークを消すときに実体も消す。実体が無ければ何もしない。
+export function deleteBookmarkImage(url: string): void {
   const filePath = bookmarkImagePath(url);
   if (!filePath) {
     return;
   }
-  try {
-    fs.rmSync(filePath, { force: true });
-  } catch (error) {
-    errors.recordAppWarning(errors.toAppError(error));
-  }
+  fs.rmSync(filePath, { force: true });
 }

@@ -108,7 +108,7 @@ export class Bookmarks {
       addImageBookmark(worktreePath, url, "Pasted image");
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
-      deleteBookmarkImage(url, this.errors);
+      deleteImageFile(url, this.errors);
       throw error;
     }
     this.dependencies.notifyChanged(worktreePath);
@@ -209,11 +209,20 @@ export class Bookmarks {
   }
 }
 
+// 画像の実体を消す。消せなくてもブックマークの操作自体は成立させ、警告に残す。
+function deleteImageFile(url: string, errors: Errors): void {
+  try {
+    deleteBookmarkImage(url);
+  } catch (error) {
+    errors.recordAppWarning(errors.toAppError(error));
+  }
+}
+
 // ブックマークが一覧から消えたら、それが抱えていた実体ファイルも残さない。
 function deleteImages(removed: readonly Bookmark[], errors: Errors): void {
   for (const bookmark of removed) {
     if (bookmark.kind === "image") {
-      deleteBookmarkImage(bookmark.url, errors);
+      deleteImageFile(bookmark.url, errors);
     }
   }
 }

@@ -60,15 +60,15 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   updateBookmarkTitle(worktreePath, pendingUrl, "Old title");
   updateBookmarkTitle(worktreePath, "https://example.com/page", "Example page");
   // GitHub に問い合わせると、番号 75 の PR だけが取れる。
-  vi.mocked(fetchGitHubItems).mockImplementation(
-    async (targetsByRepoSlug) =>
-      new Map(
-        [...targetsByRepoSlug.values()]
-          .flat()
-          .filter((target) => target.kind === "number" && target.number === 75)
-          .map((target): [string, FetchedGitHubItem] => [gitHubTargetKey(target), pullRequest75]),
-      ),
-  );
+  vi.mocked(fetchGitHubItems).mockImplementation(async (targetsByRepoSlug) => ({
+    items: new Map(
+      [...targetsByRepoSlug.values()]
+        .flat()
+        .filter((target) => target.kind === "number" && target.number === 75)
+        .map((target): [string, FetchedGitHubItem] => [gitHubTargetKey(target), pullRequest75]),
+    ),
+    partialGitHubApiError: null,
+  }));
   const errors = new Errors({ noticesChanged: () => {} });
   const repos = new Repos({ repoListChanged: async () => {} });
   const gitHub = new GitHub({ errors, repos });

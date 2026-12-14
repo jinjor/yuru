@@ -10,7 +10,6 @@ process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
 const { bookmarkImagePath, deleteBookmarkImage, saveBookmarkImage } =
   await import("../../../../src/main/services/bookmarks/image.ts");
-const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 
 // 1x1 の PNG。中身は問わないので短いバイト列を base64 にして使う。
 const pngBase64 = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64");
@@ -60,11 +59,10 @@ test("bookmarkImagePath は保存場所の外を指す URL を扱わない", () 
 });
 
 test("deleteBookmarkImage は実体を消し、無くても失敗しない", () => {
-  const errors = new Errors({ noticesChanged: () => {} });
   const url = saveImage(`data:image/png;base64,${pngBase64}`);
-  deleteBookmarkImage(url, errors);
+  deleteBookmarkImage(url);
   assert.equal(fs.existsSync(fileURLToPath(url)), false);
 
-  deleteBookmarkImage(url, errors);
-  deleteBookmarkImage("https://example.com/a.png", errors);
+  deleteBookmarkImage(url);
+  deleteBookmarkImage("https://example.com/a.png");
 });

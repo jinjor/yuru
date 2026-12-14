@@ -6,7 +6,6 @@ import {
   type GitHubTarget,
 } from "./api.js";
 import { GitHubStatusMonitor } from "./status-monitor.js";
-import type { Errors } from "../errors/index.js";
 
 // 巡回を頼んだもの。setTargets で巡回する対象を差し替え、dispose で頼むのをやめる。
 export interface GitHubSubscription {
@@ -25,13 +24,16 @@ export class GitHubStatus {
   private readonly subscribers = new Set<Subscriber>();
   private readonly gitHubStatusMonitor: GitHubStatusMonitor;
 
-  constructor(services: { errors: Errors }) {
+  // onFailed は、巡回の中で失敗があったときに呼ぶ。取れた分は反映してある。
+  constructor(events: { onFailed(error: unknown): void }) {
     this.gitHubStatusMonitor = new GitHubStatusMonitor({
       listTargets: async () => [...this.subscribers].flatMap((subscriber) => subscriber.targets),
       tickCompleted: (changedKeys) => {
         this.notifyChanged(changedKeys);
       },
-      errors: services.errors,
+      onTickFailed: (error) => {
+        events.onFailed(error);
+      },
     });
   }
 

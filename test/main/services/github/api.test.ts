@@ -16,7 +16,6 @@ import {
   type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
 import type { GitHubItem, GitHubPullRequest } from "../../../../src/shared/github.ts";
-import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { execAllowingFailure } from "../../../../src/main/infra/exec.ts";
 
 // gh は GitHub に問い合わせるので偽物にする。gh があってログインしていることにし、
@@ -45,11 +44,8 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-let errors: Errors;
-
 beforeEach(() => {
   vi.mocked(execAllowingFailure).mockReset();
-  errors = new Errors({ noticesChanged: () => {} });
 });
 
 // gh api graphql が response を返す。gh は GraphQL の errors があると失敗で終わるので、
@@ -89,13 +85,13 @@ const numberTarget = (number: number): GitHubTarget => ({
   number,
 });
 
-// 取れた結果。1 件も取れなかった (null) なら、テストを落とす。
+// 取れた結果。問い合わせなかった (null) なら、テストを落とす。
 async function fetchOrFail(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
 ): Promise<ReadonlyMap<string, FetchedGitHubItem | null>> {
-  const result = await fetchGitHubItems(targetsByRepoSlug, errors);
+  const result = await fetchGitHubItems(targetsByRepoSlug);
   assert.ok(result);
-  return result;
+  return result.items;
 }
 
 // target について取れたものの status。取れていなければ、テストを落とす。
@@ -171,10 +167,7 @@ test("gitHubTargetKey は repository 名の大小を無視して同じ対象を�
 
 test("fetchGitHubItems は branch と番号のエイリアスを 1 クエリに束ねる", async () => {
   respondToGraphql({ data: {} });
-  await fetchGitHubItems(
-    new Map([["jinjor/yuru", [branchTarget("feature-a"), numberTarget(71)]]]),
-    errors,
-  );
+  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget("feature-a"), numberTarget(71)]]]));
   const query = sentQuery();
   assert.match(query, /r0: repository\(owner: "jinjor", name: "yuru"\)/);
   assert.match(query, /t0: pullRequests\(headRefName: "feature-a", first: 1/);
@@ -190,7 +183,6 @@ test("fetchGitHubItems は repository を跨いでも 1 クエリに束ねる", 
       ["jinjor/yuru", [numberTarget(71)]],
       ["cli/cli", [{ kind: "number", repoSlug: "cli/cli", number: 900 }]],
     ]),
-    errors,
   );
   const query = sentQuery();
   assert.match(query, /^query \{ r0: repository\(owner: "jinjor", name: "yuru"\) /);
@@ -199,7 +191,7 @@ test("fetchGitHubItems は repository を跨いでも 1 クエリに束ねる", 
 
 test("fetchGitHubItems は branch 名の引用符をエスケープする", async () => {
   respondToGraphql({ data: {} });
-  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget('a"b')]]]), errors);
+  await fetchGitHubItems(new Map([["jinjor/yuru", [branchTarget('a"b')]]]));
   const query = sentQuery();
   assert.match(query, /headRefName: "a\\"b"/);
 });
@@ -292,32 +284,44 @@ test("fetchGitHubItems は種別を __typename で決める", async () => {
   assert.equal(statusOf(result, targets[1]).kind, "pr");
 });
 
-test("fetchGitHubItems は解決できなかった repository の分だけを結果から落とす", async () => {
+test("fetchGitHubItems は解決できなかった repository の分だけを結果から落とし、その理由を添える", async () => {
   const yuruTargets = [numberTarget(71)];
   const cliTarget: GitHubTarget = { kind: "number", repoSlug: "cli/cli", number: 900 };
   // gh は errors があると非ゼロで終わるが、解決できた repository の分は data に入っている。
-  respondToGraphql({
-    data: {
-      r0: { t0: pullRequestNode({ number: 71 }) },
-      r1: null,
+  respondToGraphql(
+    {
+      data: {
+        r0: { t0: pullRequestNode({ number: 71 }) },
+        r1: null,
+      },
+      errors: [{ type: "NOT_FOUND", path: ["r1"] }],
     },
-    errors: [{ type: "NOT_FOUND", path: ["r1"] }],
-  });
-  const result = await fetchOrFail(
+    new Error("Could not resolve to a Repository with the name 'cli/cli'."),
+  );
+  const result = await fetchGitHubItems(
     new Map([
       ["jinjor/yuru", yuruTargets],
       ["cli/cli", [cliTarget]],
     ]),
   );
-  assert.equal(statusOf(result, yuruTargets[0]).number, 71);
-  assert.equal(result.has(gitHubTargetKey(cliTarget)), false, "取れなかった分は前回値を使う");
+  assert.ok(result);
+  assert.equal(statusOf(result.items, yuruTargets[0]).number, 71);
+  assert.equal(result.items.has(gitHubTargetKey(cliTarget)), false, "取れなかった分は前回値を使う");
+  assert.equal(
+    result.partialGitHubApiError?.cause,
+    "Could not resolve to a Repository with the name 'cli/cli'.",
+  );
 });
 
-test("fetchGitHubItems は想定外の形なら null を返す", async () => {
+test("fetchGitHubItems は想定外の形なら GitHubApiError を投げる", async () => {
   const targetsByRepoSlug = new Map([["jinjor/yuru", [branchTarget("a")]]]);
   for (const response of ["not json", {}, { data: null }]) {
     respondToGraphql(response);
-    assert.equal(await fetchGitHubItems(targetsByRepoSlug, errors), null, JSON.stringify(response));
+    await assert.rejects(
+      fetchGitHubItems(targetsByRepoSlug),
+      { name: "GitHubApiError" },
+      JSON.stringify(response),
+    );
   }
 });
 
@@ -400,7 +404,6 @@ test("findPullRequestsContainingCommit は commit に紐づく PR を全部返�
   const result = await findPullRequestsContainingCommit(
     createRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
-    errors,
   );
 
   assert.deepEqual(sentArgument("oid"), "sha-1");
@@ -438,13 +441,12 @@ test("findPullRequestsContainingCommit は GitHub に無い commit を空配列�
   const result = await findPullRequestsContainingCommit(
     createRepo("git@github.com:jinjor/yuru.git"),
     "sha-1",
-    errors,
   );
 
   assert.deepEqual(result, []);
 });
 
-test("findPullRequestsContainingCommit は想定外の形なら null を返す", async () => {
+test("findPullRequestsContainingCommit は想定外の形なら GitHubApiError を投げる", async () => {
   const repoPath = createRepo("git@github.com:jinjor/yuru.git");
   for (const response of [
     "",
@@ -452,9 +454,9 @@ test("findPullRequestsContainingCommit は想定外の形なら null を返す",
     pullRequestsContainingCommitResponse({}),
   ]) {
     respondToGraphql(response);
-    assert.deepEqual(
-      await findPullRequestsContainingCommit(repoPath, "sha-1", errors),
-      null,
+    await assert.rejects(
+      findPullRequestsContainingCommit(repoPath, "sha-1"),
+      { name: "GitHubApiError" },
       response,
     );
   }
@@ -464,7 +466,6 @@ test("findPullRequestsContainingCommit は GitHub に無い repo なら問い合
   const result = await findPullRequestsContainingCommit(
     createRepo("https://gitlab.com/jinjor/yuru.git"),
     "sha-1",
-    errors,
   );
 
   assert.deepEqual(result, null);

@@ -118,8 +118,11 @@ export class Sessions {
         onActivityOrPreviewChanged: (info) => {
           this.emitWorktreeSessionsForRuntime(info);
         },
+        onAgentExitedAbnormally: (error) => {
+          this.services.errors.recordAppError(error);
+        },
       },
-      { agents: services.agents, errors: services.errors },
+      { agents: services.agents },
     );
     services.worktrees.addRemovalListener({
       stopProcesses: (worktreePath) => this.stopTerminalRuntimesForWorktree(worktreePath),

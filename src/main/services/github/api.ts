@@ -1,7 +1,6 @@
 import os from "os";
 import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
-import type { Errors } from "../errors/index.js";
 
 // 問い合わせる単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
 // どちらも 1 回の問い合わせにまとめて取る。
@@ -16,6 +15,23 @@ export interface FetchedGitHubItem {
   // PR の head コミット。その branch の PR かどうかの判定に使う。
   // issue は null。
   headRefOid: string | null;
+}
+
+// gh で GitHub に問い合わせたが、答えを得られなかった。message は何が起きたかの要約で、
+// cause は gh が出した理由。
+class GitHubApiError extends Error {
+  constructor(message: string, detail: string) {
+    super(message, { cause: detail });
+    this.name = "GitHubApiError";
+  }
+}
+
+// まとめて問い合わせた結果。
+interface FetchedGitHubItems {
+  // 解決できた対象の値。キーは gitHubTargetKey。
+  items: ReadonlyMap<string, FetchedGitHubItem | null>;
+  // 一部の repository を解決できなかったときの理由。全部解決できたら null。
+  partialGitHubApiError: GitHubApiError | null;
 }
 
 interface TimedValue<T> {
@@ -280,12 +296,11 @@ function parseGitHubItemsResponse(
 }
 
 // 全 repository の対象をまとめて 1 回で取る。返るのは解決できた対象だけで、
-// 取れなかった分は前回値をそのまま使う。null は「今回は 1 件も取れなかった」
-// (gh が使えない・認証切れ・通信失敗・応答が想定外)。
+// 取れなかった分は前回値をそのまま使う。null は gh が無いかログインしていないので、
+// 問い合わせなかったこと。1 件も取れなければ GitHubApiError を投げる (通信失敗・応答が想定外)。
 export async function fetchGitHubItems(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
-  errors: Errors,
-): Promise<ReadonlyMap<string, FetchedGitHubItem | null> | null> {
+): Promise<FetchedGitHubItems | null> {
   if (targetsByRepoSlug.size === 0 || !(await hasGhAuthenticated())) {
     return null;
   }
@@ -299,17 +314,18 @@ export async function fetchGitHubItems(
     os.homedir(),
   );
 
-  const result = parseGitHubItemsResponse(stdout, targetsByRepoSlug);
-  if (!result) {
-    // 通信断や認証切れなど、クエリ全体の失敗。バッジは前回値のまま、記録は残す。
-    recordGraphqlFailure(error, errors);
-    return null;
+  const items = parseGitHubItemsResponse(stdout, targetsByRepoSlug);
+  if (!items) {
+    // 通信断や認証切れなど、クエリ全体の失敗。
+    throw graphqlFailure(error);
   }
-  if (error) {
-    // 一部の repository だけが解決できなかった。取れた分は使い、理由は記録に残す。
-    errors.recordAppWarning(errors.toAppError(error, { command: "gh" }));
-  }
-  return result;
+  return {
+    items,
+    // 一部の repository だけが解決できなかった。取れた分と一緒に理由を返す。
+    partialGitHubApiError: error
+      ? new GitHubApiError("Some GitHub repositories could not be read.", error.message)
+      : null,
+  };
 }
 
 // first は GitHub の 1 ページの上限。返るのは merged PR 1 件と open な PR だけなので、実際には届かない。
@@ -362,24 +378,22 @@ function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSumm
 
 // commit に紐づく PR。GitHub のスキーマの説明では、その commit を入れた merged PR と、
 // commit がまだ default branch に無いときはそれを含む open な PR が返る。
-// null は GitHub に問い合わせられなかったこと (gh が無い・未認証・通信失敗・応答が想定外)。
-// blame のカードに出す、その commit を含む PR。repo が GitHub に無ければ null。
+// blame のカードに出す、その commit を含む PR。repo が GitHub に無いか、gh が無いか
+// ログインしていなければ null。問い合わせて答えを得られなければ GitHubApiError を投げる。
 export async function findPullRequestsContainingCommit(
   repoPath: string,
   oid: string,
-  errors: Errors,
 ): Promise<PullRequestSummary[] | null> {
   const repoSlug = await getGitHubRepoSlug(repoPath);
   if (!repoSlug) {
     return null;
   }
-  return await fetchPullRequestsContainingCommit(repoSlug, oid, errors);
+  return await fetchPullRequestsContainingCommit(repoSlug, oid);
 }
 
 async function fetchPullRequestsContainingCommit(
   repoSlug: string,
   oid: string,
-  errors: Errors,
 ): Promise<PullRequestSummary[] | null> {
   if (!(await hasGhAuthenticated())) {
     return null;
@@ -405,22 +419,20 @@ async function fetchPullRequestsContainingCommit(
 
   const result = parsePullRequestsContainingCommitResponse(stdout);
   if (!result) {
-    recordGraphqlFailure(error, errors);
+    throw graphqlFailure(error);
   }
   return result;
 }
 
-// gh api graphql の応答から結果を取り出せなかったときの記録。gh が失敗していればその理由、
-// 失敗していなければ応答の形が想定外だったこと。
-function recordGraphqlFailure(error: Error | null, errors: Errors): void {
-  errors.recordAppWarning(
-    error
-      ? errors.toAppError(error, { command: "gh" })
-      : {
-          code: "command_failed",
-          message: "Could not read the GitHub response.",
-          detail: "gh api graphql returned an unexpected shape.",
-        },
+// gh api graphql の応答から結果を取り出せなかったときの例外。gh が失敗していればその理由、
+// 失敗していなければ応答の形が想定外だったことを添える。
+function graphqlFailure(error: Error | null): GitHubApiError {
+  if (error) {
+    return new GitHubApiError("Could not query GitHub.", error.message);
+  }
+  return new GitHubApiError(
+    "Could not read the GitHub response.",
+    "gh api graphql returned an unexpected shape.",
   );
 }
 

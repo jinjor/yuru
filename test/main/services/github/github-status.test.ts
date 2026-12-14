@@ -13,7 +13,6 @@ import {
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
-import { Errors } from "../../../../src/main/services/errors/errors.ts";
 
 const branchTarget = (branch: string): GitHubTarget => ({
   kind: "branch",
@@ -47,12 +46,15 @@ function answerFetch(titles: { current: string }) {
   vi.mocked(fetchGitHubItems).mockImplementation(async (targetsByRepoSlug) => {
     const targets = [...targetsByRepoSlug.values()].flat();
     requested.push(targets.map(gitHubTargetKey));
-    return new Map(
-      targets.map((target): [string, FetchedGitHubItem] => [
-        gitHubTargetKey(target),
-        item(titles.current),
-      ]),
-    );
+    return {
+      items: new Map(
+        targets.map((target): [string, FetchedGitHubItem] => [
+          gitHubTargetKey(target),
+          item(titles.current),
+        ]),
+      ),
+      partialGitHubApiError: null,
+    };
   });
   return { requested };
 }
@@ -60,7 +62,7 @@ function answerFetch(titles: { current: string }) {
 test("頼んだ対象のうち変わったものだけを、頼んだものに知らせる", async (t) => {
   const titles = { current: "a" };
   answerFetch(titles);
-  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
+  const gitHubStatus = new GitHubStatus({ onFailed: () => {} });
   t.onTestFinished(() => gitHubStatus.stop());
   const branchChanges: GitHubTarget[][] = [];
   const numberChanges: GitHubTarget[][] = [];
@@ -79,7 +81,7 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
 
 test("まだ取っていない対象を頼まれたら、次の巡回を待たずに取りに行く", async (t) => {
   const { requested } = answerFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
+  const gitHubStatus = new GitHubStatus({ onFailed: () => {} });
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(() => {});
   subscription.setTargets([numberTarget(1)]);
@@ -98,7 +100,7 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
 
 test("どの頼みにも入っていない対象は巡回から外し、手元の値も捨てる", async (t) => {
   const { requested } = answerFetch({ current: "a" });
-  const gitHubStatus = new GitHubStatus({ errors: new Errors({ noticesChanged: () => {} }) });
+  const gitHubStatus = new GitHubStatus({ onFailed: () => {} });
   t.onTestFinished(() => gitHubStatus.stop());
   const subscription = gitHubStatus.subscribe(() => {});
   subscription.setTargets([numberTarget(1)]);

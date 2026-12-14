@@ -4,7 +4,6 @@ import {
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "./api.js";
-import type { Errors } from "../errors/index.js";
 
 // 対象が何件あっても 1 tick = 1 クエリなので、固定間隔で巡回する。
 const TICK_INTERVAL_MS = 10_000;
@@ -16,7 +15,9 @@ interface GitHubStatusMonitorOptions {
   // 何が変わったかの解釈は呼び出し側が行う。GitHub 側に変化が無くてもローカルの
   // 事情で表示が変わることがあるため、空でも呼ぶ。
   tickCompleted(changedKeys: ReadonlySet<string>): void;
-  errors: Errors;
+  // tick の中で失敗があった。対象を集められなかったか、GitHub から取れなかった。一部だけ
+  // 取れなかったときは、取れた分を tickCompleted で知らせたうえで呼ぶ。
+  onTickFailed(error: unknown): void;
 }
 
 // 変化検知のための比較用。呼び出し側に渡る値がすべて入っていればよい。
@@ -117,14 +118,17 @@ export class GitHubStatusMonitor {
       }
       this.forgetUnwatched(targets);
 
-      const fetched = await fetchGitHubItems(groupByRepoSlug(targets), this.options.errors);
+      const fetched = await fetchGitHubItems(groupByRepoSlug(targets));
       if (this.timer !== timer) {
         return;
       }
-      this.options.tickCompleted(fetched ? this.store(fetched) : new Set());
+      this.options.tickCompleted(fetched ? this.store(fetched.items) : new Set());
+      if (fetched?.partialGitHubApiError) {
+        this.options.onTickFailed(fetched.partialGitHubApiError);
+      }
     } catch (error) {
-      // 対象の収集 (git 呼び出しなど) の失敗。次の tick でやり直す。
-      this.options.errors.recordAppWarning(this.options.errors.toAppError(error));
+      // 対象の収集 (git 呼び出しなど) か、GitHub への問い合わせの失敗。次の tick でやり直す。
+      this.options.onTickFailed(error);
     } finally {
       this.ticking = false;
       const rerun = this.refreshRequested && this.timer === timer;
