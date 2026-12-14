@@ -5,7 +5,7 @@ export function yuruUpdateHandlers(yuruUpdate: YuruUpdate): {
   [K in "yuruUpdate:start" | "yuruUpdate:restart"]: IpcHandler<K>;
 } {
   return {
-    "yuruUpdate:start": () => yuruUpdate.start(),
-    "yuruUpdate:restart": () => yuruUpdate.restart(),
+    "yuruUpdate:start": () => yuruUpdate.startUpdate(),
+    "yuruUpdate:restart": () => yuruUpdate.restartToApplyUpdate(),
   };
 }

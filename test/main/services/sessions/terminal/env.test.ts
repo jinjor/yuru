@@ -4,7 +4,7 @@ import { Agents } from "../../../../../src/main/services/agents/agents.ts";
 import { Errors } from "../../../../../src/main/services/errors/errors.ts";
 import { createTerminalEnv } from "../../../../../src/main/services/sessions/terminal/env.ts";
 
-const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) }).list();
+const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) }).listAgents();
 
 const terminalEnvOptions = {
   apiSocketPath: "/tmp/yuru/run/123.sock",

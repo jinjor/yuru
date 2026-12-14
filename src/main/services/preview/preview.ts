@@ -221,7 +221,7 @@ export class Preview {
     return toGitDiffDocument(filePath, buffers);
   }
 
-  async blame(
+  async blameFile(
     worktreeId: string,
     filePath: string,
     scope?: GitDiffScope,
@@ -292,7 +292,7 @@ export class Preview {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return;
     }
-    void this.externalUrl.open(parsed.href).catch((error: unknown) => {
+    void this.externalUrl.openExternalUrl(parsed.href).catch((error: unknown) => {
       this.errors.recordAppError(this.errors.toAppError(error));
     });
   }

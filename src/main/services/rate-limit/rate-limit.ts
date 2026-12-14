@@ -84,7 +84,7 @@ export class RateLimit {
     this.scheduleReset();
   }
 
-  stop(): void {
+  stopWatchingRateLimits(): void {
     if (this.checkTimer !== null) {
       clearInterval(this.checkTimer);
       this.checkTimer = null;
@@ -130,7 +130,7 @@ export class RateLimit {
           ) {
             return;
           }
-          const agent = this.services.agents.get(runtime.provider);
+          const agent = this.services.agents.getAgent(runtime.provider);
           if (!(await agent.isStoppedByRateLimit?.(runtime.agentSessionId))) {
             return;
           }
@@ -238,7 +238,7 @@ export class RateLimit {
     // 止まっていることが分かったのは最後に記録を読んだ時点なので、その後に人が自分で
     // 続きを始めていることがある。動いているターンに Esc を送ると中断させてしまうため、
     // 送る直前に読み直して、まだ止まったままの時だけ送る。
-    const agent = this.services.agents.get(stop.provider);
+    const agent = this.services.agents.getAgent(stop.provider);
     if (!(await agent.isStoppedByRateLimit?.(runtime.agentSessionId))) {
       return;
     }

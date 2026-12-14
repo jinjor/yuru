@@ -11,7 +11,8 @@ export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcH
   return {
     "preview:readDiffDocument": (worktreeId, filePath, scope) =>
       preview.diffDocument(worktreeId, filePath, scope),
-    "preview:blame": (worktreeId, filePath, scope) => preview.blame(worktreeId, filePath, scope),
+    "preview:blame": (worktreeId, filePath, scope) =>
+      preview.blameFile(worktreeId, filePath, scope),
     "preview:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
     "preview:openExternal": (url) => {
       preview.openHtmlPreviewLink(url);

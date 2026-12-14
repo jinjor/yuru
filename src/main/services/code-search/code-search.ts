@@ -21,11 +21,11 @@ export class CodeSearch {
     this.worktrees = services.worktrees;
   }
 
-  async search(
+  async searchWorktreeCode(
     worktreeId: string,
     query: string,
   ): Promise<Result<CodeSearchResult, CodeSearchError>> {
-    this.cancel(worktreeId);
+    this.cancelCodeSearch(worktreeId);
 
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
@@ -54,7 +54,7 @@ export class CodeSearch {
     }
   }
 
-  cancel(worktreeId: string): void {
+  cancelCodeSearch(worktreeId: string): void {
     const activeSearch = this.activeSearches.get(worktreeId);
     if (!activeSearch) {
       return;

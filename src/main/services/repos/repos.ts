@@ -16,7 +16,7 @@ export class Repos {
     this.dependencies = dependencies;
   }
 
-  list(): RepoMetadata[] {
+  listRepos(): RepoMetadata[] {
     return loadRepos();
   }
 
@@ -40,7 +40,7 @@ export class Repos {
 
   // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、
   // 送られた順をそのまま書く。
-  async reorder(repoIds: string[]): Promise<void> {
+  async reorderRepos(repoIds: string[]): Promise<void> {
     saveRepoOrder(repoIds);
     await this.dependencies.repoListChanged();
   }

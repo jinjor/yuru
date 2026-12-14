@@ -74,7 +74,7 @@ function createHarness(options: {
   vi.spyOn(sessions, "addTerminalRuntimeExitListener").mockImplementation((listener) => {
     exitListeners.push(listener);
   });
-  for (const agent of agents.list()) {
+  for (const agent of agents.listAgents()) {
     if (agent.isStoppedByRateLimit) {
       vi.spyOn(agent, "isStoppedByRateLimit").mockImplementation((agentSessionId) =>
         options.isStopped ? options.isStopped(agent.id, agentSessionId) : Promise.resolve(false),
@@ -102,7 +102,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const rateLimit of activeRateLimits) {
-    rateLimit.stop();
+    rateLimit.stopWatchingRateLimits();
   }
   activeRateLimits = [];
   vi.restoreAllMocks();
@@ -250,7 +250,7 @@ test("stop 後に進行中の確認が終わっても停止記録を戻さない
 
   await vi.advanceTimersByTimeAsync(5000);
   assert.ok(resolveCheck);
-  rateLimit.stop();
+  rateLimit.stopWatchingRateLimits();
   (resolveCheck as (stopped: boolean) => void)(true);
   await Promise.resolve();
 

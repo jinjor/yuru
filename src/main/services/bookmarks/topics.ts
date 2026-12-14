@@ -6,6 +6,6 @@ export function bookmarkTopics(bookmarks: Bookmarks): {
   bookmarks: TopicSource<TopicTypes["bookmarks"]>;
 } {
   return {
-    bookmarks: { load: (worktreeId) => bookmarks.list(worktreeId) },
+    bookmarks: { load: (worktreeId) => bookmarks.listWorktreeBookmarks(worktreeId) },
   };
 }

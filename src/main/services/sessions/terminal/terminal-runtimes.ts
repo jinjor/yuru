@@ -362,7 +362,7 @@ export class TerminalRuntimes {
     const ptyTerminal = runtime.ptyTerminal;
     const detectedActivityState =
       this.services.agents
-        .get(runtime.info.provider)
+        .getAgent(runtime.info.provider)
         .detectActivityState?.(ptyTerminal.getTitle(), () => ptyTerminal.getVisibleText()) ?? null;
     if (detectedActivityState !== null) {
       return detectedActivityState;
@@ -429,7 +429,7 @@ export class TerminalRuntimes {
     state.checkingPreview = true;
     try {
       const preview =
-        (await this.services.agents.get(provider).loadStoredSessionPreview(agentSessionId))
+        (await this.services.agents.getAgent(provider).loadStoredSessionPreview(agentSessionId))
           ?.lastMessage ?? "";
       if (preview === state.preview) {
         return;

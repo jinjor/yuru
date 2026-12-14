@@ -36,7 +36,7 @@ export class YuruUpdate {
 
   // `ready` からも呼べる。放置している間に repository が進んだ時に取り直すためで、
   // 更新の有無にかかわらず build まで走らせる (build 済みの内容が壊れた時の復旧経路でもある)。
-  async start(): Promise<void> {
+  async startUpdate(): Promise<void> {
     if (this.state.phase !== "idle" && this.state.phase !== "ready") {
       return;
     }
@@ -52,7 +52,7 @@ export class YuruUpdate {
     this.setState({ phase: "ready" });
   }
 
-  async restart(): Promise<void> {
+  async restartToApplyUpdate(): Promise<void> {
     if (this.state.phase !== "ready" || this.restarting) {
       return;
     }

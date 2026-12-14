@@ -22,6 +22,6 @@ export function filesHandlers(worktreeFiles: WorktreeFiles): {
     "worktreeFiles:showPathMenu": (worktreeId, filePath) =>
       worktreeFiles.showPathMenu(worktreeId, filePath),
     "worktreeFiles:write": (worktreeId, filePath, content) =>
-      worktreeFiles.write(worktreeId, filePath, content),
+      worktreeFiles.writeFile(worktreeId, filePath, content),
   };
 }

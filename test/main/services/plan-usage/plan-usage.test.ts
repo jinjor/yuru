@@ -20,7 +20,7 @@ const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 // providers の CLI だけが、ログインシェルで見つかる。
 function installOnly(...providers: AgentId[]) {
-  const installed = providers.map((provider) => agents.get(provider).command);
+  const installed = providers.map((provider) => agents.getAgent(provider).command);
   vi.mocked(resolveCommandPaths).mockImplementation(async (commands) => ({
     found: new Map(
       commands
@@ -33,7 +33,7 @@ function installOnly(...providers: AgentId[]) {
 
 // 各 CLI に利用状況を聞くと、load(provider) の結果が返る。
 function answerPlanUsage(load: (provider: AgentId) => Promise<AgentPlanUsage>) {
-  for (const agent of agents.list()) {
+  for (const agent of agents.listAgents()) {
     vi.spyOn(agent, "loadPlanUsage").mockImplementation(() => load(agent.id));
   }
 }

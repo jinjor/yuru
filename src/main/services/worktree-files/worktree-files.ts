@@ -61,7 +61,7 @@ export class WorktreeFiles {
     addRecentFile(repo.repoPath, filePath);
   }
 
-  async write(worktreeId: string, filePath: string, content: string): Promise<void> {
+  async writeFile(worktreeId: string, filePath: string, content: string): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return;

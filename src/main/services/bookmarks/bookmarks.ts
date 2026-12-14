@@ -66,7 +66,7 @@ export class Bookmarks {
     });
   }
 
-  async list(worktreeId: string): Promise<Bookmark[]> {
+  async listWorktreeBookmarks(worktreeId: string): Promise<Bookmark[]> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return [];
@@ -75,7 +75,7 @@ export class Bookmarks {
   }
 
   // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。
-  async add(worktreeId: string, url: string): Promise<Result<void, BookmarkError>> {
+  async addBookmark(worktreeId: string, url: string): Promise<Result<void, BookmarkError>> {
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;
     if (!parsedUrl || !this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)) {
       return fail({ kind: "invalid-url", url });
@@ -115,7 +115,7 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  async remove(worktreeId: string, url: string): Promise<void> {
+  async removeBookmark(worktreeId: string, url: string): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       throw new Error("Selected worktree is no longer available.");
@@ -126,7 +126,7 @@ export class Bookmarks {
     this.watchGitHubItems();
   }
 
-  async rename(
+  async renameBookmark(
     worktreeId: string,
     url: string,
     title: string,

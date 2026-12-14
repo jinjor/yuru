@@ -48,7 +48,7 @@ function createHarness(options: {
   );
 
   let hintScans = 0;
-  for (const agent of agents.list()) {
+  for (const agent of agents.listAgents()) {
     vi.spyOn(agent, "loadStoredSessions").mockImplementation(async () => {
       if (agent.id !== "codex" || !options.snapshots) {
         return [];

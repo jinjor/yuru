@@ -88,11 +88,11 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   );
 
   // 一覧を出すと、GitHub の対象を取りに行く。取れるまでは URL を出す。
-  await bookmarks.list(worktreeId);
+  await bookmarks.listWorktreeBookmarks(worktreeId);
   await waitFor(
     () => gitHubStatus.get({ kind: "number", repoSlug: "jinjor/yuru", number: 75 }) !== undefined,
   );
-  const listed = await bookmarks.list(worktreeId);
+  const listed = await bookmarks.listWorktreeBookmarks(worktreeId);
 
   assert.deepEqual(
     listed.map(({ url, title }) => [url, title]),

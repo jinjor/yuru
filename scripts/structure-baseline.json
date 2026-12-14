@@ -1,25 +1,4 @@
 {
-  "service-method-names": [
-    "main/services/agents/agents.ts: names Agents.get with a single word",
-    "main/services/agents/agents.ts: names Agents.list with a single word",
-    "main/services/bookmarks/bookmarks.ts: names Bookmarks.add with a single word",
-    "main/services/bookmarks/bookmarks.ts: names Bookmarks.list with a single word",
-    "main/services/bookmarks/bookmarks.ts: names Bookmarks.remove with a single word",
-    "main/services/bookmarks/bookmarks.ts: names Bookmarks.rename with a single word",
-    "main/services/code-search/code-search.ts: names CodeSearch.cancel with a single word",
-    "main/services/code-search/code-search.ts: names CodeSearch.search with a single word",
-    "main/services/external-url/external-url.ts: names ExternalUrl.open with a single word",
-    "main/services/preview/preview.ts: names Preview.blame with a single word",
-    "main/services/rate-limit/rate-limit.ts: names RateLimit.stop with a single word",
-    "main/services/repos/repos.ts: names Repos.list with a single word",
-    "main/services/repos/repos.ts: names Repos.reorder with a single word",
-    "main/services/sessions/sessions.ts: names Sessions.stop with a single word",
-    "main/services/worktree-files/worktree-files.ts: names WorktreeFiles.write with a single word",
-    "main/services/worktrees/worktrees.ts: names Worktrees.create with a single word",
-    "main/services/worktrees/worktrees.ts: names Worktrees.find with a single word",
-    "main/services/yuru-update/yuru-update.ts: names YuruUpdate.restart with a single word",
-    "main/services/yuru-update/yuru-update.ts: names YuruUpdate.start with a single word"
-  ],
   "service-dependencies": [
     "main/services/sessions/terminal/terminal-runtimes.ts: imports Agents from main/services/agents/index.ts"
   ],

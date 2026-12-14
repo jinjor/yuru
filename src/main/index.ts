@@ -322,8 +322,8 @@ async function stopApplicationServices(): Promise<void> {
     await apiServer?.stop();
   } finally {
     apiServer = null;
-    rateLimit.stop();
-    await sessions.stop();
+    rateLimit.stopWatchingRateLimits();
+    await sessions.stopAllTerminalRuntimes();
   }
 }
 

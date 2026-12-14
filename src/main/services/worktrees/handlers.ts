@@ -14,7 +14,8 @@ export function worktreesHandlers(worktrees: Worktrees): {
   return {
     "worktrees:reorder": (repoId, worktreePaths) =>
       worktrees.reorderTaskWorktrees(repoId, worktreePaths),
-    "worktrees:create": (repoPath, branchName) => worktrees.create(repoPath, branchName),
+    "worktrees:create": (repoPath, branchName) =>
+      worktrees.createTaskWorktree(repoPath, branchName),
     "worktrees:createFromRemoteBranch": (repoPath, branchName) =>
       worktrees.createFromRemoteBranch(repoPath, branchName),
     "worktrees:prepareRemoval": (worktreeId, force, processesToStop) =>

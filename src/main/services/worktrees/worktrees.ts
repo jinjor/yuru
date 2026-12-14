@@ -141,7 +141,7 @@ export class Worktrees {
   // worktree を作るまでないので、それまでは見張れない。worktree を作った時と一覧を読み直す
   // 時にそろえ直し、Yuru の外で最初の worktree ができた repo も見張り始める。
   private watchRepos(): void {
-    this.worktreeWatcher?.setRepos(this.repos.list().map((repo) => repo.repoPath));
+    this.worktreeWatcher?.setRepos(this.repos.listRepos().map((repo) => repo.repoPath));
   }
 
   // worktree の branch の PR。
@@ -162,7 +162,7 @@ export class Worktrees {
   // 動いた worktree には、PR も変わったと知らせる。
   async listRepos(): Promise<RepoListItem[]> {
     const sequence = ++this.repoListSequence;
-    const repoList = await loadRepoList(this.repos.list(), (repoPath) =>
+    const repoList = await loadRepoList(this.repos.listRepos(), (repoPath) =>
       this.gitHub.getRepoSlug(repoPath),
     );
     if (sequence !== this.repoListSequence) {
@@ -218,7 +218,7 @@ export class Worktrees {
     await this.dependencies.notifyRepoListChanged();
   }
 
-  async create(
+  async createTaskWorktree(
     repoPath: string,
     branchName: string,
   ): Promise<Result<CreatedTaskWorktree, CreateWorktreeError>> {
@@ -295,7 +295,7 @@ export class Worktrees {
     force: boolean,
     processesToStop?: WorktreeProcessRef[],
   ): Promise<WorktreeRemovalPreparationOutcome> {
-    const worktree = await this.find(worktreeId);
+    const worktree = await this.findWorktree(worktreeId);
     if (!worktree) {
       throw new Error("This worktree no longer exists.");
     }
@@ -365,7 +365,7 @@ export class Worktrees {
     worktreeId: string,
     force: boolean,
   ): Promise<Result<void, WorktreeRemovalError>> {
-    const worktree = await this.find(worktreeId);
+    const worktree = await this.findWorktree(worktreeId);
     if (!worktree) {
       throw new Error("This worktree no longer exists.");
     }
@@ -422,7 +422,7 @@ export class Worktrees {
     );
   }
 
-  async find(worktreeId: string): Promise<{
+  async findWorktree(worktreeId: string): Promise<{
     repoId: string;
     repoPath: string;
     worktreePath: string;

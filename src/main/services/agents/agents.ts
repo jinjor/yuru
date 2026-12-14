@@ -31,11 +31,11 @@ export class Agents {
   }
 
   // すべての provider の agent。
-  list(): Agent[] {
+  listAgents(): Agent[] {
     return Object.values(agents);
   }
 
-  get(provider: AgentId): Agent {
+  getAgent(provider: AgentId): Agent {
     return getAgent(provider);
   }
 
@@ -44,7 +44,7 @@ export class Agents {
   findSessionsRelatedToWorktrees(
     worktreePaths: readonly string[],
   ): Promise<Map<string, SessionRelatedToWorktree[]>> {
-    return findSessionsRelatedToWorktrees(this.list(), worktreePaths);
+    return findSessionsRelatedToWorktrees(this.listAgents(), worktreePaths);
   }
 
   // Yuru の skill を、どの agent の session からも使えるように置く。毎回上書きして、
@@ -52,7 +52,7 @@ export class Agents {
   async installYuruSkill(sourceSkillPath: string): Promise<void> {
     await Promise.all([
       installStandardSkill("yuru", sourceSkillPath),
-      ...this.list().flatMap((agent) =>
+      ...this.listAgents().flatMap((agent) =>
         agent.installYuruSkill ? [agent.installYuruSkill(sourceSkillPath)] : [],
       ),
     ]);
@@ -72,7 +72,7 @@ export class Agents {
   }
 
   private async findInstalled(): Promise<InstalledAgent[]> {
-    const allAgents = this.list();
+    const allAgents = this.listAgents();
     const { found, error } = await resolveCommandPaths(allAgents.map((agent) => agent.command));
     const installed = allAgents.flatMap((agent) => {
       const command = found.get(agent.command);

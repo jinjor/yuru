@@ -74,7 +74,7 @@ test("更新できない app では unavailable のまま何も起動しない",
   });
 
   assert.deepEqual(yuruUpdate.getState(), { phase: "unavailable", reason: "development build" });
-  await yuruUpdate.start();
+  await yuruUpdate.startUpdate();
   assert.equal(started, false);
   assert.deepEqual(pushed, []);
 });
@@ -82,7 +82,7 @@ test("更新できない app では unavailable のまま何も起動しない",
 test("前半が成功すると ready で止まり、再起動は押されるまで行わない", async () => {
   const { yuruUpdate, pushed, quits } = createUpdater();
 
-  await yuruUpdate.start();
+  await yuruUpdate.startUpdate();
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "ready" }]);
   assert.deepEqual(quits, []);
@@ -99,8 +99,8 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
     },
   });
 
-  await yuruUpdate.start();
-  await yuruUpdate.start();
+  await yuruUpdate.startUpdate();
+  await yuruUpdate.startUpdate();
 
   assert.equal(runs, 2);
   assert.deepEqual(pushed, [
@@ -123,7 +123,7 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
     },
   });
 
-  await yuruUpdate.start();
+  await yuruUpdate.startUpdate();
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "idle" }]);
   assert.deepEqual(recorded(), [
@@ -144,8 +144,8 @@ test("ready からの再実行が失敗した時も ready には戻さない", a
     },
   });
 
-  await yuruUpdate.start();
-  await yuruUpdate.start();
+  await yuruUpdate.startUpdate();
+  await yuruUpdate.startUpdate();
 
   assert.deepEqual(yuruUpdate.getState(), { phase: "idle" });
 });
@@ -161,7 +161,7 @@ test("ready でなければ再起動しない", async () => {
     },
   });
 
-  await yuruUpdate.restart();
+  await yuruUpdate.restartToApplyUpdate();
 
   assert.equal(replacements, 0);
   assert.deepEqual(quits, []);
@@ -186,8 +186,8 @@ test("再起動は後半を起動してから終了する", async () => {
     { errors: new Errors({ noticesChanged: () => {} }) },
   );
 
-  await yuruUpdate.start();
-  await yuruUpdate.restart();
+  await yuruUpdate.startUpdate();
+  await yuruUpdate.restartToApplyUpdate();
 
   assert.deepEqual(order, ["start replacement", "quit"]);
 });
@@ -206,8 +206,8 @@ test("後半を起動できなければ終了せず、ready のまま押し直�
     },
   });
 
-  await yuruUpdate.start();
-  await yuruUpdate.restart();
+  await yuruUpdate.startUpdate();
+  await yuruUpdate.restartToApplyUpdate();
 
   assert.deepEqual(quits, []);
   assert.deepEqual(recorded(), [
@@ -215,6 +215,6 @@ test("後半を起動できなければ終了せず、ready のまま押し直�
   ]);
   assert.deepEqual(yuruUpdate.getState(), { phase: "ready" });
 
-  await yuruUpdate.restart();
+  await yuruUpdate.restartToApplyUpdate();
   assert.deepEqual(quits, [true]);
 });

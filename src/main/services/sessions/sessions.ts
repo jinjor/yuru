@@ -223,7 +223,7 @@ export class Sessions {
     const previews = await Promise.all(
       sessions.map(async (session) => {
         const preview = await this.services.agents
-          .get(session.provider)
+          .getAgent(session.provider)
           .loadStoredSessionPreview(session.agentSessionId);
         return [
           toSessionKey(session.provider, session.agentSessionId),
@@ -268,7 +268,7 @@ export class Sessions {
   // 動作中セッションの更新でこの fallback には入らない。
   private async findWorktreeIdForPath(worktreePath: string): Promise<string | null> {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    const repos = this.services.repos.list();
+    const repos = this.services.repos.listRepos();
     const repo = repos.find((entry) => toWorktreePathKey(entry.repoPath) === worktreePathKey);
     if (repo) {
       return toWorktreeId(repo.id, worktreePathKey);
@@ -309,7 +309,7 @@ export class Sessions {
   // 並び替えは renderer が持っているホームの全 primary session を順に送る。書けなかった時は
   // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
   async reorderPrimarySessions(worktreeId: string, agentSessionKeys: string[]): Promise<void> {
-    const worktree = await this.services.worktrees.find(worktreeId);
+    const worktree = await this.services.worktrees.findWorktree(worktreeId);
     if (!worktree || !savePrimarySessionOrder(worktree.worktreePath, agentSessionKeys)) {
       return;
     }
@@ -357,7 +357,7 @@ export class Sessions {
   // 起動時の掃除。登録されている repo の worktree を Git に聞き、もう無い worktree と
   // 登録されていない repo の primary session の記録を消す。
   cleanupStaleTaskWorktrees(): Promise<CleanupStaleTaskWorktreesResult> {
-    return cleanupStaleTaskWorktrees(this.services.repos.list());
+    return cleanupStaleTaskWorktrees(this.services.repos.listRepos());
   }
 
   async createSessionForWorktree(
@@ -377,12 +377,12 @@ export class Sessions {
     initialPrompt?: string,
     model?: string,
   ): Promise<WorktreeSessionSelection> {
-    const worktree = await this.services.worktrees.find(worktreeId);
+    const worktree = await this.services.worktrees.findWorktree(worktreeId);
     if (!worktree) {
       throw new Error("This worktree no longer exists.");
     }
 
-    const agent = this.services.agents.get(provider);
+    const agent = this.services.agents.getAgent(provider);
     upsertTaskWorktree(worktree.repoId, worktree.worktreePath);
     const launch = await agent.createWorktreeLaunch(
       this.createContextForExistingWorktree(worktree, initialPrompt, model),
@@ -458,7 +458,7 @@ export class Sessions {
           this.terminalRuntimes.getInfos().get(selection.terminalRuntimeId)?.agentSessionId ?? null,
       });
     } catch (error) {
-      const agent = this.services.agents.get(provider);
+      const agent = this.services.agents.getAgent(provider);
       const appError = this.services.errors.toAppError(error, { command: agent.command });
       this.services.errors.recordAppError(appError);
       return fail(appError);
@@ -476,7 +476,7 @@ export class Sessions {
   }
 
   private async openStandaloneTerminal(worktreeId: string): Promise<WorktreeSessionSelection> {
-    const worktree = await this.services.worktrees.find(worktreeId);
+    const worktree = await this.services.worktrees.findWorktree(worktreeId);
     if (!worktree) {
       throw new Error("This worktree no longer exists.");
     }
@@ -494,7 +494,7 @@ export class Sessions {
     };
     const { terminalRuntimeId } = this.terminalRuntimes.start({
       cwd: worktree.worktreePath,
-      env: createTerminalEnv(process.env, this.services.agents.list(), {
+      env: createTerminalEnv(process.env, this.services.agents.listAgents(), {
         ...this.terminalEnv,
         repoPath: worktree.repoPath,
         worktreePath: worktree.worktreePath,
@@ -521,7 +521,7 @@ export class Sessions {
     this.terminalRuntimes.resize(terminalRuntimeId, cols, rows);
   }
 
-  async stop(): Promise<void> {
+  async stopAllTerminalRuntimes(): Promise<void> {
     await this.terminalRuntimes.stop();
   }
 
@@ -578,7 +578,7 @@ export class Sessions {
   ): StartedTerminal {
     const started = this.terminalRuntimes.start({
       cwd: launch.cwd,
-      env: createTerminalEnv(process.env, this.services.agents.list(), {
+      env: createTerminalEnv(process.env, this.services.agents.listAgents(), {
         ...this.terminalEnv,
         repoPath,
         worktreePath: launch.worktreePath,
@@ -685,7 +685,7 @@ export class Sessions {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<WorktreeSessionResumeTarget | null> {
-    const worktree = await this.services.worktrees.find(worktreeId);
+    const worktree = await this.services.worktrees.findWorktree(worktreeId);
     if (!worktree) {
       return null;
     }
@@ -785,7 +785,7 @@ export class Sessions {
     }
 
     this.activatingSessionKeys.add(agentSessionKey);
-    const agent = this.services.agents.get(target.provider);
+    const agent = this.services.agents.getAgent(target.provider);
     try {
       if (!(await agent.hasStoredSession(target.agentSessionId))) {
         if (options.detachMissingPrimary) {
@@ -844,7 +844,7 @@ export class Sessions {
     worktreeId: string,
     agentSessionKey: string,
   ): Promise<Result<WorktreeSessionSelection, SessionStartError>> {
-    const worktree = await this.services.worktrees.find(worktreeId);
+    const worktree = await this.services.worktrees.findWorktree(worktreeId);
     if (!worktree) {
       throw new Error("This worktree no longer exists.");
     }

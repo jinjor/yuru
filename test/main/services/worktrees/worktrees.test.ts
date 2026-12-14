@@ -205,13 +205,13 @@ test("並行する listRepos で古い読み込みが後から終わっても最
   assert.deepEqual(getPullRequestSpy.mock.calls, [["owner/repo", "feat", "sha-new"]]);
 });
 
-test("find は worktreeId の repoId に一致する repo だけを調べ、他の repo を走査しない", async () => {
+test("findWorktree は worktreeId の repoId に一致する repo だけを調べ、他の repo を走査しない", async () => {
   const repoAPath = path.join(tempDir, "repo-1");
   const repoBPath = path.join(tempDir, "repo-2");
   const wtBPath = path.join(repoBPath, ".yuru", "worktrees", "feat-b");
 
   const { worktrees, repos } = createHarness();
-  vi.spyOn(repos, "list").mockReturnValue([
+  vi.spyOn(repos, "listRepos").mockReturnValue([
     { id: "repo-1", repoPath: repoAPath },
     { id: "repo-2", repoPath: repoBPath },
   ]);
@@ -235,7 +235,7 @@ test("find は worktreeId の repoId に一致する repo だけを調べ、他�
     } satisfies WorktreeInfo,
   ]);
 
-  const found = await worktrees.find(toWorktreeId("repo-2", wtBPath));
+  const found = await worktrees.findWorktree(toWorktreeId("repo-2", wtBPath));
 
   assert.deepEqual(found, {
     repoId: "repo-2",

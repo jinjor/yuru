@@ -28,7 +28,7 @@ export class ExternalUrl {
   }
 
   // 外部で開いてよいスキームか、ここで判断する。Markdown の mailto: のように対応しないリンクは開かない。
-  async open(url: string): Promise<void> {
+  async openExternalUrl(url: string): Promise<void> {
     const parsedUrl = new URL(url);
     if (!isExternalUrlProtocol(parsedUrl.protocol)) {
       return;

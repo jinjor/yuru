@@ -43,7 +43,9 @@ const { agent: codexAgent } = await import("../../../../src/main/services/agents
 const { agent: claudeAgent } = await import("../../../../src/main/services/agents/claude/index.ts");
 
 async function loadLastMessage(provider: AgentId, agentSessionId: string): Promise<string | null> {
-  return (await agents.get(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null;
+  return (
+    (await agents.getAgent(provider).loadStoredSessionPreview(agentSessionId))?.lastMessage ?? null
+  );
 }
 
 function jsonl(...entries: unknown[]): string {

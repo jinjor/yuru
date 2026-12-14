@@ -5,6 +5,6 @@ export function externalUrlHandlers(externalUrl: ExternalUrl): {
   "externalUrl:open": IpcHandler<"externalUrl:open">;
 } {
   return {
-    "externalUrl:open": (url) => externalUrl.open(url),
+    "externalUrl:open": (url) => externalUrl.openExternalUrl(url),
   };
 }
