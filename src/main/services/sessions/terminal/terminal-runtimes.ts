@@ -5,7 +5,6 @@ import type { AgentId } from "../../../../shared/agents.js";
 import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
 import { submitTerminalInput } from "../../../infra/terminal/terminal-input.js";
 import type { Agents } from "../../agents/index.js";
-import type { AppError } from "../../errors/index.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
@@ -71,45 +70,46 @@ function isAbnormalExit(exitCode: number, signal?: number): boolean {
   return exitCode !== 0 || (signal ?? 0) > 0;
 }
 
-// 異常な終了を知らせるエラー。127 と 126 は、シェルが agent のコマンドを実行できなかった時の
-// 終了コード。それ以外は agent 自身が異常な終わり方をした。
-function abnormalExitError(
+// agent のコマンドが、Yuru が止めたのではなく異常終了した。cause は、終わる直前の出力の
+// 最後の数行。
+class AbnormalAgentExitError extends Error {
+  constructor(message: string, outputSummary: string | undefined) {
+    super(message, { cause: outputSummary });
+    this.name = "AbnormalAgentExitError";
+  }
+}
+
+// 127 と 126 は、シェルが agent のコマンドを実行できなかった時の終了コード。それ以外は agent
+// 自身が異常な終わり方をした。
+function createAbnormalAgentExitError(
   startupCommand: TerminalStartupCommand,
   recentOutput: string,
   exitCode: number,
   signal?: number,
-): AppError {
-  const detail = summarizeOutput(recentOutput);
-
+): AbnormalAgentExitError {
+  const outputSummary = summarizeOutput(recentOutput);
   if (exitCode === 127) {
-    return {
-      code: "command_not_found",
-      message: `${startupCommand.launchLabel}. Yuru could not find a command needed to launch ${startupCommand.command}.`,
-      detail,
-    };
+    return new AbnormalAgentExitError(
+      `${startupCommand.launchLabel}. Yuru could not find a command needed to launch ${startupCommand.command}.`,
+      outputSummary,
+    );
   }
-
   if (exitCode === 126) {
-    return {
-      code: "command_failed",
-      message: `${startupCommand.launchLabel}. Yuru found ${startupCommand.command}, but could not execute it.`,
-      detail,
-    };
+    return new AbnormalAgentExitError(
+      `${startupCommand.launchLabel}. Yuru found ${startupCommand.command}, but could not execute it.`,
+      outputSummary,
+    );
   }
-
   if ((signal ?? 0) > 0) {
-    return {
-      code: "command_failed",
-      message: `${startupCommand.command} was terminated by signal ${signal}.`,
-      detail,
-    };
+    return new AbnormalAgentExitError(
+      `${startupCommand.command} was terminated by signal ${signal}.`,
+      outputSummary,
+    );
   }
-
-  return {
-    code: "command_failed",
-    message: `${startupCommand.command} exited with code ${exitCode}.`,
-    detail,
-  };
+  return new AbnormalAgentExitError(
+    `${startupCommand.command} exited with code ${exitCode}.`,
+    outputSummary,
+  );
 }
 
 // node-pty が子プロセスの後始末を終えて exit を出したら解決する。まず SIGHUP を送り、猶予を
@@ -149,8 +149,8 @@ interface TerminalRuntimesEvents {
   onTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void;
   // 監視が、agent の runtime の活動状態か preview の変化を見つけた。
   onActivityOrPreviewChanged(info: TerminalRuntimeInfo): void;
-  // agent のコマンドが、Yuru が止めたのではなく異常終了した。error はその報告。
-  onAgentExitedAbnormally(error: AppError): void;
+  // agent のコマンドが、Yuru が止めたのではなく異常終了した。
+  onAgentExitedAbnormally(abnormalAgentExitError: AbnormalAgentExitError): void;
 }
 
 // 動いている端末 (terminal runtime) の一覧。PTY を起動して登録し、入出力と表示との接続を
@@ -217,7 +217,7 @@ export class TerminalRuntimes {
       // 止めた終了も知らせない。
       if (startupCommand && !killRequested && isAbnormalExit(exitCode, signal)) {
         this.events.onAgentExitedAbnormally(
-          abnormalExitError(startupCommand, recentOutput, exitCode, signal),
+          createAbnormalAgentExitError(startupCommand, recentOutput, exitCode, signal),
         );
       }
       const runtime = this.runtimes.get(terminalRuntimeId);

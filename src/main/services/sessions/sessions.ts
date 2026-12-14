@@ -118,7 +118,7 @@ export class Sessions {
           this.emitWorktreeSessionsForRuntime(info);
         },
         onAgentExitedAbnormally: (error) => {
-          this.services.errors.recordAppError(error);
+          this.services.errors.recordAppError(this.services.errors.toAppError(error));
         },
       },
       { agents: services.agents },
