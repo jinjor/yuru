@@ -1176,7 +1176,7 @@
       "claude": 1,
       "codex": 1,
       "devin": 1,
-      "git diff": 4,
+      "git diff": 2,
       "git merge-base": 1,
       "git remote": 1,
       "git rev-parse": 11,
@@ -1203,6 +1203,10 @@
       "zsh": 1
     },
     "repo-list.test.ts › repo 未登録なら空状態とセッション未選択メッセージが出る": {
+      "agy": 1,
+      "claude": 1,
+      "codex": 1,
+      "devin": 1,
       "git rev-parse": 1,
       "git symbolic-ref": 1,
       "zsh": 1
@@ -1251,10 +1255,6 @@
       "zsh": 1
     },
     "repo-list.test.ts › task worktree を path の辞書順ではなく作成順で表示する": {
-      "agy": 1,
-      "claude": 1,
-      "codex": 1,
-      "devin": 1,
       "git remote": 1,
       "git rev-parse": 8,
       "git show": 1,
@@ -1311,10 +1311,6 @@
       "zsh": 1
     },
     "repo-list.test.ts › 複数 repo を登録するとそれぞれの repo 行を表示する": {
-      "agy": 1,
-      "claude": 1,
-      "codex": 1,
-      "devin": 1,
       "git remote": 2,
       "git rev-parse": 15,
       "git show": 2,
@@ -1782,7 +1778,7 @@
       "claude": 2,
       "codex": 1,
       "devin": 1,
-      "git diff": 8,
+      "git diff": 6,
       "git merge-base": 2,
       "git remote": 1,
       "git rev-parse": 14,
@@ -1794,7 +1790,7 @@
     },
     "terminal-tabs.test.ts › 同じ inactive session を同時に resume しても runtime は 1 件だけ起動する": {
       "agy": 1,
-      "claude": 1,
+      "claude": 2,
       "codex": 1,
       "devin": 1,
       "git remote": 1,

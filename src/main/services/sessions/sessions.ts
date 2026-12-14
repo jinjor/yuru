@@ -11,11 +11,6 @@ import {
   cleanupStaleTaskWorktrees,
   type CleanupStaleTaskWorktreesResult,
 } from "./task-worktree-cleanup.js";
-import {
-  toPrimarySessionListItems,
-  toSuggestedSessionListItems,
-  type SessionDisplaySource,
-} from "./worktree-sessions.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   type Agents,
@@ -31,6 +26,7 @@ import type {
   TerminalRuntimes,
 } from "../terminal-runtimes/index.js";
 import type {
+  PrimarySessionListItem,
   SessionStartError,
   SuggestedSessionListItem,
   WorktreeSessionSelection,
@@ -137,7 +133,27 @@ export class Sessions {
         (taskWorktree) =>
           this.services.worktrees.toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
-    const source = await this.loadSessionDisplaySource(primarySessions);
+    const primarySessionItems: PrimarySessionListItem[] =
+      await this.toSessionListItems(primarySessions);
+    // ID 未確定の runtime は、primary が 1 件も無い間だけ「その worktree で動いている
+    // session」として出す。ID が決まれば primary に attach されてこの行は消える。
+    const unresolvedTerminalRuntime =
+      primarySessions.length === 0
+        ? this.getUnresolvedTerminalRuntimesByLaunchWorktreePath().get(worktreePathKey)
+        : undefined;
+    if (unresolvedTerminalRuntime) {
+      primarySessionItems.push({
+        provider: unresolvedTerminalRuntime.provider,
+        agentSessionKey: null,
+        activeTerminalRuntimeId: unresolvedTerminalRuntime.terminalRuntimeId,
+        state: "active",
+        activityState:
+          this.services.terminalRuntimes
+            .getActivityStates()
+            .get(unresolvedTerminalRuntime.terminalRuntimeId) ?? "waiting",
+        preview: "",
+      });
+    }
     const activeTerminalRuntimeIds =
       indexTerminalRuntimeIdsByTaskWorktreePath(
         this.services.terminalRuntimes.getInfos(),
@@ -145,11 +161,7 @@ export class Sessions {
       ).get(worktreePathKey) ?? [];
     return {
       worktreeId,
-      primarySessions: toPrimarySessionListItems(
-        primarySessions,
-        this.getUnresolvedTerminalRuntimesByLaunchWorktreePath().get(worktreePathKey) ?? null,
-        source,
-      ),
+      primarySessions: primarySessionItems,
       activeTerminalRuntimeIds: [...activeTerminalRuntimeIds],
     };
   }
@@ -169,14 +181,14 @@ export class Sessions {
         (taskWorktree) =>
           this.services.worktrees.toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
-    const source = await this.loadSessionDisplaySource(suggestedSessions);
-    return toSuggestedSessionListItems(
-      suggestedSessions,
-      new Set(
-        primarySessions.map((session) => toSessionKey(session.provider, session.agentSessionId)),
-      ),
-      source,
+    const primarySessionKeys = new Set(
+      primarySessions.map((session) => toSessionKey(session.provider, session.agentSessionId)),
     );
+    const sessions = suggestedSessions.filter(
+      (session) => !primarySessionKeys.has(toSessionKey(session.provider, session.agentSessionId)),
+    );
+    const items = await this.toSessionListItems(sessions);
+    return items.map((item, index) => ({ ...item, timestamp: sessions[index].timestamp }));
   }
 
   forgetSuggestedSessions(worktreeId: string): void {
@@ -202,25 +214,33 @@ export class Sessions {
     return scan;
   }
 
-  private async loadSessionDisplaySource(
+  // session 1 件ずつの一覧の行。動いている runtime とその活動状態、保存済みの最新メッセージを載せる。
+  private async toSessionListItems(
     sessions: readonly { provider: AgentId; agentSessionId: string }[],
-  ): Promise<SessionDisplaySource> {
+  ): Promise<Omit<SuggestedSessionListItem, "timestamp">[]> {
     const previews = await Promise.all(
-      sessions.map(async (session) => {
-        const preview = await this.services.agents
+      sessions.map((session) =>
+        this.services.agents
           .getAgent(session.provider)
-          .loadStoredSessionPreview(session.agentSessionId);
-        return [
-          toSessionKey(session.provider, session.agentSessionId),
-          preview?.lastMessage ?? "",
-        ] as const;
-      }),
+          .loadStoredSessionPreview(session.agentSessionId),
+      ),
     );
-    return {
-      terminalRuntimeIdsBySessionKey: this.getTerminalRuntimeIdsBySessionKey(),
-      agentActivityStatesByTerminalRuntimeId: this.services.terminalRuntimes.getActivityStates(),
-      previewsBySessionKey: new Map(previews),
-    };
+    const terminalRuntimeIds = this.getTerminalRuntimeIdsBySessionKey();
+    const activityStates = this.services.terminalRuntimes.getActivityStates();
+    return sessions.map((session, index) => {
+      const agentSessionKey = toSessionKey(session.provider, session.agentSessionId);
+      const activeTerminalRuntimeId = terminalRuntimeIds.get(agentSessionKey) ?? null;
+      return {
+        provider: session.provider,
+        agentSessionKey,
+        activeTerminalRuntimeId,
+        state: activeTerminalRuntimeId ? "active" : "inactive",
+        activityState: activeTerminalRuntimeId
+          ? (activityStates.get(activeTerminalRuntimeId) ?? "waiting")
+          : "waiting",
+        preview: previews[index]?.lastMessage ?? "",
+      };
+    });
   }
 
   // runtime の状態が変わった時の push 先。primary link を持つ runtime はその primary の

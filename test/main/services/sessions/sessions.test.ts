@@ -6,10 +6,12 @@ import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
 import type { AgentId } from "../../../../src/shared/agents.ts";
 import type { Agent } from "../../../../src/main/services/agents/index.ts";
 import type { WorktreeSessionHint } from "../../../../src/main/services/agents/session-detection.ts";
+import type { TerminalRuntimeInfo } from "../../../../src/main/services/terminal-runtimes/index.ts";
+import type { AgentActivityState } from "../../../../src/shared/terminal-runtimes.ts";
 
 type StoredSessionSnapshot = Awaited<ReturnType<Agent["loadStoredSessions"]>>[number];
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-sessions-suggested-test-"));
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-sessions-test-"));
 const metadataPath = path.join(tempDir, "metadata.json");
 process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = tempDir;
@@ -24,7 +26,8 @@ const { TerminalRuntimes } =
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { attachPrimarySessionByPath, detachPrimarySessionByPath, upsertTaskWorktree } =
   await import("../../../../src/main/services/sessions/primary-session-metadata.ts");
-const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
+const { toWorktreeId } =
+  await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(options: {
   hints?: (worktreePaths: readonly string[]) => Promise<WorktreeSessionHint[]>;
@@ -74,6 +77,21 @@ function createHarness(options: {
     sessions,
     errors,
     getHintScans: () => hintScans,
+    // 動いている端末を、PTY を起動せずに与える。
+    setRunningTerminals: (
+      runtimes: {
+        terminalRuntimeId: string;
+        info: TerminalRuntimeInfo;
+        activityState: AgentActivityState;
+      }[],
+    ) => {
+      vi.spyOn(terminalRuntimes, "getInfos").mockReturnValue(
+        new Map(runtimes.map((runtime) => [runtime.terminalRuntimeId, runtime.info])),
+      );
+      vi.spyOn(terminalRuntimes, "getActivityStates").mockReturnValue(
+        new Map(runtimes.map((runtime) => [runtime.terminalRuntimeId, runtime.activityState])),
+      );
+    },
   };
 }
 
@@ -218,4 +236,121 @@ test("走査が失敗したら Errors に記録し、forget 後に再試行で�
     retried.map((item) => item.agentSessionKey),
     ["codex:s1"],
   );
+});
+
+test("primary session に、動いている runtime とその活動状態、保存済みの最新メッセージを載せる", async () => {
+  const worktreePath = path.join(tempDir, "wt-e");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  upsertTaskWorktree("repo-1", worktreePath);
+  attachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "codex-1" });
+  attachPrimarySessionByPath(worktreePath, { provider: "claude", agentSessionId: "claude-1" });
+
+  const { sessions, setRunningTerminals } = createHarness({
+    preview: async (_provider, id) => (id === "codex-1" ? "latest message" : null),
+  });
+  setRunningTerminals([
+    {
+      terminalRuntimeId: "runtime-1",
+      info: {
+        provider: "codex",
+        agentSessionId: "codex-1",
+        launchWorktreePath: worktreePath,
+        startedAt: 0,
+      },
+      activityState: "working",
+    },
+  ]);
+
+  assert.deepEqual((await sessions.getWorktreeSessions(worktreeId)).primarySessions, [
+    {
+      provider: "codex",
+      agentSessionKey: "codex:codex-1",
+      activeTerminalRuntimeId: "runtime-1",
+      state: "active",
+      activityState: "working",
+      preview: "latest message",
+    },
+    {
+      provider: "claude",
+      agentSessionKey: "claude:claude-1",
+      activeTerminalRuntimeId: null,
+      state: "inactive",
+      activityState: "waiting",
+      preview: "",
+    },
+  ]);
+});
+
+test("session ID 未確定の runtime は primary が 1 件も無い時だけ行になる", async () => {
+  const worktreePath = path.join(tempDir, "wt-f");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  upsertTaskWorktree("repo-1", worktreePath);
+
+  const { sessions, setRunningTerminals } = createHarness({});
+  setRunningTerminals([
+    {
+      terminalRuntimeId: "runtime-pending",
+      info: {
+        provider: "devin",
+        agentSessionId: null,
+        launchWorktreePath: worktreePath,
+        startedAt: 0,
+      },
+      activityState: "working",
+    },
+  ]);
+
+  assert.deepEqual((await sessions.getWorktreeSessions(worktreeId)).primarySessions, [
+    {
+      provider: "devin",
+      agentSessionKey: null,
+      activeTerminalRuntimeId: "runtime-pending",
+      state: "active",
+      activityState: "working",
+      preview: "",
+    },
+  ]);
+
+  attachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "codex-1" });
+  assert.deepEqual(
+    (await sessions.getWorktreeSessions(worktreeId)).primarySessions.map(
+      (item) => item.agentSessionKey,
+    ),
+    ["codex:codex-1"],
+  );
+});
+
+test("suggested session に、動いている runtime とその活動状態を載せる", async () => {
+  const worktreePath = path.join(tempDir, "wt-g");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+
+  const { sessions, setRunningTerminals } = createHarness({
+    snapshots: async () => [snapshot("s1", worktreePath, 3)],
+    hints: async () => [{ provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 }],
+    preview: async () => "hello",
+  });
+  setRunningTerminals([
+    {
+      terminalRuntimeId: "runtime-2",
+      info: {
+        provider: "codex",
+        agentSessionId: "s1",
+        launchWorktreePath: worktreePath,
+        startedAt: 0,
+      },
+      activityState: "working",
+    },
+  ]);
+
+  assert.deepEqual(await sessions.getSuggestedSessions(worktreeId), [
+    {
+      provider: "codex",
+      agentSessionKey: "codex:s1",
+      activeTerminalRuntimeId: "runtime-2",
+      state: "active",
+      activityState: "working",
+      preview: "hello",
+      timestamp: 3,
+    },
+  ]);
 });
