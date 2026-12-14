@@ -29,7 +29,7 @@ import {
 const DEFAULT_SNAPSHOT_PATH = path.resolve(process.cwd(), "test/e2e/exec-counts.json");
 // exec-counts.json は毎回上書きするので、HEAD と違う内容になったら、その扱いを伝える。
 const SNAPSHOT_CHANGED_MESSAGE =
-  "test/e2e/exec-counts.json differs from HEAD. Review the diff and commit it as is if nothing grew unexpectedly.";
+  "test/e2e/exec-counts.json differs from HEAD. First, review the diff for anything unexpected. Then commit it as is with the change you tested.";
 const EXCLUDED_FILE_NAMES = new Set<string>(REAL_PROVIDER_E2E_FILES);
 
 function listSnapshotTargetFiles(testDir: string): Set<string> {
