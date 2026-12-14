@@ -1,5 +1,5 @@
 import { exec, isExitCode } from "../../infra/exec.js";
-import { isPathWithin } from "../../worktree-identity.js";
+import { isPathWithin } from "../../infra/path.js";
 import type { WorktreeProcessInfo } from "../../../shared/worktrees.js";
 
 interface LsofCwdProcess {

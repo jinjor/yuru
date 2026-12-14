@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { AgentId } from "../../../shared/agents.js";
-import { isPathWithin } from "../../worktree-identity.js";
+import { isPathWithin } from "../../infra/path.js";
 
 export interface WorktreeSessionHint {
   provider: AgentId;

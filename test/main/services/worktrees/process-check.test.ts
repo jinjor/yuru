@@ -10,7 +10,6 @@ import {
   hasLiveProcessInWorktree,
   listLiveProcessesInWorktree,
 } from "../../../../src/main/services/worktrees/process-check.ts";
-import { isPathWithin } from "../../../../src/main/worktree-identity.ts";
 
 // repo と、その中の worktree (task-a) と、名前が前方一致するだけの別の worktree (task-ab)。
 // lsof は実際のパスを返すので、一時ディレクトリも実際のパスにそろえる (macOS の /var は symlink)。
@@ -56,15 +55,4 @@ test("名前が前方一致するだけの別の worktree で動いているプ�
     processes.some((processInfo) => processInfo.pid === child.pid),
     false,
   );
-});
-
-test("isPathWithin は同一パスと配下のみ true にする", () => {
-  const worktree = "/repo/.git/worktrees/task-a";
-
-  assert.equal(isPathWithin(worktree, worktree), true);
-  assert.equal(isPathWithin(worktree, `${worktree}/src/app.ts`), true);
-  // 同じ接頭辞でも別ディレクトリ (task-a と task-ab) は外
-  assert.equal(isPathWithin(worktree, "/repo/.git/worktrees/task-ab"), false);
-  assert.equal(isPathWithin(worktree, "/repo"), false);
-  assert.equal(isPathWithin(worktree, "/other"), false);
 });

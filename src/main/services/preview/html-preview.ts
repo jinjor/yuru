@@ -5,7 +5,7 @@ import type { HtmlPreviewGrant } from "../../../shared/preview.js";
 import { isBinaryContent } from "../../infra/binary-content.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { readRegularFile, statExisting } from "../../infra/fs.js";
-import { isPathWithin } from "../../worktree-identity.js";
+import { isPathWithin } from "../../infra/path.js";
 
 export const HTML_PREVIEW_SCHEME = "yuru-preview-html";
 
