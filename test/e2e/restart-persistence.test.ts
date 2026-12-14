@@ -22,9 +22,9 @@ test("再起動後も metadata は残るが terminal runtime は復元しない"
 
     let launched = await launchWindow(context);
     app = launched.app;
-    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText(
+    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
-    );
+    ]);
     await worktreeCard(launched.window, "terminal").click();
     await expect(launched.window.locator(".xterm")).toBeVisible({ timeout: 10_000 });
     await closeYuru(app);
@@ -32,9 +32,9 @@ test("再起動後も metadata は残るが terminal runtime は復元しない"
 
     launched = await launchWindow(context);
     app = launched.app;
-    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText(
+    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
-    );
+    ]);
     // Wait for the settled empty state first (the positive completion, mutually
     // exclusive with a terminal view), then assert no terminal surfaced. Checking
     // absence only after the app reaches its post-restart resting state avoids
@@ -64,9 +64,9 @@ test("起動時 maintenance は stale な task worktree metadata だけを削除
 
     const launched = await launchWindow(context);
     app = launched.app;
-    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText(
+    await expect(sidebar(launched.window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
-    );
+    ]);
     await expect(worktreeCard(launched.window, "live-worktree")).toBeVisible();
 
     const metadata = await readMetadata(context);

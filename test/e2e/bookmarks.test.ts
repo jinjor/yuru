@@ -91,7 +91,11 @@ test("Bookmarks タブは件数を出し、0 件では出さない", async () =>
     await input.press("Enter");
     await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("2");
 
-    await pane.getByRole("listitem").first().getByLabel("Remove bookmark").click();
+    await pane
+      .getByRole("listitem")
+      .filter({ hasText: "http://example.com/one" })
+      .getByLabel("Remove bookmark")
+      .click();
     await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("1");
   } finally {
     await closeYuru(app);
@@ -150,9 +154,8 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
 
     await input.press("Enter");
 
-    const row = pane.getByRole("listitem");
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText("Pasted image");
+    await expect(pane.getByRole("listitem")).toHaveText([/Pasted image/]);
+    const row = pane.getByRole("listitem").filter({ hasText: "Pasted image" });
     // 実体は ~/.yuru/bookmark-images に保存され、行のサムネイルはそれを直接指す
     const images = await readdir(path.join(context.yuruHome, "bookmark-images"));
     expect(images).toHaveLength(1);
@@ -166,7 +169,7 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
       codePanel(window).getByRole("heading", { name: images[0], exact: true }),
     ).toBeVisible();
     // git を通さない 1 枚絵として出る (Before / After には割れない)
-    await expect(codePanel(window).getByRole("figure")).toHaveText(/^1 × 1 · /);
+    await expect(codePanel(window).getByRole("figure")).toHaveText([/^1 × 1 · /]);
 
     // 削除するとブックマークも実体も残らない
     await row.getByRole("button", { name: "Remove bookmark" }).click();

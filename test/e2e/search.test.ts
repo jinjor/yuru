@@ -69,9 +69,12 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
     await expect(window.getByPlaceholder("Search code")).toBeFocused();
     await window.getByPlaceholder("Search code").fill("YURU_NEEDLE");
 
-    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "1 matches",
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(codeSearch(window).getByRole("group", { name: "app.ts" })).toBeVisible();
     await codeSearch(window).getByRole("option", { name: "YURU_NEEDLE" }).click();
     await expectPreviewPath(window, "src/app.ts");
@@ -118,9 +121,10 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
 
     await window.keyboard.press("Meta+P");
     await expect(window.getByPlaceholder("Search files by name")).toHaveValue("");
-    await expect(fileSearch(window).getByRole("option")).toHaveCount(2);
-    await expect(fileSearch(window).getByRole("option").first()).toContainText("recent-two.ts");
-    await expect(fileSearch(window).getByRole("option").nth(1)).toContainText("recent-one.ts");
+    await expect(fileSearch(window).getByRole("option")).toHaveText([
+      /recent-two\.ts/,
+      /recent-one\.ts/,
+    ]);
 
     // 開くのは選択中 worktree のファイル。
     await fileSearch(window).getByRole("option", { name: "recent-one.ts" }).click();
@@ -188,9 +192,12 @@ test("code search は複数結果から別の一致行を開ける", async () =>
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("YURU_MULTI_MATCH");
-    await expect(codeSearch(window).getByRole("status")).toContainText("2 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "2 matches",
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(codeSearch(window).getByRole("option")).toHaveCount(2);
     const secondGroup = codeSearch(window).getByRole("group", { name: "second.ts" });
     await expect(secondGroup).toBeVisible();
@@ -220,12 +227,17 @@ test("code search は空クエリと no results を表示する", async () => {
     await openMainTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
-    await expect(codeSearch(window).getByRole("status")).toHaveText("No query");
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "No query",
+    );
     await window.getByPlaceholder("Search code").fill("YURU_NO_SUCH_MATCH");
 
-    await expect(codeSearch(window).getByRole("status")).toHaveText("No results", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "No results",
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(codeSearch(window).getByRole("option")).toHaveCount(0);
   } finally {
     await closeYuru(app);
@@ -254,17 +266,25 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     await window.keyboard.press("Meta+Shift+F");
     const input = window.getByPlaceholder("Search code");
     await input.fill("a");
-    await expect(codeSearch(window).getByRole("status")).toHaveText("Showing first 500 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "Showing first 500 matches",
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(codeSearch(window).getByRole("option")).toHaveCount(500);
 
     await input.fill("ab");
     await expect(codeSearch(window).getByRole("option")).toHaveCount(0);
-    await expect(codeSearch(window).getByRole("status")).toHaveText("Searching...");
-    await expect(codeSearch(window).getByRole("status")).toHaveText("1 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "Searching...",
+    );
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "1 matches",
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(codeSearch(window).getByRole("group", { name: "narrow.ts" })).toBeVisible();
   } finally {
     await closeYuru(app);

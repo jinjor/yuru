@@ -53,9 +53,9 @@ test("登録済み repo は名前と path と main terminal カードを表示�
     app = launched.app;
     const window = launched.window;
 
-    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText(
+    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
-    );
+    ]);
     await expect(sidebar(window).getByText(repoDir, { exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "New worktree" })).toBeEnabled();
 
@@ -90,9 +90,9 @@ test("コミット無し repo は main worktree を no commits 表示にする",
     app = launched.app;
     const window = launched.window;
 
-    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText(
+    await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
-    );
+    ]);
     await expect(worktreeCard(window, "(no commits)")).toContainText("terminal");
   } finally {
     await closeYuru(app);
@@ -284,24 +284,25 @@ test("provider store から消えた primary session は通知して detach さ�
     await card.click();
     await primarySessionButton(window, "Claude").click();
 
-    const toast = window.getByRole("alert");
-    await expect(toast).toContainText("This session no longer exists.");
-    await expect(toast).toContainText(
-      "claude session missing-claude-session was not found in saved conversations.",
-    );
+    const claudeToast = window.getByRole("alert").filter({
+      hasText: "claude session missing-claude-session was not found in saved conversations.",
+    });
+    await expect(claudeToast).toContainText("This session no longer exists.");
 
     await expect(primarySessionRows(window).filter({ hasText: "Claude" })).toHaveCount(0);
     await expect(primarySessionRows(window).filter({ hasText: "Codex" })).toBeVisible();
     await expect(errorsRow(window).getByLabel(/ errors$/)).toHaveText("1");
 
-    await toast.getByRole("button", { name: "Dismiss notification" }).click();
-    await expect(toast).toHaveCount(0);
+    await claudeToast.getByRole("button", { name: "Dismiss notification" }).click();
+    await expect(window.getByRole("alert")).toHaveCount(0);
 
     await primarySessionButton(window, "Codex").click();
-    await expect(toast).toContainText(
-      "codex session missing-codex-session was not found in saved conversations.",
-    );
-    await expect(toast).toHaveCount(0, { timeout: 7_000 });
+    await expect(
+      window.getByRole("alert").filter({
+        hasText: "codex session missing-codex-session was not found in saved conversations.",
+      }),
+    ).toBeVisible();
+    await expect(window.getByRole("alert")).toHaveCount(0, { timeout: 7_000 });
 
     await expect(worktreeCard(window, "missing-primary")).toContainText("no session");
     const metadata = await readMetadata(context);
@@ -331,8 +332,11 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
 
     await expect(repoGroups(window)).toContainText([firstRepo, secondRepo]);
 
-    const secondRow = repoGroup(window, secondRepo).getByRole("heading");
-    const firstGroupBox = await repoGroups(window).first().boundingBox();
+    const secondRow = repoGroup(window, secondRepo).getByRole("heading", {
+      name: path.basename(secondRepo),
+      exact: true,
+    });
+    const firstGroupBox = await repoGroup(window, firstRepo).boundingBox();
     const secondRowBox = await secondRow.boundingBox();
     expect(firstGroupBox).not.toBeNull();
     expect(secondRowBox).not.toBeNull();
@@ -373,13 +377,15 @@ test("repo 行を HTML プレビューの上までドラッグして離しても
     app = launched.app;
     const window = launched.window;
 
-    await repoGroup(window, firstRepo).getByRole("option").click();
+    await repoGroup(window, firstRepo).getByRole("option", { name: "main" }).click();
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /);
     await expect(preview).toBeVisible();
 
-    const firstRowBox = await repoGroup(window, firstRepo).getByRole("heading").boundingBox();
+    const firstRowBox = await repoGroup(window, firstRepo)
+      .getByRole("heading", { name: path.basename(firstRepo), exact: true })
+      .boundingBox();
     const secondGroupBox = await repoGroup(window, secondRepo).boundingBox();
     const previewBox = await preview.boundingBox();
     expect(firstRowBox).not.toBeNull();
@@ -429,15 +435,17 @@ test("最後の移動と同じフレームで離しても離した位置に並�
 
     await expect(repoGroups(window)).toContainText([firstRepo, secondRepo]);
 
-    const firstGroupBox = await repoGroups(window).first().boundingBox();
-    const secondRowBox = await repoGroup(window, secondRepo).getByRole("heading").boundingBox();
+    const firstGroupBox = await repoGroup(window, firstRepo).boundingBox();
+    const secondRowBox = await repoGroup(window, secondRepo)
+      .getByRole("heading", { name: path.basename(secondRepo), exact: true })
+      .boundingBox();
     expect(firstGroupBox).not.toBeNull();
     expect(secondRowBox).not.toBeNull();
 
     // pointermove と pointerup を同じフレームで続けて起こす。ドラッグ開始のしきい値を
     // 越えるだけの移動の直後に一気に上まで動かして離しても、離した位置が使われる。
     await repoGroup(window, secondRepo)
-      .getByRole("heading")
+      .getByRole("heading", { name: path.basename(secondRepo), exact: true })
       .evaluate(
         (row, { x, startY, thresholdY, endY }) => {
           const pointer = (type: string, clientY: number) =>

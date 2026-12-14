@@ -101,7 +101,7 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
         placeholder="Find"
         value={value.query}
       />
-      <span className={styles.findCount} role="status">
+      <span className={styles.findCount} role="status" aria-label="Find status">
         {value.query.length === 0 ? "" : `${matchCount === 0 ? 0 : activeIndex + 1}/${matchCount}`}
       </span>
       <IconButton

@@ -135,7 +135,9 @@ test("右ペインを最小まで縮めるとタブがアイコンになり、�
     // ラベルがアイコンに替わり、4 つのタブがパネルの中に収まっている。
     await expect(tabs).toHaveCount(4);
     await expect(tabs.locator("svg")).toHaveCount(4);
-    await expect(explorerPanel(window).getByRole("tablist")).not.toContainText("Bookmarks");
+    await expect(explorerPanel(window).getByRole("tablist", { name: "Panels" })).not.toContainText(
+      "Bookmarks",
+    );
     const panelRight = await elementRight(changesPanel);
     const lastTabRight = await elementRight(tabs.last());
     expect(lastTabRight).toBeLessThanOrEqual(panelRight);
@@ -160,7 +162,9 @@ test("ラベルは本当に入らなくなるまで残る", async () => {
     // 340px はまだ余裕があるので、ラベルは残る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 35, 0);
     expect(await elementWidth(explorerPanel(window))).toBe(340);
-    await expect(explorerPanel(window).getByRole("tablist")).toContainText("Bookmarks");
+    await expect(explorerPanel(window).getByRole("tablist", { name: "Panels" })).toContainText(
+      "Bookmarks",
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -185,10 +189,12 @@ test("ラベルを落としても件数は残り、入らなくなって初め�
     // 最小の 220px ではラベルは入らないが、アイコンと件数なら入る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 300, 0);
     expect(await elementWidth(explorerPanel(window))).toBe(220);
-    await expect(explorerPanel(window).getByRole("tablist")).not.toContainText("Changes");
+    await expect(explorerPanel(window).getByRole("tablist", { name: "Panels" })).not.toContainText(
+      "Changes",
+    );
     await expect(
       explorerPanel(window)
-        .getByRole("tablist")
+        .getByRole("tablist", { name: "Panels" })
         .getByLabel(/ changed files$/),
     ).toHaveText("1");
   } finally {

@@ -108,6 +108,7 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
         ref={scrollRef}
         className={styles.markdownPreviewScroll}
         role="document"
+        aria-label="Markdown preview"
         onClick={handleClick}
       >
         <div

@@ -103,7 +103,7 @@ test("追加された画像と worktree の画像は 1 枚で表示する", asyn
     await window.getByRole("option", { name: "shot.png" }).click();
     await expectPreviewPath(window, "shot.png");
     await expect(sessionView.getByRole("figure", { name: "Added" })).toBeVisible();
-    await expect(sessionView.getByRole("figure")).toContainText("30 × 30");
+    await expect(sessionView.getByRole("figure")).toHaveText([/30 × 30/]);
 
     // Files から開いた変更なしの画像も 1 枚のまま
     git(["add", "shot.png"], repoDir);
@@ -111,7 +111,7 @@ test("追加された画像と worktree の画像は 1 枚で表示する", asyn
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("treeitem", { name: "shot.png", exact: true }).click();
     await expect(sessionView.getByRole("figure", { name: "Added" })).toHaveCount(0);
-    await expect(sessionView.getByRole("figure")).toContainText("30 × 30");
+    await expect(sessionView.getByRole("figure")).toHaveText([/30 × 30/]);
   } finally {
     await closeYuru(app);
     await context.cleanup();

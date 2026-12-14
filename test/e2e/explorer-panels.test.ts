@@ -132,9 +132,12 @@ test("Files / Search から開いた合算 diff でも Reviewed を切り替え�
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("scopeToggleNeedle");
-    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "1 matches",
+      {
+        timeout: 10_000,
+      },
+    );
     await codeSearch(window).getByRole("option", { name: "scopeToggleNeedle" }).click();
     await expectPreviewPath(window, "app.ts");
     await expect(reviewedToggle).toHaveAttribute("aria-pressed", "true");
@@ -212,7 +215,7 @@ test("Markdown プレビューの内容が変わらない定期更新では選�
 
     await window.getByRole("option", { name: "README.md" }).click();
     const paragraph = codePanel(window)
-      .getByRole("document")
+      .getByRole("document", { name: "Markdown preview" })
       .getByText("copy this text", { exact: true });
     await expect(paragraph).toBeVisible();
 
@@ -267,7 +270,7 @@ tags:
 
     await window.getByRole("option", { name: "README.md" }).click();
 
-    const document = codePanel(window).getByRole("document");
+    const document = codePanel(window).getByRole("document", { name: "Markdown preview" });
     const frontmatter = document.getByRole("region", { name: "Frontmatter" });
     await expect(frontmatter).toBeVisible();
     await expect(frontmatter.getByText("Frontmatter", { exact: true })).toHaveCount(0);
@@ -276,7 +279,7 @@ tags:
     await expect(frontmatter.getByRole("row", { name: /tags/ })).toContainText("preview");
     // 描画した Markdown の class は CSS Modules の外 (markdown-it が出す HTML) にある。
     await expect(frontmatter).toHaveClass(/md-changed/);
-    await expect(document.getByRole("heading", { level: 1 })).toHaveText("Heading");
+    await expect(document.getByRole("heading", { level: 1, name: "Heading" })).toBeVisible();
     await expect(document.getByRole("heading", { level: 2 })).toHaveCount(0);
   } finally {
     await closeYuru(app);
@@ -575,10 +578,12 @@ test("Changes タブは staged と unstaged を別セクションで表示し、
     // header: label + 合計行数 (file 数は Changes badge にだけ出す)
     const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
     const unstagedSection = window.getByRole("group", { name: "Unstaged", exact: true });
-    await expect(stagedSection.getByRole("heading")).toHaveText("Staged+1-1", {
+    await expect(stagedSection.getByRole("heading", { name: "Staged" })).toHaveText("Staged+1-1", {
       timeout: 10_000,
     });
-    await expect(unstagedSection.getByRole("heading")).toHaveText("Unstaged+2-2");
+    await expect(unstagedSection.getByRole("heading", { name: "Unstaged" })).toHaveText(
+      "Unstaged+2-2",
+    );
     const stagedReadme = stagedSection.getByRole("option", { name: "README.md" });
     const unstagedReadme = unstagedSection.getByRole("option", { name: "README.md" });
     await expect(stagedReadme).toContainText("M");

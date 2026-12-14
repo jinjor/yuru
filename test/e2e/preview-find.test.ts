@@ -45,29 +45,31 @@ test("Markdown プレビューを Cmd+F で検索できる", async () => {
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("treeitem", { name: "find.md", exact: true }).click();
     await expectPreviewPath(window, "find.md");
-    await expect(codePanel(window).getByRole("document")).toContainText("alpha needle one.");
+    await expect(
+      codePanel(window).getByRole("document", { name: "Markdown preview" }),
+    ).toContainText("alpha needle one.");
 
     await window.keyboard.press("Meta+F");
     await expect(sessionView.getByPlaceholder("Find", { exact: true })).toBeFocused();
     await sessionView.getByPlaceholder("Find", { exact: true }).fill("needle");
 
     // 強調をまたぐ nee**dle** と大文字の NEEDLE も 1 件ずつ数える
-    await expect(sessionView.getByRole("status")).toHaveText("1/3");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("1/3");
     expect(await highlightSize(window, "markdown-find")).toBe(3);
     expect(await highlightSize(window, "markdown-find-active")).toBe(1);
 
     // 3 件目は下の方にあるので、選ぶとそこまでスクロールする
-    const preview = codePanel(window).getByRole("document");
+    const preview = codePanel(window).getByRole("document", { name: "Markdown preview" });
     expect(await preview.evaluate((element) => element.scrollTop)).toBe(0);
     await window.keyboard.press("Enter");
-    await expect(sessionView.getByRole("status")).toHaveText("2/3");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("2/3");
     await window.keyboard.press("Enter");
-    await expect(sessionView.getByRole("status")).toHaveText("3/3");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("3/3");
     await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     // 段落をまたいだ文字列は繋げない
     await sessionView.getByPlaceholder("Find", { exact: true }).fill("endofblock");
-    await expect(sessionView.getByRole("status")).toHaveText("0/0");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("0/0");
     expect(await highlightSize(window, "markdown-find")).toBeNull();
 
     // 閉じたら塗りも消える
@@ -96,11 +98,15 @@ test("一致が数万件ある Markdown でも検索できる", async () => {
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("treeitem", { name: "huge.md", exact: true }).click();
     await expectPreviewPath(window, "huge.md");
-    await expect(codePanel(window).getByRole("document")).toContainText("aaa");
+    await expect(
+      codePanel(window).getByRole("document", { name: "Markdown preview" }),
+    ).toContainText("aaa");
 
     await window.keyboard.press("Meta+F");
     await sessionView.getByPlaceholder("Find", { exact: true }).fill("a");
-    await expect(sessionView.getByRole("status")).toHaveText("1/100000", { timeout: 30_000 });
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("1/100000", {
+      timeout: 30_000,
+    });
     expect(await highlightSize(window, "markdown-find")).toBe(100_000);
   } finally {
     await closeYuru(app);
@@ -129,12 +135,12 @@ test("閲覧モードのファイル内検索も Cmd+F で使える", async () =
 
     await window.keyboard.press("Meta+F");
     await sessionView.getByPlaceholder("Find", { exact: true }).fill("needle");
-    await expect(sessionView.getByRole("status")).toHaveText("1/2");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("1/2");
     await expect(sessionView.locator("mark")).toHaveCount(2);
     await expect(sessionView.locator('mark[aria-current="true"]')).toHaveCount(1);
 
     await window.keyboard.press("Enter");
-    await expect(sessionView.getByRole("status")).toHaveText("2/2");
+    await expect(sessionView.getByRole("status", { name: "Find status" })).toHaveText("2/2");
   } finally {
     await closeYuru(app);
     await context.cleanup();

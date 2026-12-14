@@ -19,8 +19,10 @@ import {
 } from "./helpers";
 
 // 編集アイコン (表示モードの切り替えの右端 = 編集)。無効な時は名前が無効の理由になる。
-function editButton(window: Page) {
-  return codePanel(window).getByRole("group", { name: "View mode" }).getByRole("button").last();
+function editButton(window: Page, name = "Edit") {
+  return codePanel(window)
+    .getByRole("group", { name: "View mode" })
+    .getByRole("button", { name, exact: true });
 }
 
 test("編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る", async () => {
@@ -94,11 +96,11 @@ test("編集モードでも Cmd+F で文字列を検索できる", async () => {
     await expect(window.getByPlaceholder("Find", { exact: true })).toBeFocused();
     await window.getByPlaceholder("Find", { exact: true }).fill("needle");
 
-    await expect(window.getByRole("status")).toHaveText("1/2");
+    await expect(window.getByRole("status", { name: "Find status" })).toHaveText("1/2");
     await expect(codePanel(window).locator('mark[aria-current="true"]')).toHaveText("needle");
 
     await window.keyboard.press("Enter");
-    await expect(window.getByRole("status")).toHaveText("2/2");
+    await expect(window.getByRole("status", { name: "Find status" })).toHaveText("2/2");
     await expect(codePanel(window).locator('mark[aria-current="true"]')).toHaveText("NEEDLE");
 
     await window.keyboard.press("Escape");
@@ -132,7 +134,7 @@ test("staged 差分では編集が無効で、unstaged からは作業ツリー�
     // staged (HEAD ↔ index) を開くと、index を見ているので編集は無効
     await stagedSection.getByRole("option", { name: "note.txt" }).click();
     await expect(window.getByRole("insertion")).toContainText("v2");
-    await expect(editButton(window)).toBeDisabled();
+    await expect(editButton(window, "Switch to the unstaged diff to edit")).toBeDisabled();
 
     // unstaged (index ↔ 作業ツリー) からは編集でき、エディタは作業ツリー (v3) を出す
     await unstagedSection.getByRole("option", { name: "note.txt" }).click();

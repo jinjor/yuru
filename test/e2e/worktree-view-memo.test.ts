@@ -7,7 +7,7 @@ import {
   errorLog,
   errorsRow,
   findTaskWorktreeId,
-  homeSection,
+  newSessionButton,
   launchWindow,
   registerRepo,
   sessionHome,
@@ -28,7 +28,7 @@ test("App の無関係な state 更新では WorktreeView を再描画しない"
     await worktreeCard(window, "memo-task").click();
     await expect(sessionHome(window)).toBeVisible();
     // providers の非同期取得が props に反映された後を基準にする。
-    await expect(homeSection(window, "New session").getByRole("button").first()).toBeVisible();
+    await expect(newSessionButton(window, "Claude")).toBeVisible();
     // mount 直後の git state 取得が render count に混ざらないよう、初回取得の完了を待つ。
     await window.waitForTimeout(500);
     const worktreeId = await findTaskWorktreeId(window, "memo-task");

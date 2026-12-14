@@ -72,7 +72,9 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
 
       await expectPreviewPath(window, "index.html");
       const preview = window.getByTitle(/^Preview of /).contentFrame();
-      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
+      await expect(
+        preview.getByRole("heading", { level: 1, name: "HTML link preview" }),
+      ).toBeVisible();
       const expectedUrls: string[] = [];
       const clicks: Array<[string, string, Parameters<Locator["click"]>[0]]> = [
         ["#external span", "https://example.com/normal", {}],
@@ -86,7 +88,9 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
         await preview.locator(selector).click(options);
         expectedUrls.push(url);
         await expect.poll(openedUrls).toEqual(expectedUrls);
-        await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
+        await expect(
+          preview.getByRole("heading", { level: 1, name: "HTML link preview" }),
+        ).toBeVisible();
       }
 
       await preview.locator("#external").focus();
@@ -96,7 +100,11 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
 
       await preview.locator("#anchor").click();
       await expect
-        .poll(() => preview.getByRole("heading", { level: 1 }).evaluate(() => location.hash))
+        .poll(() =>
+          preview
+            .getByRole("heading", { level: 1, name: "HTML link preview" })
+            .evaluate(() => location.hash),
+        )
         .toBe("#heading");
       await preview.locator("#file").click();
       await preview.locator("#file-blank").click();
@@ -104,9 +112,11 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       await preview.locator("#data").click();
       await preview.locator("#script").click();
       await preview.locator("#relative").click();
-      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("Other page");
+      await expect(preview.getByRole("heading", { level: 1, name: "Other page" })).toBeVisible();
       await preview.getByText("back", { exact: true }).click();
-      await expect(preview.getByRole("heading", { level: 1 })).toHaveText("HTML link preview");
+      await expect(
+        preview.getByRole("heading", { level: 1, name: "HTML link preview" }),
+      ).toBeVisible();
       expect(await openedUrls()).toEqual(expectedUrls);
       expect(window.url()).toBe(appUrl);
       expect(app.windows()).toHaveLength(1);
@@ -199,7 +209,7 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /).contentFrame();
     await preview.getByText("other page", { exact: true }).click();
-    await expect(preview.getByRole("heading", { level: 1 })).toHaveText("other");
+    await expect(preview.getByRole("heading", { level: 1, name: "other" })).toBeVisible();
     await preview.locator("#external").click();
     await expect.poll(openedUrls).toEqual(["https://example.com/other"]);
 

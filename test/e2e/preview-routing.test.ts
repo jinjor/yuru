@@ -70,7 +70,7 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     // 画像は 1px なので、img ではなく画像の枠が出ていることを見る。
     for (const [file, shown] of [
-      ["picture.png", () => codePanel(window).getByRole("figure")],
+      ["picture.png", () => codePanel(window).getByRole("figure").filter({ hasText: "1 × 1" })],
       ["sound.wav", () => codePanel(window).locator("audio")],
       ["document.pdf", () => codePanel(window).locator("iframe")],
     ] as const) {

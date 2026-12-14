@@ -96,7 +96,7 @@ test("追加された音声と worktree の音声は 1 面で表示する", asyn
     await expectPreviewPath(window, "sting.wav");
     await expect(sessionView.getByRole("figure", { name: "Added" })).toBeVisible();
     await expect(codePanel(window).locator("audio")).toHaveCount(1);
-    await expect(sessionView.getByRole("figure")).toContainText("0:01");
+    await expect(sessionView.getByRole("figure")).toHaveText([/0:01/]);
 
     // Files から開いた変更なしの音声も 1 面のまま
     git(["add", "sting.wav"], repoDir);

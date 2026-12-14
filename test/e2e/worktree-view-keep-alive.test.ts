@@ -202,9 +202,12 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     await sessionView.getByRole("tab", { name: "Changes", exact: true }).click();
     await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
     await window.getByPlaceholder("Search code").fill("YURU_TAB_KEEPALIVE_NEEDLE");
-    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
-      timeout: 10_000,
-    });
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "1 matches",
+      {
+        timeout: 10_000,
+      },
+    );
 
     // Files に戻ると展開状態が残っている (unmount されていない)
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -215,7 +218,9 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     // Search に戻ると検索語・結果が残っている (再検索し直しにならない)
     await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
     await expect(window.getByPlaceholder("Search code")).toHaveValue("YURU_TAB_KEEPALIVE_NEEDLE");
-    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches");
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "1 matches",
+    );
 
     // 検索結果は取得した時点のスナップショットとして扱う: 裏でマッチが増えるファイル変更が
     // あっても、query を打ち直さない限りタブに戻っただけでは再検索しない。
@@ -226,7 +231,9 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     );
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
-    await expect(codeSearch(window).getByRole("status")).toContainText("1 matches");
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toContainText(
+      "1 matches",
+    );
     await expect(codeSearch(window).getByRole("option")).toHaveCount(1);
   } finally {
     await closeYuru(app);

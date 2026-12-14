@@ -344,7 +344,9 @@ test("dirty な worktree は事前確認で force 確認へ切り替わり削除
     // Remove → 実削除前の dirty 確認で、force 確認ダイアログに差し替わる
     await removeButton(window).click();
     await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
-    await expect(removalDialog(window).getByRole("note")).toBeVisible();
+    await expect(
+      removalDialog(window).getByRole("note").filter({ hasText: "uncommitted work" }),
+    ).toBeVisible();
 
     await removeButton(window).click();
 
@@ -381,7 +383,9 @@ test("初期化済み submodule がある clean な worktree は force 確認後
     await openRemovalDialog(window, "feature/submodule");
     await removeButton(window).click();
     await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
-    await expect(removalDialog(window).getByRole("note")).toContainText("initialized submodule");
+    await expect(
+      removalDialog(window).getByRole("note").filter({ hasText: "initialized submodule" }),
+    ).toBeVisible();
     await expect(removalDialog(window)).toContainText("local changes in it will be discarded");
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 

@@ -39,14 +39,14 @@ export function BlameAnnotation({
 }: BlameAnnotationProps) {
   if (load.status === "loading") {
     return (
-      <span className={styles.blameAnnotation} role="note">
+      <span className={styles.blameAnnotation} role="note" aria-label="Blame">
         Loading blame…
       </span>
     );
   }
   if (load.status === "failed") {
     return (
-      <span className={styles.blameAnnotation} role="note">
+      <span className={styles.blameAnnotation} role="note" aria-label="Blame">
         Blame is not available
       </span>
     );
@@ -62,7 +62,7 @@ export function BlameAnnotation({
   }
   if (commitIndex === null) {
     return (
-      <span className={styles.blameAnnotation} role="note">
+      <span className={styles.blameAnnotation} role="note" aria-label="Blame">
         Not committed yet
       </span>
     );
@@ -70,7 +70,7 @@ export function BlameAnnotation({
   const commit = load.blame.commits[commitIndex];
   if (commit.historyTruncated) {
     return (
-      <span className={styles.blameAnnotation} role="note">
+      <span className={styles.blameAnnotation} role="note" aria-label="Blame">
         No history in this shallow clone
       </span>
     );
@@ -130,6 +130,7 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
     <span
       className={`${styles.blameAnnotation} ${styles.commitAnnotation}`}
       role="note"
+      aria-label="Blame"
       onMouseMove={() => {
         if (!willBeOpenRef.current) {
           setCardOpenLater(true, CARD_OPEN_DELAY_MS);

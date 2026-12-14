@@ -195,7 +195,7 @@ export function ExplorerPanel({
       style={{ width, minWidth: width }}
     >
       <PanelHeader ref={headerRef} className={styles.panelHeaderStack}>
-        <div ref={tabsRef} className={styles.panelTabs} role="tablist">
+        <div ref={tabsRef} className={styles.panelTabs} role="tablist" aria-label="Panels">
           {tabItems.map((item) => (
             <Tab
               key={item.key}

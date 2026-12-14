@@ -108,9 +108,7 @@ test("ホームから複数 primary を操作し、suggested を promote でき�
     await worktreeCard(window, "session-home").click();
 
     const primaryRows = primarySessionRows(window);
-    await expect(primaryRows).toHaveCount(2);
-    await expect(primaryRows.nth(0)).toContainText("First primary session");
-    await expect(primaryRows.nth(1)).toContainText("Second primary session");
+    await expect(primaryRows).toHaveText([/First primary session/, /Second primary session/]);
     await expect(suggestedSession(window, "Suggested session to promote")).toBeVisible();
     await expect(sessionHome(window).getByRole("heading")).toHaveText([
       "Sessions",
@@ -119,7 +117,10 @@ test("ホームから複数 primary を操作し、suggested を promote でき�
     ]);
 
     // detach は inactive primary 行の副操作であり、他の primary は残る。
-    await primaryRows.nth(1).getByRole("button", { name: "Detach" }).click();
+    await primaryRows
+      .filter({ hasText: "Second primary session" })
+      .getByRole("button", { name: "Detach" })
+      .click();
     await expect(primaryRows).toHaveCount(1);
     expect((await readMetadata(context)).taskWorktrees[0].primarySessions).toEqual([
       { provider: "codex", agentSessionId: FIRST_SESSION_ID },

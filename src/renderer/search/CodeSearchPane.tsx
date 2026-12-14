@@ -254,40 +254,40 @@ function CodeSearchStatus({
   truncated: boolean;
   limit: number;
 }) {
-  const trimmedQuery = query.trim();
-  if (error) {
-    return (
-      <div className={`${styles.codeSearchStatus} ${styles.error}`} role="status">
-        {error}
-      </div>
-    );
-  }
-  if (trimmedQuery.length === 0) {
-    return (
-      <div className={styles.codeSearchStatus} role="status">
-        No query
-      </div>
-    );
-  }
-  if (isSearching) {
-    return (
-      <div className={styles.codeSearchStatus} role="status">
-        Searching...
-      </div>
-    );
-  }
-  if (matchCount === 0) {
-    return (
-      <div className={styles.codeSearchStatus} role="status">
-        No results
-      </div>
-    );
-  }
   return (
-    <div className={styles.codeSearchStatus} role="status">
-      {truncated ? `Showing first ${limit} matches` : `${matchCount} matches`}
+    <div
+      className={`${styles.codeSearchStatus} ${error ? styles.error : ""}`}
+      role="status"
+      aria-label="Search status"
+    >
+      {error ?? describeSearch({ isSearching, matchCount, query, truncated, limit })}
     </div>
   );
+}
+
+function describeSearch({
+  isSearching,
+  matchCount,
+  query,
+  truncated,
+  limit,
+}: {
+  isSearching: boolean;
+  matchCount: number;
+  query: string;
+  truncated: boolean;
+  limit: number;
+}): string {
+  if (query.trim().length === 0) {
+    return "No query";
+  }
+  if (isSearching) {
+    return "Searching...";
+  }
+  if (matchCount === 0) {
+    return "No results";
+  }
+  return truncated ? `Showing first ${limit} matches` : `${matchCount} matches`;
 }
 
 function CodeSearchFileGroup({

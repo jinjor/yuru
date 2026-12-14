@@ -47,9 +47,11 @@ test("＋ボタンで Create Worktree モーダルが開き Escape と外側ク�
     ).toBe(true);
 
     await input.fill("bad branch");
-    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
-      "Letters, digits, dots, underscores, slashes, dashes only",
-    );
+    await expect(
+      createWorktreeDialog(window)
+        .getByRole("alert")
+        .filter({ hasText: "Letters, digits, dots, underscores, slashes, dashes only" }),
+    ).toBeVisible();
     await expect(
       createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }),
     ).toBeDisabled();
@@ -136,9 +138,11 @@ test("既存 branch 名で作成するとエラーを出してモーダルを維
     await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
     await expect(createWorktreeDialog(window)).toBeVisible();
-    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
-      'Branch "already-there" already exists',
-    );
+    await expect(
+      createWorktreeDialog(window)
+        .getByRole("alert")
+        .filter({ hasText: 'Branch "already-there" already exists' }),
+    ).toBeVisible();
     await expect(worktreeCard(window, "already-there")).toHaveCount(0);
     expect(existsSync(path.join(repoDir, ".yuru", "worktrees", "already-there"))).toBe(false);
   } finally {
@@ -231,7 +235,9 @@ test("origin に無い branch を指定するとエラーを出してモーダ�
     await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
     await expect(createWorktreeDialog(window)).toBeVisible();
-    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText("no-such-branch");
+    await expect(
+      createWorktreeDialog(window).getByRole("alert").filter({ hasText: "no-such-branch" }),
+    ).toBeVisible();
     expect(existsSync(path.join(repoDir, ".yuru", "worktrees", "no-such-branch"))).toBe(false);
   } finally {
     await closeYuru(app);
@@ -258,9 +264,11 @@ test("worktree directory が既にあるとエラーを出して作成しない"
     await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
 
     await expect(createWorktreeDialog(window)).toBeVisible();
-    await expect(createWorktreeDialog(window).getByRole("alert")).toContainText(
-      'Worktree "directory-exists" already exists',
-    );
+    await expect(
+      createWorktreeDialog(window)
+        .getByRole("alert")
+        .filter({ hasText: 'Worktree "directory-exists" already exists' }),
+    ).toBeVisible();
     await expect(worktreeCard(window, "directory-exists")).toHaveCount(0);
   } finally {
     await closeYuru(app);
