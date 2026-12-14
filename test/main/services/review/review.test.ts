@@ -65,7 +65,7 @@ const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts
 function createHarness(worktreePath: string) {
   const errors = new Errors({ noticesChanged: () => {} });
   const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors, repos });
+  const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },

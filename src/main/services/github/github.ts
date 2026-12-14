@@ -7,17 +7,14 @@ import {
 } from "./api.js";
 import { GitHubStatus } from "./github-status.js";
 import type { Errors } from "../errors/index.js";
-import type { Repos } from "../repos/index.js";
 
 // GitHub への問い合わせ。その場で 1 回だけ問い合わせる操作を持ち、巡回して手元の値を最新に
 // 保つ GitHubStatus を中に持つ。
 export class GitHub {
-  private readonly repos: Repos;
   private readonly gitHubStatus: GitHubStatus;
 
-  constructor(services: { errors: Errors; repos: Repos }) {
+  constructor(services: { errors: Errors }) {
     const { errors } = services;
-    this.repos = services.repos;
     this.gitHubStatus = new GitHubStatus({
       // 巡回は利用者の操作と関係なく動くので、失敗は警告に残し、次の巡回でやり直す。
       onFailed: (error) => {
@@ -30,16 +27,12 @@ export class GitHub {
     return this.gitHubStatus;
   }
 
-  // blame のカードに出す、その commit を含む PR。worktree の repo が GitHub に無ければ null。
-  async findPullRequestsContainingCommit(
-    worktreeId: string,
+  // その commit を含む PR。repo が GitHub に無ければ null。
+  findPullRequestsContainingCommit(
+    repoPath: string,
     oid: string,
   ): Promise<PullRequestSummary[] | null> {
-    const repo = this.repos.findByWorktreeId(worktreeId);
-    if (!repo) {
-      return null;
-    }
-    return findPullRequestsContainingCommit(repo.repoPath, oid);
+    return findPullRequestsContainingCommit(repoPath, oid);
   }
 
   // repo の GitHub 上の owner/name。GitHub に無ければ null。

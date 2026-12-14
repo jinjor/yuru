@@ -34,6 +34,7 @@ function createPreviewHarness(worktreePath: string) {
     externalUrl,
     worktrees: worktrees as never,
     changes: changes as never,
+    gitHub: {} as never,
   });
 
   const emitSnapshot = (worktreeId: string, snapshot: ChangesSnapshot | null) => {

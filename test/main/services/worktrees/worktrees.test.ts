@@ -81,7 +81,7 @@ function makeRepoListItem(
 function createHarness() {
   const errors = new Errors({ noticesChanged: () => {} });
   const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors, repos });
+  const gitHub = new GitHub({ errors });
   const pullRequestChanges: string[] = [];
   const worktrees = new Worktrees(
     {
@@ -247,4 +247,29 @@ test("findWorktree は worktreeId の repoId に一致する repo だけを調�
   });
   assert.deepEqual(vi.mocked(isSupportedGitRepo).mock.calls, [[repoBPath]]);
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [[repoBPath]]);
+});
+
+test("findWorktreeRepo は worktreeId が持つ repoId から repo を解決する", () => {
+  const repos = [
+    { id: "repo-a", repoPath: "/repos/a" },
+    { id: "repo-b", repoPath: "/repos/b" },
+  ];
+  fs.writeFileSync(metadataPath, JSON.stringify({ repos, taskWorktrees: [] }));
+  const { worktrees } = createHarness();
+
+  // worktree path にコロンが含まれても repoId だけを取り出す。
+  const worktreeId = toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task:1");
+
+  assert.deepEqual(worktrees.findWorktreeRepo(worktreeId), repos[1]);
+});
+
+test("findWorktreeRepo は未登録の repo と worktreeId でない文字列に null を返す", () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
+  );
+  const { worktrees } = createHarness();
+
+  assert.equal(worktrees.findWorktreeRepo(toWorktreeId("repo-b", "/repos/b")), null);
+  assert.equal(worktrees.findWorktreeRepo("/repos/a"), null);
 });

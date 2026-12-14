@@ -2,7 +2,6 @@ import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/electron/menu.js";
-import type { Repos } from "../repos/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { listAllFiles, listDirectory, resolvePathTarget, writeFile } from "./file-io.js";
 import { pathMenuItems } from "./path-menu.js";
@@ -19,11 +18,9 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
-  private readonly repos: Repos;
   private readonly worktrees: Worktrees;
 
-  constructor(services: { repos: Repos; worktrees: Worktrees }) {
-    this.repos = services.repos;
+  constructor(services: { worktrees: Worktrees }) {
     this.worktrees = services.worktrees;
   }
 
@@ -41,7 +38,7 @@ export class WorktreeFiles {
   }
 
   listRecent(worktreeId: string): string[] {
-    const repo = this.repos.findByWorktreeId(worktreeId);
+    const repo = this.worktrees.findWorktreeRepo(worktreeId);
     if (!repo) {
       return [];
     }
@@ -54,7 +51,7 @@ export class WorktreeFiles {
     if (path.isAbsolute(filePath)) {
       return;
     }
-    const repo = this.repos.findByWorktreeId(worktreeId);
+    const repo = this.worktrees.findWorktreeRepo(worktreeId);
     if (!repo) {
       return;
     }

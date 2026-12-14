@@ -246,7 +246,7 @@ function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions):
       void invoke("preview:commitMessage", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { message: resultDataOrNull(result) });
       });
-      void invoke("github:findPullRequestsContainingCommit", worktreeId, oid).then((result) => {
+      void invoke("preview:findPullRequestsContainingCommit", worktreeId, oid).then((result) => {
         updateCommitDetails(oid, { pullRequests: resultDataOrNull(result) });
       });
     },

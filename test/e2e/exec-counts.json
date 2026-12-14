@@ -1566,7 +1566,7 @@
     },
     "terminal-links.test.ts › Terminal ヘッダの PR をクリックすると Bookmarks に登録する": {
       "agy": 2,
-      "claude": 4,
+      "claude": 3,
       "codex": 2,
       "devin": 2,
       "git diff": 4,
@@ -1580,6 +1580,10 @@
       "zsh": 1
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
+      "agy": 1,
+      "claude": 1,
+      "codex": 1,
+      "devin": 1,
       "git remote": 1,
       "git rev-parse": 8,
       "git show": 1,

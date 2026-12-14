@@ -22,7 +22,7 @@ import { Agents, agentsHandlers } from "./services/agents/index.js";
 import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
 import { Repos, reposHandlers } from "./services/repos/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./services/worktrees/index.js";
-import { GitHub, githubHandlers } from "./services/github/index.js";
+import { GitHub } from "./services/github/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./services/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
 import {
@@ -94,7 +94,7 @@ const externalUrl = new ExternalUrl();
 const agents = new Agents({ errors });
 
 const repos = new Repos({ repoListChanged: () => live.invalidate("worktrees:repoList") });
-const gitHub = new GitHub({ errors, repos });
+const gitHub = new GitHub({ errors });
 const gitHubStatus = gitHub.getGitHubStatus();
 
 const worktrees = new Worktrees(
@@ -110,12 +110,12 @@ const worktrees = new Worktrees(
   { repos, gitHub, errors },
 );
 
-const worktreeFiles = new WorktreeFiles({ repos, worktrees });
+const worktreeFiles = new WorktreeFiles({ worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
 
 const changes = new Changes({ errors, worktrees });
 
-const preview = new Preview({ errors, externalUrl, worktrees, changes });
+const preview = new Preview({ errors, externalUrl, worktrees, changes, gitHub });
 
 const review = new Review(
   {
@@ -347,7 +347,6 @@ function ipcHandlers(): IpcHandlers {
     ...filesHandlers(worktreeFiles),
     ...searchHandlers(codeSearch),
     ...previewHandlers(preview),
-    ...githubHandlers(gitHub),
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdate),
     ...externalUrlHandlers(externalUrl),

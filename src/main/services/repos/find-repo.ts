@@ -2,7 +2,7 @@ import type { RepoMetadata } from "../../metadata.js";
 import { isSupportedGitRepo } from "../../infra/git/repo.js";
 import { listWorktrees } from "../../infra/git/worktree.js";
 import { loadRepos } from "./repo-metadata.js";
-import { toRepoId, toWorktreePathKey } from "../../worktree-identity.js";
+import { toWorktreePathKey } from "../../worktree-identity.js";
 
 export async function findRepoByWorktreePath(worktreePath: string): Promise<RepoMetadata | null> {
   const worktreePathKey = toWorktreePathKey(worktreePath);
@@ -16,13 +16,4 @@ export async function findRepoByWorktreePath(worktreePath: string): Promise<Repo
     }
   }
   return null;
-}
-
-// worktreeId は repoId を含むので、git を読まずに repo だけを引ける。
-export function findRepoByWorktreeId(worktreeId: string): RepoMetadata | null {
-  const repoId = toRepoId(worktreeId);
-  if (!repoId) {
-    return null;
-  }
-  return loadRepos().find((repo) => repo.id === repoId) ?? null;
 }

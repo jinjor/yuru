@@ -6,7 +6,6 @@ import { changesContract } from "./changes.js";
 import { codeSearchContract } from "./code-search.js";
 import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
-import { gitHubContract } from "./github.js";
 import { previewContract } from "./preview.js";
 import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
@@ -33,7 +32,6 @@ export const invokes = {
   ...codeSearchContract.invokes,
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,
-  ...gitHubContract.invokes,
   ...previewContract.invokes,
   ...rateLimitContract.invokes,
   ...reposContract.invokes,

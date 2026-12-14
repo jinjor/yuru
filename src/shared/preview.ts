@@ -1,6 +1,7 @@
 import Type from "typebox";
 import { FilePath, Oid, Url, WorktreeId } from "./arg-names.js";
 import { GitDiffScope } from "./changes.js";
+import type { PullRequestSummary } from "./github.js";
 
 export interface GitDiffDocument {
   path: string;
@@ -81,6 +82,12 @@ export const previewContract = {
     "preview:commitMessage": {
       args: Type.Tuple([WorktreeId, Oid]),
       result: Type.Unsafe<string | null>({}),
+    },
+    // blame のカードに出す、その commit に紐づく PR。GitHub に問い合わせられないとき (gh が
+    // 無い・未認証・GitHub の repository でない・通信失敗) は null。
+    "preview:findPullRequestsContainingCommit": {
+      args: Type.Tuple([WorktreeId, Oid]),
+      result: Type.Unsafe<PullRequestSummary[] | null>({}),
     },
   },
   sends: {

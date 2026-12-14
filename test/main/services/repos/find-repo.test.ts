@@ -4,11 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
 
-import {
-  findRepoByWorktreeId,
-  findRepoByWorktreePath,
-} from "../../../../src/main/services/repos/find-repo.ts";
-import { toWorktreeId } from "../../../../src/main/worktree-identity.ts";
+import { findRepoByWorktreePath } from "../../../../src/main/services/repos/find-repo.ts";
 import { isSupportedGitRepo } from "../../../../src/main/infra/git/repo.ts";
 import { listWorktrees, type WorktreeInfo } from "../../../../src/main/infra/git/worktree.ts";
 
@@ -88,24 +84,4 @@ test("findRepoByWorktreePath は利用できない登録 repo を読み飛ばす
 
   assert.deepEqual(repo, repos[1]);
   assert.deepEqual(listedRepoPaths, ["/repos/a"]);
-});
-
-test("findRepoByWorktreeId は worktreeId が持つ repoId から repo を解決する", (t) => {
-  const repos = [
-    { id: "repo-a", repoPath: "/repos/a" },
-    { id: "repo-b", repoPath: "/repos/b" },
-  ];
-  registerRepos(t, repos);
-
-  // worktree path にコロンが含まれても repoId だけを取り出す。
-  const worktreeId = toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task:1");
-
-  assert.deepEqual(findRepoByWorktreeId(worktreeId), repos[1]);
-});
-
-test("findRepoByWorktreeId は未登録の repo と worktreeId でない文字列に null を返す", (t) => {
-  registerRepos(t, [{ id: "repo-a", repoPath: "/repos/a" }]);
-
-  assert.equal(findRepoByWorktreeId(toWorktreeId("repo-b", "/repos/b")), null);
-  assert.equal(findRepoByWorktreeId("/repos/a"), null);
 });

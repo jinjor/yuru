@@ -34,7 +34,7 @@ function createHarness(options: {
   const errors = new Errors({ noticesChanged: () => {} });
   const agents = new Agents({ errors });
   const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors, repos });
+  const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },

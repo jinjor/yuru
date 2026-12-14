@@ -13,6 +13,8 @@ import type { FrameNavigation, WebRequest } from "../../infra/electron/session.j
 import type { Changes, ChangesSnapshot } from "../changes/index.js";
 import type { Errors } from "../errors/index.js";
 import type { ExternalUrl } from "../external-url/index.js";
+import type { GitHub } from "../github/index.js";
+import type { PullRequestSummary } from "../../../shared/github.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { getPreviewDiffDocument, getPreviewFileDocument } from "./binary-preview.js";
 import {
@@ -71,6 +73,7 @@ export class Preview {
   private readonly externalUrl: ExternalUrl;
   private readonly worktrees: Worktrees;
   private readonly changes: Changes;
+  private readonly gitHub: GitHub;
   // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
@@ -81,11 +84,13 @@ export class Preview {
     externalUrl: ExternalUrl;
     worktrees: Worktrees;
     changes: Changes;
+    gitHub: GitHub;
   }) {
     this.errors = services.errors;
     this.externalUrl = services.externalUrl;
     this.worktrees = services.worktrees;
     this.changes = services.changes;
+    this.gitHub = services.gitHub;
 
     this.changes.addSnapshotListener((worktreeId) => {
       this.notifyWorktreeWatchers(worktreeId);
@@ -244,6 +249,18 @@ export class Preview {
       return null;
     }
     return await getGitCommitMessage(worktreePath, oid);
+  }
+
+  // blame のカードに出す、その commit を含む PR。worktree の repo が GitHub に無ければ null。
+  async findPullRequestsContainingCommit(
+    worktreeId: string,
+    oid: string,
+  ): Promise<PullRequestSummary[] | null> {
+    const repo = this.worktrees.findWorktreeRepo(worktreeId);
+    if (!repo) {
+      return null;
+    }
+    return await this.gitHub.findPullRequestsContainingCommit(repo.repoPath, oid);
   }
 
   // 画像・音声・動画の前後の版。中身ではなく、読み取り元と版の識別子を返す。

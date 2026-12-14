@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { Repos } from "../repos/index.js";
+import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
 import { toRepoId, toWorktreeId } from "../../worktree-identity.js";
@@ -117,6 +118,13 @@ export class Worktrees {
   // worktree の作業ツリーのルート。worktree が既に無ければ null。
   resolveRoot(worktreeId: string): Promise<string | null> {
     return resolveWorktreeRoot(worktreeId);
+  }
+
+  // worktree の repo。worktree ID は repo の ID を含むので、Git に問い合わせずに引ける。repo が
+  // 登録されていなければ null。
+  findWorktreeRepo(worktreeId: string): RepoMetadata | null {
+    const repoId = toRepoId(worktreeId);
+    return repoId ? this.repos.findById(repoId) : null;
   }
 
   // ターミナルの git worktree add など、Yuru の外で worktree が増減したら画面に知らせる。

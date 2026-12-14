@@ -71,7 +71,7 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   }));
   const errors = new Errors({ noticesChanged: () => {} });
   const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors, repos });
+  const gitHub = new GitHub({ errors });
   const gitHubStatus = gitHub.getGitHubStatus();
   gitHubStatus.start();
   t.onTestFinished(() => gitHubStatus.stop());
