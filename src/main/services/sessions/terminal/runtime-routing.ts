@@ -2,7 +2,7 @@ import type { TaskWorktreeMetadata } from "../../../metadata.js";
 import type { AgentId } from "../../../../shared/agents.js";
 import { toSessionKey } from "../../../session-identity.js";
 import { toWorktreePathKey } from "../../../worktree-identity.js";
-import type { TerminalRuntimeInfo } from "./runtime.js";
+import type { TerminalRuntimeInfo } from "../../terminal-runtimes/index.js";
 
 export function isUnresolvedProviderRuntime(
   runtime: TerminalRuntimeInfo,

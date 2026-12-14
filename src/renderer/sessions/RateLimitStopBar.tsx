@@ -1,4 +1,4 @@
-import type { TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { AGENT_LABELS } from "../../shared/agents";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";

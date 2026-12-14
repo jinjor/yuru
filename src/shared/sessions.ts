@@ -1,13 +1,9 @@
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { WorktreeId } from "./arg-names.js";
 import { AgentId } from "./agents.js";
+import type { AgentActivityState, TerminalRuntimeId } from "./terminal-runtimes.js";
 
 export type SessionStartError = { kind: "already-starting" };
-
-export const TerminalRuntimeId = Type.String();
-export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
-
-export type AgentActivityState = "working" | "waiting";
 
 export interface SuggestedWorktreeSession {
   provider: AgentId;
@@ -58,16 +54,9 @@ export interface WorktreeSessionSelection {
 }
 
 const AgentSessionKey = Type.String();
-// pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
-const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 
 export const sessionsContract = {
   invokes: {
-    // 更新のための再起動が止めてしまう作業があるか。動いている terminal runtime から判定する。
-    "sessions:hasWorking": {
-      args: Type.Tuple([]),
-      result: Type.Unsafe<boolean>({}),
-    },
     // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
     // 保存しない。
     "sessions:reorderPrimary": {
@@ -96,30 +85,6 @@ export const sessionsContract = {
       args: Type.Tuple([WorktreeId]),
       result: Type.Unsafe<WorktreeSessionSelection>({}),
     },
-    "sessions:killTerminalRuntime": {
-      args: Type.Tuple([TerminalRuntimeId]),
-      result: Type.Unsafe<void>({}),
-    },
-    "sessions:attachPty": {
-      args: Type.Tuple([TerminalRuntimeId]),
-      result: Type.Unsafe<string>({}),
-    },
-    "sessions:readyPty": {
-      args: Type.Tuple([TerminalRuntimeId]),
-      result: Type.Unsafe<void>({}),
-    },
-    "sessions:detachPty": {
-      args: Type.Tuple([TerminalRuntimeId]),
-      result: Type.Unsafe<void>({}),
-    },
-  },
-  sends: {
-    "sessions:writePty": {
-      args: Type.Tuple([TerminalRuntimeId, Bytes]),
-    },
-    "sessions:resizePty": {
-      args: Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
-    },
   },
   topics: {
     // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
@@ -136,9 +101,3 @@ export const sessionsContract = {
     },
   },
 };
-
-// main から renderer への通知。検査しないので型だけを書く。
-export interface SessionsEvents {
-  "sessions:terminalRuntimeExited": [terminalRuntimeId: TerminalRuntimeId];
-  "sessions:ptyData": [terminalRuntimeId: TerminalRuntimeId, data: string];
-}

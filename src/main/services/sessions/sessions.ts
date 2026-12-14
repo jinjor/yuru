@@ -26,8 +26,11 @@ import {
   type WorktreeContext,
   type WorktreeLaunch,
 } from "../agents/index.js";
-import type { StartedTerminal, TerminalRuntimeInfo } from "./terminal/runtime.js";
-import { TerminalRuntimes } from "./terminal/terminal-runtimes.js";
+import type {
+  StartedTerminal,
+  TerminalRuntimeInfo,
+  TerminalRuntimes,
+} from "../terminal-runtimes/index.js";
 import type {
   SessionStartError,
   SuggestedSessionListItem,
@@ -67,8 +70,6 @@ function emptyWorktreeSessions(worktreeId: string): WorktreeSessions {
 }
 
 interface SessionsEvents {
-  ptyData(terminalRuntimeId: string, data: string): void;
-  terminalRuntimeExited(terminalRuntimeId: string): void;
   // worktree 1 件ぶんの session の表示状態が変わった。読み直した値を送り終えてから解決する。
   worktreeSessionsChanged(worktreeId: string): Promise<void>;
 }
@@ -77,12 +78,10 @@ type SessionsTerminalEnv = Pick<TerminalEnvOptions, "apiSocketPath" | "yuruCliPa
 
 // worktree に結びつく agent の session。session を動かす端末は TerminalRuntimes に任せる。
 export class Sessions {
-  private readonly terminalRuntimes: TerminalRuntimes;
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査結果。agent store 全体の走査になるので、購読中は worktree ごとに
   // 1 回だけ走査して素の候補をキャッシュする。
   private readonly suggestedSessionScans = new Map<string, Promise<SuggestedWorktreeSession[]>>();
-  private readonly terminalRuntimeExitListeners: Array<(terminalRuntimeId: string) => void> = [];
 
   private readonly events: SessionsEvents;
   private readonly terminalEnv: SessionsTerminalEnv;
@@ -90,6 +89,7 @@ export class Sessions {
     repos: Repos;
     worktrees: Worktrees;
     agents: Agents;
+    terminalRuntimes: TerminalRuntimes;
     errors: Errors;
   };
 
@@ -100,39 +100,28 @@ export class Sessions {
       repos: Repos;
       worktrees: Worktrees;
       agents: Agents;
+      terminalRuntimes: TerminalRuntimes;
       errors: Errors;
     },
   ) {
     this.events = events;
     this.terminalEnv = terminalEnv;
     this.services = services;
-    this.terminalRuntimes = new TerminalRuntimes(
-      {
-        onPtyData: (terminalRuntimeId, data) => {
-          this.events.ptyData(terminalRuntimeId, data);
-        },
-        onTerminalRuntimeExited: (terminalRuntimeId, info) => {
-          this.handleTerminalRuntimeExited(terminalRuntimeId, info);
-        },
-        onActivityOrPreviewChanged: (info) => {
-          this.emitWorktreeSessionsForRuntime(info);
-        },
-        onAgentExitedAbnormally: (error) => {
-          this.services.errors.recordAppError(this.services.errors.toAppError(error));
-        },
+    // runtime の状態が変わったり終わったりしたら、その runtime が出ていた worktree を送り直す。
+    services.terminalRuntimes.addTerminalRuntimeListener({
+      onActivityOrPreviewChanged: (info) => {
+        this.emitWorktreeSessionsForRuntime(info);
       },
-      { agents: services.agents },
-    );
+      onExited: (_terminalRuntimeId, info) => {
+        this.emitWorktreeSessionsForRuntime(info);
+      },
+    });
     services.worktrees.addRemovalListener({
       stopProcesses: (worktreePath) => this.stopTerminalRuntimesForWorktree(worktreePath),
       onRemoved: (_worktreeId, worktreePath) => {
         this.removeWorktree(worktreePath);
       },
     });
-  }
-
-  addTerminalRuntimeExitListener(listener: (terminalRuntimeId: string) => void): void {
-    this.terminalRuntimeExitListeners.push(listener);
   }
 
   // worktree 1 件ぶんの session の表示状態。Git には行かず、metadata と動いている runtime、
@@ -151,7 +140,7 @@ export class Sessions {
     const source = await this.loadSessionDisplaySource(primarySessions);
     const activeTerminalRuntimeIds =
       indexTerminalRuntimeIdsByTaskWorktreePath(
-        this.terminalRuntimes.getInfos(),
+        this.services.terminalRuntimes.getInfos(),
         indexPrimaryWorktreePathsBySessionKey(taskWorktrees),
       ).get(worktreePathKey) ?? [];
     return {
@@ -212,11 +201,6 @@ export class Sessions {
     return scan;
   }
 
-  // 更新のための再起動が止めてしまう作業があるか。動いている runtime の活動状態で決まる。
-  hasWorkingSession(): boolean {
-    return [...this.terminalRuntimes.getActivityStates().values()].includes("working");
-  }
-
   private async loadSessionDisplaySource(
     sessions: readonly { provider: AgentId; agentSessionId: string }[],
   ): Promise<SessionDisplaySource> {
@@ -233,7 +217,7 @@ export class Sessions {
     );
     return {
       terminalRuntimeIdsBySessionKey: this.getTerminalRuntimeIdsBySessionKey(),
-      agentActivityStatesByTerminalRuntimeId: this.terminalRuntimes.getActivityStates(),
+      agentActivityStatesByTerminalRuntimeId: this.services.terminalRuntimes.getActivityStates(),
       previewsBySessionKey: new Map(previews),
     };
   }
@@ -281,18 +265,6 @@ export class Sessions {
     }
     const owningRepo = await this.services.repos.findByWorktreePath(worktreePathKey);
     return owningRepo ? toWorktreeId(owningRepo.id, worktreePathKey) : null;
-  }
-
-  attachPty(terminalRuntimeId: string): Promise<string> {
-    return this.terminalRuntimes.attach(terminalRuntimeId);
-  }
-
-  readyPty(terminalRuntimeId: string): void {
-    this.terminalRuntimes.ready(terminalRuntimeId);
-  }
-
-  detachPty(terminalRuntimeId: string): void {
-    this.terminalRuntimes.detach(terminalRuntimeId);
   }
 
   async resumePrimarySession(
@@ -455,7 +427,8 @@ export class Sessions {
         worktreePath: resolvedWorktreePath,
         provider,
         agentSessionId:
-          this.terminalRuntimes.getInfos().get(selection.terminalRuntimeId)?.agentSessionId ?? null,
+          this.services.terminalRuntimes.getInfos().get(selection.terminalRuntimeId)
+            ?.agentSessionId ?? null,
       });
     } catch (error) {
       const agent = this.services.agents.getAgent(provider);
@@ -492,7 +465,7 @@ export class Sessions {
       launchWorktreePath: worktree.worktreePath,
       startedAt: Date.now(),
     };
-    const { terminalRuntimeId } = this.terminalRuntimes.start({
+    const { terminalRuntimeId } = this.services.terminalRuntimes.startTerminal({
       cwd: worktree.worktreePath,
       env: createTerminalEnv(process.env, this.services.agents.listAgents(), {
         ...this.terminalEnv,
@@ -505,42 +478,9 @@ export class Sessions {
     return { worktreeId, terminalRuntimeId };
   }
 
-  killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
-    return this.terminalRuntimes.kill(terminalRuntimeId);
-  }
-
-  ptyWrite(terminalRuntimeId: string, data: Uint8Array): void {
-    this.terminalRuntimes.write(terminalRuntimeId, data);
-  }
-
-  clearAndSubmitInput(terminalRuntimeId: string, text: string): Promise<void> {
-    return this.terminalRuntimes.clearAndSubmitInput(terminalRuntimeId, text);
-  }
-
-  ptyResize(terminalRuntimeId: string, cols: number, rows: number): void {
-    this.terminalRuntimes.resize(terminalRuntimeId, cols, rows);
-  }
-
-  async stopAllTerminalRuntimes(): Promise<void> {
-    await this.terminalRuntimes.stop();
-  }
-
-  getRunningAgentSessions(): Map<string, { provider: AgentId; agentSessionId: string }> {
-    const sessions = new Map<string, { provider: AgentId; agentSessionId: string }>();
-    for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
-      if (info.provider !== null && info.agentSessionId !== null) {
-        sessions.set(terminalRuntimeId, {
-          provider: info.provider,
-          agentSessionId: info.agentSessionId,
-        });
-      }
-    }
-    return sessions;
-  }
-
   private getTerminalRuntimeIdsBySessionKey(): Map<string, string> {
     const idsByKey = new Map<string, string>();
-    for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
+    for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
       if (info.provider !== null && info.agentSessionId !== null) {
         idsByKey.set(toSessionKey(info.provider, info.agentSessionId), terminalRuntimeId);
       }
@@ -556,7 +496,7 @@ export class Sessions {
       string,
       { provider: AgentId; terminalRuntimeId: string }
     >();
-    for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
+    for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
       if (!isUnresolvedProviderRuntime(info)) {
         continue;
       }
@@ -576,7 +516,7 @@ export class Sessions {
     repoPath: string,
     info: TerminalRuntimeInfo,
   ): StartedTerminal {
-    const started = this.terminalRuntimes.start({
+    const started = this.services.terminalRuntimes.startTerminal({
       cwd: launch.cwd,
       env: createTerminalEnv(process.env, this.services.agents.listAgents(), {
         ...this.terminalEnv,
@@ -594,15 +534,6 @@ export class Sessions {
     return started;
   }
 
-  // runtime が終わった。その runtime が出ていた worktree を送り直す。
-  private handleTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void {
-    for (const listener of this.terminalRuntimeExitListeners) {
-      listener(terminalRuntimeId);
-    }
-    this.events.terminalRuntimeExited(terminalRuntimeId);
-    this.emitWorktreeSessionsForRuntime(info);
-  }
-
   // この task worktree に現在結びつく provider runtime / standalone terminal を止める。
   // kill すると pty の onExit が走り runtime の state も片付く。worktree 削除前に呼ぶことで、
   // Yuru 製プロセスを消してから生プロセスチェックにかけられる。
@@ -610,7 +541,7 @@ export class Sessions {
     const worktreePathKey = toWorktreePathKey(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
-    const terminalRuntimeIds = [...this.terminalRuntimes.getInfos()]
+    const terminalRuntimeIds = [...this.services.terminalRuntimes.getInfos()]
       .filter(
         ([, info]) =>
           resolveTerminalRuntimeTaskWorktreePath(info, primaryWorktreePathsBySessionKey) ===
@@ -618,13 +549,15 @@ export class Sessions {
       )
       .map(([terminalRuntimeId]) => terminalRuntimeId);
     await Promise.all(
-      terminalRuntimeIds.map((terminalRuntimeId) => this.terminalRuntimes.kill(terminalRuntimeId)),
+      terminalRuntimeIds.map((terminalRuntimeId) =>
+        this.services.terminalRuntimes.killTerminalRuntime(terminalRuntimeId),
+      ),
     );
   }
 
   private findStandaloneTerminalRuntimeId(worktreePath: string): string | null {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    for (const [terminalRuntimeId, info] of this.terminalRuntimes.getInfos()) {
+    for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
       if (
         info.provider === null &&
         toWorktreePathKey(info.launchWorktreePath) === worktreePathKey
@@ -647,15 +580,15 @@ export class Sessions {
     } catch (error) {
       // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。生きているのに
       // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
-      if (this.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
+      if (this.services.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
         this.services.errors.recordAppError(
           this.services.errors.toAppError(error, { command: agent.command }),
         );
-        void this.terminalRuntimes.kill(terminalRuntimeId);
+        void this.services.terminalRuntimes.killTerminalRuntime(terminalRuntimeId);
       }
       return;
     }
-    if (!this.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
+    if (!this.services.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
       return;
     }
     // 以降は session が動き出した後の登録処理。ここで失敗しても session 自体は使えるので、
@@ -669,7 +602,7 @@ export class Sessions {
         agentSessionId,
         cwd: launch.cwd,
       });
-      this.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
+      this.services.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
       this.emitWorktreeSessionsForPath(launch.worktreePath);
     } catch (error) {
       console.warn("[Yuru] failed to register the resolved session", {

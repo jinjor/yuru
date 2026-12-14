@@ -1,6 +1,6 @@
 import Type from "typebox";
 import type { AgentId } from "./agents.js";
-import { TerminalRuntimeId } from "./sessions.js";
+import { TerminalRuntimeId } from "./terminal-runtimes.js";
 
 // rate limit で断られた所で止まっている session。解除されるまでの間だけ存在し、
 // 端末の上部にその表示と「解除されたら続きを実行する」指定を出す。

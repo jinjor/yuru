@@ -64,7 +64,7 @@ export function TerminalHost({
 
     terminalRef.current.fitAddon.fit();
     send(
-      "sessions:resizePty",
+      "terminalRuntimes:resizePty",
       terminalRuntimeId,
       terminalRef.current.term.cols,
       terminalRef.current.term.rows,
@@ -145,7 +145,7 @@ export function TerminalHost({
         if (event.type === "keydown") {
           event.preventDefault();
           event.stopPropagation();
-          send("sessions:writePty", terminalRuntimeId, textEncoder.encode(sequence));
+          send("terminalRuntimes:writePty", terminalRuntimeId, textEncoder.encode(sequence));
         }
         return false;
       }
@@ -153,32 +153,35 @@ export function TerminalHost({
     });
 
     term.onData((data) => {
-      send("sessions:writePty", terminalRuntimeId, textEncoder.encode(data));
+      send("terminalRuntimes:writePty", terminalRuntimeId, textEncoder.encode(data));
     });
 
     // 旧形式のマウス報告は UTF-8 の文字列ではなく、生のバイトとして PTY に送る。
     term.onBinary((data) => {
       send(
-        "sessions:writePty",
+        "terminalRuntimes:writePty",
         terminalRuntimeId,
         Uint8Array.from(data, (char) => char.charCodeAt(0)),
       );
     });
 
     term.onResize(({ cols, rows }) => {
-      send("sessions:resizePty", terminalRuntimeId, cols, rows);
+      send("terminalRuntimes:resizePty", terminalRuntimeId, cols, rows);
     });
 
     terminalRef.current = { term, fitAddon, container };
 
     let disposed = false;
-    const disposePtyListener = subscribe("sessions:ptyData", (dataTerminalRuntimeId, data) => {
-      if (disposed || dataTerminalRuntimeId !== terminalRuntimeId || !terminalRef.current) {
-        return;
-      }
+    const disposePtyListener = subscribe(
+      "terminalRuntimes:ptyData",
+      (dataTerminalRuntimeId, data) => {
+        if (disposed || dataTerminalRuntimeId !== terminalRuntimeId || !terminalRef.current) {
+          return;
+        }
 
-      terminalRef.current.term.write(data);
-    });
+        terminalRef.current.term.write(data);
+      },
+    );
 
     requestAnimationFrame(() => {
       if (disposed || !terminalRef.current) {
@@ -187,7 +190,7 @@ export function TerminalHost({
 
       fitTerminal();
       term.focus();
-      void invoke("sessions:attachPty", terminalRuntimeId).then((result) => {
+      void invoke("terminalRuntimes:attachPty", terminalRuntimeId).then((result) => {
         if (disposed || !terminalRef.current) {
           return;
         }
@@ -203,7 +206,7 @@ export function TerminalHost({
           }
 
           fitTerminal();
-          void invoke("sessions:readyPty", terminalRuntimeId);
+          void invoke("terminalRuntimes:readyPty", terminalRuntimeId);
         });
       });
     });
@@ -211,7 +214,7 @@ export function TerminalHost({
     return () => {
       disposed = true;
       disposePtyListener();
-      void invoke("sessions:detachPty", terminalRuntimeId);
+      void invoke("terminalRuntimes:detachPty", terminalRuntimeId);
       terminalRef.current = null;
       term.dispose();
       container.remove();

@@ -4,7 +4,7 @@ import { test } from "vitest";
 import {
   isCursorPositionQuery,
   isCursorPositionReport,
-} from "../../../../../src/main/services/sessions/terminal/cursor-position.ts";
+} from "../../../../src/main/services/terminal-runtimes/cursor-position.ts";
 
 const textEncoder = new TextEncoder();
 

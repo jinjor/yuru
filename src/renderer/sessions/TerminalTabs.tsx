@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { House, X } from "lucide-react";
-import type { TerminalRuntimeId, WorktreeSessions } from "../../shared/sessions";
+import type { WorktreeSessions } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { IconButton } from "../lib/IconButton";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";

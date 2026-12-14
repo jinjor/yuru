@@ -40,8 +40,8 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
 
 test("send は認めた送り元からだけ、引数だけを渡して処理する", (t) => {
   const calls: unknown[][] = [];
-  register(t, { "sessions:resizePty": (...args) => calls.push(args) });
-  const listener = ipcMain.listened.get("sessions:resizePty");
+  register(t, { "terminalRuntimes:resizePty": (...args) => calls.push(args) });
+  const listener = ipcMain.listened.get("terminalRuntimes:resizePty");
 
   listener?.(accepted, "runtime-1", 80, 24);
   listener?.(rejected, "runtime-1", 100, 30);
@@ -51,18 +51,18 @@ test("send は認めた送り元からだけ、引数だけを渡して処理す
 
 test("send の引数の誤りと処理の例外は、返事の代わりに記録する", (t) => {
   const errors = register(t, {
-    "sessions:resizePty": () => {
+    "terminalRuntimes:resizePty": () => {
       throw new Error("resize failed");
     },
   });
-  const listener = ipcMain.listened.get("sessions:resizePty");
+  const listener = ipcMain.listened.get("terminalRuntimes:resizePty");
 
   listener?.(accepted, "runtime-1", "80", 24);
   listener?.(accepted, "runtime-1", 80, 24);
 
   assert.deepEqual(
     errors.listErrorNotices().map((notice) => notice.message),
-    ["resize failed", "Invalid arguments for sessions:resizePty: /1 must be number"],
+    ["resize failed", "Invalid arguments for terminalRuntimes:resizePty: /1 must be number"],
   );
 });
 
@@ -83,13 +83,13 @@ test("invoke は認めない送り元からだと処理せずに投げる", asyn
 
 test("invoke は素の戻り値を ok で包み、想定外の例外は記録して unexpected で返す", async (t) => {
   const errors = register(t, {
-    "sessions:hasWorking": () => true,
+    "terminalRuntimes:hasWorkingAgent": () => true,
     "errors:clear": () => {
       throw new Error("boom", { cause: "details" });
     },
   });
 
-  assert.deepEqual(await ipcMain.handled.get("sessions:hasWorking")?.(accepted), {
+  assert.deepEqual(await ipcMain.handled.get("terminalRuntimes:hasWorkingAgent")?.(accepted), {
     ok: true,
     data: true,
   });
@@ -119,10 +119,10 @@ test("契約にない名前の処理は、組み立ての誤りとして登録�
     () =>
       registerIpcHandlers(
         { invoke: {}, send: {} },
-        { "sessions:resizePty": () => {} },
+        { "terminalRuntimes:resizePty": () => {} },
         () => true,
         () => ({ message: "" }),
       ),
-    /sessions:resizePty is not in the IPC contract/,
+    /terminalRuntimes:resizePty is not in the IPC contract/,
   );
 });

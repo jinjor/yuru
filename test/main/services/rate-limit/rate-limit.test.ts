@@ -4,12 +4,9 @@ import type { AgentId } from "../../../../src/shared/agents.ts";
 import type { ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 import { Agents } from "../../../../src/main/services/agents/agents.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
-import { GitHub } from "../../../../src/main/services/github/github.ts";
 import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
 import { RateLimit } from "../../../../src/main/services/rate-limit/rate-limit.ts";
-import { Repos } from "../../../../src/main/services/repos/repos.ts";
-import { Sessions } from "../../../../src/main/services/sessions/sessions.ts";
-import { Worktrees } from "../../../../src/main/services/worktrees/worktrees.ts";
+import { TerminalRuntimes } from "../../../../src/main/services/terminal-runtimes/terminal-runtimes.ts";
 
 function exhaustedUsage(provider: AgentId, resetsAt: number | null): ProviderPlanUsage {
   return {
@@ -44,35 +41,26 @@ function createHarness(options: {
 } {
   const errors = new Errors({ noticesChanged: () => {} });
   const agents = new Agents({ errors });
-  const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors, repos });
-  const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
-    { repos, gitHub, errors },
-  );
   const planUsage = new PlanUsage({ errors, agents });
-  const sessions = new Sessions(
-    {
-      ptyData: () => {},
-      terminalRuntimeExited: () => {},
-      worktreeSessionsChanged: async () => {},
-    },
-    { apiSocketPath: "/tmp/test.sock", yuruCliPath: "/tmp/yuru" },
-    { repos, worktrees, agents, errors },
+  const terminalRuntimes = new TerminalRuntimes(
+    { ptyData: () => {}, terminalRuntimeExited: () => {} },
+    { agents, errors },
   );
 
   const resumed: Array<{ terminalRuntimeId: string; text: string }> = [];
-  const exitListeners: Array<(terminalRuntimeId: string) => void> = [];
+  const listeners: Array<Parameters<TerminalRuntimes["addTerminalRuntimeListener"]>[0]> = [];
 
   vi.spyOn(planUsage, "getPlanUsages").mockImplementation(() => options.usages?.() ?? []);
-  vi.spyOn(sessions, "getRunningAgentSessions").mockImplementation(
+  vi.spyOn(terminalRuntimes, "getRunningAgentSessions").mockImplementation(
     () => options.running?.() ?? new Map(),
   );
-  vi.spyOn(sessions, "clearAndSubmitInput").mockImplementation(async (terminalRuntimeId, text) => {
-    resumed.push({ terminalRuntimeId, text });
-  });
-  vi.spyOn(sessions, "addTerminalRuntimeExitListener").mockImplementation((listener) => {
-    exitListeners.push(listener);
+  vi.spyOn(terminalRuntimes, "clearAndSubmitInput").mockImplementation(
+    async (terminalRuntimeId, text) => {
+      resumed.push({ terminalRuntimeId, text });
+    },
+  );
+  vi.spyOn(terminalRuntimes, "addTerminalRuntimeListener").mockImplementation((listener) => {
+    listeners.push(listener);
   });
   for (const agent of agents.listAgents()) {
     if (agent.isStoppedByRateLimit) {
@@ -82,14 +70,22 @@ function createHarness(options: {
     }
   }
 
-  const rateLimit = new RateLimit({ stopsChanged: () => {} }, { sessions, planUsage, agents });
+  const rateLimit = new RateLimit(
+    { stopsChanged: () => {} },
+    { terminalRuntimes, planUsage, agents },
+  );
   activeRateLimits.push(rateLimit);
   return {
     rateLimit,
     resumed,
     emitExit: (terminalRuntimeId) => {
-      for (const listener of exitListeners) {
-        listener(terminalRuntimeId);
+      for (const listener of listeners) {
+        listener.onExited?.(terminalRuntimeId, {
+          provider: null,
+          agentSessionId: null,
+          launchWorktreePath: "/tmp/worktree",
+          startedAt: 0,
+        });
       }
     },
   };

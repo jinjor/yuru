@@ -11,8 +11,9 @@ import { previewContract } from "./preview.js";
 import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
 import { reviewContract } from "./review.js";
-import { sessionsContract, type SessionsEvents } from "./sessions.js";
+import { sessionsContract } from "./sessions.js";
 import { planUsageContract } from "./plan-usage.js";
+import { terminalRuntimesContract, type TerminalRuntimesEvents } from "./terminal-runtimes.js";
 import { worktreeFilesContract } from "./worktree-files.js";
 import { worktreesContract } from "./worktrees.js";
 import { yuruUpdateContract } from "./yuru-update.js";
@@ -38,6 +39,7 @@ export const invokes = {
   ...reposContract.invokes,
   ...reviewContract.invokes,
   ...sessionsContract.invokes,
+  ...terminalRuntimesContract.invokes,
   ...worktreeFilesContract.invokes,
   ...worktreesContract.invokes,
   ...yuruUpdateContract.invokes,
@@ -56,7 +58,7 @@ export const invokes = {
 export const sends = {
   ...errorsContract.sends,
   ...previewContract.sends,
-  ...sessionsContract.sends,
+  ...terminalRuntimesContract.sends,
   // 画面が見えているか。macOS では、ほかのウィンドウに覆われたときも見えていない。
   "window:reportVisibility": {
     args: Type.Tuple([Type.Boolean() /* visible */]),
@@ -80,7 +82,7 @@ export const topics = {
 } satisfies Record<string, { params: TSchema; value: TSchema }>;
 
 // main から renderer への通知。検査しないので型だけを書く。
-export interface Events extends SessionsEvents {
+export interface Events extends TerminalRuntimesEvents {
   // 購読している値が変わった。subscriptionId は購読を始めたときに renderer が決めたもの。
   "live:value": [subscriptionId: string, value: unknown];
   // 購読している値の読み込みに失敗した。エラーの詳細は Error ログに記録される。

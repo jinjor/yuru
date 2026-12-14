@@ -1,9 +1,9 @@
 import type {
   PrimarySessionListItem,
   SuggestedSessionListItem,
-  AgentActivityState,
   SuggestedWorktreeSession,
 } from "../../../shared/sessions.js";
+import type { AgentActivityState } from "../../../shared/terminal-runtimes.js";
 import type { AgentId } from "../../../shared/agents.js";
 import type { PrimarySessionMetadata } from "../../metadata.js";
 import { toSessionKey } from "../../session-identity.js";

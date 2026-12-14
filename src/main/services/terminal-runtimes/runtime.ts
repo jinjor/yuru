@@ -1,7 +1,7 @@
-import type { AgentActivityState } from "../../../../shared/sessions.js";
-import type { AgentId } from "../../../../shared/agents.js";
-import type { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
-import type { AgentTerminal } from "../../agents/index.js";
+import type { AgentActivityState } from "../../../shared/terminal-runtimes.js";
+import type { AgentId } from "../../../shared/agents.js";
+import type { PtyTerminal } from "../../infra/terminal/pty-terminal.js";
+import type { AgentTerminal } from "../agents/index.js";
 
 export type TerminalRuntimeKind = AgentId | "standalone";
 

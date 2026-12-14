@@ -1,10 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
 import { Terminal as TerminalIcon, Unlink } from "lucide-react";
-import {
-  type PrimarySessionListItem,
-  type SuggestedSessionListItem,
-  type TerminalRuntimeId,
-} from "../../shared/sessions";
+import { type PrimarySessionListItem, type SuggestedSessionListItem } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 import { ProviderDot, SessionProviderDot } from "./SessionProviderDot";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";

@@ -401,7 +401,11 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     );
     // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
     await window.evaluate((terminalRuntimeId) => {
-      window.yuru.send("sessions:writePty", terminalRuntimeId, new TextEncoder().encode("go\r"));
+      window.yuru.send(
+        "terminalRuntimes:writePty",
+        terminalRuntimeId,
+        new TextEncoder().encode("go\r"),
+      );
     }, runtimeId);
     await expect(suggestedRow).toContainText("UPDATED_WHILE_SUGGESTED");
     await expect(suggestedRow.getByLabel(/ active · working$/)).toBeVisible();
@@ -449,7 +453,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     await window.evaluate(() => {
       const trackedWindow = window as Window & { __yuruExitedRuntimeIds?: string[] };
       trackedWindow.__yuruExitedRuntimeIds = [];
-      window.yuru.on("sessions:terminalRuntimeExited", (terminalRuntimeId) => {
+      window.yuru.on("terminalRuntimes:exited", (terminalRuntimeId) => {
         trackedWindow.__yuruExitedRuntimeIds?.push(terminalRuntimeId);
       });
     });
@@ -628,7 +632,11 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
     }
     // 偽の codex は入力を受けると、端末のタイトルを作業中にする。
     await window.evaluate((terminalRuntimeId) => {
-      window.yuru.send("sessions:writePty", terminalRuntimeId, new TextEncoder().encode("go\r"));
+      window.yuru.send(
+        "terminalRuntimes:writePty",
+        terminalRuntimeId,
+        new TextEncoder().encode("go\r"),
+      );
     }, firstRuntimeId);
     const updatedFirstTab = window.getByRole("main").getByRole("tab", { name: updatedPreview });
     await expect(updatedFirstTab).toBeVisible();

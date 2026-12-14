@@ -19,6 +19,8 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Sessions } = await import("../../../../src/main/services/sessions/sessions.ts");
+const { TerminalRuntimes } =
+  await import("../../../../src/main/services/terminal-runtimes/terminal-runtimes.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { attachPrimarySessionByPath, detachPrimarySessionByPath, upsertTaskWorktree } =
   await import("../../../../src/main/services/sessions/primary-session-metadata.ts");
@@ -37,14 +39,14 @@ function createHarness(options: {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
+  const terminalRuntimes = new TerminalRuntimes(
+    { ptyData: () => {}, terminalRuntimeExited: () => {} },
+    { agents, errors },
+  );
   const sessions = new Sessions(
-    {
-      ptyData: () => {},
-      terminalRuntimeExited: () => {},
-      worktreeSessionsChanged: async () => {},
-    },
+    { worktreeSessionsChanged: async () => {} },
     { apiSocketPath: "/tmp/test.sock", yuruCliPath: "/tmp/yuru" },
-    { repos, worktrees, agents, errors },
+    { repos, worktrees, agents, terminalRuntimes, errors },
   );
 
   let hintScans = 0;

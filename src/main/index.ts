@@ -36,6 +36,7 @@ import {
 } from "../shared/ipc.js";
 import { PlanUsage, planUsageTopics } from "./services/plan-usage/index.js";
 import { RateLimit, rateLimitHandlers, rateLimitTopics } from "./services/rate-limit/index.js";
+import { TerminalRuntimes, terminalRuntimesHandlers } from "./services/terminal-runtimes/index.js";
 import { YuruUpdate, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
 import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js";
 import {
@@ -126,14 +127,20 @@ const review = new Review(
 
 const planUsage = new PlanUsage({ errors, agents });
 
-const sessions = new Sessions(
+const terminalRuntimes = new TerminalRuntimes(
   {
     ptyData: (terminalRuntimeId, data) => {
-      sendToRenderer("sessions:ptyData", terminalRuntimeId, data);
+      sendToRenderer("terminalRuntimes:ptyData", terminalRuntimeId, data);
     },
     terminalRuntimeExited: (terminalRuntimeId) => {
-      sendToRenderer("sessions:terminalRuntimeExited", terminalRuntimeId);
+      sendToRenderer("terminalRuntimes:exited", terminalRuntimeId);
     },
+  },
+  { agents, errors },
+);
+
+const sessions = new Sessions(
+  {
     // 提案する session の一覧は、対象 worktree の primary 除外や、他 worktree で動いている
     // 同じ session の実行状態・preview にも連動するので、どの worktree が変わっても読み直す。
     worktreeSessionsChanged: async (worktreeId) => {
@@ -150,7 +157,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, agents, errors },
+  { repos, worktrees, agents, terminalRuntimes, errors },
 );
 
 const rateLimit = new RateLimit(
@@ -159,7 +166,7 @@ const rateLimit = new RateLimit(
       void live.invalidate("rateLimit:stop");
     },
   },
-  { sessions, planUsage, agents },
+  { terminalRuntimes, planUsage, agents },
 );
 
 const bookmarks = new Bookmarks(
@@ -323,7 +330,7 @@ async function stopApplicationServices(): Promise<void> {
   } finally {
     apiServer = null;
     rateLimit.stopWatchingRateLimits();
-    await sessions.stopAllTerminalRuntimes();
+    await terminalRuntimes.stopAllTerminalRuntimes();
   }
 }
 
@@ -333,6 +340,7 @@ function ipcHandlers(): IpcHandlers {
     ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
     ...sessionsHandlers(sessions),
+    ...terminalRuntimesHandlers(terminalRuntimes),
     ...rateLimitHandlers(rateLimit),
     ...bookmarkHandlers(bookmarks),
     ...reviewHandlers(review),

@@ -1,10 +1,11 @@
 import { randomUUID } from "crypto";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
-import type { AgentActivityState, TerminalRuntimeId } from "../../../../shared/sessions.js";
-import type { AgentId } from "../../../../shared/agents.js";
-import { PtyTerminal } from "../../../infra/terminal/pty-terminal.js";
-import { submitTerminalInput } from "../../../infra/terminal/terminal-input.js";
-import type { Agents } from "../../agents/index.js";
+import type { AgentActivityState, TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
+import type { AgentId } from "../../../shared/agents.js";
+import { PtyTerminal } from "../../infra/terminal/pty-terminal.js";
+import { submitTerminalInput } from "../../infra/terminal/terminal-input.js";
+import type { Agents } from "../agents/index.js";
+import type { Errors } from "../errors/index.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
@@ -144,13 +145,16 @@ function isReactingToInput(runtime: TerminalRuntime): boolean {
 }
 
 interface TerminalRuntimesEvents {
-  onPtyData(terminalRuntimeId: string, data: string): void;
-  // runtime が終わった。info は終わる直前の値。
-  onTerminalRuntimeExited(terminalRuntimeId: string, info: TerminalRuntimeInfo): void;
+  ptyData(terminalRuntimeId: string, data: string): void;
+  terminalRuntimeExited(terminalRuntimeId: string): void;
+}
+
+// runtime の変化の知らせを受ける。動いている端末に結びつくものを持つ service が、作られたときに頼む。
+interface TerminalRuntimeListener {
   // 監視が、agent の runtime の活動状態か preview の変化を見つけた。
-  onActivityOrPreviewChanged(info: TerminalRuntimeInfo): void;
-  // agent のコマンドが、Yuru が止めたのではなく異常終了した。
-  onAgentExitedAbnormally(abnormalAgentExitError: AbnormalAgentExitError): void;
+  onActivityOrPreviewChanged?: (info: TerminalRuntimeInfo) => void;
+  // runtime が終わった。info は終わる直前の値。
+  onExited?: (terminalRuntimeId: string, info: TerminalRuntimeInfo) => void;
 }
 
 // 動いている端末 (terminal runtime) の一覧。PTY を起動して登録し、入出力と表示との接続を
@@ -159,16 +163,21 @@ interface TerminalRuntimesEvents {
 export class TerminalRuntimes {
   private readonly runtimes = new Map<TerminalRuntimeId, TerminalRuntime>();
   private sessionMonitorTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly listeners: TerminalRuntimeListener[] = [];
   private readonly events: TerminalRuntimesEvents;
-  private readonly services: { agents: Agents };
+  private readonly services: { agents: Agents; errors: Errors };
 
-  constructor(events: TerminalRuntimesEvents, services: { agents: Agents }) {
+  constructor(events: TerminalRuntimesEvents, services: { agents: Agents; errors: Errors }) {
     this.events = events;
     this.services = services;
   }
 
+  addTerminalRuntimeListener(listener: TerminalRuntimeListener): void {
+    this.listeners.push(listener);
+  }
+
   // PTY を起動し、runtime として登録する。
-  start(request: TerminalLaunchRequest): StartedTerminal {
+  startTerminal(request: TerminalLaunchRequest): StartedTerminal {
     const { info, startupCommand } = request;
     const runtimeKind: TerminalRuntimeKind = info.provider ?? "standalone";
     const terminalRuntimeId = createTerminalRuntimeId(runtimeKind);
@@ -198,7 +207,7 @@ export class TerminalRuntimes {
         attachment.pendingChunks.push(data);
         return;
       }
-      this.events.onPtyData(terminalRuntimeId, data);
+      this.events.ptyData(terminalRuntimeId, data);
     });
 
     ptyTerminal.onExit(({ exitCode, signal }) => {
@@ -216,8 +225,10 @@ export class TerminalRuntimes {
       // 最後に実行したコマンドの終了コードで終わるので、0 以外でも異常とは限らない。Yuru が
       // 止めた終了も知らせない。
       if (startupCommand && !killRequested && isAbnormalExit(exitCode, signal)) {
-        this.events.onAgentExitedAbnormally(
-          createAbnormalAgentExitError(startupCommand, recentOutput, exitCode, signal),
+        this.services.errors.recordAppError(
+          this.services.errors.toAppError(
+            createAbnormalAgentExitError(startupCommand, recentOutput, exitCode, signal),
+          ),
         );
       }
       const runtime = this.runtimes.get(terminalRuntimeId);
@@ -225,7 +236,10 @@ export class TerminalRuntimes {
         return;
       }
       this.runtimes.delete(terminalRuntimeId);
-      this.events.onTerminalRuntimeExited(terminalRuntimeId, runtime.info);
+      this.events.terminalRuntimeExited(terminalRuntimeId);
+      for (const listener of this.listeners) {
+        listener.onExited?.(terminalRuntimeId, runtime.info);
+      }
     });
 
     this.runtimes.set(terminalRuntimeId, createTerminalRuntime(ptyTerminal, info));
@@ -260,9 +274,28 @@ export class TerminalRuntimes {
     return states;
   }
 
+  // 更新のための再起動が止めてしまう作業があるか。動いている agent の活動状態で決まる。
+  hasWorkingAgent(): boolean {
+    return [...this.getActivityStates().values()].includes("working");
+  }
+
+  // session ID が分かっている agent の runtime と、そこで動いている session。
+  getRunningAgentSessions(): Map<TerminalRuntimeId, { provider: AgentId; agentSessionId: string }> {
+    const sessions = new Map<TerminalRuntimeId, { provider: AgentId; agentSessionId: string }>();
+    for (const [terminalRuntimeId, { info }] of this.runtimes) {
+      if (info.provider !== null && info.agentSessionId !== null) {
+        sessions.set(terminalRuntimeId, {
+          provider: info.provider,
+          agentSessionId: info.agentSessionId,
+        });
+      }
+    }
+    return sessions;
+  }
+
   // attach 登録から serialize 開始までを同期的に行うことで、attach 前に届いた出力は
   // 必ず復元スナップショットに、attach 後に届いた出力は必ず pendingChunks に入る。
-  async attach(terminalRuntimeId: string): Promise<string> {
+  async attachPty(terminalRuntimeId: string): Promise<string> {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (!runtime) {
       return "";
@@ -272,7 +305,7 @@ export class TerminalRuntimes {
   }
 
   // 端末の表示の準備ができた。それまでに溜まった出力をまとめて送る。
-  ready(terminalRuntimeId: string): void {
+  readyPty(terminalRuntimeId: string): void {
     const attachment = this.runtimes.get(terminalRuntimeId)?.attachment;
     if (!attachment) {
       return;
@@ -282,18 +315,18 @@ export class TerminalRuntimes {
     const pendingChunk = attachment.pendingChunks.join("");
     attachment.pendingChunks = [];
     if (pendingChunk) {
-      this.events.onPtyData(terminalRuntimeId, pendingChunk);
+      this.events.ptyData(terminalRuntimeId, pendingChunk);
     }
   }
 
-  detach(terminalRuntimeId: string): void {
+  detachPty(terminalRuntimeId: string): void {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (runtime) {
       runtime.attachment = null;
     }
   }
 
-  write(terminalRuntimeId: string, data: Uint8Array): void {
+  writePty(terminalRuntimeId: string, data: Uint8Array): void {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (runtime) {
       runtime.ptyTerminal.write(Buffer.from(data));
@@ -305,7 +338,7 @@ export class TerminalRuntimes {
     }
   }
 
-  resize(terminalRuntimeId: string, cols: number, rows: number): void {
+  resizePty(terminalRuntimeId: string, cols: number, rows: number): void {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (runtime) {
       runtime.ptyTerminal.resize(cols, rows);
@@ -337,7 +370,7 @@ export class TerminalRuntimes {
     await submitTerminalInput(writer, input);
   }
 
-  async kill(terminalRuntimeId: string): Promise<void> {
+  async killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (!runtime) {
       return;
@@ -346,7 +379,7 @@ export class TerminalRuntimes {
   }
 
   // すべての PTY を止める。止めた runtime の終了は知らせない。
-  async stop(): Promise<void> {
+  async stopAllTerminalRuntimes(): Promise<void> {
     const ptyTerminals = [...this.runtimes.values()].map((runtime) => runtime.ptyTerminal);
     this.runtimes.clear();
     this.stopSessionMonitor();
@@ -399,7 +432,7 @@ export class TerminalRuntimes {
       const activityChanged = activityState !== monitor.activityState;
       if (activityChanged) {
         monitor.activityState = activityState;
-        this.events.onActivityOrPreviewChanged(info);
+        this.notifyActivityOrPreviewChanged(info);
       }
       // working 中はログが伸びるので毎 tick 確認する。working → waiting の遷移直後の
       // 1 回は、ターン終了時に書かれた最後のメッセージを取りこぼさないための確認。
@@ -437,10 +470,16 @@ export class TerminalRuntimes {
       state.preview = preview;
       const runtime = this.runtimes.get(terminalRuntimeId);
       if (runtime) {
-        this.events.onActivityOrPreviewChanged(runtime.info);
+        this.notifyActivityOrPreviewChanged(runtime.info);
       }
     } finally {
       state.checkingPreview = false;
+    }
+  }
+
+  private notifyActivityOrPreviewChanged(info: TerminalRuntimeInfo): void {
+    for (const listener of this.listeners) {
+      listener.onActivityOrPreviewChanged?.(info);
     }
   }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { createInteractiveShellLaunchCommand } from "../../../../../src/main/services/sessions/terminal/shell-launch.ts";
+import { createInteractiveShellLaunchCommand } from "../../../../src/main/services/terminal-runtimes/shell-launch.ts";
 
 test("createInteractiveShellLaunchCommand はログイン対話シェルを起動する", () => {
   const result = createInteractiveShellLaunchCommand({ SHELL: "/bin/zsh" });

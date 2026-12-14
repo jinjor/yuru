@@ -5,7 +5,7 @@ const { toPrimarySessionListItems, toSuggestedSessionListItems } =
   await import("../../../../src/main/services/sessions/worktree-sessions.ts");
 const { toSessionKey } = await import("../../../../src/main/session-identity.ts");
 import type { SessionDisplaySource } from "../../../../src/main/services/sessions/worktree-sessions.ts";
-import type { AgentActivityState } from "../../../../src/shared/sessions.ts";
+import type { AgentActivityState } from "../../../../src/shared/terminal-runtimes.ts";
 
 function source({
   runtimeIdsBySessionKey = [],

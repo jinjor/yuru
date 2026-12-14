@@ -3,7 +3,7 @@ import type { ProviderPlanUsage } from "../../../shared/plan-usage.js";
 import type { RateLimitStop } from "../../../shared/rate-limit.js";
 import type { Agents } from "../agents/index.js";
 import type { PlanUsage } from "../plan-usage/index.js";
-import type { Sessions } from "../sessions/index.js";
+import type { TerminalRuntimes } from "../terminal-runtimes/index.js";
 import { exhaustedUntil, isRateLimitResetDue, nextResetDelayMs } from "./window.js";
 
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
@@ -43,7 +43,7 @@ export class RateLimit {
   private checkTimer: ReturnType<typeof setInterval> | null;
   private readonly events: RateLimitEvents;
   private readonly services: {
-    sessions: Sessions;
+    terminalRuntimes: TerminalRuntimes;
     planUsage: PlanUsage;
     agents: Agents;
   };
@@ -51,7 +51,7 @@ export class RateLimit {
   constructor(
     events: RateLimitEvents,
     services: {
-      sessions: Sessions;
+      terminalRuntimes: TerminalRuntimes;
       planUsage: PlanUsage;
       agents: Agents;
     },
@@ -61,8 +61,10 @@ export class RateLimit {
     this.checkTimer = setInterval(() => {
       void this.refresh();
     }, RATE_LIMIT_CHECK_INTERVAL_MS);
-    services.sessions.addTerminalRuntimeExitListener((terminalRuntimeId) => {
-      this.removeStop(terminalRuntimeId);
+    services.terminalRuntimes.addTerminalRuntimeListener({
+      onExited: (terminalRuntimeId) => {
+        this.removeStop(terminalRuntimeId);
+      },
     });
   }
 
@@ -121,7 +123,7 @@ export class RateLimit {
     const noLongerStopped = new Set(this.stops.keys());
     const newStops: Array<[string, RateLimitStop]> = [];
     await Promise.all(
-      [...this.services.sessions.getRunningAgentSessions()].map(
+      [...this.services.terminalRuntimes.getRunningAgentSessions()].map(
         async ([terminalRuntimeId, runtime]) => {
           const previous = this.stops.get(terminalRuntimeId);
           if (
@@ -158,7 +160,7 @@ export class RateLimit {
     for (const terminalRuntimeId of noLongerStopped) {
       this.stops.delete(terminalRuntimeId);
     }
-    const runningSessions = this.services.sessions.getRunningAgentSessions();
+    const runningSessions = this.services.terminalRuntimes.getRunningAgentSessions();
     for (const [terminalRuntimeId, stop] of newStops) {
       // 別の refresh が先に追加していた場合も、その現在値を上書きしない。記録を読んでいる間に
       // 終わった runtime には、停止を残さない。
@@ -231,7 +233,7 @@ export class RateLimit {
   }
 
   private async sendResumeInput(terminalRuntimeId: string, stop: RateLimitStop): Promise<void> {
-    const runtime = this.services.sessions.getRunningAgentSessions().get(terminalRuntimeId);
+    const runtime = this.services.terminalRuntimes.getRunningAgentSessions().get(terminalRuntimeId);
     if (!runtime) {
       return;
     }
@@ -245,6 +247,9 @@ export class RateLimit {
     if (this.checkTimer === null) {
       return;
     }
-    await this.services.sessions.clearAndSubmitInput(terminalRuntimeId, RATE_LIMIT_RESUME_INPUT);
+    await this.services.terminalRuntimes.clearAndSubmitInput(
+      terminalRuntimeId,
+      RATE_LIMIT_RESUME_INPUT,
+    );
   }
 }

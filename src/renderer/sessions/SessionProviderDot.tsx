@@ -1,4 +1,5 @@
-import { type WorktreeSessionState, type AgentActivityState } from "../../shared/sessions";
+import { type WorktreeSessionState } from "../../shared/sessions";
+import type { AgentActivityState } from "../../shared/terminal-runtimes";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 import styles from "./SessionProviderDot.module.css";
 

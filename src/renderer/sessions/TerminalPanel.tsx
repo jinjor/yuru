@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvokeResponse } from "../../shared/ipc";
-import type { TerminalRuntimeId } from "../../shared/sessions";
+import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import type { WorktreeListItem } from "../../shared/worktrees";
 import { useErrorToast } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
@@ -128,14 +128,14 @@ export function TerminalPanel({
     }
     killingTerminalRuntimeIdsRef.current.add(terminalRuntimeId);
     try {
-      await invoke("sessions:killTerminalRuntime", terminalRuntimeId);
+      await invoke("terminalRuntimes:kill", terminalRuntimeId);
     } finally {
       killingTerminalRuntimeIdsRef.current.delete(terminalRuntimeId);
     }
   }, []);
 
   useEffect(() => {
-    return subscribe("sessions:terminalRuntimeExited", (exitedTerminalRuntimeId) => {
+    return subscribe("terminalRuntimes:exited", (exitedTerminalRuntimeId) => {
       setSelectedTerminalRuntimeId((prev) => (prev === exitedTerminalRuntimeId ? null : prev));
     });
   }, []);
