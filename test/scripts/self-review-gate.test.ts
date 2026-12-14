@@ -94,7 +94,14 @@ test("未追跡の新しいファイルも変更として扱う", (t) => {
   assert.equal(check(repo)?.decision, "block");
 });
 
-test("src の外だけの変更では止めない", (t) => {
+test("test/e2e の変更でも止める", (t) => {
+  const repo = createRepo(t);
+  writeFile(repo, "test/e2e/a.test.ts", "test();\n");
+
+  assert.equal(check(repo)?.decision, "block");
+});
+
+test("src と test/e2e の外だけの変更では止めない", (t) => {
   const repo = createRepo(t);
   writeFile(repo, "docs/readme.md", "# changed\n");
 
@@ -117,7 +124,7 @@ test("mark した後は、その後の変更だけを対象にする", (t) => {
 
   writeFile(repo, "src/a.ts", "export const a = 3;\n");
   const result = check(repo);
-  const diffCommand = result.reason.match(/git -C "[^"]+" diff \S+ \S+ -- src/)[0];
+  const diffCommand = result.reason.match(/git -C "[^"]+" diff \S+ \S+ -- src test\/e2e/)[0];
   const diff = execFileSync("sh", ["-c", diffCommand], { encoding: "utf8" });
 
   assert.match(diff, /-export const a = 2;/);

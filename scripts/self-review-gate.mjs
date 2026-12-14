@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // 自己レビューの関門。Claude Code の Stop フックが `check` を、self-review スキルが最後に `mark` を呼ぶ。
-// mark した時点から src が変わっていれば、ターンの終わりに一度だけ止めて自己レビューを促す。
+// mark した時点から src か test/e2e が変わっていれば、ターンの終わりに一度だけ止めて自己レビューを促す。
 // 対象の worktree は Yuru が端末に渡す YURU_WORKTREE_PATH で決め、無ければカレントディレクトリを使う。
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const REVIEWED_DIRECTORY = "src";
+const REVIEWED_DIRECTORIES = ["src", "test/e2e"];
 const STATE_FILE_NAME = "yuru-self-review.json";
 
 function runGit(worktreePath, args, env = process.env) {
@@ -57,8 +57,11 @@ function snapshotWorkingTree(worktreePath) {
   }
 }
 
-function reviewedDirectoryOf(worktreePath, tree) {
-  return resolveObject(worktreePath, `${tree}:${REVIEWED_DIRECTORY}`);
+// 対象のディレクトリそれぞれの tree を並べたもの。どれかが変われば変わる。
+function reviewedContentOf(worktreePath, tree) {
+  return REVIEWED_DIRECTORIES.map(
+    (directory) => resolveObject(worktreePath, `${tree}:${directory}`) ?? "-",
+  ).join(" ");
 }
 
 function readState(statePath) {
@@ -88,8 +91,8 @@ function baselineTree(worktreePath, state, head) {
 
 function blockReason(worktreePath, baseline, current) {
   return [
-    `前回の自己レビュー以降に ${REVIEWED_DIRECTORY} が変わっています。まとまった作業が終わったところなら、self-review スキルでこの変更を見直してください。`,
-    `対象の差分: git -C "${worktreePath}" diff ${baseline} ${current} -- ${REVIEWED_DIRECTORY}`,
+    `前回の自己レビュー以降に ${REVIEWED_DIRECTORIES.join(" か ")} が変わっています。まとまった作業が終わったところなら、self-review スキルでこの変更を見直してください。`,
+    `対象の差分: git -C "${worktreePath}" diff ${baseline} ${current} -- ${REVIEWED_DIRECTORIES.join(" ")}`,
     "ユーザーに判断を仰ぐために途中で止まっているだけなら、そう一言述べて終えてかまいません。同じ状態では二度止めません。",
   ].join("\n");
 }
@@ -102,15 +105,15 @@ function check(worktreePath, hookInput) {
   const state = readState(statePath);
   const head = resolveObject(worktreePath, "HEAD");
   const current = snapshotWorkingTree(worktreePath);
-  const currentReviewed = reviewedDirectoryOf(worktreePath, current);
+  const currentReviewed = reviewedContentOf(worktreePath, current);
   const baseline = baselineTree(worktreePath, state, head);
-  if (currentReviewed === reviewedDirectoryOf(worktreePath, baseline)) {
+  if (currentReviewed === reviewedContentOf(worktreePath, baseline)) {
     return null;
   }
-  if (state.promptedReviewedTree === currentReviewed) {
+  if (state.promptedReviewedContent === currentReviewed) {
     return null;
   }
-  writeState(statePath, { ...state, promptedReviewedTree: currentReviewed });
+  writeState(statePath, { ...state, promptedReviewedContent: currentReviewed });
   return { decision: "block", reason: blockReason(worktreePath, baseline, current) };
 }
 
@@ -118,7 +121,7 @@ function mark(worktreePath) {
   const statePath = gitPath(worktreePath, STATE_FILE_NAME);
   const head = resolveObject(worktreePath, "HEAD");
   const current = snapshotWorkingTree(worktreePath);
-  writeState(statePath, { head, reviewedTree: current, promptedReviewedTree: null });
+  writeState(statePath, { head, reviewedTree: current, promptedReviewedContent: null });
   return current;
 }
 
