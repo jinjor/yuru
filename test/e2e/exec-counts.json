@@ -1828,7 +1828,7 @@
       "git submodule": 1,
       "git symbolic-ref": 2,
       "git worktree list": 4,
-      "lsof": 14,
+      "lsof": 13,
       "ps": 3,
       "zsh": 1
     },
