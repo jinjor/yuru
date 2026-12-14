@@ -793,8 +793,8 @@ export const rules = [
     id: "service-dependencies",
     rule: "ほかの service のクラス（main/services/<service>/index.ts が export するクラス）を import できるのは、組み立て役の main/index.ts と各 service の本体のファイル（main/services/<service>/<service>.ts）だけ。",
     reason:
-      "service の内部のファイルやクラスがほかの service に直接依存すると、どの service が何に依存しているかが見えにくくなり、エラー処理や境界の判断も奥の層に漏れ出す。",
-    fix: "ほかの service を使う処理は service 本体のクラスに置くか、必要な値やコールバックだけを内部のクラス・関数に渡す。",
+      "service の内部のクラス・関数は、その service のドメインの処理に集中させる。ほかの service を使うと、service 同士の組み合わせというサービス層の都合が内部に入り込み、ドメインの処理だけを読んだり変えたりできなくなる。",
+    fix: "内部のクラス・関数が、ほかの service を使わないようにする。多数のコールバックを受け取る形に書き直せば表面上 lint エラーを回避できるが、それではサービス層との密結合は解消しないため、責務の分離を意識して適切な設計を考えること。",
     check(project) {
       const classesByIndex = new Map();
       for (const { file, service, name, kind } of serviceIndexExports(project)) {
