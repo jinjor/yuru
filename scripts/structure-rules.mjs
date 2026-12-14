@@ -760,6 +760,43 @@ export const rules = [
     },
   },
   {
+    id: "service-method-names",
+    rule: "service のクラス (main/services/<service>/index.ts が export するクラス) の公開メソッドの名前を 1 語にしない (list、get、start など)。",
+    reason:
+      "service のクラスは、広い範囲の複雑な処理を受け持つ。1 語の名前では何をどうするのかが分からず、呼び出しを読むたびに中身まで読むことになる。",
+    fix: "何をどうするのかを名前で説明する (listWorktreeBookmarks、startYuruUpdate など)。",
+    check(project) {
+      const classNamesByService = new Map();
+      for (const { service, name, kind } of serviceIndexExports(project)) {
+        if (kind === "class") {
+          classNamesByService.set(service, [...(classNamesByService.get(service) ?? []), name]);
+        }
+      }
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        const service = file.match(/^main\/services\/([^/]+)\//)?.[1];
+        const classNames = service ? classNamesByService.get(service) : undefined;
+        if (!classNames) {
+          continue;
+        }
+        for (const classNode of namedClasses(parseResult.program)) {
+          if (!classNames.includes(classNode.id.name)) {
+            continue;
+          }
+          for (const method of publicMethods(classNode)) {
+            if (!/[A-Z]/.test(method.key.name)) {
+              violations.push({
+                file,
+                detail: `names ${classNode.id.name}.${method.key.name} with a single word`,
+              });
+            }
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "service-construction",
     rule: "service のクラス (main/services/<service>/index.ts が export するクラス) を作るのは、組み立て役の main/index.ts だけ。",
     reason:

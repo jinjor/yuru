@@ -701,6 +701,25 @@ test("同じ data-* 属性を複数ファイルに跨って使うと違反にし
   ]);
 });
 
+test("service のクラスの公開メソッドの名前が 1 語なら違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/bookmarks/bookmarks.ts": [
+      "export class Bookmarks {",
+      "  list() {}",
+      "  listWorktreeBookmarks() {}",
+      "  private load() {}",
+      "}",
+      "",
+    ].join("\n"),
+    "main/services/bookmarks/index.ts": 'export { Bookmarks } from "./bookmarks.js";\n',
+    "main/services/bookmarks/store.ts": "export class Store { list() {} }\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "service-method-names"), [
+    "main/services/bookmarks/bookmarks.ts: names Bookmarks.list with a single word",
+  ]);
+});
+
 test("service のクラスを、ほかの service の内部ファイルから import すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/services/errors/errors.ts":
