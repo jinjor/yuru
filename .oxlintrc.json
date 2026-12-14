@@ -8,7 +8,10 @@
   "overrides": [
     {
       "files": ["test/e2e/**"],
-      "rules": { "yuru-e2e/no-computed-style": "error" }
+      "rules": {
+        "yuru-e2e/no-computed-style": "error",
+        "yuru-e2e/no-role-selector": "error"
+      }
     }
   ]
 }

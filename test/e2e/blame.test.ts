@@ -202,16 +202,16 @@ test("行指定で開くとその行の blame が出て、別の行をクリッ�
     await codeSearch(window).getByRole("button").click();
     await expectPreviewPath(window, "src/app.ts");
 
-    const highlighted = sessionView.locator('[role="group"][aria-current="true"]');
-    await expect(highlighted).toHaveAccessibleName("Line 2");
-    await expect(highlighted.getByRole("note")).toContainText("init");
+    const line1 = sessionView.getByRole("group", { name: "Line 1", exact: true });
+    const line2 = sessionView.getByRole("group", { name: "Line 2", exact: true });
+    await expect(line2).toHaveAttribute("aria-current", "true");
+    await expect(line2.getByRole("note")).toContainText("init");
 
-    await sessionView.getByRole("group", { name: "Line 1", exact: true }).click();
-    await expect(
-      sessionView.getByRole("group", { name: "Line 1", exact: true }).getByRole("note"),
-    ).toContainText("init");
-    await expect(highlighted).toHaveAccessibleName("Line 2");
-    await expect(highlighted.getByRole("note")).toHaveCount(0);
+    await line1.click();
+    await expect(line1.getByRole("note")).toContainText("init");
+    await expect(line2).toHaveAttribute("aria-current", "true");
+    await expect(line1).not.toHaveAttribute("aria-current");
+    await expect(line2.getByRole("note")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();

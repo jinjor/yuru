@@ -75,9 +75,9 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
     await expect(codeSearch(window).getByRole("group", { name: "app.ts" })).toBeVisible();
     await codeSearch(window).getByRole("button").click();
     await expectPreviewPath(window, "src/app.ts");
-    await expect(window.locator('[role="group"][aria-current="true"]')).toContainText(
-      "YURU_NEEDLE",
-    );
+    const matchedLine = codePanel(window).getByRole("group", { name: "Line 1", exact: true });
+    await expect(matchedLine).toHaveAttribute("aria-current", "true");
+    await expect(matchedLine).toContainText("YURU_NEEDLE");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -197,9 +197,9 @@ test("code search は複数結果から別の一致行を開ける", async () =>
     await secondGroup.getByRole("button").click();
 
     await expectPreviewPath(window, "src/second.ts");
-    await expect(window.locator('[role="group"][aria-current="true"]')).toContainText(
-      "YURU_MULTI_MATCH",
-    );
+    const matchedLine = codePanel(window).getByRole("group", { name: "Line 1", exact: true });
+    await expect(matchedLine).toHaveAttribute("aria-current", "true");
+    await expect(matchedLine).toContainText("YURU_MULTI_MATCH");
   } finally {
     await closeYuru(app);
     await context.cleanup();
