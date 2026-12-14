@@ -73,7 +73,7 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
       timeout: 10_000,
     });
     await expect(codeSearch(window).getByRole("group", { name: "app.ts" })).toBeVisible();
-    await codeSearch(window).getByRole("button").click();
+    await codeSearch(window).getByRole("option", { name: "YURU_NEEDLE" }).click();
     await expectPreviewPath(window, "src/app.ts");
     const matchedLine = codePanel(window).getByRole("group", { name: "Line 1", exact: true });
     await expect(matchedLine).toHaveAttribute("aria-current", "true");
@@ -191,10 +191,10 @@ test("code search は複数結果から別の一致行を開ける", async () =>
     await expect(codeSearch(window).getByRole("status")).toContainText("2 matches", {
       timeout: 10_000,
     });
-    await expect(codeSearch(window).getByRole("button")).toHaveCount(2);
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(2);
     const secondGroup = codeSearch(window).getByRole("group", { name: "second.ts" });
     await expect(secondGroup).toBeVisible();
-    await secondGroup.getByRole("button").click();
+    await secondGroup.getByRole("option", { name: "YURU_MULTI_MATCH" }).click();
 
     await expectPreviewPath(window, "src/second.ts");
     const matchedLine = codePanel(window).getByRole("group", { name: "Line 1", exact: true });
@@ -226,7 +226,7 @@ test("code search は空クエリと no results を表示する", async () => {
     await expect(codeSearch(window).getByRole("status")).toHaveText("No results", {
       timeout: 10_000,
     });
-    await expect(codeSearch(window).getByRole("button")).toHaveCount(0);
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -257,10 +257,10 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     await expect(codeSearch(window).getByRole("status")).toHaveText("Showing first 500 matches", {
       timeout: 10_000,
     });
-    await expect(codeSearch(window).getByRole("button")).toHaveCount(500);
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(500);
 
     await input.fill("ab");
-    await expect(codeSearch(window).getByRole("button")).toHaveCount(0);
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(0);
     await expect(codeSearch(window).getByRole("status")).toHaveText("Searching...");
     await expect(codeSearch(window).getByRole("status")).toHaveText("1 matches", {
       timeout: 10_000,

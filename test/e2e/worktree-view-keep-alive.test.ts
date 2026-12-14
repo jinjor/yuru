@@ -227,7 +227,7 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("tab", { name: "Search", exact: true }).click();
     await expect(codeSearch(window).getByRole("status")).toContainText("1 matches");
-    await expect(codeSearch(window).getByRole("button")).toHaveCount(1);
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();

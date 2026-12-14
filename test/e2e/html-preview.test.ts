@@ -66,7 +66,7 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
         await window.getByRole("option", { name: "index.html" }).click();
       } else {
         await window.getByPlaceholder("Search code").fill("HTML link preview");
-        await codeSearch(window).getByRole("button").click();
+        await codeSearch(window).getByRole("option", { name: "HTML link preview" }).click();
         await window.getByRole("button", { name: "Preview", exact: true }).click();
       }
 

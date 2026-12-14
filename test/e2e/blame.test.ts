@@ -199,7 +199,7 @@ test("行指定で開くとその行の blame が出て、別の行をクリッ�
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("YURU_NEEDLE");
-    await codeSearch(window).getByRole("button").click();
+    await codeSearch(window).getByRole("option", { name: "YURU_NEEDLE" }).click();
     await expectPreviewPath(window, "src/app.ts");
 
     const line1 = sessionView.getByRole("group", { name: "Line 1", exact: true });

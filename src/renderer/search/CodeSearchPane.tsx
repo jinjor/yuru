@@ -219,7 +219,7 @@ export function CodeSearchPane({
         truncated={result?.truncated ?? false}
         limit={result?.limit ?? 0}
       />
-      <div className={styles.codeSearchResults} ref={listRef}>
+      <div className={styles.codeSearchResults} ref={listRef} role="listbox" aria-label="Matches">
         {searchRows.files.map(({ file, matches }) => (
           <CodeSearchFileGroup
             key={file.path}
@@ -322,7 +322,7 @@ function CodeSearchFileGroup({
         <span className={styles.codeSearchFileCount}>{file.matches.length}</span>
       </div>
       {matches.map(({ index, match }) => (
-        <button
+        <div
           key={`${file.path}:${match.lineNumber}:${index}`}
           className={`${styles.codeSearchMatchRow} ${selectedIndex === index ? styles.selected : ""} ${
             previewSelection?.path === file.path && previewSelection?.line === match.lineNumber
@@ -330,14 +330,15 @@ function CodeSearchFileGroup({
               : ""
           }`}
           data-code-search-index={index}
+          role="option"
+          aria-selected={selectedIndex === index}
           onClick={() => onMatchClick(match)}
           onMouseMove={() => onMatchHover(index)}
-          type="button"
         >
           <span className={styles.codeSearchLine}>
             {renderHighlightedLine(match.line, match.ranges)}
           </span>
-        </button>
+        </div>
       ))}
     </section>
   );

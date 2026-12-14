@@ -135,7 +135,7 @@ test("Files / Search から開いた合算 diff でも Reviewed を切り替え�
     await expect(codeSearch(window).getByRole("status")).toContainText("1 matches", {
       timeout: 10_000,
     });
-    await codeSearch(window).getByRole("button").click();
+    await codeSearch(window).getByRole("option", { name: "scopeToggleNeedle" }).click();
     await expectPreviewPath(window, "app.ts");
     await expect(reviewedToggle).toHaveAttribute("aria-pressed", "true");
   } finally {
