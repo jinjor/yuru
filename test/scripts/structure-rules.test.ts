@@ -725,6 +725,30 @@ test("service のクラスを、ほかの service の内部ファイルから im
   ]);
 });
 
+test("AppError を、service の本体と main/index.ts 以外から import すると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "main/services/errors/app-error.ts": "export interface AppError { message: string }\n",
+    "main/services/errors/errors.ts":
+      'import type { AppError } from "./app-error.js";\nexport class Errors { record(error: AppError) {} }\n',
+    "main/services/errors/index.ts":
+      'export type { AppError } from "./app-error.js";\nexport { Errors } from "./errors.js";\n',
+    "main/services/worktrees/worktrees.ts":
+      'import type { AppError } from "../errors/index.js";\nexport class Worktrees { failed(error: AppError) {} }\n',
+    "main/services/worktrees/index.ts": 'export { Worktrees } from "./worktrees.js";\n',
+    "main/services/worktrees/helper.ts":
+      'import type { AppError } from "../errors/index.js";\nexport type H = AppError;\n',
+    "main/infra/runner.ts":
+      'import type { AppError } from "../services/errors/index.js";\nexport type R = AppError;\n',
+    "main/index.ts":
+      'import type { AppError } from "./services/errors/index.js";\nexport type I = AppError;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "app-error-imports"), [
+    "main/infra/runner.ts: imports AppError from main/services/errors/index.ts",
+    "main/services/worktrees/helper.ts: imports AppError from main/services/errors/index.ts",
+  ]);
+});
+
 test("renderer の CSS は base.css でレイヤー順を宣言し、置き場所に応じた @layer の中に書く", (t) => {
   const root = createSourceTree(t, {
     "renderer/index.tsx": 'import { App } from "./App";\nimport "./base.css";\nconsole.log(App);\n',

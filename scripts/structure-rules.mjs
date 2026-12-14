@@ -831,6 +831,36 @@ export const rules = [
     },
   },
   {
+    id: "app-error-imports",
+    rule: "AppError（エラーログに記録する 1 件）を import できるのは、組み立て役の main/index.ts と各 service の本体のファイル（main/services/<service>/<service>.ts）だけ。errors service の中は除く。",
+    reason:
+      "失敗を利用者にどう見せるかは、利用者に近い層が決める。service の内部のファイルやクラスが AppError を作ると、アプリでの扱いが奥の層に漏れ出し、奥の層がアプリの都合に縛られる。",
+    fix: "内部のクラス・関数が AppError を使わないようにする。エラーを受け取る側がどう処理するかを意識せず、そのクラス自身の責務としてどのようなエラーを返すべきかを考えること。独自のエラー型を定義しても良いし、一般的なエラーであればそのまま投げても構わない。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        if (file === "main/index.ts" || file.startsWith("main/services/errors/")) {
+          continue;
+        }
+        const ownService = file.match(/^main\/services\/([^/]+)\//)?.[1];
+        if (ownService !== undefined && file === `main/services/${ownService}/${ownService}.ts`) {
+          continue;
+        }
+        for (const { target, names } of imports) {
+          if (!target?.startsWith("main/services/errors/")) {
+            continue;
+          }
+          for (const name of names) {
+            if (name === "AppError" || name === "*") {
+              violations.push({ file, detail: `imports ${name} from ${target}` });
+            }
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "entry-own-service",
     rule: "service の handlers.ts と topics.ts は、その service の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの service、main のほかの場所、モジュールは不可。",
     reason:

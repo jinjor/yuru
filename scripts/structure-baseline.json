@@ -3,6 +3,10 @@
     "main/services/sessions/suggested.ts: imports Agents from main/services/agents/index.ts",
     "main/services/sessions/terminal/terminal-runtimes.ts: imports Agents from main/services/agents/index.ts"
   ],
+  "app-error-imports": [
+    "main/services/sessions/terminal/terminal-runtimes.ts: imports AppError from main/services/errors/index.ts",
+    "main/services/yuru-update/runner.ts: imports AppError from main/services/errors/index.ts"
+  ],
   "no-unused-public-methods": [
     "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it"
   ]
