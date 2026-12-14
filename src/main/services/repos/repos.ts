@@ -1,6 +1,5 @@
 import { isSupportedGitRepo } from "../../infra/git/repo.js";
 import type { RepoMetadata } from "../../metadata.js";
-import { findRepoByWorktreePath } from "./find-repo.js";
 import { findRepoByPath, loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
 
 interface ReposDependencies {
@@ -26,11 +25,6 @@ export class Repos {
 
   findByPath(repoPath: string): RepoMetadata | null {
     return findRepoByPath(repoPath);
-  }
-
-  // worktree の path から、その worktree を持つ repo を git に聞いて引く。
-  findByWorktreePath(worktreePath: string): Promise<RepoMetadata | null> {
-    return findRepoByWorktreePath(worktreePath);
   }
 
   // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、

@@ -263,8 +263,7 @@ export class Sessions {
     if (taskWorktree) {
       return toWorktreeId(taskWorktree.repoId, worktreePathKey);
     }
-    const owningRepo = await this.services.repos.findByWorktreePath(worktreePathKey);
-    return owningRepo ? toWorktreeId(owningRepo.id, worktreePathKey) : null;
+    return await this.services.worktrees.findWorktreeId(worktreePathKey);
   }
 
   async resumePrimarySession(
@@ -397,15 +396,15 @@ export class Sessions {
       { message: string }
     >
   > {
-    let repo;
+    let worktreeId;
     try {
-      repo = await this.services.repos.findByWorktreePath(worktreePath);
+      worktreeId = await this.services.worktrees.findWorktreeId(worktreePath);
     } catch (error) {
       const appError = this.services.errors.toAppError(error, { command: "git" });
       this.services.errors.recordAppError(appError);
       return fail(appError);
     }
-    if (!repo) {
+    if (!worktreeId) {
       const appError = {
         code: "unknown" as const,
         message: `Worktree "${worktreePath}" does not belong to a repository registered in Yuru.`,
@@ -415,7 +414,6 @@ export class Sessions {
     }
 
     const resolvedWorktreePath = path.resolve(worktreePath);
-    const worktreeId = toWorktreeId(repo.id, resolvedWorktreePath);
     try {
       const selection = await this.createWorktreeSession(
         worktreeId,

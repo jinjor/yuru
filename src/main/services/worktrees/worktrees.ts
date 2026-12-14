@@ -4,7 +4,7 @@ import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import { toRepoId, toWorktreeId } from "../../worktree-identity.js";
+import { toRepoId, toWorktreeId, toWorktreePathKey } from "../../worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   branchExists,
@@ -125,6 +125,22 @@ export class Worktrees {
   findWorktreeRepo(worktreeId: string): RepoMetadata | null {
     const repoId = toRepoId(worktreeId);
     return repoId ? this.repos.findById(repoId) : null;
+  }
+
+  // path にある worktree の ID。登録された repo ごとに Git の worktree 一覧を読んで探す。
+  // どの repo の worktree でもなければ null。
+  async findWorktreeId(worktreePath: string): Promise<string | null> {
+    const worktreePathKey = toWorktreePathKey(worktreePath);
+    for (const repo of this.repos.listRepos()) {
+      if (!(await isSupportedGitRepo(repo.repoPath))) {
+        continue;
+      }
+      const worktrees = await listWorktrees(repo.repoPath);
+      if (worktrees.some((worktree) => toWorktreePathKey(worktree.path) === worktreePathKey)) {
+        return toWorktreeId(repo.id, worktreePathKey);
+      }
+    }
+    return null;
   }
 
   // ターミナルの git worktree add など、Yuru の外で worktree が増減したら画面に知らせる。

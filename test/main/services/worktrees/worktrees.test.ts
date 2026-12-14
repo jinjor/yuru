@@ -273,3 +273,68 @@ test("findWorktreeRepo は未登録の repo と worktreeId でない文字列に
   assert.equal(worktrees.findWorktreeRepo(toWorktreeId("repo-b", "/repos/b")), null);
   assert.equal(worktrees.findWorktreeRepo("/repos/a"), null);
 });
+
+// git worktree list に出る 1 件。path 以外はこの後のテストでは見ない。
+function gitWorktree(worktreePath: string): WorktreeInfo {
+  return { path: worktreePath, branch: null, headSha: "sha", locked: false, createdAt: 0 };
+}
+
+test("findWorktreeId は Git worktree 一覧から path の worktree を探し、その ID を返す", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({
+      repos: [
+        { id: "repo-a", repoPath: "/repos/a" },
+        { id: "repo-b", repoPath: "/repos/b" },
+      ],
+      taskWorktrees: [],
+    }),
+  );
+  const { worktrees } = createHarness();
+  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
+  vi.mocked(listWorktrees).mockImplementation(async (repoPath) =>
+    repoPath === "/repos/a"
+      ? [gitWorktree("/repos/a/.yuru/worktrees/task-a")]
+      : [gitWorktree("/repos/b/.yuru/worktrees/task-b")],
+  );
+
+  const worktreeId = await worktrees.findWorktreeId("/repos/b/.yuru/worktrees/task-b/../task-b");
+
+  assert.equal(worktreeId, toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task-b"));
+  assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"], ["/repos/b"]]);
+});
+
+test("findWorktreeId は一致する Git worktree がなければ null を返す", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
+  );
+  const { worktrees } = createHarness();
+  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
+  vi.mocked(listWorktrees).mockResolvedValue([gitWorktree("/repos/a/.yuru/worktrees/task-a")]);
+
+  assert.equal(await worktrees.findWorktreeId("/repos/a/.yuru/worktrees/missing"), null);
+});
+
+test("findWorktreeId は利用できない登録 repo を読み飛ばす", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({
+      repos: [
+        { id: "missing", repoPath: "/repos/missing" },
+        { id: "repo-a", repoPath: "/repos/a" },
+      ],
+      taskWorktrees: [],
+    }),
+  );
+  const { worktrees } = createHarness();
+  vi.mocked(isSupportedGitRepo).mockImplementation(
+    async (repoPath) => repoPath !== "/repos/missing",
+  );
+  vi.mocked(listWorktrees).mockResolvedValue([gitWorktree("/repos/a/.yuru/worktrees/task-a")]);
+
+  const worktreeId = await worktrees.findWorktreeId("/repos/a/.yuru/worktrees/task-a");
+
+  assert.equal(worktreeId, toWorktreeId("repo-a", "/repos/a/.yuru/worktrees/task-a"));
+  assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"]]);
+});
