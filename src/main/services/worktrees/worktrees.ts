@@ -77,6 +77,14 @@ interface WorktreesDependencies {
   pullRequestChanged(worktreeId: string): void;
 }
 
+// 登録された repo 1 つぶんの task worktree の path。Git の worktree 一覧を読めなかった repo は、
+// path の代わりに読めなかった理由を持つ。
+export interface RepoTaskWorktreePaths {
+  repoId: string;
+  repoPath: string;
+  worktreePaths: { ok: true; data: string[] } | { ok: false; error: unknown };
+}
+
 // worktree に結びつくものを持つ service が、その worktree の削除について受ける知らせ。
 interface WorktreeRemovalListener {
   // 削除できるかを確かめる前に呼ぶ。worktree の中で動かしているプロセスを止める。
@@ -145,6 +153,31 @@ export class Worktrees {
   // 同じ worktree を指す path なら同じになる値。path で worktree を突き合わせる時に使う。
   toWorktreePathKey(worktreePath: string): string {
     return toWorktreePathKey(worktreePath);
+  }
+
+  // 登録された repo ごとの task worktree の path。path は findWorktree と同じく正規化してある。
+  async listTaskWorktreePathsByRepo(): Promise<RepoTaskWorktreePaths[]> {
+    const result: RepoTaskWorktreePaths[] = [];
+    for (const repo of this.repos.listRepos()) {
+      result.push({
+        repoId: repo.id,
+        repoPath: repo.repoPath,
+        worktreePaths: await this.listTaskWorktreePaths(repo.repoPath),
+      });
+    }
+    return result;
+  }
+
+  private async listTaskWorktreePaths(
+    repoPath: string,
+  ): Promise<RepoTaskWorktreePaths["worktreePaths"]> {
+    let gitWorktrees;
+    try {
+      gitWorktrees = await listWorktrees(repoPath);
+    } catch (error) {
+      return { ok: false, error };
+    }
+    return { ok: true, data: gitWorktrees.map((worktree) => toWorktreePathKey(worktree.path)) };
   }
 
   // path にある worktree の ID。登録された repo ごとに Git の worktree 一覧を読んで探す。
@@ -466,6 +499,8 @@ export class Worktrees {
     );
   }
 
+  // worktree の repo と Git の位置。worktreePath は toWorktreePathKey で正規化してあり、同じ
+  // worktree なら、どこから引いても同じ文字列になる。削除の知らせで渡す path も同じ。
   async findWorktree(worktreeId: string): Promise<{
     repoId: string;
     repoPath: string;
@@ -487,7 +522,7 @@ export class Worktrees {
       return {
         repoId: repo.id,
         repoPath: repo.repoPath,
-        worktreePath: repo.repoPath,
+        worktreePath: toWorktreePathKey(repo.repoPath),
         branch,
         headSha,
         // main worktree は git の仕様上ロックできない
@@ -502,7 +537,7 @@ export class Worktrees {
     return {
       repoId: repo.id,
       repoPath: repo.repoPath,
-      worktreePath: worktree.path,
+      worktreePath: toWorktreePathKey(worktree.path),
       branch: worktree.branch,
       headSha: worktree.headSha,
       locked: worktree.locked,

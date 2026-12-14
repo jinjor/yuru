@@ -338,3 +338,48 @@ test("findWorktreeId は利用できない登録 repo を読み飛ばす", async
   assert.equal(worktreeId, toWorktreeId("repo-a", "/repos/a/.yuru/worktrees/task-a"));
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"]]);
 });
+
+test("listTaskWorktreePathsByRepo は repo ごとの task worktree の path を正規化して返し、読めなかった repo は理由を返す", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({
+      repos: [
+        { id: "repo-a", repoPath: "/repos/a" },
+        { id: "repo-b", repoPath: "/repos/b" },
+      ],
+      taskWorktrees: [],
+    }),
+  );
+  const { worktrees } = createHarness();
+  const listError = new Error("cannot list worktrees");
+  vi.mocked(listWorktrees).mockImplementation(async (repoPath) => {
+    if (repoPath === "/repos/b") {
+      throw listError;
+    }
+    return [gitWorktree("/repos/a/.yuru/worktrees/task-a/.")];
+  });
+
+  assert.deepEqual(await worktrees.listTaskWorktreePathsByRepo(), [
+    {
+      repoId: "repo-a",
+      repoPath: "/repos/a",
+      worktreePaths: { ok: true, data: ["/repos/a/.yuru/worktrees/task-a"] },
+    },
+    { repoId: "repo-b", repoPath: "/repos/b", worktreePaths: { ok: false, error: listError } },
+  ]);
+});
+
+test("findWorktree は main worktree の path も正規化して返す", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a/" }], taskWorktrees: [] }),
+  );
+  const { worktrees } = createHarness();
+  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
+  vi.mocked(getCurrentBranch).mockResolvedValue("main");
+  vi.mocked(getHeadSha).mockResolvedValue("head-sha");
+
+  const found = await worktrees.findWorktree(toWorktreeId("repo-a", "/repos/a/"));
+
+  assert.equal(found?.worktreePath, "/repos/a");
+});

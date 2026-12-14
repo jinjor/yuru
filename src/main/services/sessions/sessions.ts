@@ -330,8 +330,8 @@ export class Sessions {
 
   // 起動時の掃除。登録されている repo の worktree を Git に聞き、もう無い worktree と
   // 登録されていない repo の primary session の記録を消す。
-  cleanupStaleTaskWorktrees(): Promise<CleanupStaleTaskWorktreesResult> {
-    return cleanupStaleTaskWorktrees(this.services.repos.listRepos());
+  async cleanupStaleTaskWorktrees(): Promise<CleanupStaleTaskWorktreesResult> {
+    return cleanupStaleTaskWorktrees(await this.services.worktrees.listTaskWorktreePathsByRepo());
   }
 
   async createSessionForWorktree(

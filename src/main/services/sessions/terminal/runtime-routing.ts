@@ -1,8 +1,10 @@
 import type { TaskWorktreeMetadata } from "../../../metadata.js";
 import type { AgentId } from "../../../../shared/agents.js";
 import { toSessionKey } from "../session-identity.js";
-import { toWorktreePathKey } from "../../../worktree-identity.js";
 import type { TerminalRuntimeInfo } from "../../terminal-runtimes/index.js";
+
+// worktree の path は、記録の path も端末を起動した path も、Worktrees が返す正規化済みのもの。
+// 文字列のまま突き合わせる。
 
 export function isUnresolvedProviderRuntime(
   runtime: TerminalRuntimeInfo,
@@ -18,7 +20,7 @@ export function indexPrimaryWorktreePathsBySessionKey(
     for (const primarySession of taskWorktree.primarySessions) {
       worktreePathsBySessionKey.set(
         toSessionKey(primarySession.provider, primarySession.agentSessionId),
-        toWorktreePathKey(taskWorktree.worktreePath),
+        taskWorktree.worktreePath,
       );
     }
   }
@@ -30,7 +32,7 @@ export function resolveTerminalRuntimeTaskWorktreePath(
   primaryWorktreePathsBySessionKey: ReadonlyMap<string, string>,
 ): string | null {
   if (runtime.provider === null || isUnresolvedProviderRuntime(runtime)) {
-    return toWorktreePathKey(runtime.launchWorktreePath);
+    return runtime.launchWorktreePath;
   }
   return (
     primaryWorktreePathsBySessionKey.get(toSessionKey(runtime.provider, runtime.agentSessionId)) ??

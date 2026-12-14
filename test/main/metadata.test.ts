@@ -551,7 +551,7 @@ test("Repos.cleanupBroken は全 repo が有効なら metadata を書き換え�
   assert.equal(fs.readFileSync(metadataPath, "utf8"), before);
 });
 
-test("cleanupStaleTaskWorktrees は list に成功した repo の stale task worktree を削除する", async () => {
+test("cleanupStaleTaskWorktrees は一覧を読めた repo の stale task worktree を削除する", () => {
   seed({
     repos: [
       { id: "repo-1", repoPath: "/tmp/repo-a" },
@@ -560,7 +560,7 @@ test("cleanupStaleTaskWorktrees は list に成功した repo の stale task wor
     taskWorktrees: [
       {
         repoId: "repo-1",
-        worktreePath: "/tmp/repo-a/worktrees/keep/.",
+        worktreePath: "/tmp/repo-a/worktrees/keep",
         primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
       },
       {
@@ -575,50 +575,36 @@ test("cleanupStaleTaskWorktrees は list に成功した repo の stale task wor
       },
     ],
   });
+  const listError = new Error("cannot list worktrees");
 
-  vi.mocked(listWorktrees).mockImplementation(async (repoPath) => {
-    if (repoPath === "/tmp/repo-a") {
-      return [
-        {
-          path: "/tmp/repo-a/worktrees/keep",
-          branch: "keep",
-          headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
-          locked: false,
-          createdAt: 0,
-        },
-      ];
-    }
-    throw new Error("cannot list worktrees");
-  });
-  const result = await cleanupStaleTaskWorktrees(loadRepos());
+  const result = cleanupStaleTaskWorktrees([
+    {
+      repoId: "repo-1",
+      repoPath: "/tmp/repo-a",
+      worktreePaths: { ok: true, data: ["/tmp/repo-a/worktrees/keep"] },
+    },
+    { repoId: "repo-2", repoPath: "/tmp/repo-b", worktreePaths: { ok: false, error: listError } },
+  ]);
 
   assert.equal(result.removedTaskWorktreeCount, 1);
-  assert.deepEqual(
-    result.skippedRepos.map(({ repoId, repoPath }) => ({ repoId, repoPath })),
-    [{ repoId: "repo-2", repoPath: "/tmp/repo-b" }],
-  );
-  assert.equal(result.skippedRepos[0].error instanceof Error, true);
-  assert.deepEqual(loadMetadata(), {
-    repos: [
-      { id: "repo-1", repoPath: "/tmp/repo-a" },
-      { id: "repo-2", repoPath: "/tmp/repo-b" },
-    ],
-    taskWorktrees: [
-      {
-        repoId: "repo-1",
-        worktreePath: "/tmp/repo-a/worktrees/keep/.",
-        primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
-      },
-      {
-        repoId: "repo-2",
-        worktreePath: "/tmp/repo-b/worktrees/stale",
-        primarySessions: [],
-      },
-    ],
-  });
+  assert.deepEqual(result.skippedRepos, [
+    { repoId: "repo-2", repoPath: "/tmp/repo-b", error: listError },
+  ]);
+  assert.deepEqual(loadMetadata().taskWorktrees, [
+    {
+      repoId: "repo-1",
+      worktreePath: "/tmp/repo-a/worktrees/keep",
+      primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
+    },
+    {
+      repoId: "repo-2",
+      worktreePath: "/tmp/repo-b/worktrees/stale",
+      primarySessions: [],
+    },
+  ]);
 });
 
-test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削除する", async () => {
+test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削除する", () => {
   seed({
     repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }],
     taskWorktrees: [
@@ -635,21 +621,13 @@ test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削
     ],
   });
 
-  answerWorktrees(
-    new Map([
-      [
-        "/tmp/repo-a",
-        [
-          {
-            path: "/tmp/repo-a/worktrees/keep",
-            branch: "keep",
-            headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
-          },
-        ],
-      ],
-    ]),
-  );
-  const result = await cleanupStaleTaskWorktrees(loadRepos());
+  const result = cleanupStaleTaskWorktrees([
+    {
+      repoId: "repo-1",
+      repoPath: "/tmp/repo-a",
+      worktreePaths: { ok: true, data: ["/tmp/repo-a/worktrees/keep"] },
+    },
+  ]);
 
   assert.equal(result.removedTaskWorktreeCount, 1);
   assert.deepEqual(result.skippedRepos, []);
@@ -662,7 +640,7 @@ test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削
   ]);
 });
 
-test("cleanupStaleTaskWorktrees は list に失敗した repo の metadata を変更しない", async () => {
+test("cleanupStaleTaskWorktrees は一覧を読めなかった repo の metadata を変更しない", () => {
   seed({
     repos: [{ id: "repo-1", repoPath: "/tmp/repo-a" }],
     taskWorktrees: [
@@ -674,17 +652,19 @@ test("cleanupStaleTaskWorktrees は list に失敗した repo の metadata を�
     ],
   });
 
-  vi.mocked(listWorktrees).mockImplementation(async () => {
-    throw new Error("cannot list worktrees");
-  });
-  const result = await cleanupStaleTaskWorktrees(loadRepos());
+  const result = cleanupStaleTaskWorktrees([
+    {
+      repoId: "repo-1",
+      repoPath: "/tmp/repo-a",
+      worktreePaths: { ok: false, error: new Error("cannot list worktrees") },
+    },
+  ]);
 
   assert.equal(result.removedTaskWorktreeCount, 0);
   assert.deepEqual(
     result.skippedRepos.map(({ repoId, repoPath }) => ({ repoId, repoPath })),
     [{ repoId: "repo-1", repoPath: "/tmp/repo-a" }],
   );
-  assert.equal(result.skippedRepos[0].error instanceof Error, true);
   assert.deepEqual(loadMetadata().taskWorktrees, [
     {
       repoId: "repo-1",

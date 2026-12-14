@@ -1173,7 +1173,7 @@
     },
     "repo-list.test.ts › provider store から primary と suggested Claude session の概要を表示する": {
       "agy": 1,
-      "claude": 2,
+      "claude": 1,
       "codex": 1,
       "devin": 1,
       "git diff": 4,

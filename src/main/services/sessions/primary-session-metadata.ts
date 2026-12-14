@@ -1,5 +1,4 @@
 import { toSessionKey } from "./session-identity.js";
-import { toWorktreePathKey } from "../../worktree-identity.js";
 import {
   loadMetadata,
   saveMetadata,
@@ -7,7 +6,8 @@ import {
   type TaskWorktreeMetadata,
 } from "../../metadata.js";
 
-// metadata.json のうち、task worktree ごとに結び付けた primary session の記録。
+// metadata.json のうち、task worktree ごとに結び付けた primary session の記録。worktree の path は
+// Worktrees が返す正規化済みのものを渡す。記録もその path で書くので、文字列のまま比べられる。
 
 export function loadTaskWorktrees(): TaskWorktreeMetadata[] {
   return loadMetadata().taskWorktrees;
@@ -15,10 +15,7 @@ export function loadTaskWorktrees(): TaskWorktreeMetadata[] {
 
 export function upsertTaskWorktree(repoId: string, worktreePath: string): void {
   const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const existing = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
+  const existing = metadata.taskWorktrees.find((entry) => entry.worktreePath === worktreePath);
   if (existing) {
     existing.repoId = repoId;
     existing.worktreePath = worktreePath;
@@ -33,10 +30,7 @@ export function attachPrimarySessionByPath(
   primary: PrimarySessionMetadata,
 ): void {
   const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
+  const target = metadata.taskWorktrees.find((entry) => entry.worktreePath === worktreePath);
   if (!target) {
     return;
   }
@@ -58,10 +52,7 @@ export function detachPrimarySessionByPath(
   primary: PrimarySessionMetadata,
 ): void {
   const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
+  const target = metadata.taskWorktrees.find((entry) => entry.worktreePath === worktreePath);
   if (!target) {
     return;
   }
@@ -84,10 +75,7 @@ export function savePrimarySessionOrder(
   agentSessionKeys: readonly string[],
 ): boolean {
   const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const target = metadata.taskWorktrees.find(
-    (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
-  );
+  const target = metadata.taskWorktrees.find((entry) => entry.worktreePath === worktreePath);
   if (!target) {
     return false;
   }
@@ -119,10 +107,7 @@ function samePrimarySession(a: PrimarySessionMetadata, b: PrimarySessionMetadata
 
 export function removeTaskWorktreeByPath(worktreePath: string): void {
   const metadata = loadMetadata();
-  const worktreePathKey = toWorktreePathKey(worktreePath);
-  const next = metadata.taskWorktrees.filter(
-    (entry) => toWorktreePathKey(entry.worktreePath) !== worktreePathKey,
-  );
+  const next = metadata.taskWorktrees.filter((entry) => entry.worktreePath !== worktreePath);
   if (next.length === metadata.taskWorktrees.length) {
     return;
   }
