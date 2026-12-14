@@ -1,8 +1,6 @@
 import type { Agent } from "./agent.js";
 import type { WorktreeSessionHint } from "./session-detection.js";
 import type { AgentId } from "../../../shared/agents.js";
-import { toSessionKey } from "../../session-identity.js";
-import { toWorktreePathKey } from "../../worktree-identity.js";
 
 // worktree に関係するセッション。cwd はセッションが作られた場所 (agent が記録している場所) で、
 // セッションを再開するときに使う。
@@ -22,6 +20,11 @@ interface WorktreeSessionScore {
   timestamp: number;
 }
 
+// 同じ session の記録とヒントを突き合わせるための、この module の中だけの key。
+function storedSessionKey(provider: AgentId, agentSessionId: string): string {
+  return `${provider}:${agentSessionId}`;
+}
+
 async function loadStoredSessionSnapshots(agents: readonly Agent[]) {
   return (await Promise.all(agents.map((agent) => agent.loadStoredSessions()))).flat();
 }
@@ -32,24 +35,16 @@ export async function findSessionsRelatedToWorktrees(
   agents: readonly Agent[],
   worktreePaths: readonly string[],
 ): Promise<Map<string, SessionRelatedToWorktree[]>> {
-  const worktreePathByKey = new Map(
-    worktreePaths.map((worktreePath) => [toWorktreePathKey(worktreePath), worktreePath]),
-  );
   const sessionsByWorktreePath = new Map<string, SessionRelatedToWorktree[]>();
   const snapshotsBySessionKey = new Map(
     (await loadStoredSessionSnapshots(agents)).map((snapshot) => [
-      toSessionKey(snapshot.provider, snapshot.agentSessionId),
+      storedSessionKey(snapshot.provider, snapshot.agentSessionId),
       { timestamp: snapshot.timestamp, cwd: snapshot.project },
     ]),
   );
   const hints = (
     await Promise.all(agents.map((agent) => agent.loadWorktreeSessionHints(worktreePaths)))
-  )
-    .flat()
-    .flatMap((hint) => {
-      const worktreePath = worktreePathByKey.get(toWorktreePathKey(hint.worktreePath));
-      return worktreePath ? [{ ...hint, worktreePath }] : [];
-    });
+  ).flat();
 
   for (const score of rankWorktreeSessionScores(hints, snapshotsBySessionKey)) {
     const sessions = sessionsByWorktreePath.get(score.worktreePath) ?? [];
@@ -72,7 +67,7 @@ function rankWorktreeSessionScores(
   const scoresByKey = new Map<string, WorktreeSessionScore>();
 
   for (const hint of hints) {
-    const sessionKey = toSessionKey(hint.provider, hint.agentSessionId);
+    const sessionKey = storedSessionKey(hint.provider, hint.agentSessionId);
     const scoreKey = `${sessionKey}:${hint.worktreePath}`;
     const snapshot = snapshotsBySessionKey.get(sessionKey);
     const nextScore: WorktreeSessionScore = {

@@ -6,6 +6,7 @@ import { isPathWithin } from "../../infra/path.js";
 export interface WorktreeSessionHint {
   provider: AgentId;
   agentSessionId: string;
+  // 探すときに渡された worktree の path のどれか。渡された文字列のまま返す。
   worktreePath: string;
   worktreeRank: number;
 }
