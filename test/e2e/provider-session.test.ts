@@ -17,13 +17,12 @@ import {
   newSessionButton,
   openMainTerminal,
   primarySessionButton,
-  primarySessionRows,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
   seedClaudeHome,
   seedCodexHome,
   sessionHome,
-  suggestedSessions,
+  suggestedSession,
   trustClaudeProject,
   trustCodexProject,
   visibleWorktreeView,
@@ -214,7 +213,7 @@ for (const provider of providers) {
         await card.click();
         const sessionView = visibleWorktreeView(window);
         await expect(sessionHome(window)).toBeVisible();
-        await primarySessionButton(primarySessionRows(window)).click();
+        await primarySessionButton(window, provider.label).click();
 
         await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
         await expect(sessionView.locator(".xterm")).toContainText("RESUME_OK", {
@@ -303,7 +302,7 @@ for (const provider of providers) {
         await expect(card).toContainText("no session");
         await card.click();
         const sessionView = visibleWorktreeView(window);
-        await suggestedSessions(window).first().click();
+        await suggestedSession(window, "PROMOTE_OK").click();
 
         // Promoting resumes the session in the worktree where it was created and
         // restores its conversation.

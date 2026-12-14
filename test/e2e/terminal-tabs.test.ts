@@ -18,6 +18,7 @@ import {
   registerRepo,
   removeButton,
   sessionHome,
+  suggestedSession,
   suggestedSessions,
   terminalHomeTab,
   terminalRuntimeTabs,
@@ -110,7 +111,7 @@ test("ホームから複数 primary を操作し、suggested を promote でき�
     await expect(primaryRows).toHaveCount(2);
     await expect(primaryRows.nth(0)).toContainText("First primary session");
     await expect(primaryRows.nth(1)).toContainText("Second primary session");
-    await expect(suggestedSessions(window)).toContainText("Suggested session to promote");
+    await expect(suggestedSession(window, "Suggested session to promote")).toBeVisible();
     await expect(sessionHome(window).getByRole("heading")).toHaveText([
       "Sessions",
       "Suggested",
@@ -125,7 +126,7 @@ test("ホームから複数 primary を操作し、suggested を promote でき�
     ]);
 
     // inactive 行は resume して runtime タブを選ぶ。
-    await primarySessionButton(primaryRows.nth(0)).click();
+    await primarySessionButton(window, "First primary session").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
@@ -139,7 +140,7 @@ test("ホームから複数 primary を操作し、suggested を promote でき�
       hasText: "First primary session",
     });
     await expect(activePrimaryRow).toContainText("· active");
-    await primarySessionButton(activePrimaryRow).click();
+    await primarySessionButton(window, "First primary session").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID);
     await expect(terminalRuntimeTabs(window)).toHaveCount(1);
 
@@ -361,9 +362,7 @@ test("active suggested を promote すると既存 runtime のタブが移動先
     const sessionView = visibleWorktreeView(window);
 
     await worktreeCard(window, "session-route-a").click();
-    await primarySessionButton(
-      primarySessionRows(window).filter({ hasText: "Active session moving between worktrees" }),
-    ).click();
+    await primarySessionButton(window, "Active session moving between worktrees").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
@@ -521,12 +520,12 @@ test("session を再開してもタブはホームと同じ primary session 順�
     const primaryRows = primarySessionRows(window);
     await expect(primaryRows).toHaveText([/^First session/, /^Second session/]);
 
-    await primarySessionButton(primaryRows.nth(0)).click();
+    await primarySessionButton(window, "First session").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
     await homeTab.click();
-    await primarySessionButton(primaryRows.nth(1)).click();
+    await primarySessionButton(window, "Second session").click();
     await expect(sessionView.locator(".xterm")).toContainText(SECOND_SESSION_ID, {
       timeout: 10_000,
     });
@@ -537,7 +536,7 @@ test("session を再開してもタブはホームと同じ primary session 順�
     await sessionView.getByRole("button", { name: "Kill runtime: First session" }).click();
     await expect(runtimeTabs).toHaveText(["Second session"]);
     await homeTab.click();
-    await primarySessionButton(primaryRows.nth(0)).click();
+    await primarySessionButton(window, "First session").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
@@ -594,9 +593,7 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
     await expect(terminalRuntimeTabs(window)).toHaveCount(0);
 
     // Yuru 内で resume した runtime はタブへ追加され、そのまま選択される。
-    await primarySessionButton(
-      primarySessionRows(window).filter({ hasText: "Parent session" }),
-    ).click();
+    await primarySessionButton(window, "Parent session").click();
     const firstTab = window.getByRole("main").getByRole("tab", { name: "Parent session" });
     await expect(firstTab).toHaveAttribute("aria-selected", "true");
     await expect(firstTab.getByLabel(/^Codex primary session active/)).toBeVisible();
@@ -692,9 +689,7 @@ test("複数 runtime をタブで切り替え、kill と exit 後はホームへ
     await expect(homeTab).toHaveAttribute("aria-selected", "true");
     await expect(sessionHome(window)).toBeVisible();
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
-    await expect(
-      primarySessionButton(primarySessionRows(window).filter({ hasText: updatedPreview })),
-    ).toBeVisible();
+    await expect(primarySessionButton(window, updatedPreview)).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -734,12 +729,12 @@ test("タブをドラッグすると primary session の並びが変わり metad
     // タブには出ず、タブ列の並びだけでは置き場所が決まらない。
     const homeTab = terminalHomeTab(window);
     const primaryRows = primarySessionRows(window);
-    await primarySessionButton(primaryRows.nth(0)).click();
+    await primarySessionButton(window, "First session").click();
     await expect(sessionView.locator(".xterm")).toContainText(FIRST_SESSION_ID, {
       timeout: 10_000,
     });
     await homeTab.click();
-    await primarySessionButton(primaryRows.nth(2)).click();
+    await primarySessionButton(window, "Third session").click();
     await expect(sessionView.locator(".xterm")).toContainText(THIRD_SESSION_ID, {
       timeout: 10_000,
     });

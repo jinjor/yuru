@@ -545,20 +545,26 @@ export function homeSection(window: Page, label: string): Locator {
 
 // Home の Sessions に並ぶ primary session の行。行の名前は preview。
 export function primarySessionRows(window: Page): Locator {
-  return homeSection(window, "Sessions").getByRole("group");
+  return homeSection(window, "Sessions").getByRole("listitem");
 }
 
-// 行の本体のボタン。active なら表示し、inactive なら resume する。後ろに Detach が続くことがある。
-export function primarySessionButton(row: Locator): Locator {
-  return row.getByRole("button").first();
+// 行の本体のボタン。active なら表示し、inactive なら resume する。名前は行の preview と agent 名を
+// 含むので、そのどちらかで選べる。同じ行の Detach は名前で区別される。
+export function primarySessionButton(window: Page, name: string): Locator {
+  return primarySessionRows(window).getByRole("button", { name });
 }
 
 export function newSessionButton(window: Page, provider: string): Locator {
   return homeSection(window, "New session").getByRole("button", { name: provider, exact: true });
 }
 
+// Home の Suggested に並ぶ session の行。行の名前は preview。
 export function suggestedSessions(window: Page): Locator {
-  return homeSection(window, "Suggested").getByRole("button");
+  return homeSection(window, "Suggested").getByRole("listitem");
+}
+
+export function suggestedSession(window: Page, preview: string): Locator {
+  return homeSection(window, "Suggested").getByRole("listitem", { name: preview });
 }
 
 // 中央の列のタブ。Home のタブはアイコンだけで文字を持たないので、文字のあるタブが runtime のタブ。

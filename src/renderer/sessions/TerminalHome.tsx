@@ -74,39 +74,43 @@ export function TerminalHome({
                 // 落とす先にもならない。
                 <ReorderGroup itemIds={primarySessionKeys} onReorder={onReorderPrimarySessions}>
                   <TerminalHomeSection label="Sessions">
-                    {primarySessions.map((primarySession) => {
-                      const key =
-                        primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId;
-                      const row = (
-                        <PrimarySessionAction
-                          primarySession={primarySession}
-                          onSelectRuntime={onSelectPrimarySession}
-                          onResume={onResumePrimarySession}
-                          onDetach={onDetachPrimarySession}
-                        />
-                      );
-                      // agentSessionKey が並び替えでの ID。起動直後の、まだ session id が決まっていない
-                      // 行だけは持たないので掴めないが、その時この worktree の行はそれ 1 つしかない。
-                      return primarySession.agentSessionKey !== null ? (
-                        <ReorderItem key={key} id={primarySession.agentSessionKey}>
-                          {row}
-                        </ReorderItem>
-                      ) : (
-                        <Fragment key={key}>{row}</Fragment>
-                      );
-                    })}
+                    <div className={styles.terminalHomeList} role="list">
+                      {primarySessions.map((primarySession) => {
+                        const key =
+                          primarySession.agentSessionKey ?? primarySession.activeTerminalRuntimeId;
+                        const row = (
+                          <PrimarySessionAction
+                            primarySession={primarySession}
+                            onSelectRuntime={onSelectPrimarySession}
+                            onResume={onResumePrimarySession}
+                            onDetach={onDetachPrimarySession}
+                          />
+                        );
+                        // agentSessionKey が並び替えでの ID。起動直後の、まだ session id が決まっていない
+                        // 行だけは持たないので掴めないが、その時この worktree の行はそれ 1 つしかない。
+                        return primarySession.agentSessionKey !== null ? (
+                          <ReorderItem key={key} id={primarySession.agentSessionKey}>
+                            {row}
+                          </ReorderItem>
+                        ) : (
+                          <Fragment key={key}>{row}</Fragment>
+                        );
+                      })}
+                    </div>
                   </TerminalHomeSection>
                 </ReorderGroup>
               )}
             {suggestedSessions.length > 0 && (
               <TerminalHomeSection label="Suggested">
-                {suggestedSessions.map((suggestedSession) => (
-                  <SuggestedSessionAction
-                    key={suggestedSession.agentSessionKey}
-                    suggestedSession={suggestedSession}
-                    onSelect={() => onResumeSuggestedSession(suggestedSession.agentSessionKey)}
-                  />
-                ))}
+                <div className={styles.terminalHomeList} role="list">
+                  {suggestedSessions.map((suggestedSession) => (
+                    <SuggestedSessionAction
+                      key={suggestedSession.agentSessionKey}
+                      suggestedSession={suggestedSession}
+                      onSelect={() => onResumeSuggestedSession(suggestedSession.agentSessionKey)}
+                    />
+                  ))}
+                </div>
               </TerminalHomeSection>
             )}
             <TerminalHomeSection label="New session">
@@ -187,7 +191,7 @@ function PrimarySessionAction({
   return (
     <div
       className={`${styles.terminalHomeRow} ${styles.primarySessionAction} ${styles.sessionHomeRow} ${primarySession.state === "inactive" ? styles.inactive : ""}`}
-      role="group"
+      role="listitem"
       aria-label={preview}
     >
       <button
@@ -254,25 +258,27 @@ function SuggestedSessionAction({ suggestedSession, onSelect }: SuggestedSession
     .filter((value) => value !== null && value !== "")
     .join(" · ");
   return (
-    <button
-      type="button"
-      className={`${styles.terminalHomeRow} ${styles.suggestedSessionAction}`}
-      onClick={onSelect}
-      title={isActive ? `Promote active ${providerName} session` : `Resume ${providerName}`}
-    >
-      <SessionProviderDot
-        kind="suggested"
-        provider={suggestedSession.provider}
-        state={suggestedSession.state}
-        activityState={activityState}
-      />
-      <span className={styles.terminalHomeRowText}>
-        <span className={styles.terminalHomeRowMain} title={preview}>
-          {preview}
+    <div role="listitem" aria-label={preview}>
+      <button
+        type="button"
+        className={`${styles.terminalHomeRow} ${styles.suggestedSessionAction}`}
+        onClick={onSelect}
+        title={isActive ? `Promote active ${providerName} session` : `Resume ${providerName}`}
+      >
+        <SessionProviderDot
+          kind="suggested"
+          provider={suggestedSession.provider}
+          state={suggestedSession.state}
+          activityState={activityState}
+        />
+        <span className={styles.terminalHomeRowText}>
+          <span className={styles.terminalHomeRowMain} title={preview}>
+            {preview}
+          </span>
+          <span className={styles.terminalHomeRowMeta}>{meta}</span>
         </span>
-        <span className={styles.terminalHomeRowMeta}>{meta}</span>
-      </span>
-    </button>
+      </button>
+    </div>
   );
 }
 

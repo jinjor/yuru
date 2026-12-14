@@ -125,6 +125,12 @@
       color: var(--text-subtle);
     }
 
+    .terminalHomeList {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .newSessionActions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));

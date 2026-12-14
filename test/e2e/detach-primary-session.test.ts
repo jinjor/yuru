@@ -38,13 +38,13 @@ test("inactive primary を detach すると strong link だけが外れ session 
 
     // inactive primary の surface には Resume と Detach が並ぶ。
     await card.click();
-    await expect(primarySessionButton(primarySessionRows(window))).toBeVisible();
+    await expect(primarySessionButton(window, "Claude")).toBeVisible();
     await homeSection(window, "Sessions").getByRole("button", { name: "Detach" }).click();
 
     // primary が外れると同じ worktree のまま既存 / 新規 session の選択肢に切り替わる。
     // (この repo には provider store が無いので Existing Session は出ない。)
     await expect(newSessionButton(window, "Claude")).toBeVisible();
-    await expect(primarySessionButton(primarySessionRows(window))).toHaveCount(0);
+    await expect(primarySessionButton(window, "Claude")).toHaveCount(0);
     await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toHaveCount(
       0,
     );

@@ -20,6 +20,7 @@ import {
   repoGroups,
   seedClaudeStoredSession,
   sidebar,
+  suggestedSession,
   suggestedSessions,
   worktreeCard,
   worktreeCards,
@@ -219,7 +220,7 @@ test("provider store から primary と suggested Claude session の概要を表
     const suggestedCard = worktreeCard(window, "suggested-row");
     await expect(suggestedCard).toContainText("no session");
     await suggestedCard.click();
-    await expect(suggestedSessions(window)).toContainText("Suggested preview from store");
+    await expect(suggestedSession(window, "Suggested preview from store")).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -281,7 +282,7 @@ test("provider store から消えた primary session は通知して detach さ�
     await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toBeVisible();
     // 選択では resume しないため、detach は Terminal からの明示 resume で起こる。
     await card.click();
-    await primarySessionButton(primarySessionRows(window).filter({ hasText: "Claude" })).click();
+    await primarySessionButton(window, "Claude").click();
 
     const toast = window.getByRole("alert");
     await expect(toast).toContainText("This session no longer exists.");
@@ -296,7 +297,7 @@ test("provider store から消えた primary session は通知して detach さ�
     await toast.getByRole("button", { name: "Dismiss notification" }).click();
     await expect(toast).toHaveCount(0);
 
-    await primarySessionButton(primarySessionRows(window).filter({ hasText: "Codex" })).click();
+    await primarySessionButton(window, "Codex").click();
     await expect(toast).toContainText(
       "codex session missing-codex-session was not found in saved conversations.",
     );
