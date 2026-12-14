@@ -25,6 +25,15 @@ async function stubOpenExternal(app: ElectronApplication): Promise<() => Promise
     app.evaluate(() => (globalThis as { __htmlPreviewUrls?: string[] }).__htmlPreviewUrls ?? []);
 }
 
+// 読み込んだ直後のプレビューの iframe には、しばらくポインタの入力が届かず、その間のクリックは
+// 空振りする。ポインタが届くようになるまで待つ。
+async function waitForPointerInput(target: Locator): Promise<void> {
+  await expect(async () => {
+    await target.hover();
+    expect(await target.evaluate((element) => element.matches(":hover"))).toBe(true);
+  }).toPass();
+}
+
 const linkHtml = `<!doctype html>
 <html><body>
   <h1 id="heading">HTML link preview</h1>
@@ -75,6 +84,7 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       await expect(
         preview.getByRole("heading", { level: 1, name: "HTML link preview" }),
       ).toBeVisible();
+      await waitForPointerInput(preview.locator("#external"));
       const expectedUrls: string[] = [];
       const clicks: Array<[string, string, Parameters<Locator["click"]>[0]]> = [
         ["#external span", "https://example.com/normal", {}],
@@ -161,6 +171,7 @@ test("HTML の自動処理・偽クリック・通常のボタンから外部ブ
     const preview = window.getByTitle(/^Preview of /).contentFrame();
     await expect(preview.locator("#status")).toHaveText("ready");
     expect(await openedUrls()).toEqual([]);
+    await waitForPointerInput(preview.locator("#button"));
 
     // 本物のボタンクリックで user activation があっても、偽のリンク操作は受け付けない。
     await preview.locator("#button").click();
@@ -208,6 +219,7 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /).contentFrame();
+    await waitForPointerInput(preview.getByText("other page", { exact: true }));
     await preview.getByText("other page", { exact: true }).click();
     await expect(preview.getByRole("heading", { level: 1, name: "other" })).toBeVisible();
     await preview.locator("#external").click();
