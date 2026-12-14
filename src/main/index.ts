@@ -15,7 +15,6 @@ import {
 import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
 import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
-import { toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { Changes, changesTopics } from "./services/changes/index.js";
 import { Review, reviewHandlers, reviewTopics } from "./services/review/index.js";
 import { Agents, agentsHandlers } from "./services/agents/index.js";
@@ -172,10 +171,10 @@ const rateLimit = new RateLimit(
 const bookmarks = new Bookmarks(
   {
     notifyChanged: (worktreePath) => {
-      const worktreePathKey = toWorktreePathKey(worktreePath);
+      const worktreePathKey = worktrees.toWorktreePathKey(worktreePath);
       void live.invalidate(
         "bookmarks",
-        (worktreeId) => toWorktreePath(worktreeId) === worktreePathKey,
+        (worktreeId) => worktrees.toWorktreePath(worktreeId) === worktreePathKey,
       );
     },
     notifyAllChanged: () => {

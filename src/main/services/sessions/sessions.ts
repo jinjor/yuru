@@ -16,7 +16,6 @@ import {
   toSuggestedSessionListItems,
   type SessionDisplaySource,
 } from "./worktree-sessions.js";
-import { toWorktreeId, toWorktreePath, toWorktreePathKey } from "../../worktree-identity.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   type Agents,
@@ -127,15 +126,16 @@ export class Sessions {
   // worktree 1 件ぶんの session の表示状態。Git には行かず、metadata と動いている runtime、
   // それに primary session の preview だけを読む。
   async getWorktreeSessions(worktreeId: string): Promise<WorktreeSessions> {
-    const worktreePath = toWorktreePath(worktreeId);
+    const worktreePath = this.services.worktrees.toWorktreePath(worktreeId);
     if (!worktreePath) {
       return emptyWorktreeSessions(worktreeId);
     }
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = this.services.worktrees.toWorktreePathKey(worktreePath);
     const taskWorktrees = loadTaskWorktrees();
     const primarySessions =
       taskWorktrees.find(
-        (taskWorktree) => toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
+        (taskWorktree) =>
+          this.services.worktrees.toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
     const source = await this.loadSessionDisplaySource(primarySessions);
     const activeTerminalRuntimeIds =
@@ -158,15 +158,16 @@ export class Sessions {
   // 走査は worktree ごとに 1 回だけキャッシュし、primary の除外や実行状態・preview は
   // 呼び出し時点の最新から組み立て直す。
   async getSuggestedSessions(worktreeId: string): Promise<SuggestedSessionListItem[]> {
-    const worktreePath = toWorktreePath(worktreeId);
+    const worktreePath = this.services.worktrees.toWorktreePath(worktreeId);
     if (!worktreePath) {
       return [];
     }
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = this.services.worktrees.toWorktreePathKey(worktreePath);
     const suggestedSessions = await this.scanSuggestedSessions(worktreeId, worktreePath);
     const primarySessions =
       loadTaskWorktrees().find(
-        (taskWorktree) => toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
+        (taskWorktree) =>
+          this.services.worktrees.toWorktreePathKey(taskWorktree.worktreePath) === worktreePathKey,
       )?.primarySessions ?? [];
     const source = await this.loadSessionDisplaySource(suggestedSessions);
     return toSuggestedSessionListItems(
@@ -251,17 +252,19 @@ export class Sessions {
   // だけ Git に聞く。provider session のある worktree は必ず metadata に載っているので、
   // 動作中セッションの更新でこの fallback には入らない。
   private async findWorktreeIdForPath(worktreePath: string): Promise<string | null> {
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = this.services.worktrees.toWorktreePathKey(worktreePath);
     const repos = this.services.repos.listRepos();
-    const repo = repos.find((entry) => toWorktreePathKey(entry.repoPath) === worktreePathKey);
+    const repo = repos.find(
+      (entry) => this.services.worktrees.toWorktreePathKey(entry.repoPath) === worktreePathKey,
+    );
     if (repo) {
-      return toWorktreeId(repo.id, worktreePathKey);
+      return this.services.worktrees.toWorktreeId(repo.id, worktreePathKey);
     }
     const taskWorktree = loadTaskWorktrees().find(
-      (entry) => toWorktreePathKey(entry.worktreePath) === worktreePathKey,
+      (entry) => this.services.worktrees.toWorktreePathKey(entry.worktreePath) === worktreePathKey,
     );
     if (taskWorktree) {
-      return toWorktreeId(taskWorktree.repoId, worktreePathKey);
+      return this.services.worktrees.toWorktreeId(taskWorktree.repoId, worktreePathKey);
     }
     return await this.services.worktrees.findWorktreeId(worktreePathKey);
   }
@@ -498,10 +501,13 @@ export class Sessions {
       if (!isUnresolvedProviderRuntime(info)) {
         continue;
       }
-      terminalRuntimesByWorktreePath.set(toWorktreePathKey(info.launchWorktreePath), {
-        provider: info.provider,
-        terminalRuntimeId,
-      });
+      terminalRuntimesByWorktreePath.set(
+        this.services.worktrees.toWorktreePathKey(info.launchWorktreePath),
+        {
+          provider: info.provider,
+          terminalRuntimeId,
+        },
+      );
     }
     return terminalRuntimesByWorktreePath;
   }
@@ -536,7 +542,7 @@ export class Sessions {
   // kill すると pty の onExit が走り runtime の state も片付く。worktree 削除前に呼ぶことで、
   // Yuru 製プロセスを消してから生プロセスチェックにかけられる。
   private async stopTerminalRuntimesForWorktree(worktreePath: string): Promise<void> {
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = this.services.worktrees.toWorktreePathKey(worktreePath);
     const primaryWorktreePathsBySessionKey =
       indexPrimaryWorktreePathsBySessionKey(loadTaskWorktrees());
     const terminalRuntimeIds = [...this.services.terminalRuntimes.getInfos()]
@@ -554,11 +560,11 @@ export class Sessions {
   }
 
   private findStandaloneTerminalRuntimeId(worktreePath: string): string | null {
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = this.services.worktrees.toWorktreePathKey(worktreePath);
     for (const [terminalRuntimeId, info] of this.services.terminalRuntimes.getInfos()) {
       if (
         info.provider === null &&
-        toWorktreePathKey(info.launchWorktreePath) === worktreePathKey
+        this.services.worktrees.toWorktreePathKey(info.launchWorktreePath) === worktreePathKey
       ) {
         return terminalRuntimeId;
       }
@@ -623,7 +629,8 @@ export class Sessions {
     const taskWorktree = loadTaskWorktrees().find(
       (entry) =>
         entry.repoId === worktree.repoId &&
-        toWorktreePathKey(entry.worktreePath) === toWorktreePathKey(worktree.worktreePath),
+        this.services.worktrees.toWorktreePathKey(entry.worktreePath) ===
+          this.services.worktrees.toWorktreePathKey(worktree.worktreePath),
     );
     if (!taskWorktree) {
       return null;
@@ -700,8 +707,13 @@ export class Sessions {
       agentSessionId: session.agentSessionId,
       cwd: session.cwd,
     });
-    void this.events.worktreeSessionsChanged(toWorktreeId(worktree.repoId, worktree.worktreePath));
-    if (previousWorktreePath && previousWorktreePath !== toWorktreePathKey(worktree.worktreePath)) {
+    void this.events.worktreeSessionsChanged(
+      this.services.worktrees.toWorktreeId(worktree.repoId, worktree.worktreePath),
+    );
+    if (
+      previousWorktreePath &&
+      previousWorktreePath !== this.services.worktrees.toWorktreePathKey(worktree.worktreePath)
+    ) {
       this.emitWorktreeSessionsForPath(previousWorktreePath);
     }
   }

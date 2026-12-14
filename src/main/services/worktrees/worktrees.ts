@@ -4,7 +4,12 @@ import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import { toRepoId, toWorktreeId, toWorktreePathKey } from "../../worktree-identity.js";
+import {
+  toRepoId,
+  toWorktreeId,
+  toWorktreePath,
+  toWorktreePathKey,
+} from "../../worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   branchExists,
@@ -125,6 +130,21 @@ export class Worktrees {
   findWorktreeRepo(worktreeId: string): RepoMetadata | null {
     const repoId = toRepoId(worktreeId);
     return repoId ? this.repos.findById(repoId) : null;
+  }
+
+  // repo の worktree の ID。同じ worktree を指す path なら、どう書かれていても同じ ID になる。
+  toWorktreeId(repoId: string, worktreePath: string): string {
+    return toWorktreeId(repoId, worktreePath);
+  }
+
+  // ID の worktree の path。Git に問い合わせず、実在も確かめない。worktree ID でなければ null。
+  toWorktreePath(worktreeId: string): string | null {
+    return toWorktreePath(worktreeId);
+  }
+
+  // 同じ worktree を指す path なら同じになる値。path で worktree を突き合わせる時に使う。
+  toWorktreePathKey(worktreePath: string): string {
+    return toWorktreePathKey(worktreePath);
   }
 
   // path にある worktree の ID。登録された repo ごとに Git の worktree 一覧を読んで探す。
