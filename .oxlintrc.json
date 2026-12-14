@@ -1,7 +1,9 @@
 {
   "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
+  "jsPlugins": ["./scripts/oxlint-plugin-src.mjs"],
   "rules": {
     "curly": "error",
-    "import/no-cycle": ["error", { "ignoreTypes": false }]
+    "import/no-cycle": ["error", { "ignoreTypes": false }],
+    "yuru-src/no-in-operator": "error"
   }
 }

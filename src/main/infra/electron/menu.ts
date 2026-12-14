@@ -5,15 +5,25 @@ type MenuRole = NonNullable<MenuItemConstructorOptions["role"]>;
 
 // メニューの 1 項目。区切り線、押せる項目、標準の項目、下に項目を持つ項目のどれか。
 export type MenuItem =
-  | { type: "separator" }
-  | { label: string; enabled?: boolean; click?: () => void }
-  | { role: MenuRole; label?: string }
-  | { label: string; submenu: readonly MenuItem[] };
+  | { kind: "separator" }
+  | { kind: "action"; label: string; enabled?: boolean; click?: () => void }
+  | { kind: "role"; role: MenuRole; label?: string }
+  | { kind: "submenu"; label: string; submenu: readonly MenuItem[] };
 
 function toTemplate(items: readonly MenuItem[]): MenuItemConstructorOptions[] {
-  return items.map((item) =>
-    "submenu" in item ? { label: item.label, submenu: toTemplate(item.submenu) } : { ...item },
-  );
+  return items.map((item): MenuItemConstructorOptions => {
+    switch (item.kind) {
+      case "separator":
+        return { type: "separator" };
+      case "action":
+      case "role": {
+        const { kind: _kind, ...options } = item;
+        return options;
+      }
+      case "submenu":
+        return { label: item.label, submenu: toTemplate(item.submenu) };
+    }
+  });
 }
 
 // items をメニューにして、マウスの位置に出す。

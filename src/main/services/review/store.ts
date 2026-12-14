@@ -104,7 +104,7 @@ export function setFileReview(
 export function removeFileReviews(worktreePath: string): void {
   const store = loadStore();
   const worktreeKey = path.resolve(worktreePath);
-  if (!(worktreeKey in store.worktrees)) {
+  if (!Object.hasOwn(store.worktrees, worktreeKey)) {
     return;
   }
   delete store.worktrees[worktreeKey];

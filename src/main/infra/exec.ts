@@ -110,12 +110,7 @@ export async function execAllowingFailure(
 
 // exec が投げたエラーが、コマンドがその終了コードで終わったことによるものか。
 export function isExitCode(error: unknown, code: number): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === code
-  );
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
 }
 
 // 子プロセスを起動し、やり取りを talk に任せる。talk が結果を返すか、プロセスが落ちるか、

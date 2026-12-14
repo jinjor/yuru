@@ -8,7 +8,7 @@ vi.mock("electron", () => ({
 }));
 
 test("アプリのメニューは 2 回目を例外にして、前のメニューを置き換えない", () => {
-  setApplicationMenu([{ role: "quit" }]);
+  setApplicationMenu([{ kind: "role", role: "quit" }]);
 
-  assert.throws(() => setApplicationMenu([{ role: "quit" }]));
+  assert.throws(() => setApplicationMenu([{ kind: "role", role: "quit" }]));
 });

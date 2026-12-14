@@ -5,40 +5,48 @@ import { setApplicationMenu, type MenuItem } from "./infra/electron/menu.js";
 export function installApplicationMenu(isDev: boolean): void {
   const macAppExtras: MenuItem[] =
     process.platform === "darwin"
-      ? [{ role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }]
+      ? [
+          { kind: "role", role: "hide" },
+          { kind: "role", role: "hideOthers" },
+          { kind: "role", role: "unhide" },
+          { kind: "separator" },
+        ]
       : [];
   setApplicationMenu([
     {
+      kind: "submenu",
       label: APP_NAME,
       submenu: [
-        { role: "about", label: `About ${APP_NAME}` },
-        { type: "separator" },
-        { label: "Settings...", enabled: false },
-        { type: "separator" },
+        { kind: "role", role: "about", label: `About ${APP_NAME}` },
+        { kind: "separator" },
+        { kind: "action", label: "Settings...", enabled: false },
+        { kind: "separator" },
         ...macAppExtras,
-        { role: "quit" },
+        { kind: "role", role: "quit" },
       ],
     },
     {
+      kind: "submenu",
       label: "Edit",
       submenu: [
-        { role: "undo" },
-        { role: "redo" },
-        { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
+        { kind: "role", role: "undo" },
+        { kind: "role", role: "redo" },
+        { kind: "separator" },
+        { kind: "role", role: "cut" },
+        { kind: "role", role: "copy" },
+        { kind: "role", role: "paste" },
+        { kind: "role", role: "selectAll" },
       ],
     },
     {
+      kind: "submenu",
       label: "View",
       submenu: [
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
+        { kind: "role", role: "resetZoom" },
+        { kind: "role", role: "zoomIn" },
+        { kind: "role", role: "zoomOut" },
         ...(isDev
-          ? ([{ type: "separator" }, { role: "toggleDevTools" }] satisfies MenuItem[])
+          ? ([{ kind: "separator" }, { kind: "role", role: "toggleDevTools" }] satisfies MenuItem[])
           : []),
       ],
     },

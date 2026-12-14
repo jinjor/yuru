@@ -10,12 +10,13 @@ export function pathMenuItems(absolutePath: string, relativePath: string | null)
   const copyRelativePath: MenuItem[] =
     relativePath === null
       ? []
-      : [{ label: "Copy Relative Path", click: () => copyText(relativePath) }];
+      : [{ kind: "action", label: "Copy Relative Path", click: () => copyText(relativePath) }];
   return [
     ...copyRelativePath,
-    { label: "Copy Absolute Path", click: () => copyText(absolutePath) },
-    { type: "separator" },
+    { kind: "action", label: "Copy Absolute Path", click: () => copyText(absolutePath) },
+    { kind: "separator" },
     {
+      kind: "action",
       label: revealInFileManagerLabel(),
       enabled: fs.existsSync(absolutePath),
       click: () => revealInFileManager(absolutePath),

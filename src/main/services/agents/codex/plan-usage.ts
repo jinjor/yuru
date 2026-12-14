@@ -23,7 +23,7 @@ export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<Plan
     // 未ログインだと account/rateLimits/read はエラーを返す。エラー文言に頼らず、
     // 先にアカウントの有無を聞いて「ログインしていないだけ」を切り分ける。
     const account = await appServerConnection.request("account/read", {});
-    if (!isRecord(account) || !("account" in account)) {
+    if (!isRecord(account) || account.account === undefined) {
       throw new Error("codex account/read did not report an account field");
     }
     // ログインしていないときだけ account が null になる。それ以外の形は

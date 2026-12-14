@@ -61,7 +61,7 @@ function isAgentId(value: unknown): value is AgentId {
   return AGENT_IDS.some((provider) => provider === value);
 }
 
-function parseRequest(line: string): ApiRequest | Result<never, { message: string }> {
+function parseRequest(line: string): Result<ApiRequest, { message: string }> {
   let value: unknown;
   try {
     value = JSON.parse(line);
@@ -82,15 +82,12 @@ function parseRequest(line: string): ApiRequest | Result<never, { message: strin
   }
 
   return {
-    command: request.command,
-    args: request.args as Record<string, unknown>,
+    ok: true,
+    data: {
+      command: request.command,
+      args: request.args as Record<string, unknown>,
+    },
   };
-}
-
-function isFailure(
-  value: ApiRequest | Result<never, { message: string }>,
-): value is Result<never, { message: string }> {
-  return "ok" in value;
 }
 
 export function getApiSocketPath(): string {
@@ -223,11 +220,12 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
 
       handled = true;
       socket.pause();
-      const request = parseRequest(input.slice(0, newlineIndex));
-      if (isFailure(request)) {
-        socket.end(`${JSON.stringify(request)}\n`);
+      const parsed = parseRequest(input.slice(0, newlineIndex));
+      if (!parsed.ok) {
+        socket.end(`${JSON.stringify(parsed)}\n`);
         return;
       }
+      const request = parsed.data;
 
       // ハンドラが同期的に投げても下の catch で受けるよう、promise の中で呼ぶ。
       void Promise.resolve()
