@@ -24,7 +24,7 @@ const { TerminalRuntimes } =
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { attachPrimarySessionByPath, detachPrimarySessionByPath, upsertTaskWorktree } =
   await import("../../../../src/main/services/sessions/primary-session-metadata.ts");
-const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(options: {
   hints?: (worktreePaths: readonly string[]) => Promise<WorktreeSessionHint[]>;

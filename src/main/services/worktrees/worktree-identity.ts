@@ -12,7 +12,7 @@ export function toRepoId(worktreeId: string): string | null {
 }
 
 // toWorktreeId の逆。表示状態の取得のように、Git に問い合わせずに位置だけが要る所で使う。
-// 実在の確認はしないので、worktree を操作する経路では findGitWorktree を使う。
+// 実在の確認はしないので、worktree を操作する経路では findWorktree を使う。
 export function toWorktreePath(worktreeId: string): string | null {
   return /^worktree:[^:]+:(.+)$/s.exec(worktreeId)?.[1] ?? null;
 }

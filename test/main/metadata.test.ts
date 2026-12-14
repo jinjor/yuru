@@ -42,7 +42,7 @@ const { cleanupStaleTaskWorktrees } =
   await import("../../src/main/services/sessions/task-worktree-cleanup.ts");
 const { saveTaskWorktreeOrder } =
   await import("../../src/main/services/worktrees/worktree-order.ts");
-const { toWorktreeId } = await import("../../src/main/worktree-identity.ts");
+const { toWorktreeId } = await import("../../src/main/services/worktrees/worktree-identity.ts");
 const { toSessionKey } = await import("../../src/main/services/sessions/session-identity.ts");
 
 function reset() {

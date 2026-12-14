@@ -23,7 +23,7 @@ const { Bookmarks } = await import("../../../../src/main/services/bookmarks/book
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { addBookmarks, updateBookmarkTitle } =
   await import("../../../../src/main/services/bookmarks/store.ts");
-const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 const worktreePath = path.join(testRoot, "worktree");
 fs.mkdirSync(path.join(worktreePath, ".git"), { recursive: true });

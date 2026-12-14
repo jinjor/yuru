@@ -60,7 +60,7 @@ const { GitHub } = await import("../../../../src/main/services/github/github.ts"
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Review } = await import("../../../../src/main/services/review/review.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(worktreePath: string) {
   const errors = new Errors({ noticesChanged: () => {} });

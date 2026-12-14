@@ -9,7 +9,7 @@ import {
 } from "../../infra/git/repo.js";
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
 import { loadWorktreeOrders } from "./worktree-order-metadata.js";
-import { toWorktreeId, toWorktreePathKey } from "../../worktree-identity.js";
+import { toWorktreeId, toWorktreePathKey } from "./worktree-identity.js";
 
 type GetGitHubRepoSlug = (repoPath: string) => Promise<string | null>;
 

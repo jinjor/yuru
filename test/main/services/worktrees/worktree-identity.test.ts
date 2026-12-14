@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 const { toRepoId, toWorktreeId, toWorktreePath } =
-  await import("../../src/main/worktree-identity.ts");
+  await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 test("worktreeId からは repoId と正規化した worktree path を取り出せる", () => {
   const worktreeId = toWorktreeId("repo-1", "/repo/.yuru/worktrees/task-a");

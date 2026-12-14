@@ -19,7 +19,7 @@ import {
   visibleWorktreeView,
   worktreeCard,
 } from "./helpers";
-import { toWorktreeId } from "../../src/main/worktree-identity";
+import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity";
 
 // 実ブラウザを開かないよう shell.openExternal を記録用スタブに差し替える。
 async function stubOpenExternal(app: ElectronApplication): Promise<void> {

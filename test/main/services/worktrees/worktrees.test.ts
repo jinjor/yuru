@@ -45,7 +45,7 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { toWorktreeId } = await import("../../../../src/main/worktree-identity.ts");
+const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function makeRepoListItem(
   repoId: string,

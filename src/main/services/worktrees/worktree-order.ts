@@ -1,5 +1,5 @@
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
-import { toWorktreePathKey } from "../../worktree-identity.js";
+import { toWorktreePathKey } from "./worktree-identity.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { saveWorktreeOrder } from "./worktree-order-metadata.js";
 

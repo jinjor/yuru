@@ -4,12 +4,7 @@ import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import {
-  toRepoId,
-  toWorktreeId,
-  toWorktreePath,
-  toWorktreePathKey,
-} from "../../worktree-identity.js";
+import { toRepoId, toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   branchExists,
