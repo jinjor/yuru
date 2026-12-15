@@ -16,7 +16,7 @@ import {
 } from "../../../../src/main/services/preview/text-preview.ts";
 
 async function loadGitDiffDocument(cwd: string, filePath: string, scope?: GitDiffScope) {
-  const sources = await resolveDiffSources(cwd, filePath, scope);
+  const sources = await resolveDiffSources(cwd, filePath, scope ?? null);
   const buffers = await readDiffBuffers(cwd, sources);
   return toGitDiffDocument(filePath, buffers);
 }

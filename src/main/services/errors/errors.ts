@@ -63,8 +63,8 @@ export class Errors {
   }
 
   // 画面で起きて main に届いたエラーを記録する。
-  recordRendererError(message: string, detail?: string): void {
-    this.recordAppError({ code: "unknown", message, detail });
+  recordRendererError(message: string, detail: string | null): void {
+    this.recordAppError({ code: "unknown", message, detail: detail ?? undefined });
   }
 
   recordRendererGone(reason: string, exitCode: number): void {

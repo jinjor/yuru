@@ -39,7 +39,7 @@ export function WorktreeRemovalModal({
       "worktrees:prepareRemoval",
       worktree.worktreeId,
       force,
-      processesToStop?.map(({ pid, command }) => ({ pid, command })),
+      processesToStop?.map(({ pid, command }) => ({ pid, command })) ?? null,
     );
     setBusy(false);
     if (!result.ok) {

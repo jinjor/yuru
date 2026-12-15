@@ -64,14 +64,13 @@ export type PdfPreviewOutcome =
   | { kind: "too-large"; maxBytes: number }
   | { kind: "unavailable" };
 
-// プレビューの購読の scope。null は HEAD ↔ 作業ツリーの合算。
+// プレビューの scope。null は HEAD ↔ 作業ツリーの合算。
 const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
-const OptionalScope = Type.Optional(Type.Union([GitDiffScope, Type.Undefined()]));
 
 export const previewContract = {
   invokes: {
     "preview:readDiffDocument": {
-      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
+      args: Type.Tuple([WorktreeId, FilePath, NullableScope]),
       result: Type.Unsafe<GitDiffDocument | null>({}),
     },
     "preview:commitMessage": {

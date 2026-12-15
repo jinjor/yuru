@@ -534,6 +534,61 @@ export const rules = [
     },
   },
   {
+    id: "shared-no-optional-args-or-undefined",
+    rule: "shared の契約スキーマ（args・params）では引数の省略（Type.Optional・minItems・タプルの省略要素）を使わず、shared 全体で undefined（Type.Undefined・undefined 型）も使わない。値が無いときは null に揃える。",
+    reason:
+      "IPC や Live の引数は配列として JSON を通るため、undefined は配列内で null に変わり、省略可能な引数は TypeBox の minItems と境界の変換を増やす。引数の欠損を null に揃えて省略を無くす。DTO の optional プロパティ（?:）は JSON でキーが省略される形と一致するため許す。",
+    fix: "省略可能な引数は Type.Union([..., Type.Null()]) の必須引数に変えて呼び出し側で明示的に null を渡す。型の undefined は | null か optional プロパティ（?:）に変える。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "shared")) {
+          continue;
+        }
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "TSOptionalType" ||
+            (node.type === "TSNamedTupleMember" && node.optional)
+          ) {
+            violations.push({ file, detail: "uses an optional tuple element" });
+            return;
+          }
+          if (node.type === "TSUndefinedKeyword") {
+            violations.push({ file, detail: "uses undefined in a type" });
+            return;
+          }
+          if (
+            node.type === "CallExpression" &&
+            node.callee.type === "MemberExpression" &&
+            !node.callee.computed &&
+            node.callee.object.type === "Identifier" &&
+            node.callee.object.name === "Type" &&
+            node.callee.property.type === "Identifier"
+          ) {
+            const method = node.callee.property.name;
+            if (method === "Optional" || method === "Undefined") {
+              violations.push({ file, detail: `uses Type.${method}` });
+              return;
+            }
+            if (method === "Tuple" && node.arguments[1]?.type === "ObjectExpression") {
+              const hasMinItems = node.arguments[1].properties.some(
+                (property) =>
+                  property.type === "Property" &&
+                  !property.computed &&
+                  ((property.key.type === "Identifier" && property.key.name === "minItems") ||
+                    (property.key.type === "Literal" && property.key.value === "minItems")),
+              );
+              if (hasMinItems) {
+                violations.push({ file, detail: "uses minItems in Type.Tuple" });
+              }
+            }
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
     id: "shared-files",
     rule: "shared のファイルは、契約を持つ service の名前にする (shared/worktree-files.ts など)。どの service のものでもないファイルは SHARED_COMMON_FILES に書く。",
     reason:

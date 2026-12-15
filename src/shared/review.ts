@@ -23,7 +23,7 @@ export const reviewContract = {
       args: Type.Tuple([
         WorktreeId,
         FilePath,
-        Type.Union([GitDiffScope, Type.Undefined()]),
+        Type.Union([GitDiffScope, Type.Null()]),
         Type.Boolean() /* reviewed */,
       ]),
       result: Type.Unsafe<void>({}),

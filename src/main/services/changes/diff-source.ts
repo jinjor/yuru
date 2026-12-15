@@ -19,7 +19,7 @@ export interface DiffBuffers {
 }
 
 // 表示側 (右側) の場所。元側と違い scope だけで決まるので、git に問い合わせない。
-function resolveCurrentDiffSource(filePath: string, scope: GitDiffScope | undefined): DiffSource {
+function resolveCurrentDiffSource(filePath: string, scope: GitDiffScope | null): DiffSource {
   if (scope === "base") {
     return { kind: "blob", rev: "HEAD", path: filePath };
   }
@@ -55,7 +55,7 @@ function sameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
 export async function resolveDiffSources(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | undefined,
+  scope: GitDiffScope | null,
   baseBranch?: GitBaseBranch | null,
 ): Promise<DiffSources> {
   const current = resolveCurrentDiffSource(filePath, scope);
@@ -115,7 +115,7 @@ export async function readDiffBuffers(cwd: string, sources: DiffSources): Promis
 export async function readCurrentDiffContent(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | undefined,
+  scope: GitDiffScope | null,
 ): Promise<Buffer | null> {
   return readDiffSource(cwd, resolveCurrentDiffSource(filePath, scope));
 }

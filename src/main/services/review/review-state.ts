@@ -163,7 +163,7 @@ export function toFileReviewState(
   return { lineStat, reviewable: staged !== undefined || unstaged !== undefined, reviewed };
 }
 
-export function layerForScope(scope: GitDiffScope | undefined): GitRawDiffLayer {
+export function layerForScope(scope: GitDiffScope | null): GitRawDiffLayer {
   return scope === "base" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 

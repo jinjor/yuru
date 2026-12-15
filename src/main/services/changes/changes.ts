@@ -92,7 +92,7 @@ export class Changes {
   resolveDiffSources(
     worktreePath: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
     baseBranch?: GitBaseBranch | null,
   ): Promise<DiffSources> {
     return resolveDiffSources(worktreePath, filePath, scope, baseBranch);
@@ -101,7 +101,7 @@ export class Changes {
   async loadDiffBuffers(
     worktreePath: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
     baseBranch?: GitBaseBranch | null,
   ): Promise<DiffBuffers> {
     const sources = await resolveDiffSources(worktreePath, filePath, scope, baseBranch);
@@ -111,7 +111,7 @@ export class Changes {
   readCurrentDiffContent(
     worktreePath: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<Buffer | null> {
     return readCurrentDiffContent(worktreePath, filePath, scope);
   }

@@ -12,8 +12,7 @@ export function previewTopics(preview: Preview): {
 } {
   return {
     "preview:diffDocument": {
-      load: (worktreeId, filePath, scope) =>
-        preview.diffDocument(worktreeId, filePath, scope ?? undefined),
+      load: (worktreeId, filePath, scope) => preview.diffDocument(worktreeId, filePath, scope),
       poll: {
         intervalMs: 3000,
         enabled: (_worktreeId, filePath) => preview.isExternalFile(filePath),
@@ -23,14 +22,12 @@ export function previewTopics(preview: Preview): {
     },
     // worktree 外のファイルは git の履歴を持たないので、読み直さない。
     "preview:blame": {
-      load: (worktreeId, filePath, scope) =>
-        preview.blameFile(worktreeId, filePath, scope ?? undefined),
+      load: (worktreeId, filePath, scope) => preview.blameFile(worktreeId, filePath, scope),
       attach: ([worktreeId, filePath], invalidate) =>
         preview.attachBlame(worktreeId, filePath, invalidate),
     },
     "preview:mediaDocument": {
-      load: (worktreeId, filePath, scope) =>
-        preview.mediaDocument(worktreeId, filePath, scope ?? undefined),
+      load: (worktreeId, filePath, scope) => preview.mediaDocument(worktreeId, filePath, scope),
       poll: {
         intervalMs: 3000,
         enabled: (_worktreeId, filePath) => preview.isExternalFile(filePath),
@@ -39,8 +36,7 @@ export function previewTopics(preview: Preview): {
         preview.attachPreview(worktreeId, filePath, scope, invalidate),
     },
     "preview:html": {
-      load: (worktreeId, filePath, scope) =>
-        preview.htmlPreview(worktreeId, filePath, scope ?? undefined),
+      load: (worktreeId, filePath, scope) => preview.htmlPreview(worktreeId, filePath, scope),
       poll: {
         intervalMs: 3000,
         enabled: (_worktreeId, filePath) => preview.isExternalFile(filePath),
@@ -49,8 +45,7 @@ export function previewTopics(preview: Preview): {
         preview.attachHtmlPreview(worktreeId, filePath, scope, invalidate),
     },
     "preview:pdf": {
-      load: (worktreeId, filePath, scope) =>
-        preview.pdfPreview(worktreeId, filePath, scope ?? undefined),
+      load: (worktreeId, filePath, scope) => preview.pdfPreview(worktreeId, filePath, scope),
       poll: {
         intervalMs: 3000,
         enabled: (_worktreeId, filePath) => preview.isExternalFile(filePath),

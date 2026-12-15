@@ -26,10 +26,7 @@ export const errorsContract = {
   },
   sends: {
     "errors:reportRenderer": {
-      args: Type.Tuple(
-        [Type.String() /* message */, Type.Optional(Type.Union([Type.String(), Type.Undefined()]))],
-        { minItems: 1 },
-      ),
+      args: Type.Tuple([Type.String() /* message */, Type.Union([Type.String(), Type.Null()])]),
     },
   },
   topics: {

@@ -71,7 +71,7 @@ export class Review {
   async setFileReviewed(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | undefined,
+    scope: GitDiffScope | null,
     reviewed: boolean,
   ): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);

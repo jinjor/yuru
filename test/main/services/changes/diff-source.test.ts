@@ -52,7 +52,7 @@ test("resolveDiffSources は staged / unstaged / scope なしで基準ブラン�
   git(["add", "a.txt"], dir);
   fs.writeFileSync(path.join(dir, "a.txt"), "v3\n");
 
-  for (const scope of ["staged", "unstaged", undefined] as const) {
+  for (const scope of ["staged", "unstaged", null] as const) {
     vi.mocked(exec).mockClear();
     await resolveDiffSources(dir, "a.txt", scope);
     const gitCalls = vi.mocked(exec).mock.calls.map(([, args]) => args.join(" "));

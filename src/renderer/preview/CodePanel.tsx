@@ -74,9 +74,13 @@ export function CodePanel({ line, onClose, path, scope, worktreeId }: CodePanelP
         reviewPending={isSettingReviewed || fileReviewLive.loading || fileReview?.reviewed === null}
         onReviewedChange={(nextReviewed) => {
           setIsSettingReviewed(true);
-          void invoke("review:setFileReviewed", worktreeId, path, scope, nextReviewed).finally(() =>
-            setIsSettingReviewed(false),
-          );
+          void invoke(
+            "review:setFileReviewed",
+            worktreeId,
+            path,
+            scope ?? null,
+            nextReviewed,
+          ).finally(() => setIsSettingReviewed(false));
         }}
         onClose={onClose}
       />

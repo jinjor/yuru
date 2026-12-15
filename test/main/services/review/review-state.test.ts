@@ -107,7 +107,7 @@ function scopeForLayer(layer: Layer) {
 async function setFileReviewed(
   dir: string,
   filePath: string,
-  scope: "base" | "staged" | "unstaged" | undefined,
+  scope: "base" | "staged" | "unstaged" | null,
   reviewed: boolean,
 ) {
   if (!reviewed) {
@@ -213,7 +213,7 @@ test("scope なしの合算 diff は worktree の内容を承認する", async (
   git(["add", "app.txt"], dir);
   fs.writeFileSync(path.join(dir, "app.txt"), "worktree\n");
 
-  await setFileReviewed(dir, "app.txt", undefined, true);
+  await setFileReviewed(dir, "app.txt", null, true);
 
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");

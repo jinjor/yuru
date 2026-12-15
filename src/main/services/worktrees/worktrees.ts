@@ -365,7 +365,7 @@ export class Worktrees {
   async prepareRemoval(
     worktreeId: string,
     force: boolean,
-    processesToStop?: WorktreeProcessRef[],
+    processesToStop: WorktreeProcessRef[] | null,
   ): Promise<WorktreeRemovalPreparationOutcome> {
     const worktree = await this.findWorktree(worktreeId);
     if (!worktree) {

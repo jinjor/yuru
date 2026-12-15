@@ -67,6 +67,34 @@ test("shared の関数とクラスを違反にし、型と定数は許す", (t) 
   assert.deepEqual(violationsOf(root, "shared-no-functions"), ["shared/ng.ts: defines a function"]);
 });
 
+test("shared で引数の省略と undefined を違反にし、DTO の optional プロパティ・null・void は許す", (t) => {
+  const root = createSourceTree(t, {
+    "shared/ok.ts": [
+      'import Type from "typebox";',
+      "export interface Item { detail?: string; value: string | null; }",
+      "export const args = Type.Tuple([Type.String(), Type.Union([Type.String(), Type.Null()])]);",
+      "export const result = Type.Unsafe<void>({});",
+      "",
+    ].join("\n"),
+    "shared/ng.ts": [
+      'import Type from "typebox";',
+      "export interface Bad { value: string | undefined; }",
+      "export type TupleBad = [string, number?];",
+      "export type NamedTupleBad = [id: string, scope?: string];",
+      "export const optionalArgs = Type.Tuple([Type.String(), Type.Optional(Type.Union([Type.String(), Type.Undefined()]))], { minItems: 1 });",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "shared-no-optional-args-or-undefined"), [
+    "shared/ng.ts: uses Type.Optional",
+    "shared/ng.ts: uses Type.Undefined",
+    "shared/ng.ts: uses an optional tuple element",
+    "shared/ng.ts: uses minItems in Type.Tuple",
+    "shared/ng.ts: uses undefined in a type",
+  ]);
+});
+
 test("preload で ipcRenderer に channel 名を直接渡すと違反にする", (t) => {
   const root = createSourceTree(t, {
     "preload/index.ts": [

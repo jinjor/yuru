@@ -13,7 +13,7 @@ import {
 } from "../../../../src/main/services/preview/binary-preview.ts";
 
 async function loadPreviewDiffDocument(dir: string, filePath: string, scope?: GitDiffScope) {
-  const sources = await resolveDiffSources(dir, filePath, scope);
+  const sources = await resolveDiffSources(dir, filePath, scope ?? null);
   return getPreviewDiffDocument(dir, filePath, sources);
 }
 

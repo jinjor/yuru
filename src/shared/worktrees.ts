@@ -84,14 +84,11 @@ export const worktreesContract = {
       error: Type.Unsafe<CreateWorktreeError>({}),
     },
     "worktrees:prepareRemoval": {
-      args: Type.Tuple(
-        [
-          WorktreeId,
-          Type.Boolean() /* force */,
-          Type.Optional(Type.Union([Type.Array(WorktreeProcessRef), Type.Undefined()])),
-        ],
-        { minItems: 2 },
-      ),
+      args: Type.Tuple([
+        WorktreeId,
+        Type.Boolean() /* force */,
+        Type.Union([Type.Array(WorktreeProcessRef), Type.Null()]),
+      ]),
       result: Type.Unsafe<WorktreeRemovalPreparationOutcome>({}),
     },
     "worktrees:executeRemoval": {

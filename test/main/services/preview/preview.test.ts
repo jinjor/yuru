@@ -172,7 +172,7 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   const { preview } = createPreviewHarness(dir);
 
   const detachHtml = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
-  const htmlGrant = await preview.htmlPreview("wt-1", "index.html");
+  const htmlGrant = await preview.htmlPreview("wt-1", "index.html", null);
   assert.ok(htmlGrant);
   const htmlUrl = htmlGrant.url;
 
@@ -206,7 +206,7 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   assert.equal(preview.isActiveHtmlPreviewUrl(htmlUrl), false);
 
   const detachPdf = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
-  const pdfOutcome = await preview.pdfPreview("wt-1", "doc.pdf");
+  const pdfOutcome = await preview.pdfPreview("wt-1", "doc.pdf", null);
   assert.equal(pdfOutcome.kind, "ready");
   const pdfUrl = pdfOutcome.grant.url;
 

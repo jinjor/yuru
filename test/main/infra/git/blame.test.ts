@@ -16,7 +16,7 @@ async function blameForScope(
   filePath: string,
   scope: GitDiffScope | undefined,
 ): Promise<GitBlame | null> {
-  const content = await readCurrentDiffContent(cwd, filePath, scope);
+  const content = await readCurrentDiffContent(cwd, filePath, scope ?? null);
   if (content === null) {
     return null;
   }

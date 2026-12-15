@@ -228,7 +228,7 @@ export class Preview {
   async diffDocument(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<GitDiffDocument | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
@@ -246,7 +246,7 @@ export class Preview {
   async blameFile(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<GitBlame | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
@@ -300,7 +300,7 @@ export class Preview {
   mediaDocument(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<PreviewDiffDocument | null> {
     return this.loadMediaDocument(worktreeId, filePath, scope);
   }
@@ -308,9 +308,9 @@ export class Preview {
   async htmlPreview(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<HtmlPreviewGrant | null> {
-    const key = previewChannelKey(worktreeId, filePath, scope ?? null);
+    const key = previewChannelKey(worktreeId, filePath, scope);
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       this.htmlPreviewGrants.clearChannelGrant(key);
@@ -350,9 +350,9 @@ export class Preview {
   async pdfPreview(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<PdfPreviewOutcome> {
-    const key = previewChannelKey(worktreeId, filePath, scope ?? null);
+    const key = previewChannelKey(worktreeId, filePath, scope);
     // PDF のビューアに渡すのは .pdf のファイルだけ。
     if (path.extname(filePath).toLowerCase() !== ".pdf") {
       this.pdfPreviewGrants.clearChannelGrant(key);
@@ -370,7 +370,7 @@ export class Preview {
   private async loadMediaDocument(
     worktreeId: string,
     filePath: string,
-    scope?: GitDiffScope,
+    scope: GitDiffScope | null,
   ): Promise<PreviewDiffDocument | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
