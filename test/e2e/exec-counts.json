@@ -1012,11 +1012,11 @@
       "git ls-files": 5,
       "git merge-base": 4,
       "git remote": 1,
-      "git rev-parse": 27,
-      "git show": 1,
+      "git rev-parse": 31,
+      "git show": 2,
       "git status": 4,
-      "git symbolic-ref": 3,
-      "git worktree list": 2,
+      "git symbolic-ref": 4,
+      "git worktree list": 3,
       "zsh": 1
     },
     "pdf-preview.test.ts › Search から PDF を内蔵ビューアで開く": {

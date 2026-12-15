@@ -27,6 +27,8 @@ export interface ChangesSnapshot {
   // committed changes の取得に失敗した場合は undefined、base branch が見つからなかった場合は null。
   base: GitBaseBranch | null | undefined;
   committedEntries: readonly RawDiffEntry[];
+  // HEAD の commit。まだ commit が無い repo では null。
+  headSha: string | null;
 }
 
 interface LoadedWorktreeGitState {
@@ -37,7 +39,6 @@ interface LoadedWorktreeGitState {
 const EMPTY_GIT_STATE: WorktreeGitState = {
   pathStates: [],
   committedChanges: null,
-  headSha: null,
 };
 
 // worktree の Changes の表示に要る git の状態。
@@ -156,12 +157,13 @@ export class Changes {
     ]);
     const committedChanges: GitCommittedChanges | null = committed?.committedChanges ?? null;
     return {
-      gitState: { pathStates, committedChanges, headSha },
+      gitState: { pathStates, committedChanges },
       snapshot: {
         worktreePath,
         pathStates,
         base: committed ? committed.base : undefined,
         committedEntries: committed?.entries ?? [],
+        headSha,
       },
     };
   }

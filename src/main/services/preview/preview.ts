@@ -36,6 +36,24 @@ interface WorktreePreviewWatcher {
   invalidate: () => void;
 }
 
+// blame の購読 1 件。blame は、そのファイルの Git の状態か HEAD が変わったときだけ変わりうる。
+// rebase や amend で commit が作り直されると、ファイルに変更が無くても変わる。
+interface BlameWatcher {
+  worktreeId: string;
+  filePath: string;
+  // 前回見た、そのファイルの Git の状態と HEAD。
+  sourceKey: string;
+  invalidate: () => void;
+}
+
+// blame を読み直すかを決める、そのファイルの Git の状態と HEAD。
+function toBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): string {
+  return JSON.stringify([
+    snapshot?.pathStates.find((entry) => entry.path === filePath) ?? null,
+    snapshot?.headSha ?? null,
+  ]);
+}
+
 function previewChannelKey(
   worktreeId: string,
   filePath: string,
@@ -78,6 +96,7 @@ export class Preview {
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
   private readonly worktreeWatchers = new Set<WorktreePreviewWatcher>();
+  private readonly blameWatchers = new Set<BlameWatcher>();
 
   constructor(services: {
     errors: Errors;
@@ -94,6 +113,7 @@ export class Preview {
 
     this.changes.addSnapshotListener((worktreeId) => {
       this.notifyWorktreeWatchers(worktreeId);
+      this.notifyBlameWatchers(worktreeId);
     });
   }
 
@@ -243,6 +263,22 @@ export class Preview {
     return await getGitBlame(worktreePath, filePath, content);
   }
 
+  attachBlame(worktreeId: string, filePath: string, invalidate: () => void): () => void {
+    if (path.isAbsolute(filePath)) {
+      return () => {};
+    }
+    const watcher: BlameWatcher = {
+      worktreeId,
+      filePath,
+      sourceKey: toBlameSourceKey(this.changes.getCachedSnapshot(worktreeId), filePath),
+      invalidate,
+    };
+    this.blameWatchers.add(watcher);
+    return () => {
+      this.blameWatchers.delete(watcher);
+    };
+  }
+
   async commitMessage(worktreeId: string, oid: string): Promise<string | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
@@ -387,6 +423,20 @@ export class Preview {
         watcher.invalidate();
       }
       watcher.wasActive = isActive;
+    }
+  }
+
+  private notifyBlameWatchers(worktreeId: string): void {
+    const snapshot = this.changes.getCachedSnapshot(worktreeId);
+    for (const watcher of this.blameWatchers) {
+      if (watcher.worktreeId !== worktreeId) {
+        continue;
+      }
+      const sourceKey = toBlameSourceKey(snapshot, watcher.filePath);
+      if (sourceKey !== watcher.sourceKey) {
+        watcher.sourceKey = sourceKey;
+        watcher.invalidate();
+      }
     }
   }
 

@@ -12,18 +12,32 @@ export interface LiveState<V> {
   failed: boolean;
 }
 
+// まだ何も届いていない状態。
+const NOT_LOADED: LiveState<never> = { value: undefined, loading: true, failed: false };
+
 // main が持つ値を購読する。params は JSON にしても変わらない値にする。
 export function useLive<K extends TopicName>(
   topic: K,
   ...params: TopicParams<K>
 ): LiveState<TopicValue<K>> {
-  const [state, setState] = useState<LiveState<TopicValue<K>>>({
-    value: undefined,
-    loading: true,
-    failed: false,
-  });
+  return useLiveWhile(true, topic, ...params);
+}
+
+// enabled の間だけ購読する。enabled でない間は main に読ませず、まだ何も届いていない状態に戻す。
+// 前に届いた値は残さないので、enabled に戻った直後に古い値が見えることはない。
+export function useLiveWhile<K extends TopicName>(
+  enabled: boolean,
+  topic: K,
+  ...params: TopicParams<K>
+): LiveState<TopicValue<K>> {
+  const [state, setState] = useState<LiveState<TopicValue<K>>>(NOT_LOADED);
   const paramsKey = JSON.stringify(params);
   useEffect(() => {
+    if (!enabled) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setState(NOT_LOADED);
+      return;
+    }
     // oxlint-disable-next-line react/set-state-in-effect
     setState((prev) =>
       prev.loading && !prev.failed ? prev : { ...prev, loading: true, failed: false },
@@ -43,6 +57,6 @@ export function useLive<K extends TopicName>(
     return () => {
       liveWatch.stop();
     };
-  }, [topic, paramsKey]);
+  }, [enabled, topic, paramsKey]);
   return state;
 }

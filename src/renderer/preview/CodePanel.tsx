@@ -36,7 +36,6 @@ function isPathChangedInScope(
 interface CodePanelProps {
   committedChanges: GitCommittedChanges | null;
   gitPathStates: readonly GitPathState[];
-  headSha: string | null;
   line?: number;
   onClose: () => void;
   path: string;
@@ -48,7 +47,6 @@ interface CodePanelProps {
 export function CodePanel({
   committedChanges,
   gitPathStates,
-  headSha,
   line,
   onClose,
   path,
@@ -155,14 +153,7 @@ export function CodePanel({
         ) : isBinaryPreview ? (
           <EmptyState>Binary preview is not available</EmptyState>
         ) : (
-          <TextDiffPreview
-            key={selectionKey}
-            {...targetProps}
-            mode={mode}
-            headSha={headSha}
-            line={line}
-            gitPathState={pathState}
-          />
+          <TextDiffPreview key={selectionKey} {...targetProps} mode={mode} line={line} />
         )}
       </div>
     </section>

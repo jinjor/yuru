@@ -30,6 +30,7 @@ async function getReviewState(dir: string) {
     pathStates,
     base: committed.base,
     committedEntries: committed.entries,
+    headSha: null,
   });
   if (committed.committedChanges.kind === "no-base") {
     assert.equal(review, null);

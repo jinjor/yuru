@@ -74,11 +74,6 @@ export const previewContract = {
       args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
       result: Type.Unsafe<GitDiffDocument | null>({}),
     },
-    // 差分の表示側の内容に対する blame。worktree 外のファイルや、表示側にファイルが無いときは null。
-    "preview:blame": {
-      args: Type.Tuple([WorktreeId, FilePath, OptionalScope], { minItems: 2 }),
-      result: Type.Unsafe<GitBlame | null>({}),
-    },
     "preview:commitMessage": {
       args: Type.Tuple([WorktreeId, Oid]),
       result: Type.Unsafe<string | null>({}),
@@ -102,6 +97,12 @@ export const previewContract = {
     "preview:diffDocument": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
       value: Type.Unsafe<GitDiffDocument | null>({}),
+    },
+    // 差分の表示側の内容に対する blame。params はテキストの差分と同じ。worktree 外のファイルや、
+    // 表示側にファイルが無いときは null。
+    "preview:blame": {
+      params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
+      value: Type.Unsafe<GitBlame | null>({}),
     },
     // 画像・音声・動画のプレビュー。params はテキストの差分と同じ。開けない path は null。
     // 中身は含まない。

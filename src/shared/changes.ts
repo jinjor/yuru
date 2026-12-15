@@ -47,7 +47,6 @@ export type GitCommittedChanges =
 export interface WorktreeGitState {
   pathStates: GitPathState[];
   committedChanges: GitCommittedChanges | null;
-  headSha: string | null;
 }
 
 export const changesContract = {

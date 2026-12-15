@@ -5,6 +5,7 @@ import type { Preview } from "./preview.js";
 // worktree 内のファイルは Changes の更新通知に連動し、worktree 外のファイルだけ 3 秒ごとに読み直す。
 export function previewTopics(preview: Preview): {
   "preview:diffDocument": TopicSource<TopicTypes["preview:diffDocument"]>;
+  "preview:blame": TopicSource<TopicTypes["preview:blame"]>;
   "preview:mediaDocument": TopicSource<TopicTypes["preview:mediaDocument"]>;
   "preview:html": TopicSource<TopicTypes["preview:html"]>;
   "preview:pdf": TopicSource<TopicTypes["preview:pdf"]>;
@@ -19,6 +20,13 @@ export function previewTopics(preview: Preview): {
       },
       attach: ([worktreeId, filePath, scope], invalidate) =>
         preview.attachPreview(worktreeId, filePath, scope, invalidate),
+    },
+    // worktree 外のファイルは git の履歴を持たないので、読み直さない。
+    "preview:blame": {
+      load: (worktreeId, filePath, scope) =>
+        preview.blameFile(worktreeId, filePath, scope ?? undefined),
+      attach: ([worktreeId, filePath], invalidate) =>
+        preview.attachBlame(worktreeId, filePath, invalidate),
     },
     "preview:mediaDocument": {
       load: (worktreeId, filePath, scope) =>

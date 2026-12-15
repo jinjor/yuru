@@ -54,7 +54,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const gitState = useLive("changes:gitState", worktreeId).value;
   const gitPathStates = gitState?.pathStates ?? noGitPathStates;
   const committedChanges = gitState?.committedChanges ?? null;
-  const headSha = gitState?.headSha ?? null;
   // 右ペインの幅と、中央の列でプレビューが占める高さの割合。どちらも仕切りをドラッグして変える。
   const [changesPanelWidth, setChangesPanelWidth] = useState(375);
   const [previewRatio, setPreviewRatio] = useState(0.6);
@@ -129,7 +128,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
             line={previewSelection.line}
             scope={previewSelection.scope}
             gitPathStates={gitPathStates}
-            headSha={headSha}
             onClose={resetPreviewState}
             worktreeId={worktreeId}
           />

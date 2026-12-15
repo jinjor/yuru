@@ -65,6 +65,7 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
     ],
     base: null,
     committedEntries: [],
+    headSha: null,
   });
   assert.equal(cleanInvalidated.mock.calls.length, 0);
   assert.equal(dirtyInvalidated.mock.calls.length, 1);
@@ -78,6 +79,7 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
     ],
     base: null,
     committedEntries: [],
+    headSha: null,
   });
   assert.equal(dirtyInvalidated.mock.calls.length, 2);
   assert.equal(ignoredInvalidated.mock.calls.length, 2);
@@ -89,6 +91,7 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
     ],
     base: null,
     committedEntries: [],
+    headSha: null,
   });
   assert.equal(dirtyInvalidated.mock.calls.length, 2);
   assert.equal(ignoredInvalidated.mock.calls.length, 3);
@@ -96,6 +99,61 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
   detachClean();
   detachDirty();
   detachIgnored();
+});
+
+test("blame は、そのファイルの Git の状態か HEAD が変わったときだけ invalidate する", () => {
+  const { preview, emitSnapshot } = createPreviewHarness("/repo");
+  const invalidated = vi.fn();
+  const snapshot = (
+    headSha: string,
+    pathStates: ChangesSnapshot["pathStates"] = [],
+  ): ChangesSnapshot => ({
+    worktreePath: "/repo",
+    pathStates,
+    base: null,
+    committedEntries: [],
+    headSha,
+  });
+  const modified = {
+    path: "a.ts",
+    indexStatus: "",
+    worktreeStatus: "M",
+    conflicted: false,
+    ignored: false,
+    unstagedLineStat: { added: 1, deleted: 0 },
+  };
+
+  emitSnapshot("wt-1", snapshot("head-1"));
+  const detach = preview.attachBlame("wt-1", "a.ts", invalidated);
+
+  // ほかのファイルだけが変わった
+  emitSnapshot("wt-1", snapshot("head-1", [{ ...modified, path: "b.ts" }]));
+  assert.equal(invalidated.mock.calls.length, 0);
+
+  // このファイルが変わった。同じ状態が続く間は読み直さない
+  emitSnapshot("wt-1", snapshot("head-1", [modified]));
+  emitSnapshot("wt-1", snapshot("head-1", [modified]));
+  assert.equal(invalidated.mock.calls.length, 1);
+
+  // 行数が変わった
+  emitSnapshot(
+    "wt-1",
+    snapshot("head-1", [{ ...modified, unstagedLineStat: { added: 2, deleted: 0 } }]),
+  );
+  assert.equal(invalidated.mock.calls.length, 2);
+
+  // ファイルに変更が無くても、HEAD が作り直された
+  emitSnapshot("wt-1", snapshot("head-1"));
+  emitSnapshot("wt-1", snapshot("head-2"));
+  assert.equal(invalidated.mock.calls.length, 4);
+
+  // ほかの worktree の変化では読み直さない
+  emitSnapshot("wt-2", snapshot("head-3"));
+  assert.equal(invalidated.mock.calls.length, 4);
+
+  detach();
+  emitSnapshot("wt-1", snapshot("head-4"));
+  assert.equal(invalidated.mock.calls.length, 4);
 });
 
 test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の grant 解放を Preview 内に閉じる", async (t: TestContext) => {

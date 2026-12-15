@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
 import { getPreviewInfo } from "./previewInfo";
-import type { GitDiffScope, GitPathState } from "../../shared/changes";
+import type { GitDiffScope } from "../../shared/changes";
 import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./blame/BlameAnnotation";
 import { isExternalPath } from "./previewSelection";
 import { computeDiffHunks } from "./diffHunks";
@@ -10,29 +10,19 @@ import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
 import { resultDataOrNull } from "../lib/result";
 import { EmptyState } from "../lib/EmptyState";
-import { useLive } from "../lib/useLive";
+import { useLive, useLiveWhile } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
 import { MarkdownPreview } from "./MarkdownPreview";
 
 interface TextDiffPreviewProps {
   mode: FileViewMode;
-  headSha: string | null;
   line?: number;
   path: string;
   scope?: GitDiffScope;
   worktreeId: string;
-  gitPathState?: GitPathState;
 }
 
-export function TextDiffPreview({
-  mode,
-  headSha,
-  line,
-  path,
-  scope,
-  worktreeId,
-  gitPathState,
-}: TextDiffPreviewProps) {
+export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDiffPreviewProps) {
   // 隠れていた画面に戻ったときも、新しい値が届くまでは前の中身を出し続ける。
   const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null);
   const diffDocument = diffLive.failed ? null : (diffLive.value ?? null);
@@ -73,15 +63,20 @@ export function TextDiffPreview({
           : "source";
   // worktree 外のファイルは git の履歴を持たないので、フォーカスも blame もしない。
   const canFocusLine = !isExternal;
-  const blameLoad = useBlame({
+  // blame は、フォーカス行があり、このファイルをソースとして表示しているときだけ取りに行く。
+  // 読み直すタイミングは main が決める。
+  const blameLive = useLiveWhile(
+    body === "source" && canFocusLine && focusedLine !== undefined,
+    "preview:blame",
     worktreeId,
     path,
-    scope,
-    enabled: body === "source" && canFocusLine && focusedLine !== undefined,
-    currentContent,
-    gitPathState,
-    headSha,
-  });
+    scope ?? null,
+  );
+  const blameLoad: BlameLoad = blameLive.loading
+    ? { status: "loading" }
+    : blameLive.failed
+      ? { status: "failed" }
+      : { status: "ready", blame: blameLive.value ?? null };
   const { commitDetails, requestCommitDetails } = useCommitDetails({ worktreeId, path, scope });
 
   useEffect(() => {
@@ -140,59 +135,6 @@ export function TextDiffPreview({
       )}
     </>
   );
-}
-
-interface UseBlameOptions {
-  worktreeId: string;
-  path: string;
-  scope: GitDiffScope | undefined;
-  // 取りに行ってよいか。フォーカス行があり、このファイルをソースとして表示しているときだけ true。
-  enabled: boolean;
-  // 以下は取り直しのきっかけ。表示側の内容、そのファイルの git の状態、HEAD のどれかが変わったら
-  // 取り直す (内容が同じでも、commit や stage で未コミットの行が変わり、rebase や amend で commit が
-  // 作り直される)。
-  currentContent: string | null;
-  gitPathState: GitPathState | undefined;
-  headSha: string | null;
-}
-
-const LOADING: BlameLoad = { status: "loading" };
-
-// 表示中のファイル 1 つ分の blame。ファイルや scope が変わったら前の結果は使わない。
-function useBlame({
-  worktreeId,
-  path,
-  scope,
-  enabled,
-  currentContent,
-  gitPathState,
-  headSha,
-}: UseBlameOptions): BlameLoad {
-  const fileKey = JSON.stringify([worktreeId, path, scope ?? null]);
-  const gitPathStateKey = JSON.stringify(gitPathState ?? null);
-  const [loaded, setLoaded] = useState<{ fileKey: string; load: BlameLoad } | null>(null);
-
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-    let cancelled = false;
-    void invoke("preview:blame", worktreeId, path, scope).then((result) => {
-      // 取得中に内容やファイルが変わったら、その応答は古いので使わない。
-      if (cancelled) {
-        return;
-      }
-      setLoaded({
-        fileKey,
-        load: result.ok ? { status: "ready", blame: result.data } : { status: "failed" },
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentContent, enabled, fileKey, gitPathStateKey, headSha, path, scope, worktreeId]);
-
-  return loaded?.fileKey === fileKey ? loaded.load : LOADING;
 }
 
 interface UseCommitDetailsOptions {
