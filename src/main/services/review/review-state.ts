@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { GitDiffScope } from "../../../shared/changes.js";
-import type { GitWorkingReviewCheck, WorktreeReviewState } from "../../../shared/review.js";
+import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../../shared/changes.js";
+import type { FileReviewState, WorktreeReviewState } from "../../../shared/review.js";
 import { exec } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { loadRawDiff, type GitRawDiffLayer, type RawDiffEntry } from "../../infra/git/diff.js";
@@ -65,20 +65,23 @@ export async function computeReviewState(
   }
   const cwd = snapshot.worktreePath;
   const reviews = loadFileReviews(cwd);
-  const committedReviewedPaths = snapshot.committedEntries.flatMap((entry) => {
+  const base = snapshot.committedEntries.flatMap((entry) => {
     const { baseOid, approvedOid } = committedOids(entry);
     return isReviewed(reviews.get(entry.path), baseOid, approvedOid) ? [entry.path] : [];
   });
 
-  const workingPaths = snapshot.pathStates.filter(
-    (entry) =>
-      !entry.ignored && !entry.conflicted && Boolean(entry.indexStatus || entry.worktreeStatus),
+  const untrackedPaths = new Set(
+    snapshot.gitState.unstagedFiles.filter((file) => file.status === "??").map((file) => file.path),
   );
+  const workingPaths = [
+    ...new Set(
+      [...snapshot.gitState.stagedFiles, ...snapshot.gitState.unstagedFiles].map(
+        (file) => file.path,
+      ),
+    ),
+  ];
   if (workingPaths.length === 0) {
-    return {
-      committedReviewedPaths,
-      workingChecks: [],
-    };
+    return { base, staged: [], unstaged: [] };
   }
 
   const [indexEntries, worktreeEntries, indexOutput] = await Promise.all([
@@ -93,33 +96,71 @@ export async function computeReviewState(
   const worktreeOids = new Map(
     await Promise.all(
       workingPaths.map(
-        async (entry) => [entry.path, await worktreeBlobOid(cwd, entry.path)] as const,
+        async (filePath) => [filePath, await worktreeBlobOid(cwd, filePath)] as const,
       ),
     ),
   );
 
-  const workingChecks: GitWorkingReviewCheck[] = workingPaths.map((entry) => {
-    const record = reviews.get(entry.path);
-    const indexOid = indexOids.get(entry.path) ?? MISSING_BLOB_OID;
-    const worktreeOid = worktreeOids.get(entry.path) ?? MISSING_BLOB_OID;
-    const stagedBaseOid = baseOidForLayer(entry.path, indexOid, indexDiffByPath, false);
+  const staged: string[] = [];
+  const unstaged: string[] = [];
+  for (const filePath of workingPaths) {
+    const record = reviews.get(filePath);
+    const indexOid = indexOids.get(filePath) ?? MISSING_BLOB_OID;
+    const worktreeOid = worktreeOids.get(filePath) ?? MISSING_BLOB_OID;
+    const stagedBaseOid = baseOidForLayer(filePath, indexOid, indexDiffByPath, false);
     const unstagedBaseOid = baseOidForLayer(
-      entry.path,
+      filePath,
       worktreeOid,
       worktreeDiffByPath,
-      entry.worktreeStatus === "??",
+      untrackedPaths.has(filePath),
     );
-    return {
-      path: entry.path,
-      stagedReviewed: isReviewed(record, stagedBaseOid, indexOid),
-      unstagedReviewed: isReviewed(record, unstagedBaseOid, worktreeOid),
-    };
-  });
+    if (isReviewed(record, stagedBaseOid, indexOid)) {
+      staged.push(filePath);
+    }
+    if (isReviewed(record, unstagedBaseOid, worktreeOid)) {
+      unstaged.push(filePath);
+    }
+  }
+  return { base, staged, unstaged };
+}
 
-  return {
-    committedReviewedPaths,
-    workingChecks,
-  };
+// 1 ファイルの、その scope の差分とレビューの状態。Changes の段に並ぶ行から引く。
+// scope なしは HEAD ↔ 作業ツリーの合算で、Files や Conflicted から開いたときに使う。
+export function toFileReviewState(
+  gitState: WorktreeGitState,
+  reviewState: WorktreeReviewState | null,
+  filePath: string,
+  scope: GitDiffScope | null,
+): FileReviewState {
+  const find = (files: readonly GitFileStatus[]) => files.find((file) => file.path === filePath);
+  const reviewed = reviewState?.[scope ?? "unstaged"].includes(filePath) ?? null;
+  if (scope === "base") {
+    const committed =
+      gitState.committedChanges?.kind === "ready" ? gitState.committedChanges : null;
+    const file = committed ? find(committed.files) : undefined;
+    return {
+      baseBranch: committed?.baseBranch,
+      lineStat: file?.lineStat,
+      reviewable: file !== undefined,
+      reviewed,
+    };
+  }
+  if (scope !== null) {
+    const file = find(scope === "staged" ? gitState.stagedFiles : gitState.unstagedFiles);
+    return { lineStat: file?.lineStat, reviewable: file !== undefined, reviewed };
+  }
+  // コンフリクト中のファイルは Reviewed を付けられない。
+  const conflicted = find(gitState.conflictedFiles);
+  if (conflicted) {
+    return { lineStat: conflicted.lineStat, reviewable: false, reviewed };
+  }
+  const staged = find(gitState.stagedFiles);
+  const unstaged = find(gitState.unstagedFiles);
+  const lineStat =
+    staged && unstaged
+      ? gitState.pathStates.find((entry) => entry.path === filePath)?.combinedLineStat
+      : (staged ?? unstaged)?.lineStat;
+  return { lineStat, reviewable: staged !== undefined || unstaged !== undefined, reviewed };
 }
 
 export function layerForScope(scope: GitDiffScope | undefined): GitRawDiffLayer {

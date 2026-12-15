@@ -49,7 +49,7 @@ interface BlameWatcher {
 // blame を読み直すかを決める、そのファイルの Git の状態と HEAD。
 function toBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): string {
   return JSON.stringify([
-    snapshot?.pathStates.find((entry) => entry.path === filePath) ?? null,
+    snapshot?.gitState.pathStates.find((entry) => entry.path === filePath) ?? null,
     snapshot?.headSha ?? null,
   ]);
 }
@@ -74,15 +74,12 @@ function isPathTrackedForPreview(
   if (scope === "base") {
     return snapshot.committedEntries.some((entry) => entry.path === filePath);
   }
-  return snapshot.pathStates.some((entry) => {
-    if (entry.ignored) {
-      return entry.path === filePath || filePath.startsWith(`${entry.path}/`);
-    }
-    return (
-      (entry.conflicted || Boolean(entry.indexStatus) || Boolean(entry.worktreeStatus)) &&
-      entry.path === filePath
-    );
-  });
+  if (snapshot.gitState.changedPaths.includes(filePath)) {
+    return true;
+  }
+  return snapshot.gitState.pathStates.some(
+    (entry) => entry.ignored && (entry.path === filePath || filePath.startsWith(`${entry.path}/`)),
+  );
 }
 
 // プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。

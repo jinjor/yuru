@@ -3,11 +3,21 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
+import { buildChangeFiles } from "../../../../src/main/services/changes/change-files.ts";
 import type { ChangesSnapshot } from "../../../../src/main/services/changes/index.ts";
+import type { GitPathState, WorktreeGitState } from "../../../../src/shared/changes.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { ExternalUrl } from "../../../../src/main/services/external-url/external-url.ts";
 import { Preview } from "../../../../src/main/services/preview/preview.ts";
 import { PDF_VIEWER_ORIGIN } from "../../../../src/main/services/preview/pdf-preview.ts";
+
+function gitStateOf(pathStates: GitPathState[]): WorktreeGitState {
+  return {
+    pathStates,
+    ...buildChangeFiles(pathStates),
+    committedChanges: null,
+  };
+}
 
 function createPreviewHarness(worktreePath: string) {
   const listeners: Array<(worktreeId: string) => void> = [];
@@ -59,10 +69,10 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
 
   emitSnapshot("wt-1", {
     worktreePath: "/repo",
-    pathStates: [
+    gitState: gitStateOf([
       { path: "dirty.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
       { path: "out", indexStatus: "", worktreeStatus: "", conflicted: false, ignored: true },
-    ],
+    ]),
     base: null,
     committedEntries: [],
     headSha: null,
@@ -74,9 +84,9 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
   // dirty.ts が clean に戻った瞬間だけ 1 回 invalidate し、その次の clean スナップショットでは止まる
   emitSnapshot("wt-1", {
     worktreePath: "/repo",
-    pathStates: [
+    gitState: gitStateOf([
       { path: "out", indexStatus: "", worktreeStatus: "", conflicted: false, ignored: true },
-    ],
+    ]),
     base: null,
     committedEntries: [],
     headSha: null,
@@ -86,9 +96,9 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
 
   emitSnapshot("wt-1", {
     worktreePath: "/repo",
-    pathStates: [
+    gitState: gitStateOf([
       { path: "out", indexStatus: "", worktreeStatus: "", conflicted: false, ignored: true },
-    ],
+    ]),
     base: null,
     committedEntries: [],
     headSha: null,
@@ -104,12 +114,9 @@ test("Changes のスナップショット更新で変更中・gitignore・変更
 test("blame は、そのファイルの Git の状態か HEAD が変わったときだけ invalidate する", () => {
   const { preview, emitSnapshot } = createPreviewHarness("/repo");
   const invalidated = vi.fn();
-  const snapshot = (
-    headSha: string,
-    pathStates: ChangesSnapshot["pathStates"] = [],
-  ): ChangesSnapshot => ({
+  const snapshot = (headSha: string, pathStates: GitPathState[] = []): ChangesSnapshot => ({
     worktreePath: "/repo",
-    pathStates,
+    gitState: gitStateOf(pathStates),
     base: null,
     committedEntries: [],
     headSha,

@@ -60,7 +60,8 @@ const { GitHub } = await import("../../../../src/main/services/github/github.ts"
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Review } = await import("../../../../src/main/services/review/review.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
+const { toWorktreeId } =
+  await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(worktreePath: string) {
   const errors = new Errors({ noticesChanged: () => {} });
@@ -113,8 +114,9 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
     committedChanges: { kind: "ready", baseBranch: "main", files: [] },
   });
   vi.mocked(computeReviewState).mockResolvedValue({
-    committedReviewedPaths: [],
-    workingChecks: [{ path: "a.ts", stagedReviewed: false, unstagedReviewed: true }],
+    base: [],
+    staged: [],
+    unstaged: ["a.ts"],
   });
 
   const [gitState, reviewState] = await Promise.all([
@@ -125,10 +127,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
   assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 1);
   assert.equal(vi.mocked(loadCommittedChanges).mock.calls.length, 1);
   assert.deepEqual(gitState.pathStates, pathStates);
-  assert.deepEqual(reviewState, {
-    committedReviewedPaths: [],
-    workingChecks: [{ path: "a.ts", stagedReviewed: false, unstagedReviewed: true }],
-  });
+  assert.deepEqual(reviewState, { base: [], staged: [], unstaged: ["a.ts"] });
   // 初回ロード時は reviewStateChanged を余計に鳴らさない。
   assert.deepEqual(reviewChangedEvents, []);
 });
@@ -145,10 +144,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
     entries: [],
     committedChanges: { kind: "ready", baseBranch: "main", files: [] },
   });
-  vi.mocked(computeReviewState).mockResolvedValue({
-    committedReviewedPaths: [],
-    workingChecks: [],
-  });
+  vi.mocked(computeReviewState).mockResolvedValue({ base: [], staged: [], unstaged: [] });
   vi.spyOn(changes, "resolveBaseBranch").mockResolvedValue({
     branch: "main",
     mergeBase: "base-sha",
@@ -175,4 +171,55 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
   // キャッシュ済みのスナップショットから再計算するため、getReviewState でも git status は増えない。
   await review.getReviewState(worktreeId);
   assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+});
+
+test("review:state と review:file は同じスナップショットの Reviewed 状態を使い回し、setFileReviewed の後は計算し直す", async () => {
+  const worktreePath = path.join(tempDir, "wt-3");
+  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const { changes, review } = createHarness(worktreePath);
+
+  vi.mocked(getGitPathStates).mockResolvedValue([
+    {
+      path: "a.ts",
+      indexStatus: "",
+      worktreeStatus: "M",
+      conflicted: false,
+      ignored: false,
+      unstagedLineStat: { added: 1, deleted: 0 },
+    },
+  ]);
+  vi.mocked(getHeadSha).mockResolvedValue("sha-1");
+  vi.mocked(loadCommittedChanges).mockResolvedValue({
+    base: { branch: "main", mergeBase: "base-sha" },
+    entries: [],
+    committedChanges: { kind: "ready", baseBranch: "main", files: [] },
+  });
+  vi.mocked(computeReviewState).mockResolvedValue({ base: [], staged: [], unstaged: ["a.ts"] });
+  vi.spyOn(changes, "resolveBaseBranch").mockResolvedValue({
+    branch: "main",
+    mergeBase: "base-sha",
+  });
+  vi.spyOn(changes, "loadDiffBuffers").mockResolvedValue({
+    originalBuffer: Buffer.from("before"),
+    currentBuffer: Buffer.from("after"),
+  });
+  vi.mocked(loadRawDiff).mockResolvedValue([]);
+  vi.mocked(saveFileReviewRecord).mockImplementation(() => {});
+
+  await changes.loadGitState(worktreeId);
+  const [reviewState, fileReview] = await Promise.all([
+    review.getReviewState(worktreeId),
+    review.getFileReviewState(worktreeId, "a.ts", "unstaged"),
+  ]);
+  assert.deepEqual(reviewState, { base: [], staged: [], unstaged: ["a.ts"] });
+  assert.deepEqual(fileReview, {
+    lineStat: { added: 1, deleted: 0 },
+    reviewable: true,
+    reviewed: true,
+  });
+  assert.equal(vi.mocked(computeReviewState).mock.calls.length, 1);
+
+  await review.setFileReviewed(worktreeId, "a.ts", "unstaged", false);
+  await review.getFileReviewState(worktreeId, "a.ts", "unstaged");
+  assert.equal(vi.mocked(computeReviewState).mock.calls.length, 2);
 });

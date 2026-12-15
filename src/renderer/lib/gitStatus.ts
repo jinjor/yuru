@@ -1,4 +1,4 @@
-import type { GitFileStatus, GitPathState } from "../../shared/changes";
+import type { GitPathState } from "../../shared/changes";
 
 function statusPriority(status: string): number {
   switch (status) {
@@ -78,47 +78,6 @@ function statusForTree(entry: GitPathState): string {
   return statusPriority(entry.indexStatus) >= statusPriority(entry.worktreeStatus)
     ? entry.indexStatus
     : entry.worktreeStatus;
-}
-
-export function buildChangedFiles(pathStates: readonly GitPathState[]): GitFileStatus[] {
-  return pathStates
-    .filter(
-      (entry) => !entry.ignored && (entry.conflicted || entry.indexStatus || entry.worktreeStatus),
-    )
-    .map((entry) => ({
-      path: entry.path,
-      status: statusForTree(entry),
-    }));
-}
-
-export function buildConflictedFiles(pathStates: readonly GitPathState[]): GitFileStatus[] {
-  return pathStates
-    .filter((entry) => entry.conflicted)
-    .map((entry) => ({
-      path: entry.path,
-      status: "!",
-      lineStat: entry.conflictLineStat,
-    }));
-}
-
-export function buildStagedFiles(pathStates: readonly GitPathState[]): GitFileStatus[] {
-  return pathStates
-    .filter((entry) => !entry.ignored && entry.indexStatus)
-    .map((entry) => ({
-      path: entry.path,
-      status: entry.indexStatus,
-      lineStat: entry.stagedLineStat,
-    }));
-}
-
-export function buildUnstagedFiles(pathStates: readonly GitPathState[]): GitFileStatus[] {
-  return pathStates
-    .filter((entry) => !entry.ignored && entry.worktreeStatus)
-    .map((entry) => ({
-      path: entry.path,
-      status: entry.worktreeStatus,
-      lineStat: entry.unstagedLineStat,
-    }));
 }
 
 export function buildTreeStatusMap(pathStates: readonly GitPathState[]): Map<string, string> {

@@ -46,6 +46,12 @@ export type GitCommittedChanges =
 // worktree の Changes の表示に要る git の状態。
 export interface WorktreeGitState {
   pathStates: GitPathState[];
+  // 変更のあるファイル (Conflicted・Staged・Unstaged のいずれかにあるパス)。
+  changedPaths: string[];
+  // Changes の Conflicted・Staged・Unstaged の段に並べるファイル。
+  conflictedFiles: GitFileStatus[];
+  stagedFiles: GitFileStatus[];
+  unstagedFiles: GitFileStatus[];
   committedChanges: GitCommittedChanges | null;
 }
 

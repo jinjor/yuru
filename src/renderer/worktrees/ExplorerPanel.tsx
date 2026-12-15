@@ -11,16 +11,10 @@ import {
 import { flushSync } from "react-dom";
 import { Bookmark, FileDiff, Folder, Search } from "lucide-react";
 import type { Bookmark as BookmarkItem } from "../../shared/bookmarks";
-import type { GitCommittedChanges, GitPathState } from "../../shared/changes";
+import type { WorktreeGitState } from "../../shared/changes";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { useElementSize } from "../lib/useElementSize";
 import type { PreviewSelection } from "../preview/previewSelection";
-import {
-  buildChangedFiles,
-  buildConflictedFiles,
-  buildStagedFiles,
-  buildUnstagedFiles,
-} from "../lib/gitStatus";
 import { ChangesPane } from "../changes/ChangesPane";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
@@ -31,6 +25,15 @@ import { useLive } from "../lib/useLive";
 import styles from "./worktrees.module.css";
 
 const noBookmarks: BookmarkItem[] = [];
+// git の状態が届くまでの空の状態。描画のたびに別の配列にならないよう、1 つを使い回す。
+const noGitState: WorktreeGitState = {
+  pathStates: [],
+  changedPaths: [],
+  conflictedFiles: [],
+  stagedFiles: [],
+  unstagedFiles: [],
+  committedChanges: null,
+};
 
 type ExplorerTab = "changes" | "files" | "search" | "bookmarks";
 
@@ -95,8 +98,6 @@ export interface ExplorerPanelHandle {
 }
 
 interface ExplorerPanelProps {
-  committedChanges: GitCommittedChanges | null;
-  gitPathStates: readonly GitPathState[];
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
@@ -107,8 +108,6 @@ interface ExplorerPanelProps {
 }
 
 export function ExplorerPanel({
-  committedChanges,
-  gitPathStates,
   onPreviewSelectionChange,
   previewSelection,
   ref,
@@ -148,18 +147,18 @@ export function ExplorerPanel({
   // タブのカウントにも使うので、一覧の取得と購読はここが持つ。
   const bookmarksLive = useLive("bookmarks", worktreeId);
   const bookmarks = bookmarksLive.failed ? noBookmarks : (bookmarksLive.value ?? noBookmarks);
+  const gitState = useLive("changes:gitState", worktreeId).value ?? noGitState;
 
   const [panelRef, panelSize] = useElementSize<HTMLDivElement>();
   const [headerRef, headerSize] = useElementSize<HTMLDivElement>();
   const contentHeight = Math.max(panelSize.height - headerSize.height, 0);
-  const changedFiles = buildChangedFiles(gitPathStates);
-  const conflictedFiles = buildConflictedFiles(gitPathStates);
-  const stagedFiles = buildStagedFiles(gitPathStates);
-  const unstagedFiles = buildUnstagedFiles(gitPathStates);
 
   const tabItems: readonly ExplorerTabItem[] = [
     {
-      count: { label: `${changedFiles.length} changed files`, value: changedFiles.length },
+      count: {
+        label: `${gitState.changedPaths.length} changed files`,
+        value: gitState.changedPaths.length,
+      },
       icon: <FileDiff size={14} />,
       key: "changes",
       label: "Changes",
@@ -215,12 +214,9 @@ export function ExplorerPanel({
       </PanelHeader>
       <Activity mode={activeTab === "changes" ? "visible" : "hidden"}>
         <ChangesPane
-          committedChanges={committedChanges}
-          conflictedFiles={conflictedFiles}
+          gitState={gitState}
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
-          stagedFiles={stagedFiles}
-          unstagedFiles={unstagedFiles}
           worktreeId={worktreeId}
         />
       </Activity>
@@ -242,8 +238,8 @@ export function ExplorerPanel({
       </Activity>
       <Activity mode={activeTab === "files" ? "visible" : "hidden"}>
         <FilesPane
-          changedFiles={changedFiles}
-          gitPathStates={gitPathStates}
+          changedPaths={gitState.changedPaths}
+          gitPathStates={gitState.pathStates}
           height={contentHeight || 400}
           narrow={isNarrow}
           onPreviewSelectionChange={onPreviewSelectionChange}

@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { GitPathState } from "../../shared/changes";
 import type { RepoListItem, WorktreeListItem } from "../../shared/worktrees";
 import { CodePanel } from "../preview/CodePanel";
 import { ExplorerPanel, type ExplorerPanelHandle } from "./ExplorerPanel";
@@ -16,7 +15,6 @@ import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
 import { clamp, runPointerDrag } from "../lib/layout";
 import { PaneResizeHandle } from "../lib/PaneResizeHandle";
-import { useLive } from "../lib/useLive";
 import styles from "./worktrees.module.css";
 
 interface WorktreeViewProps {
@@ -27,9 +25,6 @@ interface WorktreeViewProps {
 interface WorktreeViewContentProps extends Omit<WorktreeViewProps, "repo"> {
   githubRepoSlug: string | null;
 }
-
-// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
-const noGitPathStates: GitPathState[] = [];
 
 export function WorktreeView({ repo, ...props }: WorktreeViewProps) {
   return <WorktreeViewContent {...props} githubRepoSlug={repo.githubRepoSlug ?? null} />;
@@ -51,9 +46,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
   const worktreeViewColumnRef = useRef<HTMLElement>(null);
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
-  const gitState = useLive("changes:gitState", worktreeId).value;
-  const gitPathStates = gitState?.pathStates ?? noGitPathStates;
-  const committedChanges = gitState?.committedChanges ?? null;
   // 右ペインの幅と、中央の列でプレビューが占める高さの割合。どちらも仕切りをドラッグして変える。
   const [changesPanelWidth, setChangesPanelWidth] = useState(375);
   const [previewRatio, setPreviewRatio] = useState(0.6);
@@ -123,11 +115,9 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
       >
         {previewSelection && (
           <CodePanel
-            committedChanges={committedChanges}
             path={previewSelection.path}
             line={previewSelection.line}
             scope={previewSelection.scope}
-            gitPathStates={gitPathStates}
             onClose={resetPreviewState}
             worktreeId={worktreeId}
           />
@@ -154,8 +144,6 @@ const WorktreeViewContent = memo(function WorktreeViewContent({
         onResizeStart={handleChangesResizeStart}
       />
       <ExplorerPanel
-        committedChanges={committedChanges}
-        gitPathStates={gitPathStates}
         onPreviewSelectionChange={setPreviewSelection}
         previewSelection={previewSelection}
         ref={explorerPanelRef}

@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
-import type { GitCommittedChanges, GitFileStatus } from "../../shared/changes";
+import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { statusColor, statusLabel } from "../lib/gitStatus";
@@ -13,51 +13,35 @@ import { useLive } from "../lib/useLive";
 import styles from "./ChangesPane.module.css";
 
 interface ChangesPaneProps {
-  committedChanges: GitCommittedChanges | null;
-  conflictedFiles: readonly GitFileStatus[];
+  gitState: WorktreeGitState;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
-  stagedFiles: readonly GitFileStatus[];
-  unstagedFiles: readonly GitFileStatus[];
   worktreeId: string;
 }
 
 export function ChangesPane({
-  committedChanges,
-  conflictedFiles,
+  gitState,
   onPreviewSelectionChange,
   previewSelection,
-  stagedFiles,
-  unstagedFiles,
   worktreeId,
 }: ChangesPaneProps) {
+  const { committedChanges } = gitState;
   const [isCommittedExpanded, setIsCommittedExpanded] = useState(false);
   const noBaseLabelId = useId();
   const reviewState = useLive("review:state", worktreeId).value ?? null;
-  const committedReviewedPaths = new Set(reviewState?.committedReviewedPaths ?? []);
-  const workingChecks = new Map(
-    (reviewState?.workingChecks ?? []).map((check) => [check.path, check] as const),
-  );
-  const reviewedCommittedFiles =
-    committedChanges?.kind === "ready"
-      ? committedChanges.files.map((file) => ({
-          ...file,
-          reviewed: committedReviewedPaths.has(file.path),
-        }))
-      : [];
-  const reviewedStagedFiles = stagedFiles.map((file) => ({
-    ...file,
-    reviewed: workingChecks.get(file.path)?.stagedReviewed ?? false,
-  }));
-  const reviewedUnstagedFiles = unstagedFiles.map((file) => ({
-    ...file,
-    reviewed: workingChecks.get(file.path)?.unstagedReviewed ?? false,
-  }));
+  const withReviewed = (scope: GitDiffScope, files: readonly GitFileStatus[]) =>
+    files.map((file) => ({
+      ...file,
+      reviewed: reviewState?.[scope].includes(file.path) ?? false,
+    }));
   const sections = buildChangeSections({
-    conflictedFiles,
-    committedFiles: reviewedCommittedFiles,
-    stagedFiles: reviewedStagedFiles,
-    unstagedFiles: reviewedUnstagedFiles,
+    conflictedFiles: gitState.conflictedFiles,
+    committedFiles: withReviewed(
+      "base",
+      committedChanges?.kind === "ready" ? committedChanges.files : [],
+    ),
+    stagedFiles: withReviewed("staged", gitState.stagedFiles),
+    unstagedFiles: withReviewed("unstaged", gitState.unstagedFiles),
   });
   const conflictedSection = sections.find((section) => section.key === "conflicted");
   const regularSections = sections.filter((section) => section.key !== "conflicted");

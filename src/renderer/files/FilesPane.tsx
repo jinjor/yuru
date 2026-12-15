@@ -1,6 +1,6 @@
 import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { GitFileStatus, GitPathState } from "../../shared/changes";
+import type { GitPathState } from "../../shared/changes";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { toRootRelativePath } from "../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
@@ -14,7 +14,7 @@ export interface FilesPaneHandle {
 }
 
 interface FilesPaneProps {
-  changedFiles: readonly GitFileStatus[];
+  changedPaths: readonly string[];
   gitPathStates: readonly GitPathState[];
   height: number;
   narrow: boolean;
@@ -28,7 +28,7 @@ interface FilesPaneProps {
 // Files タブ。worktree のツリーと、一時的に開いた worktree 外のディレクトリのツリーのどちらかを表示する。
 // 外のディレクトリを表示している間も、worktree のツリーは展開状態を保ったまま隠しておく。
 export function FilesPane({
-  changedFiles,
+  changedPaths,
   gitPathStates,
   height,
   narrow,
@@ -85,7 +85,7 @@ export function FilesPane({
     <>
       <Activity mode={externalDirectoryPath === null ? "visible" : "hidden"}>
         <WorktreeFileTree
-          changedFiles={changedFiles}
+          changedPaths={changedPaths}
           gitPathStates={gitPathStates}
           height={height}
           narrow={narrow}

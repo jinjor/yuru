@@ -1,16 +1,20 @@
 import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
-import { GitDiffScope } from "./changes.js";
+import { GitDiffScope, type GitLineStat } from "./changes.js";
 
-export interface GitWorkingReviewCheck {
-  path: string;
-  unstagedReviewed: boolean;
-  stagedReviewed: boolean;
-}
+// scope ごとの、Reviewed 済みのファイル。scope なしで開いたファイルは unstaged と同じ記録を見る。
+export type WorktreeReviewState = Record<GitDiffScope, string[]>;
 
-export interface WorktreeReviewState {
-  committedReviewedPaths: string[];
-  workingChecks: GitWorkingReviewCheck[];
+// 1 ファイルの、その scope の差分とレビューの状態。Changes の 1 行に出すのと同じもの。
+export interface FileReviewState {
+  // diff の元の branch。Committed の差分のときだけ入る。
+  baseBranch?: string;
+  // scope の差分の行数。
+  lineStat?: GitLineStat;
+  // scope に差分があり、Reviewed のチェックを付けられるか。
+  reviewable: boolean;
+  // Reviewed 済みか。base branch が不明なときや読めなかったときは null。
+  reviewed: boolean | null;
 }
 
 export const reviewContract = {
@@ -30,6 +34,11 @@ export const reviewContract = {
     "review:state": {
       params: Type.Tuple([WorktreeId]),
       value: Type.Unsafe<WorktreeReviewState | null>({}),
+    },
+    // 1 ファイルの、その scope の差分とレビューの状態。worktree が無くなっていれば null。
+    "review:file": {
+      params: Type.Tuple([WorktreeId, FilePath, Type.Union([GitDiffScope, Type.Null()])]),
+      value: Type.Unsafe<FileReviewState | null>({}),
     },
   },
 };

@@ -118,8 +118,13 @@ const preview = new Preview({ errors, externalUrl, worktrees, changes, gitHub })
 
 const review = new Review(
   {
-    reviewStateChanged: (worktreeId) =>
-      live.invalidate("review:state", (watchedWorktreeId) => watchedWorktreeId === worktreeId),
+    reviewStateChanged: async (worktreeId) => {
+      const isTarget = (watchedWorktreeId: string) => watchedWorktreeId === worktreeId;
+      await Promise.all([
+        live.invalidate("review:state", isTarget),
+        live.invalidate("review:file", isTarget),
+      ]);
+    },
   },
   { changes, worktrees, errors },
 );

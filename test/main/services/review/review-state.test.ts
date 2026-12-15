@@ -13,11 +13,12 @@ const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
 const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
 const { resolveGitBaseBranch } = await import("../../../../src/main/services/changes/base.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
+const { buildChangeFiles } = await import("../../../../src/main/services/changes/change-files.ts");
 const { readDiffBuffers, resolveDiffSources } =
   await import("../../../../src/main/services/changes/diff-source.ts");
 const { removeFileReviews, setFileReview } =
   await import("../../../../src/main/services/review/store.ts");
-const { computeReviewState, layerForScope, saveFileReviewRecord } =
+const { computeReviewState, layerForScope, saveFileReviewRecord, toFileReviewState } =
   await import("../../../../src/main/services/review/review-state.ts");
 
 async function getReviewState(dir: string) {
@@ -25,9 +26,14 @@ async function getReviewState(dir: string) {
     getGitPathStates(dir),
     loadCommittedChanges(dir),
   ]);
+  const gitState = {
+    pathStates,
+    ...buildChangeFiles(pathStates),
+    committedChanges: committed.committedChanges,
+  };
   const review = await computeReviewState({
     worktreePath: dir,
-    pathStates,
+    gitState,
     base: committed.base,
     committedEntries: committed.entries,
     headSha: null,
@@ -37,15 +43,22 @@ async function getReviewState(dir: string) {
     return { kind: "no-base" as const };
   }
   assert.ok(review !== null);
-  const reviewedPaths = new Set(review.committedReviewedPaths);
+  // Staged・Unstaged に並ぶファイルごとに、それぞれの段で Reviewed 済みか。
+  const workingPaths = [
+    ...new Set([...gitState.stagedFiles, ...gitState.unstagedFiles].map((file) => file.path)),
+  ];
   return {
     kind: "ready" as const,
     baseBranch: committed.committedChanges.baseBranch,
     committedFiles: committed.committedChanges.files.map((file) => ({
       ...file,
-      reviewed: reviewedPaths.has(file.path),
+      reviewed: review.base.includes(file.path),
     })),
-    workingChecks: review.workingChecks,
+    workingChecks: workingPaths.map((filePath) => ({
+      path: filePath,
+      stagedReviewed: review.staged.includes(filePath),
+      unstagedReviewed: review.unstaged.includes(filePath),
+    })),
   };
 }
 
@@ -458,4 +471,68 @@ test("rebase で fork 元の対象 file が変わればレビューは外れる"
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
   assert.equal(state.committedFiles.find((file) => file.path === "app.txt")?.reviewed, false);
+});
+
+test("toFileReviewState は、開いた scope の Changes の行から行数と Reviewed を引く", () => {
+  const pathStates = [
+    {
+      path: "both.ts",
+      indexStatus: "M",
+      worktreeStatus: "M",
+      conflicted: false,
+      ignored: false,
+      stagedLineStat: { added: 1, deleted: 0 },
+      unstagedLineStat: { added: 2, deleted: 0 },
+      combinedLineStat: { added: 3, deleted: 0 },
+    },
+    {
+      path: "conflict.ts",
+      indexStatus: "",
+      worktreeStatus: "",
+      conflicted: true,
+      ignored: false,
+      conflictLineStat: { added: 4, deleted: 0 },
+    },
+  ];
+  const gitState = {
+    pathStates,
+    ...buildChangeFiles(pathStates),
+    committedChanges: {
+      kind: "ready" as const,
+      baseBranch: "main",
+      files: [{ path: "both.ts", status: "M", lineStat: { added: 5, deleted: 0 } }],
+    },
+  };
+  const reviewState = { base: ["both.ts"], staged: [], unstaged: ["both.ts"] };
+
+  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "base"), {
+    baseBranch: "main",
+    lineStat: { added: 5, deleted: 0 },
+    reviewable: true,
+    reviewed: true,
+  });
+  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "staged"), {
+    lineStat: { added: 1, deleted: 0 },
+    reviewable: true,
+    reviewed: false,
+  });
+  // scope なしは合算の行数を出し、unstaged と同じ記録で Reviewed を判定する。
+  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", null), {
+    lineStat: { added: 3, deleted: 0 },
+    reviewable: true,
+    reviewed: true,
+  });
+  // コンフリクト中のファイルは Reviewed を付けられない。
+  assert.deepEqual(toFileReviewState(gitState, reviewState, "conflict.ts", null), {
+    lineStat: { added: 4, deleted: 0 },
+    reviewable: false,
+    reviewed: false,
+  });
+  // その scope に差分がなければ、チェックを出さない。
+  assert.equal(
+    toFileReviewState(gitState, reviewState, "conflict.ts", "unstaged").reviewable,
+    false,
+  );
+  // base branch が不明なら、Reviewed 済みかは分からない。
+  assert.equal(toFileReviewState(gitState, null, "both.ts", "staged").reviewed, null);
 });

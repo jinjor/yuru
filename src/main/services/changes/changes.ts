@@ -1,15 +1,11 @@
-import type {
-  GitCommittedChanges,
-  GitDiffScope,
-  GitPathState,
-  WorktreeGitState,
-} from "../../../shared/changes.js";
+import type { GitDiffScope, GitPathState, WorktreeGitState } from "../../../shared/changes.js";
 import type { RawDiffEntry } from "../../infra/git/diff.js";
 import { getHeadSha } from "../../infra/git/repo.js";
 import { getGitPathStates } from "../../infra/git/status.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
+import { buildChangeFiles } from "./change-files.js";
 import { loadCommittedChanges, type LoadedCommittedChanges } from "./committed.js";
 import {
   readCurrentDiffContent,
@@ -23,7 +19,8 @@ import {
 // 他のサービスが同じ git status や base 解決を二度走らせずに参照するためのもの。
 export interface ChangesSnapshot {
   worktreePath: string;
-  pathStates: readonly GitPathState[];
+  // 画面に送るのと同じ git の状態。
+  gitState: WorktreeGitState;
   // committed changes の取得に失敗した場合は undefined、base branch が見つからなかった場合は null。
   base: GitBaseBranch | null | undefined;
   committedEntries: readonly RawDiffEntry[];
@@ -38,6 +35,10 @@ interface LoadedWorktreeGitState {
 
 const EMPTY_GIT_STATE: WorktreeGitState = {
   pathStates: [],
+  changedPaths: [],
+  conflictedFiles: [],
+  stagedFiles: [],
+  unstagedFiles: [],
   committedChanges: null,
 };
 
@@ -155,12 +156,16 @@ export class Changes {
       this.readCommittedChanges(worktreePath),
       this.readHeadSha(worktreePath),
     ]);
-    const committedChanges: GitCommittedChanges | null = committed?.committedChanges ?? null;
+    const gitState: WorktreeGitState = {
+      pathStates,
+      ...buildChangeFiles(pathStates),
+      committedChanges: committed?.committedChanges ?? null,
+    };
     return {
-      gitState: { pathStates, committedChanges },
+      gitState,
       snapshot: {
         worktreePath,
-        pathStates,
+        gitState,
         base: committed ? committed.base : undefined,
         committedEntries: committed?.entries ?? [],
         headSha,

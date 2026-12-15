@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { ChevronsDownUp, FolderGit2 } from "lucide-react";
-import type { GitFileStatus, GitPathState } from "../../shared/changes";
+import type { GitPathState } from "../../shared/changes";
 import { isTestFile } from "./testFile";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import {
@@ -23,7 +23,7 @@ const TREE_STATUS_CLASSES: Record<TreeStatus, string> = {
 };
 
 interface WorktreeFileTreeProps {
-  changedFiles: readonly GitFileStatus[];
+  changedPaths: readonly string[];
   gitPathStates: readonly GitPathState[];
   height: number;
   narrow: boolean;
@@ -37,7 +37,7 @@ interface WorktreeFileTreeProps {
 // worktree のファイルツリー。名前を git の状態で色分けし、変更のあるディレクトリだけを開ける。
 // パスは worktree 基準の相対パスでやりとりする。
 export function WorktreeFileTree({
-  changedFiles,
+  changedPaths,
   gitPathStates,
   height,
   narrow,
@@ -62,9 +62,9 @@ export function WorktreeFileTree({
             <Button
               className={styles.panelActionButton}
               onClick={() => {
-                expandOnlyToShow(changedFiles.map((file) => file.path));
+                expandOnlyToShow(changedPaths);
               }}
-              disabled={changedFiles.length === 0}
+              disabled={changedPaths.length === 0}
               title="Expand only the directories that contain changed files"
             >
               <span className={styles.panelNarrowOnly}>

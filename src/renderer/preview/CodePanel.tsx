@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GitCommittedChanges, GitDiffScope, GitPathState } from "../../shared/changes";
+import type { GitDiffScope } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
@@ -15,27 +15,7 @@ import { MediaPreview } from "./MediaPreview";
 import { PdfPreview } from "./PdfPreview";
 import styles from "./preview.module.css";
 
-function isPathChangedInScope(
-  states: readonly GitPathState[],
-  path: string,
-  scope: "staged" | "unstaged" | undefined,
-): boolean {
-  const entry = states.find((state) => state.path === path);
-  if (!entry || entry.ignored || entry.conflicted) {
-    return false;
-  }
-  if (scope === "staged") {
-    return Boolean(entry.indexStatus);
-  }
-  if (scope === "unstaged") {
-    return Boolean(entry.worktreeStatus);
-  }
-  return Boolean(entry.indexStatus || entry.worktreeStatus);
-}
-
 interface CodePanelProps {
-  committedChanges: GitCommittedChanges | null;
-  gitPathStates: readonly GitPathState[];
   line?: number;
   onClose: () => void;
   path: string;
@@ -44,17 +24,11 @@ interface CodePanelProps {
   worktreeId: string;
 }
 
-export function CodePanel({
-  committedChanges,
-  gitPathStates,
-  line,
-  onClose,
-  path,
-  scope,
-  worktreeId,
-}: CodePanelProps) {
+export function CodePanel({ line, onClose, path, scope, worktreeId }: CodePanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
-  const reviewState = useLive("review:state", worktreeId).value ?? null;
+  // 別のファイルに移っても、次の値が届くまでは前の値のまま (Reviewed のチェックのガワを保つ)。
+  const fileReviewLive = useLive("review:file", worktreeId, path, scope ?? null);
+  const fileReview = fileReviewLive.failed ? null : (fileReviewLive.value ?? null);
   // 描画できるファイルはプレビューを既定にし、それ以外は閲覧を既定にする。
   const { kind: previewKind, isBinary: isBinaryPreview } = getPreviewInfo(path);
   const hasRenderedPreview = previewKind !== null;
@@ -70,9 +44,6 @@ export function CodePanel({
   // worktree 外のファイル。git state には載らず、
   // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
   const isExternal = isExternalPath(path);
-  const readyCommittedChanges = committedChanges?.kind === "ready" ? committedChanges : null;
-  const committedFile =
-    scope === "base" ? readyCommittedChanges?.files.find((file) => file.path === path) : undefined;
   // staged 差分は index を見ているので、作業ツリーを編集する編集モードには入れない。
   // (unstaged / Files から開いた時は current 側が作業ツリーなので編集に入れる)。実在チェックは
   // 編集に入った EditModeEditor が実ファイルを読んで行う (削除済みなら "missing")。
@@ -85,36 +56,6 @@ export function CodePanel({
           ? "Committed diffs cannot be edited"
           : "Switch to the unstaged diff to edit"
         : undefined;
-  // reviewable は「この path に選択中 scope の差分があるか」を Git state から判定した値。
-  // review state / snapshot の取得中もガワを維持し、差分のない Files 表示では出さない。
-  const reviewable =
-    scope === "base"
-      ? committedFile !== undefined
-      : isPathChangedInScope(gitPathStates, path, scope);
-  const workingCheck = reviewState?.workingChecks.find((check) => check.path === path);
-  const reviewed =
-    !reviewState || !reviewable
-      ? undefined
-      : scope === "base"
-        ? reviewState.committedReviewedPaths.includes(path)
-        : scope === "staged"
-          ? workingCheck?.stagedReviewed
-          : workingCheck?.unstagedReviewed;
-  const activeReviewed = reviewable ? (reviewed ?? false) : undefined;
-  const pathState = gitPathStates.find((state) => state.path === path);
-  const lineStat = isBinaryPreview
-    ? undefined
-    : scope === "base"
-      ? committedFile?.lineStat
-      : scope === "staged"
-        ? pathState?.stagedLineStat
-        : scope === "unstaged"
-          ? pathState?.unstagedLineStat
-          : pathState?.conflicted
-            ? pathState.conflictLineStat
-            : pathState?.indexStatus && pathState.worktreeStatus
-              ? pathState.combinedLineStat
-              : (pathState?.stagedLineStat ?? pathState?.unstagedLineStat);
   const selectionKey = JSON.stringify([worktreeId, path, scope]);
   const targetProps = { path, scope, worktreeId };
 
@@ -122,15 +63,15 @@ export function CodePanel({
     <section className={styles.codePanel} aria-label="Code panel">
       <CodePanelHeader
         path={path}
-        baseBranch={scope === "base" ? readyCommittedChanges?.baseBranch : undefined}
+        baseBranch={fileReview?.baseBranch}
         mode={mode}
         onModeChange={setMode}
         showPreview={hasRenderedPreview}
         canEdit={!editDisabledReason}
         editDisabledReason={editDisabledReason}
-        lineStat={lineStat}
-        reviewed={activeReviewed}
-        reviewPending={isSettingReviewed || reviewed === undefined}
+        lineStat={isBinaryPreview ? undefined : fileReview?.lineStat}
+        reviewed={fileReview?.reviewable ? (fileReview.reviewed ?? false) : undefined}
+        reviewPending={isSettingReviewed || fileReviewLive.loading || fileReview?.reviewed === null}
         onReviewedChange={(nextReviewed) => {
           setIsSettingReviewed(true);
           void invoke("review:setFileReviewed", worktreeId, path, scope, nextReviewed).finally(() =>
