@@ -375,3 +375,65 @@ test("suggested session に、動いている runtime とその活動状態を�
     },
   ]);
 });
+
+test("非対応 provider の primary session が残っていても表示対象から除き、他を壊さない", async () => {
+  const worktreeA = path.join(tempDir, "wt-legacy-mixed");
+  const worktreeB = path.join(tempDir, "wt-legacy-only");
+  const worktreeAId = toWorktreeId("repo-1", worktreeA);
+  const worktreeBId = toWorktreeId("repo-1", worktreeB);
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({
+      repos: [],
+      taskWorktrees: [
+        {
+          repoId: "repo-1",
+          worktreePath: worktreeA,
+          primarySessions: [
+            { provider: "kimi", agentSessionId: "kimi-1" },
+            { provider: "codex", agentSessionId: "codex-1" },
+          ],
+        },
+        {
+          repoId: "repo-1",
+          worktreePath: worktreeB,
+          primarySessions: [{ provider: "kimi", agentSessionId: "kimi-2" }],
+        },
+      ],
+    }),
+  );
+
+  const { sessions, setRunningTerminals } = createHarness({
+    preview: async () => "hello",
+  });
+  setRunningTerminals([
+    {
+      terminalRuntimeId: "runtime-pending",
+      info: {
+        provider: "devin",
+        agentSessionId: null,
+        launchWorktreePath: worktreeB,
+        startedAt: 0,
+      },
+      activityState: "working",
+    },
+  ]);
+
+  assert.deepEqual(
+    (await sessions.getWorktreeSessions(worktreeAId)).primarySessions.map(
+      (item) => item.agentSessionKey,
+    ),
+    ["codex:codex-1"],
+  );
+  // 非対応の primary しか無い worktree でも、ID 未確定の runtime を隠さない。
+  assert.deepEqual((await sessions.getWorktreeSessions(worktreeBId)).primarySessions, [
+    {
+      provider: "devin",
+      agentSessionKey: null,
+      activeTerminalRuntimeId: "runtime-pending",
+      state: "active",
+      activityState: "working",
+      preview: "",
+    },
+  ]);
+});

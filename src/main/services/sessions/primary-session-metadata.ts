@@ -1,16 +1,39 @@
+import { AGENT_IDS, type AgentId } from "../../../shared/agents.js";
 import { toSessionKey } from "./session-identity.js";
 import {
   loadMetadata,
   saveMetadata,
-  type PrimarySessionMetadata,
-  type TaskWorktreeMetadata,
+  type StoredPrimarySessionMetadata,
+  type StoredTaskWorktreeMetadata,
 } from "../../metadata.js";
+
+const SUPPORTED_AGENT_IDS: ReadonlySet<string> = new Set(AGENT_IDS);
+
+interface PrimarySessionMetadata extends StoredPrimarySessionMetadata {
+  provider: AgentId;
+}
+
+export interface TaskWorktreeMetadata {
+  repoId: string;
+  worktreePath: string;
+  primarySessions: PrimarySessionMetadata[];
+}
+
+function isSupportedPrimarySession(
+  session: StoredPrimarySessionMetadata,
+): session is PrimarySessionMetadata {
+  return SUPPORTED_AGENT_IDS.has(session.provider);
+}
 
 // metadata.json のうち、task worktree ごとに結び付けた primary session の記録。worktree の path は
 // Worktrees が返す正規化済みのものを渡す。記録もその path で書くので、文字列のまま比べられる。
+// 読み出しでは現在の版が扱う provider だけを返し、書き込みでは非対応 provider の記録をそのまま残す。
 
 export function loadTaskWorktrees(): TaskWorktreeMetadata[] {
-  return loadMetadata().taskWorktrees;
+  return loadMetadata().taskWorktrees.map((entry) => ({
+    ...entry,
+    primarySessions: entry.primarySessions.filter(isSupportedPrimarySession),
+  }));
 }
 
 export function upsertTaskWorktree(repoId: string, worktreePath: string): void {
@@ -79,8 +102,12 @@ export function savePrimarySessionOrder(
   if (!target) {
     return false;
   }
+  const supportedSessions = target.primarySessions.filter(isSupportedPrimarySession);
+  const unsupportedSessions = target.primarySessions.filter(
+    (session) => !isSupportedPrimarySession(session),
+  );
   const sessionsByKey = new Map(
-    target.primarySessions.map((session) => [
+    supportedSessions.map((session) => [
       toSessionKey(session.provider, session.agentSessionId),
       session,
     ]),
@@ -96,12 +123,15 @@ export function savePrimarySessionOrder(
   ) {
     return false;
   }
-  target.primarySessions = nextPrimarySessions;
+  target.primarySessions = [...nextPrimarySessions, ...unsupportedSessions];
   saveMetadata(metadata);
   return true;
 }
 
-function samePrimarySession(a: PrimarySessionMetadata, b: PrimarySessionMetadata): boolean {
+function samePrimarySession(
+  a: StoredPrimarySessionMetadata,
+  b: StoredPrimarySessionMetadata,
+): boolean {
   return a.provider === b.provider && a.agentSessionId === b.agentSessionId;
 }
 
@@ -117,7 +147,7 @@ export function removeTaskWorktreeByPath(worktreePath: string): void {
 
 // shouldRemove が true を返す記録を消し、消した数を返す。
 export function removeTaskWorktrees(
-  shouldRemove: (entry: TaskWorktreeMetadata) => boolean,
+  shouldRemove: (entry: StoredTaskWorktreeMetadata) => boolean,
 ): number {
   const metadata = loadMetadata();
   const next = metadata.taskWorktrees.filter((entry) => !shouldRemove(entry));

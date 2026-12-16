@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
 
-import { AGENT_IDS, type AgentId } from "../shared/agents.js";
 import { getYuruHome } from "./yuru-paths.js";
 
 // metadata.json の中身の形と、ファイル全体の読み書き。関心ごとの読み書きは、repo の記録を repos、
@@ -14,8 +13,9 @@ export interface RepoMetadata {
   worktreeOrder?: string[];
 }
 
-export interface PrimarySessionMetadata {
-  provider: AgentId;
+export interface StoredPrimarySessionMetadata {
+  // 非対応・別バージョンの provider の記録も壊さずに保持するため、保存形式では空でない文字列を受け入れる。
+  provider: string;
   agentSessionId: string;
   // Directory to resume the session in (where the agent stored it). Optional
   // for backward compatibility with metadata written before this was recorded;
@@ -23,15 +23,15 @@ export interface PrimarySessionMetadata {
   cwd?: string;
 }
 
-export interface TaskWorktreeMetadata {
+export interface StoredTaskWorktreeMetadata {
   repoId: string;
   worktreePath: string;
-  primarySessions: PrimarySessionMetadata[];
+  primarySessions: StoredPrimarySessionMetadata[];
 }
 
 interface YuruMetadata {
   repos: RepoMetadata[];
-  taskWorktrees: TaskWorktreeMetadata[];
+  taskWorktrees: StoredTaskWorktreeMetadata[];
 }
 
 export function loadMetadata(): YuruMetadata {
@@ -84,7 +84,7 @@ function parseRepo(value: unknown): RepoMetadata {
   return repo;
 }
 
-function parseTaskWorktrees(value: unknown): TaskWorktreeMetadata[] {
+function parseTaskWorktrees(value: unknown): StoredTaskWorktreeMetadata[] {
   if (value === undefined) {
     return [];
   }
@@ -94,7 +94,7 @@ function parseTaskWorktrees(value: unknown): TaskWorktreeMetadata[] {
   return value.map(parseTaskWorktree);
 }
 
-function parseTaskWorktree(value: unknown): TaskWorktreeMetadata {
+function parseTaskWorktree(value: unknown): StoredTaskWorktreeMetadata {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Yuru metadata taskWorktree entries must be objects.");
   }
@@ -107,7 +107,7 @@ function parseTaskWorktree(value: unknown): TaskWorktreeMetadata {
   if (typeof maybe.repoId !== "string" || typeof maybe.worktreePath !== "string") {
     throw new Error("Yuru metadata taskWorktree entries must have string repoId and worktreePath.");
   }
-  const entry: TaskWorktreeMetadata = {
+  const entry: StoredTaskWorktreeMetadata = {
     repoId: maybe.repoId,
     worktreePath: maybe.worktreePath,
     primarySessions: [],
@@ -123,7 +123,7 @@ function parseTaskWorktree(value: unknown): TaskWorktreeMetadata {
   return entry;
 }
 
-function parsePrimarySession(value: unknown): PrimarySessionMetadata {
+function parsePrimarySession(value: unknown): StoredPrimarySessionMetadata {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Yuru metadata primarySession must be an object.");
   }
@@ -136,16 +136,16 @@ function parsePrimarySession(value: unknown): PrimarySessionMetadata {
   // 旧 schema の providerSessionId は読み込み時に agentSessionId として扱い、
   // 以後の書き込みは agentSessionId だけを使う。
   const agentSessionId = maybe.agentSessionId ?? maybe.providerSessionId;
-  if (!AGENT_IDS.includes(maybe.provider as AgentId) || typeof agentSessionId !== "string") {
+  if (typeof maybe.provider !== "string" || !maybe.provider || typeof agentSessionId !== "string") {
     throw new Error(
-      `Yuru metadata primarySession must have provider ${AGENT_IDS.join("|")} and string agentSessionId.`,
+      "Yuru metadata primarySession must have non-empty string provider and string agentSessionId.",
     );
   }
   if (maybe.cwd !== undefined && typeof maybe.cwd !== "string") {
     throw new Error("Yuru metadata primarySession cwd must be a string.");
   }
-  const primarySession: PrimarySessionMetadata = {
-    provider: maybe.provider as AgentId,
+  const primarySession: StoredPrimarySessionMetadata = {
+    provider: maybe.provider,
     agentSessionId,
   };
   if (maybe.cwd !== undefined) {

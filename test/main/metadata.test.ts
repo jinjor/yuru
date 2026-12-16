@@ -166,19 +166,50 @@ test("loadMetadata は旧 providerSessionId を agentSessionId として読む",
   ]);
 });
 
-test("loadMetadata は不正な provider を弾く", () => {
-  assert.throws(() =>
-    loadSeeded({
-      repos: [],
-      taskWorktrees: [
-        {
-          repoId: "repo-1",
-          worktreePath: "/tmp/wt",
-          primarySessions: [{ provider: "unknown", agentSessionId: "abc" }],
-        },
-      ],
-    }),
-  );
+test("loadMetadata は空や文字列以外の provider を弾く", () => {
+  for (const invalidProvider of ["", 123, null]) {
+    assert.throws(() =>
+      loadSeeded({
+        repos: [],
+        taskWorktrees: [
+          {
+            repoId: "repo-1",
+            worktreePath: "/tmp/wt",
+            primarySessions: [{ provider: invalidProvider, agentSessionId: "abc" }],
+          },
+        ],
+      }),
+    );
+  }
+});
+
+test("loadMetadata は非対応の provider の記録も落とさずに読み込む", () => {
+  const result = loadSeeded({
+    repos: [],
+    taskWorktrees: [
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/wt-a",
+        primarySessions: [
+          { provider: "kimi", agentSessionId: "kimi-1" },
+          { provider: "claude", agentSessionId: "claude-1" },
+        ],
+      },
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/wt-b",
+        primarySession: { provider: "kimi", agentSessionId: "kimi-legacy" },
+      },
+    ],
+  });
+
+  assert.deepEqual(result.taskWorktrees[0].primarySessions, [
+    { provider: "kimi", agentSessionId: "kimi-1" },
+    { provider: "claude", agentSessionId: "claude-1" },
+  ]);
+  assert.deepEqual(result.taskWorktrees[1].primarySessions, [
+    { provider: "kimi", agentSessionId: "kimi-legacy" },
+  ]);
 });
 
 test("loadMetadata は型違いの repos を弾く", () => {
@@ -1037,6 +1068,35 @@ test("savePrimarySessionOrder は顔ぶれが違うなら何も書かない", ()
     false,
   );
   assert.deepEqual(loadMetadata().taskWorktrees[0].primarySessions, primarySessions);
+});
+
+test("savePrimarySessionOrder は非対応 provider を残したまま対応済みだけを並び替える", () => {
+  seed({
+    repos: [{ id: "repo-1", repoPath: "/tmp/repo" }],
+    taskWorktrees: [
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/wt-a",
+        primarySessions: [
+          { provider: "claude", agentSessionId: "abc" },
+          { provider: "kimi", agentSessionId: "legacy-1" },
+          { provider: "codex", agentSessionId: "def" },
+        ],
+      },
+    ],
+  });
+
+  const saved = savePrimarySessionOrder("/tmp/wt-a", [
+    toSessionKey("codex", "def"),
+    toSessionKey("claude", "abc"),
+  ]);
+
+  assert.equal(saved, true);
+  assert.deepEqual(loadMetadata().taskWorktrees[0].primarySessions, [
+    { provider: "codex", agentSessionId: "def" },
+    { provider: "claude", agentSessionId: "abc" },
+    { provider: "kimi", agentSessionId: "legacy-1" },
+  ]);
 });
 
 test("savePrimarySessionOrder は知らない worktree なら何も書かない", () => {

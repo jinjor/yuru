@@ -1,4 +1,4 @@
-import type { TaskWorktreeMetadata } from "../../../metadata.js";
+import type { TaskWorktreeMetadata } from "../primary-session-metadata.js";
 import { toSessionKey } from "../session-identity.js";
 import type { TerminalRuntimeInfo } from "../../terminal-runtimes/index.js";
 
