@@ -271,22 +271,27 @@ test("handleProtocol の scheme は、service の中で yuru-<service>- で始�
   ]);
 });
 
-test("electron と child_process を決まった場所の外で import すると違反にする", (t) => {
+test("electron・child_process・node-pty・@vscode/ripgrep を決まった場所の外で import すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/index.ts": 'import { app } from "electron";\nexport const i = app;\n',
     "main/infra/exec.ts": 'import { spawn } from "node:child_process";\nexport const e = spawn;\n',
-    "main/infra/ripgrep.ts": 'import { spawn } from "child_process";\nexport const r = spawn;\n',
+    "main/infra/terminal/pty-terminal.ts":
+      'import * as pty from "node-pty";\nexport const p = pty;\n',
+    "main/infra/ripgrep.ts":
+      'import { spawn } from "child_process";\nexport const rg = () => import("@vscode/ripgrep");\nexport const r = spawn;\n',
     "main/infra/electron/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
     "main/infra/fs.ts": 'import { app } from "electron";\nexport const f = app;\n',
     "main/service.ts":
-      'import { app } from "electron";\nimport { spawn } from "child_process";\nexport const s = [app, spawn];\n',
+      'import { app } from "electron";\nimport { spawn } from "child_process";\nimport * as pty from "node-pty";\nexport const rg = () => import("@vscode/ripgrep");\nexport const s = [app, spawn, pty];\n',
   });
 
   assert.deepEqual(violationsOf(root, "runtime-modules"), [
     "main/infra/fs.ts: imports electron",
     "main/infra/ripgrep.ts: imports child_process",
+    "main/service.ts: imports @vscode/ripgrep",
     "main/service.ts: imports child_process",
     "main/service.ts: imports electron",
+    "main/service.ts: imports node-pty",
   ]);
 });
 
@@ -1000,5 +1005,92 @@ test("renderer の CSS は同じディレクトリからだけ import し、未�
   assert.deepEqual(violationsOf(root, "css-colocation"), [
     "renderer/bookmarks/BookmarksPane.tsx: imports renderer/search/SearchPane.module.css from another directory",
     "renderer/bookmarks/Unused.module.css: is not imported by any file",
+  ]);
+});
+
+test("renderer の createContext は renderer/lib の中だけで使える", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/lib/Toast.tsx":
+      'import { createContext } from "react";\nexport const Ok = createContext(null);\n',
+    "renderer/sessions/Context.tsx":
+      'import { createContext } from "react";\nexport const Bad = createContext(null);\n',
+    "renderer/files/Namespace.tsx":
+      'import * as React from "react";\nexport const BadNs = React.createContext(null);\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "context-in-lib"), [
+    "renderer/files/Namespace.tsx: uses React.createContext",
+    "renderer/sessions/Context.tsx: imports createContext",
+  ]);
+});
+
+test("watch の import は useLive.ts に閉じ、live:* チャンネルの直接呼び出しは ipc.ts に閉じる", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/lib/ipc.ts":
+      'export function invoke(_c: string) {}\nexport function subscribe(_c: string) {}\nexport function watch() { invoke("live:subscribe"); subscribe("live:value"); }\n',
+    "renderer/lib/useLive.ts": 'import { watch } from "./ipc";\nexport const ok = watch;\n',
+    "renderer/preview/Viewer.tsx":
+      'import { invoke, watch } from "../lib/ipc";\nexport const bad = [invoke("live:subscribe"), watch];\n',
+    "renderer/files/Tree.tsx":
+      'import * as ipc from "../lib/ipc";\nexport const badNamespace = ipc;\n',
+    "renderer/bookmarks/Pane.tsx":
+      'import { invoke } from "../lib/ipc";\nexport const ok = invoke("bookmarks:list");\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "live-subscription-entry"), [
+    "renderer/files/Tree.tsx: imports * from renderer/lib/ipc.ts",
+    "renderer/preview/Viewer.tsx: imports watch from renderer/lib/ipc.ts",
+    'renderer/preview/Viewer.tsx: uses "live:subscribe" outside renderer/lib/ipc.ts',
+  ]);
+});
+
+test("renderer のカスタムフックは毎回新しい参照を直接返さない", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/lib/hooks.ts": [
+      'import { useCallback, useMemo, useState } from "react";',
+      "const FALLBACK = { value: 0 };",
+      "export function useOkMemo(value: number) {",
+      "  return useMemo(() => ({ value }), [value]);",
+      "}",
+      "export function useOkState() {",
+      "  const [state] = useState(FALLBACK);",
+      "  return state ?? FALLBACK;",
+      "}",
+      "export function useOkCallback() {",
+      "  const fn = useCallback(() => {}, []);",
+      "  return fn;",
+      "}",
+      "export function useBadObject(value: number) {",
+      "  return { value };",
+      "}",
+      "export function useBadArray(value: number) {",
+      "  return [value];",
+      "}",
+      "export function useBadLocal(value: number) {",
+      "  const result = { value };",
+      "  return result;",
+      "}",
+      "export function useBadBranch(ok: boolean) {",
+      "  return ok ? FALLBACK : { value: 1 };",
+      "}",
+      "export function useBadFn() {",
+      "  function handle() {}",
+      "  return handle;",
+      "}",
+      "export const useBadArrow = (value: number) => ({ value });",
+      "export function notAHook(value: number) {",
+      "  return { value };",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "hooks-stable-return"), [
+    "renderer/lib/hooks.ts: useBadArray returns a new reference on every render",
+    "renderer/lib/hooks.ts: useBadArrow returns a new reference on every render",
+    "renderer/lib/hooks.ts: useBadBranch returns a new reference on every render",
+    "renderer/lib/hooks.ts: useBadFn returns a new reference on every render",
+    "renderer/lib/hooks.ts: useBadLocal returns a new reference on every render",
+    "renderer/lib/hooks.ts: useBadObject returns a new reference on every render",
   ]);
 });

@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export function useElementSize<T extends HTMLElement>(): [
   RefObject<T | null>,
@@ -26,5 +26,5 @@ export function useElementSize<T extends HTMLElement>(): [
     return () => observer.disconnect();
   }, []);
 
-  return [ref, size];
+  return useMemo(() => [ref, size], [size]);
 }

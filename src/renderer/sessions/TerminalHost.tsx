@@ -1,6 +1,14 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
-import { type DragEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type DragEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import { invoke, send, subscribe } from "../lib/ipc";
@@ -36,14 +44,15 @@ export function TerminalHost({
 }: TerminalHostProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<TerminalInstance | null>(null);
-  const fileDropTarget = usePastePathDrop((path) => {
+  const pasteDroppedPath = useCallback((path: string): void => {
     const term = terminalRef.current?.term;
     if (!term) {
       return;
     }
     term.focus();
     term.paste(path);
-  });
+  }, []);
+  const fileDropTarget = usePastePathDrop(pasteDroppedPath);
   const onPathLinkActivateRef = useRef(onPathLinkActivate);
   const worktreeIdRef = useRef(worktreeId);
   useLayoutEffect(() => {
@@ -252,45 +261,47 @@ function usePastePathDrop(onPathDrop: (path: string) => void): PastePathDropTarg
   const dragDepthRef = useRef(0);
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const onDragEnter = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDragOver(true);
-  };
+  return useMemo(() => {
+    const onDragEnter = (event: DragEvent<HTMLDivElement>): void => {
+      if (!hasPastePathDrag(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDragOver(true);
+    };
 
-  const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  };
+    const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
+      if (!hasPastePathDrag(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    };
 
-  const onDragLeave = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    dragDepthRef.current = Math.max(dragDepthRef.current - 1, 0);
-    if (dragDepthRef.current === 0) {
+    const onDragLeave = (event: DragEvent<HTMLDivElement>): void => {
+      if (!hasPastePathDrag(event.dataTransfer)) {
+        return;
+      }
+      dragDepthRef.current = Math.max(dragDepthRef.current - 1, 0);
+      if (dragDepthRef.current === 0) {
+        setIsDragOver(false);
+      }
+    };
+
+    const onDrop = (event: DragEvent<HTMLDivElement>): void => {
+      if (!hasPastePathDrag(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      dragDepthRef.current = 0;
       setIsDragOver(false);
-    }
-  };
+      onPathDrop(readPastePathDrag(event.dataTransfer));
+    };
 
-  const onDrop = (event: DragEvent<HTMLDivElement>): void => {
-    if (!hasPastePathDrag(event.dataTransfer)) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = 0;
-    setIsDragOver(false);
-    onPathDrop(readPastePathDrag(event.dataTransfer));
-  };
-
-  return { isDragOver, onDragEnter, onDragLeave, onDragOver, onDrop };
+    return { isDragOver, onDragEnter, onDragLeave, onDragOver, onDrop };
+  }, [isDragOver, onPathDrop]);
 }
 
 function terminalKeySequence(event: KeyboardEvent): string | null {

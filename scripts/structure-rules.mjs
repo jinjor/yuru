@@ -1114,6 +1114,224 @@ export const rules = [
     },
   },
   {
+    id: "context-in-lib",
+    rule: "renderer で React の createContext を使うのは renderer/lib だけ。",
+    reason:
+      "機能フォルダで Context を生やすと暗黙のグローバル状態が広がり、コンポーネントの依存が見えにくくなる。",
+    fix: "props で渡すか、Yuru の用語が出てこない汎用 UI の仕組みなら renderer/lib に置く。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer") || isUnder(file, "renderer/lib")) {
+          continue;
+        }
+        const reactObjects = new Set();
+        for (const declaration of parseResult.module.staticImports) {
+          if (declaration.moduleRequest.value !== "react") {
+            continue;
+          }
+          for (const entry of declaration.entries) {
+            if (entry.importName.kind === "Name" && entry.importName.name === "createContext") {
+              violations.push({ file, detail: "imports createContext" });
+            }
+            if (entry.importName.kind !== "Name") {
+              reactObjects.add(entry.localName.value);
+            }
+          }
+        }
+        visitNodes(parseResult.program, (node) => {
+          if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            node.object.type === "Identifier" &&
+            reactObjects.has(node.object.name) &&
+            node.property.name === "createContext"
+          ) {
+            violations.push({ file, detail: `uses ${node.object.name}.createContext` });
+          }
+        });
+      }
+      return violations;
+    },
+  },
+  {
+    id: "live-subscription-entry",
+    rule: "renderer/lib/ipc.ts の watch は renderer/lib/useLive.ts からだけ import し、live:* チャンネルの直接呼び出しは renderer/lib/ipc.ts の中に閉じる。",
+    reason:
+      "購読の開始・停止や loading の扱い、参照の安定性を ipc.ts と useLive.ts に閉じ、画面側で購読ロジックが散らばったり watch を迂回されたりするのを防ぐ。",
+    fix: "renderer/lib/useLive.ts の useLive または useLiveWhile を使って購読する。新しい購読パターンが必要なら useLive.ts に追加する。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports, parseResult } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        if (file !== "renderer/lib/useLive.ts") {
+          for (const { target, names } of imports) {
+            if (target !== "renderer/lib/ipc.ts") {
+              continue;
+            }
+            if (names.includes("watch")) {
+              violations.push({ file, detail: "imports watch from renderer/lib/ipc.ts" });
+            }
+            if (names.includes("*")) {
+              violations.push({ file, detail: "imports * from renderer/lib/ipc.ts" });
+            }
+          }
+        }
+        if (file !== "renderer/lib/ipc.ts") {
+          visitNodes(parseResult.program, (node) => {
+            if (
+              node.type === "CallExpression" &&
+              node.arguments.length > 0 &&
+              node.arguments[0].type === "Literal" &&
+              typeof node.arguments[0].value === "string" &&
+              node.arguments[0].value.startsWith("live:")
+            ) {
+              violations.push({
+                file,
+                detail: `uses "${node.arguments[0].value}" outside renderer/lib/ipc.ts`,
+              });
+            }
+          });
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "hooks-stable-return",
+    rule: "renderer のカスタムフック（use で始まる関数）は、描画のたびに新しいオブジェクト・配列・関数を直接返さない。",
+    reason:
+      "カスタムフックが毎回新しい参照を返すと、呼び出し側が返り値を useEffect や useMemo の deps に入れたときに毎描画で再実行され、無限ループや不要な再購読の原因になる。",
+    fix: "useMemo や useCallback で参照を安定させるか、モジュール直下の定数や state をそのまま返す。",
+    check(project) {
+      const violations = [];
+      const isHookName = (name) => /^use[A-Z0-9]/.test(name);
+      const isUnstableExpression = (node, unstableLocals) => {
+        if (!node) {
+          return false;
+        }
+        switch (node.type) {
+          case "ParenthesizedExpression":
+          case "TSAsExpression":
+          case "TSSatisfiesExpression":
+          case "TSNonNullExpression":
+          case "TSTypeAssertion":
+            return isUnstableExpression(node.expression, unstableLocals);
+          case "ConditionalExpression":
+            return (
+              isUnstableExpression(node.consequent, unstableLocals) ||
+              isUnstableExpression(node.alternate, unstableLocals)
+            );
+          case "LogicalExpression":
+            return (
+              isUnstableExpression(node.left, unstableLocals) ||
+              isUnstableExpression(node.right, unstableLocals)
+            );
+          case "ObjectExpression":
+          case "ArrayExpression":
+          case "ArrowFunctionExpression":
+          case "FunctionExpression":
+          case "NewExpression":
+            return true;
+          case "Identifier":
+            return unstableLocals.has(node.name);
+          default:
+            return false;
+        }
+      };
+      const hookReturnsUnstable = (fnNode) => {
+        const unstableLocals = new Set();
+        const returnExpressions = [];
+        if (fnNode.body.type !== "BlockStatement") {
+          return isUnstableExpression(fnNode.body, unstableLocals);
+        }
+        const walk = (node) => {
+          if (!isNode(node)) {
+            return;
+          }
+          if (node.type === "FunctionDeclaration") {
+            if (node.id?.name) {
+              unstableLocals.add(node.id.name);
+            }
+            return;
+          }
+          if (
+            node.type === "ArrowFunctionExpression" ||
+            node.type === "FunctionExpression" ||
+            node.type === "ClassDeclaration" ||
+            node.type === "ClassExpression"
+          ) {
+            return;
+          }
+          if (
+            node.type === "VariableDeclarator" &&
+            node.id.type === "Identifier" &&
+            isUnstableExpression(node.init, unstableLocals)
+          ) {
+            unstableLocals.add(node.id.name);
+          }
+          if (
+            node.type === "AssignmentExpression" &&
+            node.left.type === "Identifier" &&
+            isUnstableExpression(node.right, unstableLocals)
+          ) {
+            unstableLocals.add(node.left.name);
+          }
+          if (node.type === "ReturnStatement") {
+            if (node.argument) {
+              returnExpressions.push(node.argument);
+            }
+            return;
+          }
+          for (const value of Object.values(node)) {
+            if (Array.isArray(value)) {
+              for (const item of value) {
+                walk(item);
+              }
+            } else {
+              walk(value);
+            }
+          }
+        };
+        for (const statement of fnNode.body.body) {
+          walk(statement);
+        }
+        return returnExpressions.some((expr) => isUnstableExpression(expr, unstableLocals));
+      };
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer")) {
+          continue;
+        }
+        const hooks = [];
+        visitNodes(parseResult.program, (node) => {
+          if (node.type === "FunctionDeclaration" && node.id && isHookName(node.id.name)) {
+            hooks.push({ name: node.id.name, fnNode: node });
+          }
+          if (
+            node.type === "VariableDeclarator" &&
+            node.id.type === "Identifier" &&
+            isHookName(node.id.name) &&
+            (node.init?.type === "ArrowFunctionExpression" ||
+              node.init?.type === "FunctionExpression")
+          ) {
+            hooks.push({ name: node.id.name, fnNode: node.init });
+          }
+        });
+        for (const { name, fnNode } of hooks) {
+          if (hookReturnsUnstable(fnNode)) {
+            violations.push({
+              file,
+              detail: `${name} returns a new reference on every render`,
+            });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "no-default-export",
     rule: "export default を書かない。名前を付けて export する。",
     reason:
@@ -1170,10 +1388,10 @@ export const rules = [
   },
   {
     id: "runtime-modules",
-    rule: "electron を import できるのは main/index.ts・main/infra/electron・preload だけ。child_process は main/infra/exec.ts だけ。",
+    rule: "electron を import できるのは main/index.ts・main/infra/electron・preload だけ。child_process は main/infra/exec.ts、node-pty は main/infra/terminal/pty-terminal.ts、@vscode/ripgrep は main/infra/ripgrep.ts だけ。",
     reason:
-      "Electron と外部プロセスの扱いを入口と外部の包みに集め、Yuru の service のコードから切り離す。子プロセスを exec.ts からだけ起動すれば、アプリの終了時に残さず止められる。",
-    fix: "Electron の API は main/infra/electron の関数で、Yuru の用語を出さずに包む。Yuru としての判断は、その関数を呼ぶ側（service・main 直下・組み立て役の main/index.ts）に書く。外部コマンドは main/infra/exec.ts の関数で起動する。",
+      "Electron・外部プロセス・ネイティブモジュール・外部バイナリの扱いを入口と infra の包みに集め、Yuru の service のコードから切り離す。子プロセスや PTY を決まった入口からだけ起動すれば、アプリの終了時に残さず止められる。",
+    fix: "Electron の API は main/infra/electron、外部コマンドは main/infra/exec.ts、PTY は main/infra/terminal/pty-terminal.ts、ripgrep は main/infra/ripgrep.ts の関数を通して使う。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
@@ -1187,6 +1405,12 @@ export const rules = [
           }
           if (name === "child_process" && file !== "main/infra/exec.ts") {
             violations.push({ file, detail: "imports child_process" });
+          }
+          if (name === "node-pty" && file !== "main/infra/terminal/pty-terminal.ts") {
+            violations.push({ file, detail: "imports node-pty" });
+          }
+          if (name === "@vscode/ripgrep" && file !== "main/infra/ripgrep.ts") {
+            violations.push({ file, detail: "imports @vscode/ripgrep" });
           }
         }
       }

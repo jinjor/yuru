@@ -195,7 +195,10 @@ function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions):
     [commitDetails, fileKey, updateCommitDetails, worktreeId],
   );
 
-  return { commitDetails, requestCommitDetails };
+  return useMemo(
+    () => ({ commitDetails, requestCommitDetails }),
+    [commitDetails, requestCommitDetails],
+  );
 }
 
 function computeDiffLines(
