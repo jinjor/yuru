@@ -33,7 +33,8 @@ type LoadState =
 
 export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
-  const document = live.failed ? null : (live.value ?? null);
+  // 読み込み中は前の購読の値が残っていることがあるので、新しい値が届くまで測らない。
+  const document = live.loading || live.failed ? null : (live.value ?? null);
   // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。
   const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null]);
   const [measured, setMeasured] = useState<{

@@ -88,11 +88,11 @@ export function CodePanel({ line, onClose, path, scope, worktreeId }: CodePanelP
         {mode === "edit" && !editDisabledReason ? (
           <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
         ) : mode === "preview" && previewKind === "image" ? (
-          <ImagePreview {...targetProps} />
+          <ImagePreview key={selectionKey} {...targetProps} />
         ) : mode === "preview" && previewKind === "pdf" ? (
           <PdfPreview key={selectionKey} {...targetProps} />
         ) : mode === "preview" && (previewKind === "audio" || previewKind === "video") ? (
-          <MediaPreview {...targetProps} />
+          <MediaPreview key={selectionKey} {...targetProps} />
         ) : mode === "preview" && previewKind === "html" ? (
           <HtmlPreview key={selectionKey} {...targetProps} />
         ) : isBinaryPreview ? (

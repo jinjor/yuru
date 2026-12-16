@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { TopicName, TopicParams, TopicValue } from "../../shared/ipc";
 import { watch } from "./ipc";
 
@@ -12,51 +12,79 @@ export interface LiveState<V> {
   failed: boolean;
 }
 
-// まだ何も届いていない状態。
-const NOT_LOADED: LiveState<never> = { value: undefined, loading: true, failed: false };
-
 // main が持つ値を購読する。params は JSON にしても変わらない値にする。
 export function useLive<K extends TopicName>(
   topic: K,
   ...params: TopicParams<K>
 ): LiveState<TopicValue<K>> {
-  return useLiveWhile(true, topic, ...params);
-}
-
-// enabled の間だけ購読する。enabled でない間は main に読ませず、まだ何も届いていない状態に戻す。
-// 前に届いた値は残さないので、enabled に戻った直後に古い値が見えることはない。
-export function useLiveWhile<K extends TopicName>(
-  enabled: boolean,
-  topic: K,
-  ...params: TopicParams<K>
-): LiveState<TopicValue<K>> {
-  const [state, setState] = useState<LiveState<TopicValue<K>>>(NOT_LOADED);
+  // 最後に結果を受け取った購読の記録。watchKey が今の購読と一致しない間は loading とみなす。
+  const [received, setReceived] = useState<{
+    watchKey: string | null;
+    value: TopicValue<K> | undefined;
+    failed: boolean;
+  }>({ watchKey: null, value: undefined, failed: false });
   const paramsKey = JSON.stringify(params);
+  const watchKey = JSON.stringify([topic, paramsKey]);
+
   useEffect(() => {
-    if (!enabled) {
-      // oxlint-disable-next-line react/set-state-in-effect
-      setState(NOT_LOADED);
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect
-    setState((prev) =>
-      prev.loading && !prev.failed ? prev : { ...prev, loading: true, failed: false },
-    );
     const liveWatch = watch(topic, JSON.parse(paramsKey) as TopicParams<K>, (event) => {
       if (event.kind === "value") {
-        setState({ value: event.value, loading: false, failed: false });
+        setReceived({ watchKey, value: event.value, failed: false });
       } else {
-        setState((prev) => ({
-          // 今回の購読でまだ 1 度も値が届いていないなら、前の params の値を残さない。
-          value: prev.loading ? undefined : prev.value,
-          loading: false,
+        setReceived((prev) => ({
+          watchKey,
+          // 今回の購読でまだ 1 度も値が届いていないなら、前の購読の値を残さない。
+          value: prev.watchKey === watchKey ? prev.value : undefined,
           failed: true,
         }));
       }
     });
     return () => {
       liveWatch.stop();
+      // 購読が止まった (Activity で隠れた等) 時点で未受信に戻し、再表示時は loading から始める。
+      setReceived((prev) => (prev.watchKey === null ? prev : { ...prev, watchKey: null }));
     };
-  }, [enabled, topic, paramsKey]);
-  return state;
+  }, [topic, paramsKey, watchKey]);
+
+  const loading = received.watchKey !== watchKey;
+  const failed = loading ? false : received.failed;
+  return useMemo(
+    () => ({ value: received.value, loading, failed }),
+    [received.value, loading, failed],
+  );
+}
+
+// enabled の間だけ購読する。購読が止まっている間や読み込み中は前の値を残さず、
+// 再開時は loading から始める。
+export function useLiveWhile<K extends TopicName>(
+  enabled: boolean,
+  topic: K,
+  ...params: TopicParams<K>
+): LiveState<TopicValue<K>> {
+  const [received, setReceived] = useState<{
+    watchKey: string;
+    state: LiveState<TopicValue<K>>;
+  } | null>(null);
+  const paramsKey = JSON.stringify(params);
+  const watchKey = enabled ? JSON.stringify([topic, paramsKey]) : null;
+
+  useEffect(() => {
+    if (watchKey === null) {
+      return;
+    }
+    const liveWatch = watch(topic, JSON.parse(paramsKey) as TopicParams<K>, (event) => {
+      if (event.kind === "value") {
+        setReceived({ watchKey, state: { value: event.value, loading: false, failed: false } });
+      } else {
+        setReceived({ watchKey, state: { value: undefined, loading: false, failed: true } });
+      }
+    });
+    return () => {
+      liveWatch.stop();
+      setReceived(null);
+    };
+  }, [topic, paramsKey, watchKey]);
+
+  const current = received !== null && received.watchKey === watchKey ? received.state : null;
+  return useMemo(() => current ?? { value: undefined, loading: true, failed: false }, [current]);
 }
