@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck:renderer": "tsc --noEmit -p src/renderer/tsconfig.json",
-    "lint": "oxlint --deny-warnings src/ test/e2e/ && node scripts/check-structure.mjs src --baseline scripts/structure-baseline.json",
+    "lint": "oxlint --deny-warnings src/ test/e2e/ && node scripts/check-structure.mjs src --todo scripts/structure-todo.json",
+    "metrics": "node scripts/code-metrics.mjs src --snapshot scripts/code-metrics-snapshot.json",
+    "metrics:check": "node scripts/code-metrics.mjs src --check scripts/code-metrics-snapshot.json",
+    "metrics:dashboard": "node scripts/metrics-dashboard.mjs",
     "format": "oxfmt src/",
     "format:check": "oxfmt --check src/"
   },

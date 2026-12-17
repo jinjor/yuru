@@ -2244,12 +2244,12 @@ export function checkRules(project) {
   }));
 }
 
-// baseline は、決まりの ID ごとに、まだ直していない違反と、それをまだ直さない理由を持つ。
-// baseline に載っている違反は見逃す。載っていない違反と、直ったのに載ったままの行と、
+// todo は、決まりの ID ごとに、まだ直していない違反と、それをまだ直さない理由を持つ。
+// todo に載っている違反は一時的に見逃す。載っていない違反と、直ったのに載ったままの行と、
 // 理由の書かれていない行を返す。
-export function compareWithBaseline(results, baseline) {
+export function compareWithTodo(results, todo) {
   return results.map(({ rule, violations }) => {
-    const reasons = baseline[rule.id] ?? {};
+    const reasons = todo[rule.id] ?? {};
     const current = new Set(violations);
     return {
       rule,
@@ -2264,15 +2264,15 @@ export function compareWithBaseline(results, baseline) {
   });
 }
 
-// 今の違反で baseline を作り直す。前の baseline に書いた理由は引き継ぎ、新しく載せる違反の
+// 今の違反で todo を作り直す。前の todo に書いた理由は引き継ぎ、新しく載せる違反の
 // 理由は空にする (理由を書くまで検査は通らない)。
-export function toBaseline(results, previousBaseline) {
+export function toTodo(results, previousTodo) {
   return Object.fromEntries(
     results
       .filter(({ violations }) => violations.length > 0)
       .map(({ rule, violations }) => [
         rule.id,
-        Object.fromEntries(violations.map((key) => [key, previousBaseline[rule.id]?.[key] ?? ""])),
+        Object.fromEntries(violations.map((key) => [key, previousTodo[rule.id]?.[key] ?? ""])),
       ]),
   );
 }

@@ -6,9 +6,9 @@ import path from "node:path";
 import { test, type TestContext } from "vitest";
 import {
   checkRules,
-  compareWithBaseline,
+  compareWithTodo,
   loadProject,
-  toBaseline,
+  toTodo,
 } from "../../scripts/structure-rules.mjs";
 
 const checkStructureScript = path.resolve("scripts/check-structure.mjs");
@@ -311,14 +311,14 @@ test("agents の外で agent の名前を比べると違反にする", (t) => {
   ]);
 });
 
-test("baseline に載っている違反は見逃し、新しい違反と直った行と理由の無い行を返す", (t) => {
+test("TODO に載っている違反は一時的に見逃し、新しい違反と直った行と理由の無い行を返す", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/c.ts": 'import { app } from "electron";\napp.quit();\n',
   });
   const results = checkRules(loadProject(root));
-  const baseline = {
+  const todo = {
     "runtime-modules": {
       "main/a.ts: imports electron": "まだ直さない理由",
       "main/c.ts: imports electron": " ",
@@ -326,7 +326,7 @@ test("baseline に載っている違反は見逃し、新しい違反と直っ�
     },
   };
 
-  const comparison = compareWithBaseline(results, baseline).find(
+  const comparison = compareWithTodo(results, todo).find(
     ({ rule }: { rule: { id: string } }) => rule.id === "runtime-modules",
   );
 
@@ -335,53 +335,43 @@ test("baseline に載っている違反は見逃し、新しい違反と直っ�
   assert.deepEqual(comparison.unexplained, ["main/c.ts: imports electron"]);
 });
 
-test("baseline を作り直すと、書いた理由は残り、新しく載る違反の理由は空になる", (t) => {
+test("TODO を作り直すと、書いた理由は残り、新しく載る違反の理由は空になる", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
   });
   const results = checkRules(loadProject(root));
-  const baseline = {
+  const todo = {
     "runtime-modules": {
       "main/a.ts: imports electron": "まだ直さない理由",
       "main/gone.ts: imports electron": "まだ直さない理由",
     },
   };
 
-  assert.deepEqual(toBaseline(results, baseline)["runtime-modules"], {
+  assert.deepEqual(toTodo(results, todo)["runtime-modules"], {
     "main/a.ts: imports electron": "まだ直さない理由",
     "main/b.ts: imports electron": "",
   });
 });
 
-test("CLI は baseline に無い違反と、理由の無い違反で失敗する", (t) => {
+test("CLI は TODO に無い違反と、理由の無い違反で失敗する", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
   });
-  const baselinePath = path.join(root, "baseline.json");
+  const todoPath = path.join(root, "todo.json");
 
-  const failing = spawnSync(
-    process.execPath,
-    [checkStructureScript, root, "--baseline", baselinePath],
-    {
-      encoding: "utf8",
-    },
-  );
+  const failing = spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath], {
+    encoding: "utf8",
+  });
   assert.equal(failing.status, 1);
   assert.match(failing.stderr, /\[runtime-modules\]/);
   assert.match(failing.stderr, /直し方:/);
   assert.match(failing.stderr, /main\/a\.ts: imports electron/);
 
-  spawnSync(process.execPath, [
-    checkStructureScript,
-    root,
-    "--baseline",
-    baselinePath,
-    "--write-baseline",
-  ]);
+  spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath, "--write-todo"]);
   const unexplained = spawnSync(
     process.execPath,
-    [checkStructureScript, root, "--baseline", baselinePath],
+    [checkStructureScript, root, "--todo", todoPath],
     {
       encoding: "utf8",
     },
@@ -390,7 +380,7 @@ test("CLI は baseline に無い違反と、理由の無い違反で失敗する
   assert.match(unexplained.stderr, /まだ直さない理由が書かれていない/);
 
   const written: Record<string, Record<string, string>> = JSON.parse(
-    fs.readFileSync(baselinePath, "utf8"),
+    fs.readFileSync(todoPath, "utf8"),
   );
   const explained = Object.fromEntries(
     Object.entries(written).map(([ruleId, reasons]) => [
@@ -398,14 +388,10 @@ test("CLI は baseline に無い違反と、理由の無い違反で失敗する
       Object.fromEntries(Object.keys(reasons).map((key) => [key, "まだ直さない理由"])),
     ]),
   );
-  fs.writeFileSync(baselinePath, JSON.stringify(explained));
-  const passing = spawnSync(
-    process.execPath,
-    [checkStructureScript, root, "--baseline", baselinePath],
-    {
-      encoding: "utf8",
-    },
-  );
+  fs.writeFileSync(todoPath, JSON.stringify(explained));
+  const passing = spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath], {
+    encoding: "utf8",
+  });
   assert.equal(passing.status, 0, passing.stderr);
 });
 

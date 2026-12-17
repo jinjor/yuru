@@ -56,7 +56,7 @@ const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
 
 // React のルールを止めているコメントの数。
-function reactLintExceptions(comments) {
+function reactLintDisables(comments) {
   return comments.filter((comment) => {
     const match = LINT_DISABLE_PATTERN.exec(comment.value);
     if (!match) {
@@ -67,17 +67,20 @@ function reactLintExceptions(comments) {
   }).length;
 }
 
-// 構造ルールの例外として baseline に載っている違反の数。測る src の隣の scripts にある。
-// baseline が無い commit は、例外を認めていないので 0。違反は、古い commit では配列で、
-// 理由を書くようになってからは違反から理由への対応で載っている。
-function structureExceptions(root) {
-  const baselinePath = path.join(path.dirname(root), "scripts", "structure-baseline.json");
-  if (!fs.existsSync(baselinePath)) {
+// 構造ルールの TODO として残っている違反の数。測る src の隣の scripts にある。
+// 古い commit では structure-baseline.json だったため、無ければそちらも見る。
+function structureTodos(root) {
+  const scriptsDir = path.join(path.dirname(root), "scripts");
+  const todoPath = [
+    path.join(scriptsDir, "structure-todo.json"),
+    path.join(scriptsDir, "structure-baseline.json"),
+  ].find((candidate) => fs.existsSync(candidate));
+  if (!todoPath) {
     return 0;
   }
-  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  const todo = JSON.parse(fs.readFileSync(todoPath, "utf8"));
   return sum(
-    Object.values(baseline).map((violations) =>
+    Object.values(todo).map((violations) =>
       Array.isArray(violations) ? violations.length : Object.keys(violations).length,
     ),
   );
@@ -1287,7 +1290,7 @@ export function measure(rootDirectory, importerDirectories = []) {
       })),
       hooks,
       looseness,
-      reactLintExceptions: reactLintExceptions(parseResult.comments),
+      reactLintDisables: reactLintDisables(parseResult.comments),
       stringFormats: stringFormats(parseResult.program, starts),
       // ほかのファイルから import される数。全ファイルを見終えてから数える。
       fanIn: 0,
@@ -1303,7 +1306,7 @@ export function measure(rootDirectory, importerDirectories = []) {
     rendererFolderCycles: rendererFolderCycles([...areaEdges.values()]),
     directoryModularity: directoryModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
-    structureExceptions: structureExceptions(root),
+    structureTodos: structureTodos(root),
   };
 }
 
@@ -1397,8 +1400,8 @@ export function summarize(metrics) {
         sum(files.map((file) => file.looseness[name])),
       ]),
     ),
-    reactLintExceptions: sum(files.map((file) => file.reactLintExceptions)),
-    structureExceptions: metrics.structureExceptions,
+    reactLintDisables: sum(files.map((file) => file.reactLintDisables)),
+    structureTodos: metrics.structureTodos,
     stringFormats: stringFormatCounts(files),
   };
 }
@@ -1458,7 +1461,7 @@ function printReport(metrics) {
     `型のゆるさ: ${Object.entries(summary.looseness)
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
-    `例外: React のルールを止めるコメント ${summary.reactLintExceptions} / 構造ルールの baseline ${summary.structureExceptions}`,
+    `無効化 / TODO: React のルールを止めるコメント ${summary.reactLintDisables} / 構造ルールの TODO ${summary.structureTodos}`,
     `文字列: 区切りで組み立てる ${summary.stringFormats.builds} / 区切りで読む ${summary.stringFormats.separatorParses} / 正規表現で読む ${summary.stringFormats.regexParses} / それがあるファイル ${summary.stringFormats.files}`,
   ]);
   section(
@@ -1586,16 +1589,323 @@ function printReport(metrics) {
   console.log(lines.join("\n").trimStart());
 }
 
+// 各指標の定義と意図。スナップショットの差分表示とダッシュボードの正になる。
+export const METRIC_DEFINITIONS = [
+  {
+    key: "directoryModularity",
+    label: "ディレクトリのモジュール性（-0.5〜1、高いほど良い）",
+    intent: "import し合うファイルが同じディレクトリにまとまっている度合い。目安は 0.3 以上。",
+    featured: true,
+    min: 0.3,
+    read: (s) => s.directoryModularity,
+  },
+  {
+    key: "files",
+    label: "ファイル数",
+    intent: "ソースファイルの総数。",
+    read: (s) => s.files,
+  },
+  {
+    key: "lines",
+    label: "src の行数",
+    intent: "src 全体の行数。",
+    read: (s) => s.lines,
+  },
+  {
+    key: "functions",
+    label: "関数の数",
+    intent: "関数の総数。",
+    read: (s) => s.functions,
+  },
+  {
+    key: "cognitiveTotal",
+    label: "認知的複雑度の合計",
+    intent: "コード全体で読むときに追う分岐と入れ子の総量。",
+    read: (s) => s.cognitiveTotal,
+  },
+  {
+    key: "cyclomaticTotal",
+    label: "循環的複雑度の合計",
+    intent: "コード全体の分岐の総数。",
+    read: (s) => s.cyclomaticTotal,
+  },
+  {
+    key: "fileLinesMax",
+    label: "いちばん長いファイルの行数",
+    intent: "極端に肥大化したファイルを見つける。",
+    read: (s) => s.fileLines.max,
+  },
+  {
+    key: "fileLinesOver",
+    label: "300 行を超えるファイル",
+    intent: "責務が多すぎるファイルを見つける。",
+    read: (s) => s.fileLines.overThreshold,
+  },
+  {
+    key: "functionLinesMax",
+    label: "いちばん長い関数の行数（React コンポーネント以外）",
+    intent: "処理が集中しすぎた関数を見つける。",
+    read: (s) => s.functionLines.max,
+  },
+  {
+    key: "functionLinesOver",
+    label: "50 行を超える関数（React コンポーネント以外）",
+    intent: "長すぎる関数を見つける。",
+    read: (s) => s.functionLines.overThreshold,
+  },
+  {
+    key: "componentLinesMax",
+    label: "いちばん長い React コンポーネントの行数",
+    intent: "責務が集中しすぎた React コンポーネントを見つける。",
+    read: (s) => s.componentLines.max,
+  },
+  {
+    key: "componentLinesOver",
+    label: "150 行を超える React コンポーネント",
+    intent: "大きすぎる React コンポーネントを見つける。",
+    read: (s) => s.componentLines.overThreshold,
+  },
+  {
+    key: "cognitiveMax",
+    label: "認知的複雑度の最大",
+    intent: "もっとも読みにくい 1 箇所の分岐・入れ子の重さを見つける。",
+    read: (s) => Math.max(s.cognitive.max, s.componentCognitive.max),
+  },
+  {
+    key: "cognitiveOver",
+    label: "認知的複雑度が 15 を超える関数（React コンポーネント以外）",
+    intent: "分岐や入れ子が重く読みにくい関数を見つける。",
+    read: (s) => s.cognitive.overThreshold,
+  },
+  {
+    key: "componentCognitiveOver",
+    label: "認知的複雑度が 30 を超える React コンポーネント",
+    intent: "分岐やハンドラが込み入った React コンポーネントを見つける。",
+    read: (s) => s.componentCognitive.overThreshold,
+  },
+  {
+    key: "nestingOver",
+    label: "ネストが 4 を超える関数",
+    intent: "条件の前提を追いにくい深い入れ子を見つける。",
+    read: (s) => s.nesting.overThreshold,
+  },
+  {
+    key: "functionCallbacksMax",
+    label: "コールバック引数がいちばん多い関数の数（React コンポーネント以外）",
+    intent: "コールバック引数がもっとも多い関数の引数数。",
+    read: (s) => s.functionCallbacks.max,
+  },
+  {
+    key: "functionCallbacksOver",
+    label: "コールバック引数が 3 を超える関数（React コンポーネント以外）",
+    intent: "処理を外部へ丸投げしている関数を見つける。",
+    read: (s) => s.functionCallbacks.overThreshold,
+  },
+  {
+    key: "componentCallbacksMax",
+    label: "コールバック props がいちばん多い React コンポーネントの数",
+    intent: "コールバック props がもっとも多い React コンポーネントの props 数。",
+    read: (s) => s.componentCallbacks.max,
+  },
+  {
+    key: "componentCallbacksOver",
+    label: "コールバック props が 3 を超える React コンポーネント",
+    intent: "親へのコールバックのバケツリレーを見つける。",
+    read: (s) => s.componentCallbacks.overThreshold,
+  },
+  {
+    key: "fanOutMax",
+    label: "import 先がいちばん多いファイルの import 数",
+    intent: "依存が集中したファイルを見つける。",
+    read: (s) => s.fanOut.max,
+  },
+  {
+    key: "fanOutOver",
+    label: "import 先が 15 を超えるファイル",
+    intent: "依存先が多すぎるファイルを見つける。",
+    read: (s) => s.fanOut.overThreshold,
+  },
+  {
+    key: "classFieldsMax",
+    label: "フィールドがいちばん多いクラスのフィールド数",
+    intent: "状態や依存を最も多く抱えているクラスのフィールド数。",
+    read: (s) => s.classFields.max,
+  },
+  {
+    key: "classFieldsOver",
+    label: "フィールドが 7 を超えるクラス",
+    intent: "状態や依存を抱え込みすぎたクラスを見つける。",
+    read: (s) => s.classFields.overThreshold,
+  },
+  {
+    key: "areaEdges",
+    label: "ディレクトリ間の import の向き",
+    intent: "ディレクトリをまたぐ import の向きの総数。ディレクトリ間の結合度を見る。",
+    read: (s) => s.areaEdges,
+  },
+  {
+    key: "exportedFunctionsUsedInFile",
+    label: "同じファイルでも使われている export された関数",
+    intent: "複数レイヤーの関数を同時に公開していることを示す。責務の曖昧なモジュールで増えやすい。",
+    read: (s) => s.exportedFunctionsUsedInFile,
+  },
+  {
+    key: "publicMethodsUsedInClass",
+    label: "自分のクラスでも使われている公開メソッド",
+    intent: "複数レイヤーのメソッドを同時に公開していることを示す。責務の曖昧なクラスで増えやすい。",
+    read: (s) => s.publicMethodsUsedInClass,
+  },
+  {
+    key: "useEffect",
+    label: "useEffect の数",
+    intent: "useEffect の総数。扱いが難しいため少ない方が良い。",
+    read: (s) => s.hooks.useEffect,
+  },
+  {
+    key: "useState",
+    label: "useState の数",
+    intent: "useState の総数。なるべく状態は少ない方が良い。",
+    read: (s) => s.hooks.useState,
+  },
+  {
+    key: "useRef",
+    label: "useRef の数",
+    intent: "useRef の総数。React のデータフロー外に逃がした可変参照が増えていないかを見る。",
+    read: (s) => s.hooks.useRef,
+  },
+  {
+    key: "asAssertion",
+    label: "as による型の断定",
+    intent: "TypeScript の型検査をバイパスしている箇所を見つける。",
+    read: (s) => s.looseness.asAssertion ?? 0,
+  },
+  {
+    key: "reactLintDisables",
+    label: "React のルールを止めるコメント",
+    intent: "React の lint ルールを無効化しているコメントの数。0 件を目指す。",
+    read: (s) => s.reactLintDisables,
+  },
+  {
+    key: "structureTodos",
+    label: "構造ルールの TODO",
+    intent: "scripts/structure-todo.json に残っている未修正の構造違反の数。0 件を目指す。",
+    read: (s) => s.structureTodos,
+  },
+  {
+    key: "stringBuilds",
+    label: "区切りで文字列を組み立てる箇所",
+    intent: "型やデータ構造で持つべき値を文字列結合で扱っている箇所を見つける。",
+    read: (s) => s.stringFormats.builds,
+  },
+  {
+    key: "stringSeparatorParses",
+    label: "区切りで文字列を読む箇所",
+    intent: "暗黙の文字列フォーマットを区切り文字で分解している箇所を見つける。",
+    read: (s) => s.stringFormats.separatorParses,
+  },
+  {
+    key: "stringRegexParses",
+    label: "正規表現で文字列を読む箇所",
+    intent: "正規表現による文字列パースの広がりを見る。",
+    read: (s) => s.stringFormats.regexParses,
+  },
+  {
+    key: "stringFormatFiles",
+    label: "文字列を組み立てる・読む箇所があるファイル",
+    intent: "文字列フォーマットの処理が散らばっていないかを見る。",
+    read: (s) => s.stringFormats.files,
+  },
+];
+
+export function toSnapshot(summary) {
+  return Object.fromEntries(METRIC_DEFINITIONS.map((def) => [def.key, def.read(summary)]));
+}
+
+export function diffSnapshots(previous, current) {
+  const diffs = [];
+  for (const definition of METRIC_DEFINITIONS) {
+    const before = previous?.[definition.key];
+    const after = current[definition.key];
+    if (before === after) {
+      continue;
+    }
+    const delta = typeof before === "number" ? Number((after - before).toFixed(4)) : null;
+    diffs.push({ definition, before: before ?? null, after, delta });
+  }
+  return diffs;
+}
+
+export function formatSnapshotDiff(diffs) {
+  if (diffs.length === 0) {
+    return "コード品質指標に変化はありません。";
+  }
+  const lines = [`コード品質指標の変化 (${diffs.length} 件):`];
+  for (const { definition, before, after, delta } of diffs) {
+    if (before === null) {
+      lines.push(`  ${definition.label}: (新規) ${after}`);
+    } else {
+      const signed = delta > 0 ? `+${delta}` : `${delta}`;
+      lines.push(`  ${definition.label}: ${before} -> ${after} (${signed})`);
+    }
+    if (definition.intent) {
+      lines.push(`    意図: ${definition.intent}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+export function checkThresholds(snapshot) {
+  const violations = [];
+  for (const definition of METRIC_DEFINITIONS) {
+    const value = snapshot[definition.key];
+    if (definition.min !== undefined && value < definition.min) {
+      violations.push({ definition, value, min: definition.min });
+    }
+  }
+  return violations;
+}
+
+export function formatThresholdWarnings(warnings) {
+  return warnings
+    .map(
+      ({ definition, value, min }) =>
+        `警告: ${definition.label}: ${value}（目安 ${min} を下回っています。近いうちに構造を見直して回復を検討してください）\n  意図: ${definition.intent}`,
+    )
+    .join("\n");
+}
+
+function readSnapshotFile(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return null;
+  }
+  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
+
+function parseCliArgs(args) {
+  const options = {
+    rootDirectory: "src",
+    jsonPath: null,
+    snapshotPath: null,
+    checkPath: null,
+  };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--json") {
+      options.jsonPath = args[++index];
+    } else if (arg === "--snapshot") {
+      options.snapshotPath = args[++index];
+    } else if (arg === "--check") {
+      options.checkPath = args[++index];
+    } else {
+      options.rootDirectory = arg;
+    }
+  }
+  return options;
+}
+
 const invokedUrl = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
 if (invokedUrl === import.meta.url) {
-  const args = process.argv.slice(2);
-  const jsonIndex = args.indexOf("--json");
-  const jsonPath = jsonIndex >= 0 ? args[jsonIndex + 1] : null;
-  const positional =
-    jsonIndex >= 0
-      ? args.filter((_, index) => index !== jsonIndex && index !== jsonIndex + 1)
-      : args;
-  const rootDirectory = positional[0] ?? "src";
+  const { rootDirectory, jsonPath, snapshotPath, checkPath } = parseCliArgs(process.argv.slice(2));
   const measured = measure(rootDirectory, ["test"]);
   // 表示するパスは、カレントディレクトリ（worktree のルート）からの相対パスにする。
   const prefix = path.relative(process.cwd(), path.resolve(rootDirectory));
@@ -1615,13 +1925,36 @@ if (invokedUrl === import.meta.url) {
       path: path.join(prefix, file.path),
       otherDirectory: path.join(prefix, file.otherDirectory),
     })),
-    structureExceptions: measured.structureExceptions,
+    structureTodos: measured.structureTodos,
   };
+  const summary = summarize(metrics);
   if (jsonPath) {
-    fs.writeFileSync(
-      jsonPath,
-      `${JSON.stringify({ summary: summarize(metrics), ...metrics }, null, 2)}\n`,
-    );
+    fs.writeFileSync(jsonPath, `${JSON.stringify({ summary, ...metrics }, null, 2)}\n`);
   }
-  printReport(metrics);
+  if (snapshotPath) {
+    const current = toSnapshot(summary);
+    const previous = readSnapshotFile(snapshotPath);
+    const diffs = diffSnapshots(previous, current);
+    fs.writeFileSync(snapshotPath, `${JSON.stringify(current, null, 2)}\n`);
+    console.log(formatSnapshotDiff(diffs));
+    const warnings = checkThresholds(current);
+    if (warnings.length > 0) {
+      console.warn(`\n${formatThresholdWarnings(warnings)}`);
+    }
+  } else if (checkPath) {
+    const current = toSnapshot(summary);
+    const previous = readSnapshotFile(checkPath);
+    const diffs = diffSnapshots(previous, current);
+    if (diffs.length > 0) {
+      console.error(formatSnapshotDiff(diffs));
+      console.error(`\n${checkPath} が最新と一致しません。npm run metrics で更新してください。`);
+      process.exitCode = 1;
+    }
+    const warnings = checkThresholds(current);
+    if (warnings.length > 0) {
+      console.warn(`\n${formatThresholdWarnings(warnings)}`);
+    }
+  } else {
+    printReport(metrics);
+  }
 }

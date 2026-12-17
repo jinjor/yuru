@@ -3,7 +3,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
-import { measure, summarize } from "../../scripts/code-metrics.mjs";
+import {
+  checkThresholds,
+  diffSnapshots,
+  formatSnapshotDiff,
+  formatThresholdWarnings,
+  measure,
+  summarize,
+  toSnapshot,
+} from "../../scripts/code-metrics.mjs";
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metrics-"));
@@ -414,20 +422,20 @@ test("React のルールを止めるコメントを数える", (t) => {
     ].join("\n"),
   });
 
-  assert.equal(summarize(measure(root)).reactLintExceptions, 2);
+  assert.equal(summarize(measure(root)).reactLintDisables, 2);
 });
 
-test("構造ルールの baseline に載っている例外を数え、baseline が無ければ 0 とする", (t) => {
-  const withBaseline = createSourceTree(t, {
+test("構造ルールの TODO に載っている違反を数え、TODO が無ければ 0 とする", (t) => {
+  const withTodo = createSourceTree(t, {
     "src/a.ts": "export const a = 1;\n",
-    "scripts/structure-baseline.json": JSON.stringify({ first: ["x", "y"], second: ["z"] }),
+    "scripts/structure-todo.json": JSON.stringify({ first: ["x", "y"], second: ["z"] }),
   });
-  const withoutBaseline = createSourceTree(t, {
+  const withoutTodo = createSourceTree(t, {
     "src/a.ts": "export const a = 1;\n",
   });
 
-  assert.equal(summarize(measure(path.join(withBaseline, "src"))).structureExceptions, 3);
-  assert.equal(summarize(measure(path.join(withoutBaseline, "src"))).structureExceptions, 0);
+  assert.equal(summarize(measure(path.join(withTodo, "src"))).structureTodos, 3);
+  assert.equal(summarize(measure(path.join(withoutTodo, "src"))).structureTodos, 0);
 });
 
 test("区切りや正規表現で文字列を組み立てる箇所と読む箇所を、書き方ごとに集める", (t) => {
@@ -548,4 +556,44 @@ test("関数とコンポーネントそれぞれでコールバック引数・pr
   const summary = summarize(measure(root));
   assert.deepEqual(summary.functionCallbacks, { max: 4, p90: 1, overThreshold: 1 });
   assert.deepEqual(summary.componentCallbacks, { max: 4, p90: 4, overThreshold: 1 });
+});
+
+test("スナップショットの差分は、変化した指標だけ意図つきで整形する", () => {
+  const before = { lines: 100, cognitiveOver: 2, reactLintDisables: 3 };
+  const after = { lines: 100, cognitiveOver: 3, reactLintDisables: 1 };
+
+  const diffs = diffSnapshots(before, after);
+  assert.deepEqual(
+    diffs.map((entry) => ({ key: entry.definition.key, delta: entry.delta })),
+    [
+      { key: "cognitiveOver", delta: 1 },
+      { key: "reactLintDisables", delta: -2 },
+    ],
+  );
+  const formatted = formatSnapshotDiff(diffs);
+  assert.match(formatted, /認知的複雑度が 15 を超える関数（React コンポーネント以外）: 2 -> 3 \(\+1\)/);
+  assert.match(formatted, /React のルールを止めるコメント: 3 -> 1 \(-2\)/);
+  assert.match(formatted, /意図:/);
+  assert.doesNotMatch(formatted, /src の行数/);
+});
+
+test("目安を下回る指標の警告を整形する", () => {
+  assert.equal(checkThresholds({ directoryModularity: 0.3 }).length, 0);
+  const warnings = checkThresholds({ directoryModularity: 0.2999 });
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].definition.key, "directoryModularity");
+  assert.match(formatThresholdWarnings(warnings), /警告:.*目安 0\.3 を下回っています/);
+});
+
+test("scripts/code-metrics-snapshot.json が現在の src と一致している", () => {
+  const snapshotPath = path.resolve("scripts/code-metrics-snapshot.json");
+  const expected = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
+  const actual = toSnapshot(summarize(measure(path.resolve("src"), [path.resolve("test")])));
+  const diffs = diffSnapshots(expected, actual);
+
+  assert.equal(
+    diffs.length,
+    0,
+    `${formatSnapshotDiff(diffs)}\n\nscripts/code-metrics-snapshot.json が古くなっています。npm run metrics で更新してください。`,
+  );
 });
