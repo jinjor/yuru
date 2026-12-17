@@ -20,7 +20,10 @@ function sleep(ms: number): Promise<void> {
 // 解釈される (ESC なら貼り付けの終わりの合図も偽装できる)。
 function hasTerminalControlCharacter(input: string): boolean {
   return Array.from(input).some((character) => {
-    const codePoint = character.codePointAt(0)!;
+    const codePoint = character.codePointAt(0);
+    if (codePoint === undefined) {
+      return false;
+    }
     return (
       codePoint <= 0x08 ||
       (codePoint >= 0x0b && codePoint <= 0x1f) ||

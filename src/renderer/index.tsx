@@ -19,7 +19,11 @@ window.addEventListener("unhandledrejection", (event) => {
   send("errors:reportRenderer", `Unhandled rejection: ${String(reason)}`, null);
 });
 
-const root = createRoot(document.getElementById("root")!);
+const rootElement = document.getElementById("root");
+if (!rootElement) {
+  throw new Error("Root element not found");
+}
+const root = createRoot(rootElement);
 root.render(
   <AppErrorBoundary>
     <ErrorToastProvider>

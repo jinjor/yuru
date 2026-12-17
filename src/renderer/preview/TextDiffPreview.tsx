@@ -214,7 +214,7 @@ function computeDiffLines(
 
   for (const change of changes) {
     if (change.removed) {
-      for (let i = 0; i < change.count!; i++) {
+      for (let i = 0; i < change.value.length; i++) {
         result.push({
           tokens: originalTokenized[oldLineIndex]?.tokens ?? [
             { content: originalLines[oldLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
@@ -228,7 +228,7 @@ function computeDiffLines(
     }
 
     if (change.added) {
-      for (let i = 0; i < change.count!; i++) {
+      for (let i = 0; i < change.value.length; i++) {
         result.push({
           tokens: currentTokenized[newLineIndex]?.tokens ?? [
             { content: currentLines[newLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
@@ -241,7 +241,7 @@ function computeDiffLines(
       continue;
     }
 
-    for (let i = 0; i < change.count!; i++) {
+    for (let i = 0; i < change.value.length; i++) {
       result.push({
         tokens: currentTokenized[newLineIndex]?.tokens ?? [
           { content: currentLines[newLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
