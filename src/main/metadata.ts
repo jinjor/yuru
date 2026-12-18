@@ -71,7 +71,9 @@ function parseRepo(value: unknown): RepoMetadata {
   if (typeof maybe.id !== "string" || typeof maybe.repoPath !== "string") {
     throw new Error("Yuru metadata repo entries must have string id and repoPath.");
   }
-  const repo: RepoMetadata = { id: maybe.id, repoPath: maybe.repoPath };
+  // 保存データに末尾スラッシュなどの表記揺れが残っていても、読み込み時に Worktrees と同じ
+  // path.resolve で揃えることで、以降の文字列比較で実在するパスを取り違えない。
+  const repo: RepoMetadata = { id: maybe.id, repoPath: path.resolve(maybe.repoPath) };
   if (maybe.worktreeOrder !== undefined) {
     if (
       !Array.isArray(maybe.worktreeOrder) ||
@@ -79,7 +81,7 @@ function parseRepo(value: unknown): RepoMetadata {
     ) {
       throw new Error("Yuru metadata repo worktreeOrder must be an array of strings.");
     }
-    repo.worktreeOrder = maybe.worktreeOrder;
+    repo.worktreeOrder = maybe.worktreeOrder.map((worktreePath) => path.resolve(worktreePath));
   }
   return repo;
 }
@@ -109,7 +111,7 @@ function parseTaskWorktree(value: unknown): StoredTaskWorktreeMetadata {
   }
   const entry: StoredTaskWorktreeMetadata = {
     repoId: maybe.repoId,
-    worktreePath: maybe.worktreePath,
+    worktreePath: path.resolve(maybe.worktreePath),
     primarySessions: [],
   };
   if (maybe.primarySessions !== undefined) {

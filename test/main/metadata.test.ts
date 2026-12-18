@@ -112,6 +112,42 @@ test("loadMetadata は repos 未定義でも空配列を返す", () => {
   assert.deepEqual(loadSeeded({}), { repos: [], taskWorktrees: [] });
 });
 
+test("loadMetadata は repoPath・worktreeOrder・worktreePath を正規化する", () => {
+  const result = loadSeeded({
+    repos: [
+      {
+        id: "repo-1",
+        repoPath: "/tmp/repo/",
+        worktreeOrder: ["/tmp/repo/wt-a/", "/tmp/repo/sub/../wt-b"],
+      },
+    ],
+    taskWorktrees: [
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/repo/wt-a/",
+        primarySessions: [{ provider: "claude", agentSessionId: "abc" }],
+      },
+    ],
+  });
+
+  assert.deepEqual(result, {
+    repos: [
+      {
+        id: "repo-1",
+        repoPath: "/tmp/repo",
+        worktreeOrder: ["/tmp/repo/wt-a", "/tmp/repo/wt-b"],
+      },
+    ],
+    taskWorktrees: [
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/repo/wt-a",
+        primarySessions: [{ provider: "claude", agentSessionId: "abc" }],
+      },
+    ],
+  });
+});
+
 test("loadMetadata は taskWorktrees の primarySessions を読み取る", () => {
   const result = loadSeeded({
     repos: [],
@@ -667,6 +703,36 @@ test("cleanupStaleTaskWorktrees は登録されていない repo の記録を削
       repoId: "repo-1",
       worktreePath: "/tmp/repo-a/worktrees/keep",
       primarySessions: [],
+    },
+  ]);
+});
+
+test("cleanupStaleTaskWorktrees は worktreePath の末尾スラッシュなど表記揺れで実在する記録を消さない", () => {
+  seed({
+    repos: [{ id: "repo-1", repoPath: "/tmp/repo-a/" }],
+    taskWorktrees: [
+      {
+        repoId: "repo-1",
+        worktreePath: "/tmp/repo-a/worktrees/keep/",
+        primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
+      },
+    ],
+  });
+
+  const result = cleanupStaleTaskWorktrees([
+    {
+      repoId: "repo-1",
+      repoPath: "/tmp/repo-a",
+      worktreePaths: { ok: true, data: ["/tmp/repo-a/worktrees/keep"] },
+    },
+  ]);
+
+  assert.equal(result.removedTaskWorktreeCount, 0);
+  assert.deepEqual(loadMetadata().taskWorktrees, [
+    {
+      repoId: "repo-1",
+      worktreePath: "/tmp/repo-a/worktrees/keep",
+      primarySessions: [{ provider: "codex", agentSessionId: "codex-1" }],
     },
   ]);
 });
