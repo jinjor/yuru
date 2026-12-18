@@ -188,18 +188,32 @@ export class HtmlPreviewGrants {
     this.deleteChannelGrant(channelKey);
   }
 
-  clearChannelGrant(channelKey: string): void {
+  // 1 回の読み込みの世代を確定する。最初の await より前に呼び、完了後の差し替えや
+  // 消去で照合することで、開き直しや追い越しで古い読み込みが有効 URL を壊すのを防ぐ。
+  beginLoad(channelKey: string): number | null {
+    if (!this.activeChannels.has(channelKey)) {
+      return null;
+    }
+    const token = this.nextToken++;
+    this.activeChannels.set(channelKey, token);
+    return token;
+  }
+
+  clearChannelGrant(channelKey: string, token: number): void {
+    if (this.activeChannels.get(channelKey) !== token) {
+      return;
+    }
     this.deleteChannelGrant(channelKey);
   }
 
   async setForChannel(
     channelKey: string,
+    token: number,
     root: string,
     entryPath: string,
     entryContent: string,
   ): Promise<HtmlPreviewGrant | null> {
-    const token = this.activeChannels.get(channelKey);
-    if (token === undefined) {
+    if (this.activeChannels.get(channelKey) !== token) {
       return null;
     }
     const realRoot = await fs.promises.realpath(root);

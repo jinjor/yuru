@@ -25,8 +25,11 @@ test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
   htmlPreviewGrants.openChannel("ch-1");
+  const token1 = htmlPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(token1, null);
   const grant = await htmlPreviewGrants.setForChannel(
     "ch-1",
+    token1!,
     dir,
     "mock/index.html",
     "selected diff content",
@@ -36,8 +39,11 @@ test("entry HTML は渡された内容を返し、相対 CSS / JavaScript は許
   assert.match(grant.url, new RegExp(`^${HTML_PREVIEW_SCHEME}://`));
 
   // 同じ内容の再設定では同じ grant を維持する
+  const token2 = htmlPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(token2, null);
   const same = await htmlPreviewGrants.setForChannel(
     "ch-1",
+    token2!,
     dir,
     "mock/index.html",
     "selected diff content",
@@ -74,8 +80,11 @@ test("許可ルートの外へ出る path と symlink は拒否する", async (t
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
   htmlPreviewGrants.openChannel("ch-1");
+  const loadToken = htmlPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(loadToken, null);
   const grant = await htmlPreviewGrants.setForChannel(
     "ch-1",
+    loadToken!,
     dir,
     "index.html",
     "<h1>preview</h1>",
@@ -99,8 +108,11 @@ test("channel を閉じると同じ URL は読めない", async (t) => {
 
   const htmlPreviewGrants = new HtmlPreviewGrants();
   htmlPreviewGrants.openChannel("ch-1");
+  const loadToken = htmlPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(loadToken, null);
   const grant = await htmlPreviewGrants.setForChannel(
     "ch-1",
+    loadToken!,
     dir,
     "index.html",
     "<h1>preview</h1>",

@@ -5,6 +5,7 @@ import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
 import { buildChangeFiles } from "../../../../src/main/services/changes/change-files.ts";
 import type { ChangesSnapshot } from "../../../../src/main/services/changes/index.ts";
+import type { DiffSources } from "../../../../src/main/services/changes/diff-source.ts";
 import type { GitPathState, WorktreeGitState } from "../../../../src/shared/changes.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { ExternalUrl } from "../../../../src/main/services/external-url/external-url.ts";
@@ -27,11 +28,13 @@ function createPreviewHarness(worktreePath: string) {
       listeners.push(listener);
     },
     getCachedSnapshot: () => cachedSnapshot,
-    readCurrentDiffContent: vi.fn(async () => Buffer.from("<h1>hi</h1>")),
-    resolveDiffSources: vi.fn(async (_cwd: string, filePath: string) => ({
-      original: null,
-      current: { kind: "worktree" as const, path: filePath },
-    })),
+    readCurrentDiffContent: vi.fn(async (): Promise<Buffer | null> => Buffer.from("<h1>hi</h1>")),
+    resolveDiffSources: vi.fn(
+      async (_cwd: string, filePath: string): Promise<DiffSources> => ({
+        original: null,
+        current: { kind: "worktree" as const, path: filePath },
+      }),
+    ),
     loadDiffBuffers: vi.fn(),
   };
   const worktrees = {
@@ -234,6 +237,121 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
       isMainFrame: false,
       url: pdfUrl,
       frameUrls: [pdfUrl, `${PDF_VIEWER_ORIGIN}/index.html`],
+    }),
+    true,
+  );
+});
+
+test("古い HTML 読み込みが開き直し後に遅れて完了・不在を返しても、新しい有効 URL を取り消さない", async (t: TestContext) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-preview-html-race-"));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "index.html"), "<h1>v2</h1>");
+
+  const { preview, changes } = createPreviewHarness(dir);
+  let resolveFirst!: (value: Buffer | null) => void;
+  let resolveSecondMissing!: (value: Buffer | null) => void;
+  let call = 0;
+  changes.readCurrentDiffContent.mockImplementation(
+    () =>
+      new Promise<Buffer | null>((resolve) => {
+        call += 1;
+        if (call === 1) {
+          resolveFirst = resolve;
+        } else if (call === 2) {
+          resolveSecondMissing = resolve;
+        } else {
+          resolve(Buffer.from("<h1>v3</h1>"));
+        }
+      }),
+  );
+
+  // 1 回目の読み込みを保留したまま閉じ、同じファイルを開き直す
+  const detachFirst = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
+  const firstLoad = preview.htmlPreview("wt-1", "index.html", null);
+  detachFirst();
+
+  // 2 回目の読み込み (不在になる予定) を保留したまま、3 回目で最新 URL を確立する
+  const detachReopened = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
+  const secondLoad = preview.htmlPreview("wt-1", "index.html", null);
+  const latestGrant = await preview.htmlPreview("wt-1", "index.html", null);
+  assert.ok(latestGrant);
+  assert.equal(preview.isActiveHtmlPreviewUrl(latestGrant.url), true);
+
+  // 古い読み込みがそれぞれ別内容・不在で完了しても、最新の有効 URL は残る
+  resolveFirst(Buffer.from("<h1>v1</h1>"));
+  resolveSecondMissing(null);
+  assert.equal(await firstLoad, null);
+  assert.equal(await secondLoad, null);
+  assert.equal(preview.isActiveHtmlPreviewUrl(latestGrant.url), true);
+
+  detachReopened();
+  assert.equal(preview.isActiveHtmlPreviewUrl(latestGrant.url), false);
+});
+
+test("古い PDF 読み込みが開き直し後に遅れて完了・不在を返しても、新しい有効 URL を取り消さない", async (t: TestContext) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-preview-pdf-race-"));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "doc.pdf"), "%PDF-1.4\nv2");
+
+  const { preview, changes } = createPreviewHarness(dir);
+  let resolveFirst!: (value: DiffSources) => void;
+  let resolveSecondMissing!: (value: DiffSources) => void;
+  let call = 0;
+  changes.resolveDiffSources.mockImplementation(
+    () =>
+      new Promise<DiffSources>((resolve) => {
+        call += 1;
+        if (call === 1) {
+          resolveFirst = resolve;
+        } else if (call === 2) {
+          resolveSecondMissing = resolve;
+        } else {
+          resolve({ original: null, current: { kind: "worktree", path: "doc.pdf" } });
+        }
+      }),
+  );
+
+  // 1 回目の読み込みを保留したまま閉じ、同じファイルを開き直す
+  const detachFirst = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
+  const firstLoad = preview.pdfPreview("wt-1", "doc.pdf", null);
+  detachFirst();
+
+  // 2 回目の読み込み (不在になる予定) を保留したまま、3 回目で最新 URL を確立する
+  const detachReopened = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
+  const secondLoad = preview.pdfPreview("wt-1", "doc.pdf", null);
+  const latestOutcome = await preview.pdfPreview("wt-1", "doc.pdf", null);
+  assert.equal(latestOutcome.kind, "ready");
+  const latestUrl = latestOutcome.grant.url;
+  assert.equal(
+    preview.shouldCancelRequest({
+      url: latestUrl,
+      frameUrls: [latestUrl],
+      initiatorOrigin: PDF_VIEWER_ORIGIN,
+    }),
+    false,
+  );
+
+  // 古い読み込みがそれぞれ完了・不在で戻っても、最新の有効 URL は取り消されない
+  fs.writeFileSync(path.join(dir, "doc.pdf"), "%PDF-1.4\nv1-stale");
+  resolveFirst({ original: null, current: { kind: "worktree", path: "doc.pdf" } });
+  resolveSecondMissing({ original: null, current: null });
+  assert.deepEqual(await firstLoad, { kind: "unavailable" });
+  assert.deepEqual(await secondLoad, { kind: "unavailable" });
+  assert.equal(
+    preview.shouldCancelRequest({
+      url: latestUrl,
+      frameUrls: [latestUrl],
+      initiatorOrigin: PDF_VIEWER_ORIGIN,
+    }),
+    false,
+  );
+
+  detachReopened();
+  assert.equal(
+    preview.shouldCancelRequest({
+      url: latestUrl,
+      frameUrls: [latestUrl],
+      initiatorOrigin: PDF_VIEWER_ORIGIN,
     }),
     true,
   );

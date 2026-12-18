@@ -313,9 +313,13 @@ export class Preview {
     scope: GitDiffScope | null,
   ): Promise<HtmlPreviewGrant | null> {
     const key = previewChannelKey(worktreeId, filePath, scope);
+    const token = this.htmlPreviewGrants.beginLoad(key);
+    if (token === null) {
+      return null;
+    }
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
-      this.htmlPreviewGrants.clearChannelGrant(key);
+      this.htmlPreviewGrants.clearChannelGrant(key, token);
       return null;
     }
     const [entry, content] = await Promise.all([
@@ -327,10 +331,10 @@ export class Preview {
             .then((buffer) => toHtmlContent(buffer)),
     ]);
     if (!entry || content === null) {
-      this.htmlPreviewGrants.clearChannelGrant(key);
+      this.htmlPreviewGrants.clearChannelGrant(key, token);
       return null;
     }
-    return await this.htmlPreviewGrants.setForChannel(key, entry.root, entry.path, content);
+    return await this.htmlPreviewGrants.setForChannel(key, token, entry.root, entry.path, content);
   }
 
   // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
@@ -355,18 +359,27 @@ export class Preview {
     scope: GitDiffScope | null,
   ): Promise<PdfPreviewOutcome> {
     const key = previewChannelKey(worktreeId, filePath, scope);
+    const token = this.pdfPreviewGrants.beginLoad(key);
+    if (token === null) {
+      return { kind: "unavailable" };
+    }
     // PDF のビューアに渡すのは .pdf のファイルだけ。
     if (path.extname(filePath).toLowerCase() !== ".pdf") {
-      this.pdfPreviewGrants.clearChannelGrant(key);
+      this.pdfPreviewGrants.clearChannelGrant(key, token);
       return { kind: "unavailable" };
     }
     const document = await this.loadMediaDocument(worktreeId, filePath, scope);
     const source = document?.current ?? document?.original;
     if (!source) {
-      this.pdfPreviewGrants.clearChannelGrant(key);
+      this.pdfPreviewGrants.clearChannelGrant(key, token);
       return { kind: "unavailable" };
     }
-    return await this.pdfPreviewGrants.setForChannel(key, source.absolutePath, source.contentId);
+    return await this.pdfPreviewGrants.setForChannel(
+      key,
+      token,
+      source.absolutePath,
+      source.contentId,
+    );
   }
 
   private async loadMediaDocument(

@@ -14,7 +14,9 @@ async function createGrant(
   contentId = "v1",
 ) {
   pdfPreviewGrants.openChannel(channelKey);
-  const outcome = await pdfPreviewGrants.setForChannel(channelKey, file, contentId);
+  const token = pdfPreviewGrants.beginLoad(channelKey);
+  assert.notEqual(token, null);
+  const outcome = await pdfPreviewGrants.setForChannel(channelKey, token!, file, contentId);
   assert.equal(outcome.kind, "ready");
   return outcome.grant;
 }
@@ -33,7 +35,9 @@ test("選択した版の PDF のみを固定 MIME で返し、隣接ファイル
   const grant = await createGrant(pdfPreviewGrants, "ch-1", file, "v1");
   assert.equal(grant.url.includes(file), false);
   // 同じ contentId ならファイルを読み直さず既存の grant を再利用する
-  assert.deepEqual(await pdfPreviewGrants.setForChannel("ch-1", file, "v1"), {
+  const reloadToken = pdfPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(reloadToken, null);
+  assert.deepEqual(await pdfPreviewGrants.setForChannel("ch-1", reloadToken!, file, "v1"), {
     kind: "ready",
     grant,
   });
@@ -70,7 +74,9 @@ test("表示終了・再読み込みで許可を解放すると、同じ URL か
   pdfPreviewGrants.clear();
   assert.equal(pdfPreviewGrants.respond(second.url, "GET").status, 404);
   pdfPreviewGrants.openChannel("ch-3");
-  const pending = pdfPreviewGrants.setForChannel("ch-3", file, "v1");
+  const pendingToken = pdfPreviewGrants.beginLoad("ch-3");
+  assert.notEqual(pendingToken, null);
+  const pending = pdfPreviewGrants.setForChannel("ch-3", pendingToken!, file, "v1");
   pdfPreviewGrants.clear();
   assert.deepEqual(await pending, { kind: "unavailable" });
 });
@@ -82,7 +88,9 @@ test("サイズ上限は開いた実ファイルに適用する", async (t) => {
   await handle.truncate(MAX_PDF_PREVIEW_BYTES + 1);
   await handle.close();
   pdfPreviewGrants.openChannel("ch-1");
-  assert.deepEqual(await pdfPreviewGrants.setForChannel("ch-1", file, "v1"), {
+  const token = pdfPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(token, null);
+  assert.deepEqual(await pdfPreviewGrants.setForChannel("ch-1", token!, file, "v1"), {
     kind: "too-large",
     maxBytes: MAX_PDF_PREVIEW_BYTES,
   });
@@ -96,5 +104,9 @@ test("読込み前に symlink に差し替えられたファイルは辿らな�
   await fs.symlink(secret, file);
   const pdfPreviewGrants = new PdfPreviewGrants();
   pdfPreviewGrants.openChannel("ch-1");
-  await assert.rejects(pdfPreviewGrants.setForChannel("ch-1", file, "v1"), { code: "ELOOP" });
+  const token = pdfPreviewGrants.beginLoad("ch-1");
+  assert.notEqual(token, null);
+  await assert.rejects(pdfPreviewGrants.setForChannel("ch-1", token!, file, "v1"), {
+    code: "ELOOP",
+  });
 });
