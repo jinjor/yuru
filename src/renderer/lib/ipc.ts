@@ -52,6 +52,7 @@ export function watch<K extends TopicName>(
 ): LiveWatch {
   reportVisibility();
   const subscriptionId = crypto.randomUUID();
+  let stopped = false;
   const stopValue = subscribe("live:value", (id, value) => {
     if (id === subscriptionId) {
       listener({ kind: "value", value: value as TopicValue<K> });
@@ -62,9 +63,21 @@ export function watch<K extends TopicName>(
       listener({ kind: "failed" });
     }
   });
-  void invoke("live:subscribe", subscriptionId, topic, params);
+  void invoke("live:subscribe", subscriptionId, topic, params).then(
+    (result) => {
+      if (!stopped && !result.ok) {
+        listener({ kind: "failed" });
+      }
+    },
+    () => {
+      if (!stopped) {
+        listener({ kind: "failed" });
+      }
+    },
+  );
   return {
     stop: () => {
+      stopped = true;
       stopValue();
       stopFailed();
       void invoke("live:unsubscribe", subscriptionId);

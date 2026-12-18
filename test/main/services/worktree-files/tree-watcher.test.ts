@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test, type TestContext } from "vitest";
+import { test, vi, type TestContext } from "vitest";
 
 import { watchTreeDirectory } from "../../../../src/main/services/worktree-files/tree-watcher.ts";
 
@@ -90,4 +90,26 @@ test("watchTreeDirectory は無いディレクトリを監視しない", (t) => 
   const { watch } = createRecordingWatcher(t);
 
   assert.doesNotThrow(() => watch(root, "missing")());
+});
+
+test("watchTreeDirectory は EMFILE 等の監視失敗を onWatchFailure へ通知して例外を投げない", (t) => {
+  const root = makeTempDir();
+  t.onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
+  const emfile = Object.assign(new Error("too many open files"), { code: "EMFILE" });
+  const watchSpy = vi.spyOn(fs, "watch").mockImplementation(() => {
+    throw emfile;
+  });
+  t.onTestFinished(() => watchSpy.mockRestore());
+
+  const failures: unknown[] = [];
+  const stop = watchTreeDirectory(
+    root,
+    "",
+    () => {},
+    (error) => {
+      failures.push(error);
+    },
+  );
+  assert.doesNotThrow(() => stop());
+  assert.deepEqual(failures, [emfile]);
 });

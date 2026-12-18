@@ -222,12 +222,18 @@ export class Live<T extends Record<string, TopicType>> {
       detach: null,
     };
     this.channels.set(key, channel);
-    channel.detach =
-      source.attach?.(params, () => {
-        if (this.channels.get(key) === channel) {
-          void this.reload(channel, "change");
-        }
-      }) ?? null;
+    try {
+      channel.detach =
+        source.attach?.(params, () => {
+          if (this.channels.get(key) === channel) {
+            void this.reload(channel, "change");
+          }
+        }) ?? null;
+    } catch (error) {
+      // attach の失敗で購読者 0 人の壊れたチャンネルを残すと、再購読時に attach が走らない。
+      this.channels.delete(key);
+      throw error;
+    }
     return channel;
   }
 

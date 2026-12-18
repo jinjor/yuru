@@ -12,6 +12,7 @@ export function watchTreeDirectory(
   rootPath: string,
   relativePath: string,
   onChange: () => void,
+  onWatchFailure?: (error: unknown) => void,
 ): () => void {
   const absolutePath = resolvePathUnderRoot(rootPath, normalizeRelativePath(relativePath));
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -28,6 +29,11 @@ export function watchTreeDirectory(
     });
   } catch (error) {
     if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+      return () => {};
+    }
+    if (onWatchFailure) {
+      // EMFILE 等で監視だけ始められないときは警告にとどめ、ディレクトリの一覧取得は通す。
+      onWatchFailure(error);
       return () => {};
     }
     throw error;

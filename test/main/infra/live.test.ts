@@ -459,3 +459,38 @@ test("読み込みが失敗しても、実行中に届いた次の読み直し�
   assert.deepEqual(failed, ["s1"]);
   assert.deepEqual(sentValues(sent), [["ok"]]);
 });
+
+test("attach が失敗したチャンネルを残さず、再購読時に attach と load をやり直せる", async () => {
+  let attachCalls = 0;
+  let loadCalls = 0;
+  let shouldFailAttach = true;
+  const { live, sent } = createLive({
+    bookmarks: {
+      load: () => {
+        loadCalls += 1;
+        return [`ok-${loadCalls}`];
+      },
+      attach: () => {
+        attachCalls += 1;
+        if (shouldFailAttach) {
+          throw new Error("EMFILE");
+        }
+        return () => {};
+      },
+    },
+  });
+
+  assert.throws(() => live.subscribe("s1", "bookmarks", ["w1"]), /EMFILE/);
+  await flush();
+  assert.equal(attachCalls, 1);
+  assert.equal(loadCalls, 0);
+
+  shouldFailAttach = false;
+  live.subscribe("s2", "bookmarks", ["w1"]);
+  await flush();
+  live.unsubscribeAll();
+
+  assert.equal(attachCalls, 2);
+  assert.equal(loadCalls, 1);
+  assert.deepEqual(sentValues(sent), [["ok-1"]]);
+});

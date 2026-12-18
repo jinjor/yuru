@@ -2,6 +2,7 @@ import path from "path";
 import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/electron/menu.js";
+import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { listAllFiles, listDirectory, resolvePathTarget, writeFile } from "./file-io.js";
 import { pathMenuItems } from "./path-menu.js";
@@ -18,9 +19,11 @@ function assertAbsoluteTreeRoot(rootPath: string): void {
 
 // worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
+  private readonly errors: Errors;
   private readonly worktrees: Worktrees;
 
-  constructor(services: { worktrees: Worktrees }) {
+  constructor(services: { errors: Errors; worktrees: Worktrees }) {
+    this.errors = services.errors;
     this.worktrees = services.worktrees;
   }
 
@@ -111,6 +114,8 @@ export class WorktreeFiles {
   // Files のツリーに出ているディレクトリの監視。変わったら onChange を呼ぶ。返す関数でやめる。
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
-    return watchTreeDirectory(rootPath, relativePath, onChange);
+    return watchTreeDirectory(rootPath, relativePath, onChange, (error) => {
+      this.errors.recordAppWarning(this.errors.toAppError(error));
+    });
   }
 }
