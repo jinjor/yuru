@@ -345,7 +345,7 @@ test("invalidate は、待っている間に始まった読み直しの値を送
   void live.invalidate("errors");
   await first;
 
-  assert.deepEqual(sentValues(sent), [["1"], ["3"]]);
+  assert.deepEqual(sentValues(sent), [["1"], ["2"], ["3"]]);
 });
 
 test("契約に合わない params での購読は受け付けない", () => {
@@ -386,7 +386,55 @@ test("読み込みが失敗したら記録して failed を送り、同じ値へ
   assert.deepEqual(sentValues(sent), [["a"], ["a"]]);
 });
 
-test("古い読み込みが後から失敗しても、新しい成功を failed で上書きしない", async () => {
+test("読み込みが終わる前に更新通知が重なり続けても、飢餓せず届き、実行中の通知は 1 回にまとまる", async () => {
+  let active = 0;
+  let maxActive = 0;
+  let calls = 0;
+  let resolveCurrent: (value: unknown[]) => void = () => {};
+  let notify = () => {};
+  const { live, sent } = createLive({
+    bookmarks: {
+      load: () => {
+        calls += 1;
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        return new Promise((resolve) => {
+          resolveCurrent = (value) => {
+            active -= 1;
+            resolve(value);
+          };
+        });
+      },
+      attach: (_params, invalidate) => {
+        notify = invalidate;
+        return () => {};
+      },
+    },
+  });
+
+  live.subscribe("s1", "bookmarks", ["w1"]);
+  for (let i = 1; i <= 10; i += 1) {
+    assert.equal(calls, i);
+    // 読み込み完了の直前に次の更新通知が何度来ても、並列開始せず完了後の 1 回にまとまる。
+    notify();
+    notify();
+    resolveCurrent([`v${i}`]);
+    await flush();
+  }
+  // 最後の予約分も完了させて閉じる。
+  resolveCurrent(["v11"]);
+  await flush();
+  live.unsubscribeAll();
+
+  assert.equal(maxActive, 1);
+  assert.equal(calls, 11);
+  assert.deepEqual(
+    sentValues(sent),
+    Array.from({ length: 11 }, (_, index) => [`v${index + 1}`]),
+  );
+});
+
+test("読み込みが失敗しても、実行中に届いた次の読み直しが成功すれば回復する", async () => {
   let rejectFirst!: (error: Error) => void;
   let calls = 0;
   const { live, sent, failed } = createLive({
@@ -404,10 +452,10 @@ test("古い読み込みが後から失敗しても、新しい成功を failed 
   });
 
   live.subscribe("s1", "errors", []);
-  await live.invalidate("errors");
+  const pendingInvalidate = live.invalidate("errors");
   rejectFirst(new Error("stale"));
-  await flush();
+  await pendingInvalidate;
 
+  assert.deepEqual(failed, ["s1"]);
   assert.deepEqual(sentValues(sent), [["ok"]]);
-  assert.deepEqual(failed, []);
 });

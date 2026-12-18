@@ -56,7 +56,7 @@ type LiveUpdate = { kind: "value"; value: unknown } | { kind: "failed" };
 // 次に前回と同じ値へ回復したときは送り直せるようにする。
 const FAILED = Symbol("failed");
 
-// 同じ topic・params の購読をまとめたもの。読み直しは 1 回で、全員に送る。
+// 同じ topic・params の購読をまとめたもの。読み直しは同時に 1 件だけ動かし、全員に送る。
 interface Channel {
   key: string;
   topic: string;
@@ -64,9 +64,10 @@ interface Channel {
   params: unknown[];
   // 購読の ID と、それぞれに最後に送った値 (JSON) または失敗の印。同じ状態は送り直さない。
   subscribers: Map<string, string | typeof FAILED | undefined>;
-  // 最後に始めた読み直しの番号。追い越された古い読み直しの結果は送らない。
-  loadSequence: number;
-  latestLoad: Promise<void> | null;
+  // いま走っている読み直しループ。同じチャンネルでは同時に 1 本だけ動かす。
+  activeLoad: Promise<void> | null;
+  // 実行中に届いた次の読み直し要求。何度重なっても完了後にまとめて 1 回だけ読む。
+  pendingCause: "change" | "read" | null;
   // 最後に読み直しを始めた・終えた時刻。一度も読んでいなければ null。
   lastLoadedAt: number | null;
   // 決まった間隔で読み直すときの間隔。
@@ -164,7 +165,7 @@ export class Live<T extends Record<string, TopicType>> {
     const reloads: Promise<void>[] = [];
     for (const channel of this.channels.values()) {
       if (channel.topic === topic && (!matches || matches(...(channel.params as T[K]["params"])))) {
-        reloads.push(this.settle(channel, this.reload(channel, "change")));
+        reloads.push(this.reload(channel, "change"));
       }
     }
     await Promise.all(reloads);
@@ -213,8 +214,8 @@ export class Live<T extends Record<string, TopicType>> {
       source,
       params,
       subscribers: new Map(),
-      loadSequence: 0,
-      latestLoad: null,
+      activeLoad: null,
+      pendingCause: null,
       lastLoadedAt: null,
       intervalMs: polls && source.poll ? source.poll.intervalMs : null,
       timer: null,
@@ -254,53 +255,58 @@ export class Live<T extends Record<string, TopicType>> {
     );
   }
 
-  // load の読み直しが終わるまで待つ。待っている間に始まった読み直しがあれば、load の結果は
-  // 送られていないので、その結果を待つ。
-  private async settle(channel: Channel, load: Promise<void>): Promise<void> {
-    let latest = load;
-    await latest;
-    while (channel.latestLoad && channel.latestLoad !== latest) {
-      latest = channel.latestLoad;
-      await latest;
+  // 読み直して、前に送った状態と違う購読にだけ送る。失敗は記録し、購読側にも知らせる。
+  // 同じチャンネルで既に読み込み中なら並列に始めず、完了後にもう 1 回だけまとめて読む。
+  // 返す Promise は、実行中に重なった後続の読み直しまで終わってから解決する。
+  // cause は、変わったと知らされての読み直し ("change") か、それ以外か。
+  private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
+    if (channel.activeLoad) {
+      // 通常読み込みと変更通知が重なったら、失敗を警告に格下げしない "read" を優先する。
+      if (channel.pendingCause !== "read") {
+        channel.pendingCause = cause;
+      }
+      return channel.activeLoad;
+    }
+    const loop = this.drain(channel, cause);
+    channel.activeLoad = loop;
+    return loop;
+  }
+
+  private async drain(channel: Channel, initialCause: "change" | "read"): Promise<void> {
+    let cause: "change" | "read" | null = initialCause;
+    try {
+      while (cause !== null && this.channels.get(channel.key) === channel) {
+        channel.pendingCause = null;
+        await this.loadOnce(channel, cause);
+        cause = channel.pendingCause;
+      }
+    } finally {
+      channel.activeLoad = null;
+      channel.pendingCause = null;
     }
   }
 
-  // 読み直して、前に送った状態と違う購読にだけ送る。失敗は記録し、購読側にも知らせる。
-  // cause は、変わったと知らされての読み直し ("change") か、それ以外か。
-  private reload(channel: Channel, cause: "change" | "read" = "read"): Promise<void> {
+  private async loadOnce(channel: Channel, cause: "change" | "read"): Promise<void> {
     const warns = cause === "change" && channel.source.warnOnChangeFailure;
     channel.lastLoadedAt = Date.now();
-    channel.loadSequence += 1;
-    const sequence = channel.loadSequence;
-    const load = this.load(channel, sequence)
-      .catch((error: unknown) => {
-        if (warns) {
-          this.failures.recordWarning(error);
-        } else {
-          this.failures.recordError(error);
-        }
-        this.deliver(channel, sequence, FAILED, { kind: "failed" });
-      })
-      .finally(() => {
-        channel.lastLoadedAt = Date.now();
-      });
-    channel.latestLoad = load;
-    return load;
+    try {
+      const value = await channel.source.load(...channel.params);
+      this.deliver(channel, JSON.stringify(value), { kind: "value", value });
+    } catch (error: unknown) {
+      if (warns) {
+        this.failures.recordWarning(error);
+      } else {
+        this.failures.recordError(error);
+      }
+      this.deliver(channel, FAILED, { kind: "failed" });
+    } finally {
+      channel.lastLoadedAt = Date.now();
+    }
   }
 
-  private async load(channel: Channel, sequence: number): Promise<void> {
-    const value = await channel.source.load(...channel.params);
-    this.deliver(channel, sequence, JSON.stringify(value), { kind: "value", value });
-  }
-
-  // 読んでいる間に購読がなくなったか、後から始めた読み直しがあれば送らない。
-  private deliver(
-    channel: Channel,
-    sequence: number,
-    marker: string | typeof FAILED,
-    update: LiveUpdate,
-  ): void {
-    if (this.channels.get(channel.key) !== channel || channel.loadSequence !== sequence) {
+  // 読んでいる間に購読がなくなっていれば送らない。
+  private deliver(channel: Channel, marker: string | typeof FAILED, update: LiveUpdate): void {
+    if (this.channels.get(channel.key) !== channel) {
       return;
     }
     for (const [subscriptionId, lastSent] of channel.subscribers) {
