@@ -3,6 +3,8 @@ import type { TopicSource } from "../../infra/live.js";
 import type { Preview } from "./preview.js";
 
 // worktree 内のファイルは Changes の更新通知に連動し、worktree 外のファイルだけ 3 秒ごとに読み直す。
+// WONTFIX: 省エネ時は非フォーカス中に Changes の巡回が止まるため worktree 内のプレビューも
+// 追従しないが、フォーカス復帰で更新され、個別タイマーや監視を足すと複雑になるため割り切る。
 export function previewTopics(preview: Preview): {
   "preview:diffDocument": TopicSource<TopicTypes["preview:diffDocument"]>;
   "preview:blame": TopicSource<TopicTypes["preview:blame"]>;
