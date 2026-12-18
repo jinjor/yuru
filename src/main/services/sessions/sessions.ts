@@ -75,6 +75,9 @@ export class Sessions {
   private readonly activatingSessionKeys = new Set<string>();
   // 提案する session の走査結果。agent store 全体の走査になるので、購読中は worktree ごとに
   // 1 回だけ走査して素の候補をキャッシュする。
+  // WONTFIX: Home を開いたまま primary を detach しても再走査されないため初回走査後に増えた
+  // 候補は Home を開き直すまで出ないが、primary 構成と走査キャッシュを不自然に結びつけず、
+  // セッション中心ビューへのリニューアル時に store 更新検知として作り直すため割り切る。
   private readonly suggestedSessionScans = new Map<string, Promise<SuggestedWorktreeSession[]>>();
 
   private readonly events: SessionsEvents;
