@@ -24,13 +24,17 @@ type DirectoryListing = LiveState<FileTreeNode[] | null>;
 type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
 
 function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus {
+  // 再購読中も、すでに届いている行があれば残してスクロール位置とサブツリーを保つ。
+  if (listedNodes(rootListing).length > 0) {
+    return "ready";
+  }
   if (rootListing.loading) {
     return "loading";
   }
   if (!rootListing.failed && rootListing.value === null) {
     return "missing";
   }
-  return listedNodes(rootListing).length > 0 ? "ready" : "empty";
+  return "empty";
 }
 
 // 読めなかったディレクトリは空として描く。失敗は main が Error ログに残している。
