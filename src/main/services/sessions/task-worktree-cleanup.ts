@@ -14,6 +14,8 @@ interface CleanupSkippedRepo {
 
 // 実在しない worktree と、登録されていない repo の primary session の記録を消す。worktree の
 // 一覧を取れなかった repo の記録は、worktree が実在するか分からないので残す。
+// WONTFIX: 起動時の worktree 一覧取得中に別インスタンスの Yuru が新規作成した worktree の
+// primary 記録も消えうるが、起動中のごく短い競合のため複雑さを増やさず割り切る。
 export function cleanupStaleTaskWorktrees(
   repos: readonly RepoTaskWorktreePaths[],
 ): CleanupStaleTaskWorktreesResult {

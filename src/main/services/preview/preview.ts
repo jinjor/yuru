@@ -36,8 +36,10 @@ interface WorktreePreviewWatcher {
   invalidate: () => void;
 }
 
-// blame の購読 1 件。blame は、そのファイルの Git の状態か HEAD が変わったときだけ変わりうる。
-// rebase や amend で commit が作り直されると、ファイルに変更が無くても変わる。
+// blame の購読 1 件。再取得は、そのファイルの Git の状態 (pathStates) と HEAD の変化だけで
+// 判定する。rebase や amend で commit が作り直されると、ファイルに変更が無くても変わる。
+// WONTFIX: 同じ行数の別箇所編集では本文と blame が食い違いうるが、本文キャッシュや
+// diffDocument との結合を増やさないため割り切る。
 interface BlameWatcher {
   worktreeId: string;
   filePath: string;
