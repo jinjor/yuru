@@ -17,7 +17,7 @@ npm run app:restart
 
 - タスクは `docs/backlog.md` で管理し、PR を作らず `main` に直接 push する。GitHub の Issue・PR・Actions は使わない。
 - コミット前に人間のレビューを通す（指示があるまでコミットしない）。
-- コード品質指標（`npm run metrics`）とパフォーマンス指標（`test/e2e/exec-counts.json`）を継続的にトラックし、変更後に差分と簡単な考察を報告する。
+- コード品質指標（`npm run metrics`）とパフォーマンス指標（`test/e2e/exec-counts.json`）を継続的にトラックし、変更後に差分と一言コメントを報告する。
 - 完了の定義:
   - `npm run format`・`npm run lint`・`npm run build`・`npm test` が通っていること
   - 挙動に影響する変更は関連する `npm run test:e2e` が通っていること
