@@ -20,7 +20,20 @@ vi.mock("../../../../src/main/infra/git/worktree.ts", async (importOriginal) => 
     await importOriginal<typeof import("../../../../src/main/infra/git/worktree.ts")>();
   return {
     ...original,
+    isWorktreeDirty: vi.fn(original.isWorktreeDirty),
     listWorktrees: vi.fn(original.listWorktrees),
+    removeWorktree: vi.fn(original.removeWorktree),
+    removeWorktreeForce: vi.fn(original.removeWorktreeForce),
+  };
+});
+vi.mock("../../../../src/main/services/worktrees/process-check.ts", async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import("../../../../src/main/services/worktrees/process-check.ts")
+    >();
+  return {
+    ...original,
+    listLiveProcessesInWorktree: vi.fn(original.listLiveProcessesInWorktree),
   };
 });
 vi.mock("../../../../src/main/services/worktrees/repo-list.ts", async (importOriginal) => {
@@ -39,7 +52,10 @@ process.env.YURU_HOME = tempDir;
 
 const { getCurrentBranch, getHeadSha, isSupportedGitRepo } =
   await import("../../../../src/main/infra/git/repo.ts");
-const { listWorktrees } = await import("../../../../src/main/infra/git/worktree.ts");
+const { isWorktreeDirty, listWorktrees, removeWorktree } =
+  await import("../../../../src/main/infra/git/worktree.ts");
+const { listLiveProcessesInWorktree } =
+  await import("../../../../src/main/services/worktrees/process-check.ts");
 const { loadRepoList } = await import("../../../../src/main/services/worktrees/repo-list.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
@@ -83,16 +99,26 @@ function createHarness() {
   const repos = new Repos({ repoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const pullRequestChanges: string[] = [];
+  let repoListChangedCount = 0;
   const worktrees = new Worktrees(
     {
-      notifyRepoListChanged: async () => {},
+      notifyRepoListChanged: async () => {
+        repoListChangedCount += 1;
+      },
       pullRequestChanged: (worktreeId) => {
         pullRequestChanges.push(worktreeId);
       },
     },
     { repos, gitHub, errors },
   );
-  return { worktrees, repos, gitHub, pullRequestChanges };
+  return {
+    worktrees,
+    repos,
+    gitHub,
+    errors,
+    pullRequestChanges,
+    getRepoListChangedCount: () => repoListChangedCount,
+  };
 }
 
 beforeEach(() => {
@@ -382,4 +408,68 @@ test("findWorktree は main worktree の path も正規化して返す", async (
   const found = await worktrees.findWorktree(toWorktreeId("repo-a", "/repos/a/"));
 
   assert.equal(found?.worktreePath, "/repos/a");
+});
+
+test("executeRemoval は削除の失敗や早期 return でも一覧を再取得する", async () => {
+  const taskPath = "/repos/a/.yuru/worktrees/task-a";
+  const taskId = toWorktreeId("repo-a", taskPath);
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
+  );
+  const { worktrees, getRepoListChangedCount } = createHarness();
+
+  // 既に存在しない worktree でも一覧を再取得してから例外を投げる。
+  vi.mocked(listWorktrees).mockResolvedValue([]);
+  await assert.rejects(() => worktrees.executeRemoval(taskId, false), /no longer exists/);
+  assert.equal(getRepoListChangedCount(), 1);
+
+  // dirty で中断したときも warning と fail を返しつつ一覧を再取得する。
+  vi.mocked(listWorktrees).mockResolvedValue([gitWorktree(taskPath)]);
+  vi.mocked(listLiveProcessesInWorktree).mockResolvedValue([]);
+  vi.mocked(removeWorktree).mockRejectedValue(new Error("worktree contains modified files"));
+  vi.mocked(isWorktreeDirty).mockResolvedValue(true);
+  const dirtyResult = await worktrees.executeRemoval(taskId, false);
+  assert.deepEqual(dirtyResult, { ok: false, error: { kind: "became-dirty" } });
+  assert.equal(getRepoListChangedCount(), 2);
+});
+
+test("executeRemoval は onRemoved リスナーが失敗しても残りの掃除と一覧再取得を実行する", async () => {
+  const taskPath = "/repos/a/.yuru/worktrees/task-a";
+  const taskId = toWorktreeId("repo-a", taskPath);
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
+  );
+  const { worktrees, errors, getRepoListChangedCount } = createHarness();
+  const called: string[] = [];
+  worktrees.addRemovalListener({
+    onRemoved: () => {
+      called.push("first");
+      throw new Error("first cleanup failed");
+    },
+  });
+  worktrees.addRemovalListener({
+    onRemoved: () => {
+      called.push("second");
+    },
+  });
+  worktrees.addRemovalListener({
+    onRemoved: () => {
+      called.push("third");
+      throw new Error("third cleanup failed");
+    },
+  });
+
+  vi.mocked(listWorktrees).mockResolvedValue([gitWorktree(taskPath)]);
+  vi.mocked(listLiveProcessesInWorktree).mockResolvedValue([]);
+  vi.mocked(removeWorktree).mockResolvedValue();
+
+  await assert.rejects(() => worktrees.executeRemoval(taskId, false), /first cleanup failed/);
+  assert.deepEqual(called, ["first", "second", "third"]);
+  assert.equal(getRepoListChangedCount(), 1);
+  assert.equal(
+    errors.listErrorNotices().some((notice) => notice.message.includes("third cleanup failed")),
+    true,
+  );
 });

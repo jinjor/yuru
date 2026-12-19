@@ -432,8 +432,19 @@ export class Worktrees {
 
   // ready 後のバックグラウンド削除。ここから確認ダイアログへ状態を戻すことはない。
   // 準備後に新しいプロセスや dirty が発生した場合は warning、その他の失敗は error center に
-  // 記録し、renderer は一覧を再取得して再試行可能な状態へ戻す。
+  // 記録し、成功・失敗にかかわらず一覧を再取得して最新の状態へ揃える。
   async executeRemoval(
+    worktreeId: string,
+    force: boolean,
+  ): Promise<Result<void, WorktreeRemovalError>> {
+    try {
+      return await this.runRemoval(worktreeId, force);
+    } finally {
+      await this.dependencies.notifyRepoListChanged();
+    }
+  }
+
+  private async runRemoval(
     worktreeId: string,
     force: boolean,
   ): Promise<Result<void, WorktreeRemovalError>> {
@@ -481,11 +492,25 @@ export class Worktrees {
       throw error;
     }
 
-    for (const listener of this.removalListeners) {
-      listener.onRemoved?.(worktreeId, worktree.worktreePath);
-    }
-    await this.dependencies.notifyRepoListChanged();
+    this.notifyWorktreeRemoved(worktreeId, worktree.worktreePath);
     return ok(undefined);
+  }
+
+  private notifyWorktreeRemoved(worktreeId: string, worktreePath: string): void {
+    const errors: unknown[] = [];
+    for (const listener of this.removalListeners) {
+      try {
+        listener.onRemoved?.(worktreeId, worktreePath);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    for (const error of errors.slice(1)) {
+      this.errors.recordAppError(this.errors.toAppError(error));
+    }
+    if (errors.length > 0) {
+      throw errors[0];
+    }
   }
 
   private async stopProcessesBeforeRemoval(worktreePath: string): Promise<void> {
