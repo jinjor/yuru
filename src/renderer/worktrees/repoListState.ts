@@ -45,37 +45,3 @@ export function sortTaskWorktreesByPaths(
     return { ...repo, taskWorktrees };
   });
 }
-
-// keep-alive の単位は worktree (shell) であって session ではない。preview 選択・
-// ExplorerPanel のタブ・Files の展開・検索語はすべて worktree に紐づく情報で session の
-// 有無に依存しないため、「一度訪れた worktree」は app 起動中ずっと生かす。
-export function collectKeepAliveWorktrees(
-  repos: RepoListItem[],
-  selectedWorktreeId: string | null,
-  visitedWorktreeIds: ReadonlySet<string>,
-): Array<{ repo: RepoListItem; worktree: WorktreeListItem }> {
-  const worktrees: Array<{ repo: RepoListItem; worktree: WorktreeListItem }> = [];
-  const collectedWorktreeIds = new Set<string>();
-
-  const collect = (repo: RepoListItem, worktree: WorktreeListItem): void => {
-    if (collectedWorktreeIds.has(worktree.worktreeId)) {
-      return;
-    }
-    collectedWorktreeIds.add(worktree.worktreeId);
-    worktrees.push({ repo, worktree });
-  };
-
-  for (const repo of repos) {
-    collect(repo, repo.mainWorktree);
-    for (const worktree of repo.taskWorktrees) {
-      if (
-        worktree.worktreeId === selectedWorktreeId ||
-        visitedWorktreeIds.has(worktree.worktreeId)
-      ) {
-        collect(repo, worktree);
-      }
-    }
-  }
-
-  return worktrees;
-}

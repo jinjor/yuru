@@ -30,7 +30,6 @@ interface RepoListProps {
   repos: RepoListItem[];
   selectedWorktreeId: string | null;
   onSelectWorktree: (worktreeId: string) => void;
-  onWorktreeRemoved: (worktreeId: string) => void;
 }
 
 // 左ペインの repo と worktree の一覧。並び替え・作成・削除はこの中で完結させる。
@@ -38,7 +37,6 @@ export function RepoList({
   repos: liveRepos,
   selectedWorktreeId,
   onSelectWorktree,
-  onWorktreeRemoved,
 }: RepoListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [openMenuWorktreeId, setOpenMenuWorktreeId] = useState<string | null>(null);
@@ -87,28 +85,19 @@ export function RepoList({
     [showReposUntilSettled],
   );
 
-  const handleWorktreeRemovalReady = useCallback(
-    (worktreeId: string, force: boolean): void => {
-      setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
-      setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
+  const handleWorktreeRemovalReady = useCallback((worktreeId: string, force: boolean): void => {
+    setRemovalTargetId((prev) => (prev === worktreeId ? null : prev));
+    setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
 
-      // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
-      void invoke("worktrees:executeRemoval", worktreeId, force)
-        .then((result) => {
-          if (result.ok) {
-            onWorktreeRemoved(worktreeId);
-          }
-        })
-        .finally(() => {
-          setRemovingWorktreeIds((prev) => {
-            const next = new Set(prev);
-            next.delete(worktreeId);
-            return next;
-          });
-        });
-    },
-    [onWorktreeRemoved],
-  );
+    // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
+    void invoke("worktrees:executeRemoval", worktreeId, force).finally(() => {
+      setRemovingWorktreeIds((prev) => {
+        const next = new Set(prev);
+        next.delete(worktreeId);
+        return next;
+      });
+    });
+  }, []);
 
   useEffect(() => {
     if (!openMenuWorktreeId) {

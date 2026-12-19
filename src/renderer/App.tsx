@@ -9,7 +9,7 @@ import { WorktreeView } from "./worktrees/WorktreeView";
 import { EmptyState } from "./lib/EmptyState";
 import { clamp, runPointerDrag } from "./lib/layout";
 import { PaneResizeHandle } from "./lib/PaneResizeHandle";
-import { collectKeepAliveWorktrees, findWorktree } from "./worktrees/repoListState";
+import { findWorktree } from "./worktrees/repoListState";
 import { useLive } from "./lib/useLive";
 import styles from "./App.module.css";
 
@@ -18,33 +18,20 @@ const noRepos: RepoListItem[] = [];
 
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
-  const repos = useLive("worktrees:repoList").value ?? noRepos;
-  const [selection, setSelection] = useState<string | null>(null);
-  // 選んだ worktree が一覧から消えていれば、選んでいないものとして扱う。
-  const selectedWorktreeId =
-    selection !== null && findWorktree(repos, selection) ? selection : null;
-  // 一度選択した worktree の id。keep-alive の対象 (main ∪ 訪問済み ∪ 選択中) を決める。
-  // 選択解除 (削除・作成中断など) では触らない — 一度訪れた worktree はそのまま残す。
-  const [visitedWorktreeIds, setVisitedWorktreeIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  const reposLive = useLive("worktrees:repoList");
+  const repos = reposLive.value ?? noRepos;
+  // worktree の ID は path から作るため、取得成功した一覧から消えた時点で選択を外し、
+  // 同じ path に作り直されたときに勝手に選ばれないようにする。
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | null>(null);
+  if (
+    selectedWorktreeId !== null &&
+    reposLive.value !== undefined &&
+    !reposLive.failed &&
+    !findWorktree(reposLive.value, selectedWorktreeId)
+  ) {
+    setSelectedWorktreeId(null);
+  }
   const [sidebarWidth, setSidebarWidth] = useState(390);
-  const keepAliveWorktrees = collectKeepAliveWorktrees(
-    repos,
-    selectedWorktreeId,
-    visitedWorktreeIds,
-  );
-
-  const selectWorktree = useCallback((worktreeId: string): void => {
-    setSelection(worktreeId);
-    setVisitedWorktreeIds((prev) => (prev.has(worktreeId) ? prev : new Set(prev).add(worktreeId)));
-  }, []);
-
-  // worktree の ID は path から作るので、同じ path に作り直されると同じ ID になる。消えた時点で
-  // 選択を外し、作り直された worktree が勝手に選ばれないようにする。
-  const deselectWorktree = useCallback((worktreeId: string): void => {
-    setSelection((prev) => (prev === worktreeId ? null : prev));
-  }, []);
 
   const handleSidebarResizeStart = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {
@@ -79,8 +66,7 @@ export function App() {
           <RepoList
             repos={repos}
             selectedWorktreeId={selectedWorktreeId}
-            onSelectWorktree={selectWorktree}
-            onWorktreeRemoved={deselectWorktree}
+            onSelectWorktree={setSelectedWorktreeId}
           />
         </div>
         <ProviderPlanUsageRows />
@@ -92,14 +78,16 @@ export function App() {
         label="Resize sidebar"
         onResizeStart={handleSidebarResizeStart}
       />
-      {keepAliveWorktrees.map(({ repo, worktree }) => (
-        <Activity
-          key={worktree.worktreeId}
-          mode={worktree.worktreeId === selectedWorktreeId ? "visible" : "hidden"}
-        >
-          <WorktreeView repo={repo} worktree={worktree} />
-        </Activity>
-      ))}
+      {repos.flatMap((repo) =>
+        [repo.mainWorktree, ...repo.taskWorktrees].map((worktree) => (
+          <Activity
+            key={worktree.worktreeId}
+            mode={worktree.worktreeId === selectedWorktreeId ? "visible" : "hidden"}
+          >
+            <WorktreeView repo={repo} worktree={worktree} />
+          </Activity>
+        )),
+      )}
       {!selectedWorktreeId && (
         <main className={styles.appEmpty}>
           <EmptyState>Select a worktree</EmptyState>
