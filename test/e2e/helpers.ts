@@ -80,8 +80,7 @@ export async function createE2eContext(): Promise<E2eContext> {
   };
 }
 
-async function resolveE2eExecLogPath(): Promise<string | undefined> {
-  const logDir = process.env.YURU_E2E_EXEC_LOG_DIR;
+async function resolveE2eLogPath(logDir: string | undefined): Promise<string | undefined> {
   if (!logDir) {
     return undefined;
   }
@@ -95,11 +94,38 @@ async function resolveE2eExecLogPath(): Promise<string | undefined> {
   return path.join(logDir, `${testInfo.testId}__retry-${testInfo.retry}.jsonl`);
 }
 
+async function flushRenderCounts(window: Page): Promise<void> {
+  const logPath = await resolveE2eLogPath(process.env.YURU_E2E_RENDER_LOG_DIR);
+  if (!logPath) {
+    return;
+  }
+  try {
+    const counts = await window.evaluate(() => {
+      const target = (
+        globalThis as { __yuruRenderCounts?: { commits: number; renders: number } }
+      ).__yuruRenderCounts;
+      if (!target) {
+        return null;
+      }
+      const snapshot = { commits: target.commits, renders: target.renders };
+      target.commits = 0;
+      target.renders = 0;
+      return snapshot;
+    });
+    if (counts && (counts.commits > 0 || counts.renders > 0)) {
+      appendFileSync(logPath, `${JSON.stringify(counts)}\n`);
+    }
+  } catch {
+    // 既に閉じたウィンドウやクラッシュした renderer からは読めない。
+  }
+}
+
 export async function launchYuru(
   context: E2eContext,
   options: LaunchYuruOptions = {},
 ): Promise<ElectronApplication> {
-  const execLogPath = options.env?.YURU_EXEC_LOG_PATH ?? (await resolveE2eExecLogPath());
+  const execLogPath =
+    options.env?.YURU_EXEC_LOG_PATH ?? (await resolveE2eLogPath(process.env.YURU_E2E_EXEC_LOG_DIR));
   const app = await electron.launch({
     args: [context.repoRoot],
     cwd: context.repoRoot,
@@ -109,6 +135,7 @@ export async function launchYuru(
       ...(execLogPath ? { YURU_EXEC_LOG_PATH: execLogPath } : {}),
       HOME: context.tmpHome,
       YURU_E2E_HIDE_WINDOW: process.env.YURU_E2E_SHOW_WINDOW === "1" ? "0" : "1",
+      ...(process.env.YURU_E2E_RENDER_LOG_DIR ? { YURU_E2E_RENDER_COUNTS: "1" } : {}),
       YURU_HOME: context.yuruHome,
     },
   });
@@ -193,6 +220,7 @@ export async function recordLiveSubscriptions(
       return unsubscribe(event, subscriptionId);
     });
   });
+  await flushRenderCounts(window);
   await window.reload();
 }
 
@@ -257,6 +285,10 @@ export async function closeYuru(app: ElectronApplication | null): Promise<void> 
   const proc = app.process();
   if (proc.exitCode !== null || proc.signalCode !== null) {
     return;
+  }
+
+  for (const win of app.windows()) {
+    await flushRenderCounts(win);
   }
 
   await app.evaluate(({ app }) => {

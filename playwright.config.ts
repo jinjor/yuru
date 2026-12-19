@@ -4,10 +4,14 @@ import path from "node:path";
 import { defineConfig } from "playwright/test";
 import { REAL_PROVIDER_E2E_FILES } from "./test/e2e/exec-count";
 
-// メインとワーカーで同じ一時ディレクトリを共有し、E2E 中の外部コマンド実行数を集計する。
+// メインとワーカーで同じ一時ディレクトリを共有し、E2E 中の外部コマンド実行数と React 再描画数を集計する。
 process.env.YURU_E2E_EXEC_LOG_DIR ??= path.join(
   os.tmpdir(),
   `yuru-e2e-exec-${process.pid}-${crypto.randomUUID()}`,
+);
+process.env.YURU_E2E_RENDER_LOG_DIR ??= path.join(
+  os.tmpdir(),
+  `yuru-e2e-render-${process.pid}-${crypto.randomUUID()}`,
 );
 
 export default defineConfig({
@@ -24,5 +28,9 @@ export default defineConfig({
   retries: 1,
   fullyParallel: false,
   workers: 1,
-  reporter: [["list"], ["./test/e2e/exec-count-reporter.ts"]],
+  reporter: [
+    ["list"],
+    ["./test/e2e/exec-count-reporter.ts"],
+    ["./test/e2e/render-count-reporter.ts"],
+  ],
 });

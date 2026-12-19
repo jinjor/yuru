@@ -21,6 +21,9 @@ const bridge: YuruBridge = {
 // iframe ではリンク操作だけを監視し、filesystem や PTY の API は本体にだけ公開する。
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld("yuru", bridge);
+  if (process.env.YURU_E2E_RENDER_COUNTS === "1") {
+    contextBridge.exposeInMainWorld("__yuruMeasureRenders", true);
+  }
 } else if (window.location.protocol === "yuru-preview-html:") {
   // preload の隔離された context で検証する。HTML からの click() / dispatchEvent() は
   // isTrusted=false なので受け付けず、URL を送る API も HTML 側には公開しない。

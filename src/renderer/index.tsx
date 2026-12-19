@@ -1,4 +1,5 @@
 import "./base.css";
+import "./renderCountHook";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "./errors/AppErrorBoundary";
