@@ -95,6 +95,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 | F85 | feature | Bookmarks | worktree 内のファイル・ディレクトリのブックマーク | よく確認する実装にすぐたどり着きたい |
 | F93 | feature | Sessions / Providers | Kimi を session provider として戻す | 2026-12 に一旦削除した。戻す条件は、kimi-code が起動時に最初のメッセージを受け取れるようになること (MoonshotAI/kimi-code#2507) と、動作を確認できる環境があること。削除のコミットと kimi の知識: docs/backlog-details/F93-kimi-revival.md |
 | P38 | polish | Sessions / Providers | Claude 用の plugin の置き場所を、Claude 用と分かる名前にする | `~/.yuru/plugin` は Claude にだけ `--plugin-dir` で渡す plugin だが、名前からは分からない (`claude-plugin` など)。変えると古い `~/.yuru/plugin` が残る。動いている Claude の session が参照しているので自動では消さず、session を閉じた後に手で消す |
+| I25 | investigate | Sessions | `yuru` CLI 経由以外で起動された子セッションを Topic へ自動紐づけする必要があるか検討する | Yuru v2 では `yuru` CLI 経由で起動された子セッションのみ Topic に自動紐づけする前提にしている。シェルから直接 `claude` 等を実行して作られたセッションも紐づけたい場面があるか判断したい |
 
 ## Open decisions
 
