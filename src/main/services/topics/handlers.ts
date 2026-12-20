@@ -1,0 +1,31 @@
+import type { IpcHandler } from "../../../shared/ipc.js";
+import type { Topics } from "./topics.js";
+
+type TopicsIpcName =
+  | "topics:create"
+  | "topics:rename"
+  | "topics:reorder"
+  | "topics:listCloseTargets"
+  | "topics:close"
+  | "topics:saveSelection"
+  | "topics:saveSelectedWorktree"
+  | "topics:resolvePath";
+
+export function topicsHandlers(topics: Topics): {
+  [K in TopicsIpcName]: IpcHandler<K>;
+} {
+  return {
+    "topics:create": (repoId, name) => topics.createTopic(repoId, name),
+    "topics:rename": (topicId, name) => topics.renameTopic(topicId, name),
+    "topics:reorder": (repoId, topicIds) => topics.reorderTopics(repoId, topicIds),
+    "topics:listCloseTargets": (topicId) => topics.listTopicCloseTargets(topicId),
+    "topics:close": (topicId) => topics.closeTopic(topicId),
+    "topics:saveSelection": (selection) => {
+      topics.saveSelection(selection);
+    },
+    "topics:saveSelectedWorktree": (topicId, worktreeId) => {
+      topics.saveSelectedWorktree(topicId, worktreeId);
+    },
+    "topics:resolvePath": (topicId, rawPath) => topics.resolveTopicPath(topicId, rawPath),
+  };
+}

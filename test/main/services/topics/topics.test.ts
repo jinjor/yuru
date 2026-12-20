@@ -11,7 +11,7 @@ vi.mock("../../../../src/main/services/worktrees/process-check.ts", async (impor
   listLiveProcessesInWorktree: vi.fn(async () => []),
 }));
 
-const tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-workspace-test-")));
+const tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-topics-test-")));
 const yuruHome = path.join(tempDir, "home");
 const metadataPath = path.join(tempDir, "metadata.json");
 process.env.YURU_METADATA_PATH = metadataPath;
@@ -22,7 +22,7 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { Workspace } = await import("../../../../src/main/services/workspace/workspace.ts");
+const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
 
 function runGit(args: string[], cwd: string): void {
   const env: NodeJS.ProcessEnv = {
@@ -48,29 +48,29 @@ function createHarness() {
     { repos, gitHub: new GitHub({ errors }), errors },
   );
   let changes = 0;
-  const workspace = new Workspace(
+  const topics = new Topics(
     {
-      workspaceChanged: async () => {
+      topicsChanged: async () => {
         changes += 1;
       },
     },
     { repos, worktrees, agents: new Agents({ errors }), errors },
   );
-  return { workspace, worktrees, errors, getChanges: () => changes };
+  return { topics, worktrees, errors, getChanges: () => changes };
 }
 
-async function createTopic(workspace: InstanceType<typeof Workspace>, name: string) {
-  const result = await workspace.createTopic("repo", name);
+async function createTopic(topics: InstanceType<typeof Topics>, name: string) {
+  const result = await topics.createTopic("repo", name);
   assert.ok(result.ok);
   return result.data.topicId;
 }
 
 async function createWorktree(
-  workspace: InstanceType<typeof Workspace>,
+  topics: InstanceType<typeof Topics>,
   topicId: string | null,
   branchName: string,
 ) {
-  const result = await workspace.createWorktreeFromApi(topicId, repoPath, branchName);
+  const result = await topics.createWorktreeFromApi(topicId, repoPath, branchName);
   assert.ok(result.ok);
   return result.data.worktreePath;
 }
@@ -89,16 +89,16 @@ afterAll(() => {
 });
 
 test("createTopic は repo の先頭に topic を作り、空の名前を拒否する", async () => {
-  const { workspace } = createHarness();
-  const first = await createTopic(workspace, "First");
-  const second = await createTopic(workspace, "  Second  ");
+  const { topics } = createHarness();
+  const first = await createTopic(topics, "First");
+  const second = await createTopic(topics, "  Second  ");
 
-  assert.deepEqual(await workspace.createTopic("repo", "   "), {
+  assert.deepEqual(await topics.createTopic("repo", "   "), {
     ok: false,
     error: { kind: "empty-name" },
   });
   assert.deepEqual(
-    workspace.getWorkspaceState().topics.map(({ topicId, name }) => ({ topicId, name })),
+    topics.getState().topics.map(({ topicId, name }) => ({ topicId, name })),
     [
       { topicId: second, name: "Second" },
       { topicId: first, name: "First" },
@@ -107,33 +107,33 @@ test("createTopic は repo の先頭に topic を作り、空の名前を拒否�
 });
 
 test("renameTopic は名前を変え、無くなった topic には topic-not-found を返す", async () => {
-  const { workspace } = createHarness();
-  const topicId = await createTopic(workspace, "Old");
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Old");
 
-  assert.deepEqual(await workspace.renameTopic(topicId, "New"), { ok: true, data: undefined });
-  assert.equal(workspace.findTopic(topicId)?.name, "New");
-  assert.deepEqual(await workspace.renameTopic("missing", "New"), {
+  assert.deepEqual(await topics.renameTopic(topicId, "New"), { ok: true, data: undefined });
+  assert.equal(topics.findTopic(topicId)?.name, "New");
+  assert.deepEqual(await topics.renameTopic("missing", "New"), {
     ok: false,
     error: { kind: "topic-not-found" },
   });
 });
 
-test("getWorkspaceState は登録が外れた repo の topic を出さない", async () => {
-  const { workspace } = createHarness();
-  await createTopic(workspace, "Topic");
+test("getState は登録が外れた repo の topic を出さない", async () => {
+  const { topics } = createHarness();
+  await createTopic(topics, "Topic");
   fs.writeFileSync(metadataPath, JSON.stringify({ repos: [] }));
 
-  assert.deepEqual(workspace.getWorkspaceState().topics, []);
+  assert.deepEqual(topics.getState().topics, []);
 });
 
 test("topic の端末から作った worktree は、その topic が作った worktree として main の後ろに並ぶ", async () => {
-  const { workspace } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
 
-  const worktreePath = await createWorktree(workspace, topicId, "feature/a");
+  const worktreePath = await createWorktree(topics, topicId, "feature/a");
 
   assert.deepEqual(
-    (await workspace.listTopicWorktrees(topicId)).map(({ label, worktreePath, createdByTopic }) => ({
+    (await topics.listTopicWorktrees(topicId)).map(({ label, worktreePath, createdByTopic }) => ({
       label,
       worktreePath,
       createdByTopic,
@@ -146,43 +146,43 @@ test("topic の端末から作った worktree は、その topic が作った wo
 });
 
 test("linkWorktree は repo の main を紐づけない", async () => {
-  const { workspace } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
 
-  workspace.linkWorktree(topicId, repoPath, false);
+  topics.linkWorktree(topicId, repoPath, false);
 
-  assert.deepEqual(workspace.findTopic(topicId)?.worktrees, []);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
 });
 
 test("listTopicCloseTargets は topic が作り、ほかの topic が使っていない worktree を、未コミットの変更と一緒に返す", async () => {
-  const { workspace } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
-  const otherTopicId = await createTopic(workspace, "Other");
-  const own = await createWorktree(workspace, topicId, "own");
-  const shared = await createWorktree(workspace, topicId, "shared");
-  const borrowed = await createWorktree(workspace, null, "borrowed");
-  workspace.linkWorktree(otherTopicId, shared, false);
-  workspace.linkWorktree(topicId, borrowed, false);
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+  const otherTopicId = await createTopic(topics, "Other");
+  const own = await createWorktree(topics, topicId, "own");
+  const shared = await createWorktree(topics, topicId, "shared");
+  const borrowed = await createWorktree(topics, null, "borrowed");
+  topics.linkWorktree(otherTopicId, shared, false);
+  topics.linkWorktree(topicId, borrowed, false);
   fs.writeFileSync(path.join(own, "dirty.txt"), "change");
 
   assert.deepEqual(
-    (await workspace.listTopicCloseTargets(topicId)).map(({ label, dirty }) => ({ label, dirty })),
+    (await topics.listTopicCloseTargets(topicId)).map(({ label, dirty }) => ({ label, dirty })),
     [{ label: "own", dirty: true }],
   );
 });
 
 test("closeTopic は topic が作った worktree を未コミットの変更ごと消し、ほかの topic の紐づけも外す", async () => {
-  const { workspace, worktrees } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
-  const otherTopicId = await createTopic(workspace, "Other");
-  const own = await createWorktree(workspace, topicId, "own");
-  const borrowed = await createWorktree(workspace, null, "borrowed");
-  workspace.linkWorktree(topicId, borrowed, false);
+  const { topics, worktrees } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+  const otherTopicId = await createTopic(topics, "Other");
+  const own = await createWorktree(topics, topicId, "own");
+  const borrowed = await createWorktree(topics, null, "borrowed");
+  topics.linkWorktree(topicId, borrowed, false);
   fs.writeFileSync(path.join(own, "dirty.txt"), "change");
-  workspace.saveWorkspaceSelection({ kind: "topic", topicId });
+  topics.saveSelection({ kind: "topic", topicId });
   const stopped: string[] = [];
   const closed: string[] = [];
-  workspace.addTopicCloseListener({
+  topics.addTopicCloseListener({
     stopProcesses: async (id) => {
       stopped.push(id);
     },
@@ -191,14 +191,14 @@ test("closeTopic は topic が作った worktree を未コミットの変更ご�
     },
   });
 
-  await workspace.closeTopic(topicId);
+  await topics.closeTopic(topicId);
 
   assert.equal(fs.existsSync(own), false);
   assert.equal(fs.existsSync(borrowed), true);
   assert.deepEqual(stopped, [topicId]);
   assert.deepEqual(closed, [topicId]);
-  assert.equal(workspace.findTopic(topicId), null);
-  assert.deepEqual(workspace.getWorkspaceState().selection, {
+  assert.equal(topics.findTopic(topicId), null);
+  assert.deepEqual(topics.getState().selection, {
     kind: "topic",
     topicId: otherTopicId,
   });
@@ -209,27 +209,27 @@ test("closeTopic は topic が作った worktree を未コミットの変更ご�
 });
 
 test("worktree を消すと、紐づけていたすべての topic から外す", async () => {
-  const { workspace, worktrees } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
-  const otherTopicId = await createTopic(workspace, "Other");
-  const worktreePath = await createWorktree(workspace, topicId, "removed");
-  workspace.linkWorktree(otherTopicId, worktreePath, false);
-  const [worktree] = (await workspace.listTopicWorktrees(topicId)).slice(1);
+  const { topics, worktrees } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+  const otherTopicId = await createTopic(topics, "Other");
+  const worktreePath = await createWorktree(topics, topicId, "removed");
+  topics.linkWorktree(otherTopicId, worktreePath, false);
+  const [worktree] = (await topics.listTopicWorktrees(topicId)).slice(1);
 
   await worktrees.executeRemoval(worktree.worktreeId, false);
 
-  assert.deepEqual(workspace.findTopic(topicId)?.worktrees, []);
-  assert.deepEqual(workspace.findTopic(otherTopicId)?.worktrees, []);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
+  assert.deepEqual(topics.findTopic(otherTopicId)?.worktrees, []);
 });
 
 test("resolveTopicPath は topic の worktree からパスの行き先を決める", async () => {
-  const { workspace } = createHarness();
-  const topicId = await createTopic(workspace, "Topic");
-  const worktreePath = await createWorktree(workspace, topicId, "fix");
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+  const worktreePath = await createWorktree(topics, topicId, "fix");
   fs.writeFileSync(path.join(worktreePath, "only-in-fix.md"), "");
-  const [, fix] = await workspace.listTopicWorktrees(topicId);
+  const [, fix] = await topics.listTopicWorktrees(topicId);
 
-  assert.deepEqual(await workspace.resolveTopicPath(topicId, "only-in-fix.md"), {
+  assert.deepEqual(await topics.resolveTopicPath(topicId, "only-in-fix.md"), {
     kind: "file",
     worktreeId: fix.worktreeId,
     path: "only-in-fix.md",

@@ -269,7 +269,7 @@ test("worktree の PR の状態を右ペインのバッジと topic カードの
 
     // カードは状態ごとの件数を出し、0 件の状態は出さない。Approved は Open に含めて main が数える。
     const summary = topicCard(window, "PRs").getByRole("list", { name: "Pull requests" });
-    await pushLiveValue(app, "workspace:topicPullRequests", [topicId], {
+    await pushLiveValue(app, "topics:pullRequests", [topicId], {
       open: 2,
       draft: 1,
       merged: 1,
@@ -281,7 +281,7 @@ test("worktree の PR の状態を右ペインのバッジと topic カードの
     await expect(summary.getByLabel("Merged 1")).toBeVisible();
     await expect(summary.getByLabel(/^Closed/)).toHaveCount(0);
 
-    await pushLiveValue(app, "workspace:topicPullRequests", [topicId], {
+    await pushLiveValue(app, "topics:pullRequests", [topicId], {
       open: 0,
       draft: 0,
       merged: 0,

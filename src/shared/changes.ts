@@ -56,7 +56,7 @@ export interface WorktreeGitState {
 }
 
 export const changesContract = {
-  topics: {
+  channels: {
     // worktree の Changes の表示に要る git の状態。
     "changes:gitState": {
       params: Type.Tuple([WorktreeId]),

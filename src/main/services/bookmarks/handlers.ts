@@ -1,14 +1,14 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Bookmarks } from "./bookmarks.js";
 
-type BookmarkChannel =
+type BookmarkIpcName =
   | "bookmarks:add"
   | "bookmarks:addImage"
   | "bookmarks:remove"
   | "bookmarks:rename";
 
 export function bookmarkHandlers(bookmarks: Bookmarks): {
-  [K in BookmarkChannel]: IpcHandler<K>;
+  [K in BookmarkIpcName]: IpcHandler<K>;
 } {
   return {
     "bookmarks:add": (topicId, url) => bookmarks.addBookmark(topicId, url),

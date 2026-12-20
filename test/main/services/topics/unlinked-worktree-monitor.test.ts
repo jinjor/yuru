@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import type { AgentId } from "../../../../src/shared/agents.ts";
 import type { RepoListItem } from "../../../../src/shared/worktrees.ts";
-import type { StoredTopic } from "../../../../src/main/services/workspace/index.ts";
-import { UnlinkedWorktreeMonitor } from "../../../../src/main/services/workspace/unlinked-worktree-monitor.ts";
+import type { StoredTopic } from "../../../../src/main/services/topics/index.ts";
+import { UnlinkedWorktreeMonitor } from "../../../../src/main/services/topics/unlinked-worktree-monitor.ts";
 
 function repoList(taskNames: string[]): RepoListItem[] {
   return [

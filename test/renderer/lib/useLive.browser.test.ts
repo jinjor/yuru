@@ -6,7 +6,7 @@ import type { FileReviewState } from "../../../src/shared/review.ts";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 interface ActiveWatch {
-  topic: string;
+  channel: string;
   params: unknown[];
   listener: (event: { kind: "value"; value: unknown } | { kind: "failed" }) => void;
   stopped: boolean;
@@ -16,11 +16,11 @@ const watches: ActiveWatch[] = [];
 
 vi.mock("../../../src/renderer/lib/ipc.ts", () => ({
   watch: (
-    topic: string,
+    channel: string,
     params: unknown[],
     listener: (event: { kind: "value"; value: unknown } | { kind: "failed" }) => void,
   ) => {
-    const entry: ActiveWatch = { topic, params, listener, stopped: false };
+    const entry: ActiveWatch = { channel, params, listener, stopped: false };
     watches.push(entry);
     return {
       stop: () => {
@@ -35,10 +35,10 @@ const { useLive, useLiveWhile } = await import("../../../src/renderer/lib/useLiv
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;
 
-function latestWatch(topic: string): ActiveWatch {
-  const entry = [...watches].reverse().find((item) => item.topic === topic && !item.stopped);
+function latestWatch(channel: string): ActiveWatch {
+  const entry = [...watches].reverse().find((item) => item.channel === channel && !item.stopped);
   if (!entry) {
-    throw new Error(`No active watch for ${topic}`);
+    throw new Error(`No active watch for ${channel}`);
   }
   return entry;
 }

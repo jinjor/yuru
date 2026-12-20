@@ -1,6 +1,6 @@
 import { memo, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { TopicWorktree } from "../../shared/workspace";
+import type { TopicWorktree } from "../../shared/topics";
 import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
@@ -73,7 +73,7 @@ export const TopicView = memo(function TopicView({
   window.__yuruTopicViewRenderCounts[topicId] =
     (window.__yuruTopicViewRenderCounts[topicId] ?? 0) + 1;
 
-  const worktrees = useLive("workspace:topicWorktrees", topicId).value;
+  const worktrees = useLive("topics:worktrees", topicId).value;
   const [chosenWorktreeId, setChosenWorktreeId] = useState(initialWorktreeId);
   // 選んだ worktree が消えていたら、残っている先頭 (main) を出す。
   const selectedWorktree =
@@ -110,7 +110,7 @@ export const TopicView = memo(function TopicView({
   const switchWorktree = useCallback(
     (worktreeId: string): void => {
       setChosenWorktreeId(worktreeId);
-      void invoke("workspace:saveSelectedWorktree", topicId, worktreeId);
+      void invoke("topics:saveSelectedWorktree", topicId, worktreeId);
     },
     [topicId],
   );
@@ -149,7 +149,7 @@ export const TopicView = memo(function TopicView({
 
   const handlePathLinkActivate = useCallback(
     async (rawPath: string, line: number | undefined, position: PathLinkPosition) => {
-      const result = await invoke("workspace:resolveTopicPath", topicId, rawPath);
+      const result = await invoke("topics:resolvePath", topicId, rawPath);
       const target = result.ok ? result.data : null;
       if (!target) {
         return;

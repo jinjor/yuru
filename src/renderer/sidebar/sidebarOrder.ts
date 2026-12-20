@@ -1,4 +1,4 @@
-import type { TopicListItem } from "../../shared/workspace";
+import type { TopicListItem } from "../../shared/topics";
 import type { RepoListItem } from "../../shared/worktrees";
 
 export function sortReposByIds(repos: RepoListItem[], repoIds: string[]): RepoListItem[] {

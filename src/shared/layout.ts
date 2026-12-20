@@ -16,7 +16,7 @@ export const layoutContract = {
       result: Type.Unsafe<void>({}),
     },
   },
-  topics: {
+  channels: {
     // 保存したペインの大きさ。まだ保存していなければ null。
     "layout:state": {
       params: Type.Tuple([]),

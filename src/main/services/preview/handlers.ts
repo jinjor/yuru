@@ -1,13 +1,13 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Preview } from "./preview.js";
 
-type PreviewChannel =
+type PreviewIpcName =
   | "preview:readDiffDocument"
   | "preview:commitMessage"
   | "preview:findPullRequestsContainingCommit"
   | "preview:openExternal";
 
-export function previewHandlers(preview: Preview): { [K in PreviewChannel]: IpcHandler<K> } {
+export function previewHandlers(preview: Preview): { [K in PreviewIpcName]: IpcHandler<K> } {
   return {
     "preview:readDiffDocument": (worktreeId, filePath, scope) =>
       preview.diffDocument(worktreeId, filePath, scope),

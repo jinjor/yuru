@@ -1,5 +1,5 @@
 import { GitBranch, House } from "lucide-react";
-import type { TopicWorktree } from "../../shared/workspace";
+import type { TopicWorktree } from "../../shared/topics";
 import { Popover, type PopoverAnchor } from "../lib/Popover";
 import styles from "./topics.module.css";
 

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RepoListItem } from "../../../../src/shared/worktrees.ts";
-import type { StoredTopic } from "../../../../src/main/services/workspace/index.ts";
+import type { StoredTopic } from "../../../../src/main/services/topics/index.ts";
 import {
   listUnlinkedWorktrees,
   toTopicWorktrees,
-} from "../../../../src/main/services/workspace/topic-worktrees.ts";
+} from "../../../../src/main/services/topics/topic-worktrees.ts";
 
 function repo(id: string, repoPath: string, taskNames: string[]): RepoListItem {
   return {

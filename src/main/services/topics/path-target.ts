@@ -1,5 +1,5 @@
 import path from "path";
-import type { TopicPathTarget, TopicWorktree } from "../../../shared/workspace.js";
+import type { TopicPathTarget, TopicWorktree } from "../../../shared/topics.js";
 import { statExisting } from "../../infra/fs.js";
 
 type PathKind = "file" | "directory";

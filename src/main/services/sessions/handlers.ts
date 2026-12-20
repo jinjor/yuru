@@ -1,7 +1,7 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Sessions } from "./sessions.js";
 
-type SessionsChannel =
+type SessionsIpcName =
   | "sessions:create"
   | "sessions:resume"
   | "sessions:detach"
@@ -9,7 +9,7 @@ type SessionsChannel =
   | "sessions:openMainTerminal";
 
 export function sessionsHandlers(sessions: Sessions): {
-  [K in SessionsChannel]: IpcHandler<K>;
+  [K in SessionsIpcName]: IpcHandler<K>;
 } {
   return {
     "sessions:create": (topicId, provider) => sessions.createTopicSession(topicId, provider),

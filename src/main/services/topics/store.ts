@@ -40,25 +40,25 @@ const StoredSelection = Type.Union([
   Type.Object({ kind: Type.Literal("topic"), topicId: Type.String() }),
 ]);
 
-const StoredWorkspace = Type.Object({
+const StoredTopicsFile = Type.Object({
   // 並びは repo ごとの表示順。repo をまたいだ順には意味がない。
   topics: Type.Array(StoredTopic),
   selection: Type.Union([StoredSelection, Type.Null()]),
 });
-export type StoredWorkspace = Static<typeof StoredWorkspace>;
+export type StoredTopicsFile = Static<typeof StoredTopicsFile>;
 
-const storedWorkspaceValidator = Compile(StoredWorkspace);
+const storedTopicsFileValidator = Compile(StoredTopicsFile);
 
 function storePath(): string {
   return path.join(getYuruHome(), "topics.json");
 }
 
-export function loadWorkspace(): StoredWorkspace {
+export function loadTopicsFile(): StoredTopicsFile {
   const value = readJsonFile(storePath());
   if (value === null) {
     return { topics: [], selection: null };
   }
-  if (!storedWorkspaceValidator.Check(value)) {
+  if (!storedTopicsFileValidator.Check(value)) {
     throw new Error(`Yuru topics (${storePath()}) are not in the expected format.`);
   }
   return {
@@ -74,11 +74,11 @@ export function loadWorkspace(): StoredWorkspace {
 }
 
 // 読み、変え、書く。変えなかったとき (update が false を返したとき) は書かない。
-export function updateWorkspace(update: (workspace: StoredWorkspace) => boolean): boolean {
-  const workspace = loadWorkspace();
-  if (!update(workspace)) {
+export function updateTopicsFile(update: (stored: StoredTopicsFile) => boolean): boolean {
+  const stored = loadTopicsFile();
+  if (!update(stored)) {
     return false;
   }
-  writeJsonFile(storePath(), workspace);
+  writeJsonFile(storePath(), stored);
   return true;
 }

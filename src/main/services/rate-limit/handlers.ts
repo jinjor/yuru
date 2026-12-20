@@ -1,10 +1,10 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { RateLimit } from "./rate-limit.js";
 
-type RateLimitChannel = "rateLimit:setContinueWhenReset";
+type RateLimitIpcName = "rateLimit:setContinueWhenReset";
 
 export function rateLimitHandlers(rateLimit: RateLimit): {
-  [K in RateLimitChannel]: IpcHandler<K>;
+  [K in RateLimitIpcName]: IpcHandler<K>;
 } {
   return {
     "rateLimit:setContinueWhenReset": (terminalRuntimeId, continueWhenReset) =>

@@ -1,9 +1,9 @@
-import type { TopicTypes } from "../../../shared/ipc.js";
-import type { TopicSource } from "../../infra/live.js";
+import type { ChannelTypes } from "../../../shared/ipc.js";
+import type { ChannelSource } from "../../infra/live.js";
 import type { WorktreeFiles } from "./worktree-files.js";
 
-export function filesTopics(worktreeFiles: WorktreeFiles): {
-  "worktreeFiles:directory": TopicSource<TopicTypes["worktreeFiles:directory"]>;
+export function filesChannels(worktreeFiles: WorktreeFiles): {
+  "worktreeFiles:directory": ChannelSource<ChannelTypes["worktreeFiles:directory"]>;
 } {
   return {
     "worktreeFiles:directory": {

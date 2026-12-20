@@ -1,24 +1,24 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { Live, type TopicSource } from "../../../src/main/infra/live.ts";
-import { topics } from "../../../src/shared/ipc.ts";
+import { Live, type ChannelSource } from "../../../src/main/infra/live.ts";
+import { channels } from "../../../src/shared/ipc.ts";
 
-// Live は topic の値の中身を見ないので、テストでは引数と値の型を問わない topic として扱う。
+// Live は channel の値の中身を見ないので、テストでは引数と値の型を問わない channel として扱う。
 // 引数は Yuru の契約で確かめる。
-type TestTopics = Record<string, { params: unknown[]; value: unknown }>;
-type TestSources = Record<string, TopicSource<TestTopics[string]>>;
+type TestChannels = Record<string, { params: unknown[]; value: unknown }>;
+type TestSources = Record<string, ChannelSource<TestChannels[string]>>;
 
 function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-// テストで購読する topic の分だけ読み方を渡す。購読しない topic は読まれない。
+// テストで購読する channel の分だけ読み方を渡す。購読しない channel は読まれない。
 function createLive(sources: TestSources, { refreshOnReturn = true } = {}) {
   const sent: [string, unknown][] = [];
   const failed: string[] = [];
   const errors: unknown[] = [];
-  const live = new Live<TestTopics>(
-    topics,
+  const live = new Live<TestChannels>(
+    channels,
     sources,
     (subscriptionId, update) => {
       if (update.kind === "value") {
@@ -267,7 +267,7 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
   assert.equal(calls, 1);
 });
 
-test("同じ topic・params の購読は、変わったときの読み直しを 1 回にまとめる", async () => {
+test("同じ channel・params の購読は、変わったときの読み直しを 1 回にまとめる", async () => {
   let calls = 0;
   const { live, sent } = createLive({
     errors: {

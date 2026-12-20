@@ -6,9 +6,9 @@ import type {
   TopicPathTarget,
   TopicPullRequestCounts,
   TopicWorktree,
-  WorkspaceSelection,
-  WorkspaceState,
-} from "../../../shared/workspace.js";
+  SidebarSelection,
+  TopicsState,
+} from "../../../shared/topics.js";
 import type { RepoListItem } from "../../../shared/worktrees.js";
 import type { Result } from "../../../shared/result.js";
 import { isWorktreeDirty } from "../../infra/git/worktree.js";
@@ -19,8 +19,8 @@ import type { Repos } from "../repos/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { resolveTopicPathTarget } from "./path-target.js";
 import {
-  loadWorkspace,
-  updateWorkspace,
+  loadTopicsFile,
+  updateTopicsFile,
   type StoredTopic,
   type StoredTopicSession,
 } from "./store.js";
@@ -35,9 +35,9 @@ import {
 import { toTopicWorktrees } from "./topic-worktrees.js";
 import { UnlinkedWorktreeMonitor } from "./unlinked-worktree-monitor.js";
 
-interface WorkspaceDependencies {
+interface TopicsDependencies {
   // topic の顔ぶれ・名前・並び・紐づく worktree が変わった。
-  workspaceChanged(): Promise<void>;
+  topicsChanged(): Promise<void>;
 }
 
 // topic に結びつくものを持つ service が、topic を閉じるときに受ける知らせ。
@@ -48,7 +48,7 @@ interface TopicCloseListener {
   onClosed?: (topicId: string) => void;
 }
 
-interface WorkspaceServices {
+interface TopicsServices {
   repos: Repos;
   worktrees: Worktrees;
   agents: Agents;
@@ -57,17 +57,17 @@ interface WorkspaceServices {
 
 // Repo ごとの topic と、topic の session・worktree の記録。session の runtime は Sessions、
 // worktree の Git の操作は Worktrees が持つ。
-export class Workspace {
-  private readonly dependencies: WorkspaceDependencies;
-  private readonly services: WorkspaceServices;
+export class Topics {
+  private readonly dependencies: TopicsDependencies;
+  private readonly services: TopicsServices;
   private readonly closeListeners: TopicCloseListener[] = [];
   private readonly unlinkedWorktreeMonitor: UnlinkedWorktreeMonitor;
 
-  constructor(dependencies: WorkspaceDependencies, services: WorkspaceServices) {
+  constructor(dependencies: TopicsDependencies, services: TopicsServices) {
     this.dependencies = dependencies;
     this.services = services;
     this.unlinkedWorktreeMonitor = new UnlinkedWorktreeMonitor({
-      loadTopics: () => loadWorkspace().topics,
+      loadTopics: () => loadTopicsFile().topics,
       linkCreatedWorktree: (topicId, worktreePath) => {
         this.linkWorktree(topicId, worktreePath, true);
       },
@@ -86,16 +86,14 @@ export class Workspace {
     });
     services.worktrees.addRepoListListener((repoList) => {
       this.unlinkedWorktreeMonitor.observeRepoList(repoList);
-      void this.dependencies.workspaceChanged();
+      void this.dependencies.topicsChanged();
     });
     services.worktrees.addRemovalListener({
       onRemoved: (_worktreeId, worktreePath) => {
         if (
-          updateWorkspace((workspace) =>
-            unlinkStoredWorktree(workspace, path.resolve(worktreePath)),
-          )
+          updateTopicsFile((stored) => unlinkStoredWorktree(stored, path.resolve(worktreePath)))
         ) {
-          void this.dependencies.workspaceChanged();
+          void this.dependencies.topicsChanged();
         }
       },
     });
@@ -106,11 +104,11 @@ export class Workspace {
   }
 
   // 登録されている repo の topic と、最後に選んでいたもの。
-  getWorkspaceState(): WorkspaceState {
+  getState(): TopicsState {
     const repoIds = new Set(this.services.repos.listRepos().map((repo) => repo.id));
-    const workspace = loadWorkspace();
+    const stored = loadTopicsFile();
     return {
-      topics: workspace.topics
+      topics: stored.topics
         .filter((topic) => repoIds.has(topic.repoId))
         .map((topic) => ({
           topicId: topic.id,
@@ -118,12 +116,12 @@ export class Workspace {
           name: topic.name,
           selectedWorktreeId: topic.selectedWorktreeId,
         })),
-      selection: workspace.selection,
+      selection: stored.selection,
     };
   }
 
   findTopic(topicId: string): StoredTopic | null {
-    return findStoredTopic(loadWorkspace(), topicId);
+    return findStoredTopic(loadTopicsFile(), topicId);
   }
 
   // 新しい topic を repo の先頭に作る。選ぶかは画面が決める。
@@ -139,8 +137,8 @@ export class Workspace {
       throw new Error("This repository is no longer registered in Yuru.");
     }
     const topicId = randomUUID();
-    updateWorkspace((workspace) => {
-      workspace.topics.unshift({
+    updateTopicsFile((stored) => {
+      stored.topics.unshift({
         id: topicId,
         repoId,
         name: trimmed,
@@ -150,7 +148,7 @@ export class Workspace {
       });
       return true;
     });
-    await this.dependencies.workspaceChanged();
+    await this.dependencies.topicsChanged();
     return ok({ topicId });
   }
 
@@ -159,8 +157,8 @@ export class Workspace {
     if (!trimmed) {
       return fail({ kind: "empty-name" });
     }
-    const found = updateWorkspace((workspace) => {
-      const topic = findStoredTopic(workspace, topicId);
+    const found = updateTopicsFile((stored) => {
+      const topic = findStoredTopic(stored, topicId);
       if (topic) {
         topic.name = trimmed;
       }
@@ -169,28 +167,28 @@ export class Workspace {
     if (!found) {
       return fail({ kind: "topic-not-found" });
     }
-    await this.dependencies.workspaceChanged();
+    await this.dependencies.topicsChanged();
     return ok(undefined);
   }
 
   // 並び替えは renderer が持っている、その repo の全 topic を順に送る。食い違えば一覧が古かった
   // ので書かない。renderer は今の並びに戻す。
   async reorderTopics(repoId: string, topicIds: string[]): Promise<void> {
-    updateWorkspace((workspace) => reorderStoredTopics(workspace, repoId, topicIds));
-    await this.dependencies.workspaceChanged();
+    updateTopicsFile((stored) => reorderStoredTopics(stored, repoId, topicIds));
+    await this.dependencies.topicsChanged();
   }
 
   // 最後に選んでいたもの。再起動したときに選び直すためだけに使うので、画面には知らせない。
-  saveWorkspaceSelection(selection: WorkspaceSelection): void {
-    updateWorkspace((workspace) => {
-      workspace.selection = selection;
+  saveSelection(selection: SidebarSelection): void {
+    updateTopicsFile((stored) => {
+      stored.selection = selection;
       return true;
     });
   }
 
   saveSelectedWorktree(topicId: string, worktreeId: string): void {
-    updateWorkspace((workspace) => {
-      const topic = findStoredTopic(workspace, topicId);
+    updateTopicsFile((stored) => {
+      const topic = findStoredTopic(stored, topicId);
       if (topic) {
         topic.selectedWorktreeId = worktreeId;
       }
@@ -224,7 +222,7 @@ export class Workspace {
   // topic を閉じると消える worktree。topic の session が作り、ほかの topic が使っていないもの。
   async listTopicCloseTargets(topicId: string): Promise<TopicCloseTarget[]> {
     const sharedPaths = new Set(
-      loadWorkspace()
+      loadTopicsFile()
         .topics.filter((topic) => topic.id !== topicId)
         .flatMap((topic) => topic.worktrees.map((worktree) => worktree.worktreePath)),
     );
@@ -257,11 +255,11 @@ export class Workspace {
         this.services.errors.recordAppError(this.services.errors.toAppError(error));
       }
     }
-    updateWorkspace((workspace) => removeStoredTopic(workspace, topicId));
+    updateTopicsFile((stored) => removeStoredTopic(stored, topicId));
     for (const listener of this.closeListeners) {
       listener.onClosed?.(topicId);
     }
-    await this.dependencies.workspaceChanged();
+    await this.dependencies.topicsChanged();
   }
 
   // yuru CLI から作る worktree。topic の session の端末から作ったなら、その topic の session が
@@ -283,8 +281,8 @@ export class Workspace {
   // worktree を topic に紐づける。topic の repo の main は最初から紐づいている。
   linkWorktree(topicId: string, worktreePath: string, createdByTopic: boolean): void {
     const key = path.resolve(worktreePath);
-    const changed = updateWorkspace((workspace) => {
-      const topic = findStoredTopic(workspace, topicId);
+    const changed = updateTopicsFile((stored) => {
+      const topic = findStoredTopic(stored, topicId);
       const repoPath = topic ? this.services.repos.findById(topic.repoId)?.repoPath : undefined;
       if (!topic || (repoPath !== undefined && path.resolve(repoPath) === key)) {
         return false;
@@ -292,7 +290,7 @@ export class Workspace {
       return linkStoredWorktree(topic, key, createdByTopic);
     });
     if (changed) {
-      void this.dependencies.workspaceChanged();
+      void this.dependencies.topicsChanged();
     }
   }
 
@@ -301,8 +299,8 @@ export class Workspace {
     topicId: string,
     update: (sessions: readonly StoredTopicSession[]) => StoredTopicSession[] | null,
   ): boolean {
-    return updateWorkspace((workspace) => {
-      const topic = findStoredTopic(workspace, topicId);
+    return updateTopicsFile((stored) => {
+      const topic = findStoredTopic(stored, topicId);
       const sessions = topic ? update(topic.sessions) : null;
       if (!topic || !sessions) {
         return false;
@@ -314,7 +312,7 @@ export class Workspace {
 
   // 起動時の掃除。agent が session を作る前に終わった session は、resume できないので消す。
   removeUnresolvedSessions(): void {
-    updateWorkspace(removeUnresolvedStoredSessions);
+    updateTopicsFile(removeUnresolvedStoredSessions);
   }
 
   private async loadRepoList(): Promise<RepoListItem[]> {

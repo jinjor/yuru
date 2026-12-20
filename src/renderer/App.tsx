@@ -10,7 +10,7 @@ import {
 } from "react";
 import "@xterm/xterm/css/xterm.css";
 import type { LayoutState } from "../shared/layout";
-import type { TopicListItem, WorkspaceSelection } from "../shared/workspace";
+import type { TopicListItem, SidebarSelection } from "../shared/topics";
 import type { RepoListItem } from "../shared/worktrees";
 import { ErrorsRow } from "./errors/ErrorsRow";
 import { ProviderPlanUsageRows } from "./usage/ProviderPlanUsageRows";
@@ -38,7 +38,7 @@ function fallbackSelection(
   repos: readonly RepoListItem[],
   topics: readonly TopicListItem[],
   repoId: string | null,
-): WorkspaceSelection | null {
+): SidebarSelection | null {
   const topic = topics.find((entry) => entry.repoId === repoId) ?? topics.at(0);
   if (topic) {
     return { kind: "topic", topicId: topic.topicId };
@@ -48,7 +48,7 @@ function fallbackSelection(
 }
 
 function isAvailable(
-  selection: WorkspaceSelection,
+  selection: SidebarSelection,
   repos: readonly RepoListItem[],
   topics: readonly TopicListItem[],
 ): boolean {
@@ -61,20 +61,20 @@ export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const reposLive = useLive("worktrees:repoList");
   const repos = reposLive.value ?? noRepos;
-  const workspaceLive = useLive("workspace:state");
-  const topics = workspaceLive.value?.topics ?? noTopics;
+  const topicsLive = useLive("topics:state");
+  const topics = topicsLive.value?.topics ?? noTopics;
   const loaded =
     reposLive.value !== undefined &&
     !reposLive.failed &&
-    workspaceLive.value !== undefined &&
-    !workspaceLive.failed;
+    topicsLive.value !== undefined &&
+    !topicsLive.failed;
 
   // 最後に選んでいたもの。起動したときは保存してあったものを選び直す。
-  const [selection, setSelection] = useState<WorkspaceSelection | null>(null);
+  const [selection, setSelection] = useState<SidebarSelection | null>(null);
   const [selectionRestored, setSelectionRestored] = useState(false);
   if (!selectionRestored && loaded) {
     setSelectionRestored(true);
-    const saved = workspaceLive.value?.selection ?? null;
+    const saved = topicsLive.value?.selection ?? null;
     setSelection(saved && isAvailable(saved, repos, topics) ? saved : null);
   }
   // 選んでいた topic や repo が無くなったら、残っているものへ移る。
@@ -82,9 +82,9 @@ export function App() {
     setSelection(fallbackSelection(repos, topics, null));
   }
 
-  const select = useCallback((next: WorkspaceSelection): void => {
+  const select = useCallback((next: SidebarSelection): void => {
     setSelection(next);
-    void invoke("workspace:saveSelection", next);
+    void invoke("topics:saveSelection", next);
   }, []);
   const selectMain = useCallback((repoId: string) => select({ kind: "main", repoId }), [select]);
   const selectTopic = useCallback(

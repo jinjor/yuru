@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import type { TopicSessionItem } from "../../shared/sessions";
-import type { TopicListItem, TopicPullRequestCounts } from "../../shared/workspace";
+import type { TopicListItem, TopicPullRequestCounts } from "../../shared/topics";
 import type { WorktreeListItem } from "../../shared/worktrees";
 import { SessionProviderDot } from "../sessions/SessionProviderDot";
 import { worktreeLabelText } from "../worktrees/worktreeLabel";
@@ -138,7 +138,7 @@ export function TopicCard({
   onClose,
 }: TopicCardProps) {
   const sessions = useLive("sessions:topicSessions", topic.topicId).value?.sessions;
-  const pullRequests = useLive("workspace:topicPullRequests", topic.topicId).value;
+  const pullRequests = useLive("topics:pullRequests", topic.topicId).value;
   return (
     <Card
       label={topic.name}

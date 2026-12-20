@@ -1,16 +1,16 @@
-import type { TopicTypes } from "../../../shared/ipc.js";
-import type { TopicSource } from "../../infra/live.js";
+import type { ChannelTypes } from "../../../shared/ipc.js";
+import type { ChannelSource } from "../../infra/live.js";
 import type { Preview } from "./preview.js";
 
 // worktree 内のファイルは Changes の更新通知に連動し、worktree 外のファイルだけ 3 秒ごとに読み直す。
 // WONTFIX: 省エネ時は非フォーカス中に Changes の巡回が止まるため worktree 内のプレビューも
 // 追従しないが、フォーカス復帰で更新され、個別タイマーや監視を足すと複雑になるため割り切る。
-export function previewTopics(preview: Preview): {
-  "preview:diffDocument": TopicSource<TopicTypes["preview:diffDocument"]>;
-  "preview:blame": TopicSource<TopicTypes["preview:blame"]>;
-  "preview:mediaDocument": TopicSource<TopicTypes["preview:mediaDocument"]>;
-  "preview:html": TopicSource<TopicTypes["preview:html"]>;
-  "preview:pdf": TopicSource<TopicTypes["preview:pdf"]>;
+export function previewChannels(preview: Preview): {
+  "preview:diffDocument": ChannelSource<ChannelTypes["preview:diffDocument"]>;
+  "preview:blame": ChannelSource<ChannelTypes["preview:blame"]>;
+  "preview:mediaDocument": ChannelSource<ChannelTypes["preview:mediaDocument"]>;
+  "preview:html": ChannelSource<ChannelTypes["preview:html"]>;
+  "preview:pdf": ChannelSource<ChannelTypes["preview:pdf"]>;
 } {
   return {
     "preview:diffDocument": {

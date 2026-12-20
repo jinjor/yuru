@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { TopicListItem } from "../../../src/shared/workspace.ts";
+import type { TopicListItem } from "../../../src/shared/topics.ts";
 import { sortTopicsByIds } from "../../../src/renderer/sidebar/sidebarOrder.ts";
 
 function topic(topicId: string, repoId: string): TopicListItem {

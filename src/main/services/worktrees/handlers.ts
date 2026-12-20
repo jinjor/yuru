@@ -1,10 +1,10 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Worktrees } from "./worktrees.js";
 
-type WorktreesChannel = "worktrees:prepareRemoval" | "worktrees:executeRemoval";
+type WorktreesIpcName = "worktrees:prepareRemoval" | "worktrees:executeRemoval";
 
 export function worktreesHandlers(worktrees: Worktrees): {
-  [K in WorktreesChannel]: IpcHandler<K>;
+  [K in WorktreesIpcName]: IpcHandler<K>;
 } {
   return {
     "worktrees:prepareRemoval": (worktreeId, force, processesToStop) =>

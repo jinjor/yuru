@@ -15,11 +15,11 @@ import { sessionsContract } from "./sessions.js";
 import { planUsageContract } from "./plan-usage.js";
 import { terminalRuntimesContract, type TerminalRuntimesEvents } from "./terminal-runtimes.js";
 import { worktreeFilesContract } from "./worktree-files.js";
-import { workspaceContract } from "./workspace.js";
+import { topicsContract } from "./topics.js";
 import { worktreesContract } from "./worktrees.js";
 import { yuruUpdateContract } from "./yuru-update.js";
 
-// main と renderer の間の IPC の契約。キーが channel 名。各 service の契約は
+// main と renderer の間の IPC の契約。キーが IPC 名。各 service の契約は
 // shared/<service>.ts に書き、ここでは 1 つにまとめる。どの service のものでもない、購読の
 // 配管と画面の通知だけをここに書く。
 // args と params は、届いた値を検査するスキーマ。invoke の result と購読の value は、型を運ぶ
@@ -41,13 +41,13 @@ export const invokes = {
   ...reviewContract.invokes,
   ...sessionsContract.invokes,
   ...terminalRuntimesContract.invokes,
-  ...workspaceContract.invokes,
+  ...topicsContract.invokes,
   ...worktreeFilesContract.invokes,
   ...worktreesContract.invokes,
   ...yuruUpdateContract.invokes,
-  // 値の購読を始める・やめる。どの topic があるかは、購読の配管が確かめる。
+  // 値の購読を始める・やめる。どの channel があるかは、購読の配管が確かめる。
   "live:subscribe": {
-    args: Type.Tuple([SubscriptionId, Type.String() /* topic */, Type.Array(Type.Unknown())]),
+    args: Type.Tuple([SubscriptionId, Type.String() /* channel */, Type.Array(Type.Unknown())]),
     result: Type.Unsafe<void>({}),
   },
   "live:unsubscribe": {
@@ -67,22 +67,22 @@ export const sends = {
   },
 } satisfies Record<string, { args: TSchema }>;
 
-// main が持つ値の購読。購読を始めると今の値が届き、以後は変わったときだけ届く。
+// main が持つ値の購読 (channel)。購読を始めると今の値が届き、以後は変わったときだけ届く。
 // 何をいつ取り直すかは main が決める。
-export const topics = {
-  ...bookmarksContract.topics,
-  ...changesContract.topics,
-  ...errorsContract.topics,
-  ...layoutContract.topics,
-  ...previewContract.topics,
-  ...rateLimitContract.topics,
-  ...reviewContract.topics,
-  ...sessionsContract.topics,
-  ...planUsageContract.topics,
-  ...workspaceContract.topics,
-  ...worktreeFilesContract.topics,
-  ...worktreesContract.topics,
-  ...yuruUpdateContract.topics,
+export const channels = {
+  ...bookmarksContract.channels,
+  ...changesContract.channels,
+  ...errorsContract.channels,
+  ...layoutContract.channels,
+  ...previewContract.channels,
+  ...rateLimitContract.channels,
+  ...reviewContract.channels,
+  ...sessionsContract.channels,
+  ...planUsageContract.channels,
+  ...topicsContract.channels,
+  ...worktreeFilesContract.channels,
+  ...worktreesContract.channels,
+  ...yuruUpdateContract.channels,
 } satisfies Record<string, { params: TSchema; value: TSchema }>;
 
 // main から renderer への通知。検査しないので型だけを書く。
@@ -124,15 +124,17 @@ export type IpcHandler<K extends IpcName> = K extends InvokeName
     ? (...args: SendArgs<K>) => void
     : never;
 export type EventName = keyof Events;
-export type TopicName = keyof typeof topics;
-export type TopicParams<K extends TopicName> = Static<(typeof topics)[K]["params"]>;
-export type TopicValue<K extends TopicName> = Static<(typeof topics)[K]["value"]>;
+export type ChannelName = keyof typeof channels;
+export type ChannelParams<K extends ChannelName> = Static<(typeof channels)[K]["params"]>;
+export type ChannelValue<K extends ChannelName> = Static<(typeof channels)[K]["value"]>;
 // 契約にあるすべての invoke と send に、処理を 1 つずつ割り当てる表。組み立て役が、漏れを
 // 型の検査で見つけるのに使う。
 export type IpcHandlers = { [K in IpcName]: IpcHandler<K> };
-// topic ごとの、購読の引数と値の型。
-export type TopicTypes = { [K in TopicName]: { params: TopicParams<K>; value: TopicValue<K> } };
-// preload が renderer に出す橋。channel ごとの関数は持たない。
+// channel ごとの、購読の引数と値の型。
+export type ChannelTypes = {
+  [K in ChannelName]: { params: ChannelParams<K>; value: ChannelValue<K> };
+};
+// preload が renderer に出す橋。IPC 名ごとの関数は持たない。
 export interface YuruBridge {
   invoke<K extends InvokeName>(name: K, ...args: InvokeArgs<K>): Promise<InvokeResponse<K>>;
   send<K extends SendName>(name: K, ...args: SendArgs<K>): void;

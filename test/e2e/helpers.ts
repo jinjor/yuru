@@ -219,14 +219,14 @@ export async function recordLiveSubscriptions(
     if (!subscribe || !unsubscribe) {
       throw new Error("live:subscribe and live:unsubscribe are not registered");
     }
-    // 購読の ID → [topic, params] の JSON。
+    // 購読の ID → [channel, params] の JSON。
     const subscriptions = new Map<string, string>();
     (globalThis as { __liveSubscriptions?: Map<string, string> }).__liveSubscriptions =
       subscriptions;
     ipcMain.removeHandler("live:subscribe");
-    ipcMain.handle("live:subscribe", (event, subscriptionId, topic, params) => {
-      subscriptions.set(subscriptionId as string, JSON.stringify([topic, params]));
-      return subscribe(event, subscriptionId, topic, params);
+    ipcMain.handle("live:subscribe", (event, subscriptionId, channel, params) => {
+      subscriptions.set(subscriptionId as string, JSON.stringify([channel, params]));
+      return subscribe(event, subscriptionId, channel, params);
     });
     ipcMain.removeHandler("live:unsubscribe");
     ipcMain.handle("live:unsubscribe", (event, subscriptionId) => {
@@ -238,10 +238,10 @@ export async function recordLiveSubscriptions(
   await window.reload();
 }
 
-// topic と params を購読しているコンポーネントに、main からその値が届いたことにする。
+// channel と params を購読しているコンポーネントに、main からその値が届いたことにする。
 export async function pushLiveValue(
   app: ElectronApplication,
-  topic: string,
+  channel: string,
   params: unknown[],
   value: unknown,
 ): Promise<void> {
@@ -258,14 +258,14 @@ export async function pushLiveValue(
         }
       }
     },
-    { key: JSON.stringify([topic, params]), value },
+    { key: JSON.stringify([channel, params]), value },
   );
 }
 
 // main が持つ今の値を読む。
-export async function readLiveValue<T>(window: Page, topic: string, params: unknown[]): Promise<T> {
+export async function readLiveValue<T>(window: Page, channel: string, params: unknown[]): Promise<T> {
   return (await window.evaluate(
-    ({ topic, params }) =>
+    ({ channel, params }) =>
       new Promise((resolve) => {
         const subscriptionId = crypto.randomUUID();
         const stop = window.yuru.on("live:value", (id, value) => {
@@ -276,9 +276,9 @@ export async function readLiveValue<T>(window: Page, topic: string, params: unkn
           void window.yuru.invoke("live:unsubscribe", subscriptionId);
           resolve(value);
         });
-        void window.yuru.invoke("live:subscribe", subscriptionId, topic as never, params);
+        void window.yuru.invoke("live:subscribe", subscriptionId, channel as never, params);
       }),
-    { topic, params },
+    { channel, params },
   )) as T;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { TopicName, TopicParams, TopicValue } from "../../shared/ipc";
+import type { ChannelName, ChannelParams, ChannelValue } from "../../shared/ipc";
 import { watch } from "./ipc";
 
 export interface LiveState<V> {
@@ -13,21 +13,21 @@ export interface LiveState<V> {
 }
 
 // main が持つ値を購読する。params は JSON にしても変わらない値にする。
-export function useLive<K extends TopicName>(
-  topic: K,
-  ...params: TopicParams<K>
-): LiveState<TopicValue<K>> {
+export function useLive<K extends ChannelName>(
+  channel: K,
+  ...params: ChannelParams<K>
+): LiveState<ChannelValue<K>> {
   // 最後に結果を受け取った購読の記録。watchKey が今の購読と一致しない間は loading とみなす。
   const [received, setReceived] = useState<{
     watchKey: string | null;
-    value: TopicValue<K> | undefined;
+    value: ChannelValue<K> | undefined;
     failed: boolean;
   }>({ watchKey: null, value: undefined, failed: false });
   const paramsKey = JSON.stringify(params);
-  const watchKey = JSON.stringify([topic, paramsKey]);
+  const watchKey = JSON.stringify([channel, paramsKey]);
 
   useEffect(() => {
-    const liveWatch = watch(topic, JSON.parse(paramsKey) as TopicParams<K>, (event) => {
+    const liveWatch = watch(channel, JSON.parse(paramsKey) as ChannelParams<K>, (event) => {
       if (event.kind === "value") {
         setReceived({ watchKey, value: event.value, failed: false });
       } else {
@@ -44,7 +44,7 @@ export function useLive<K extends TopicName>(
       // 購読が止まった (Activity で隠れた等) 時点で未受信に戻し、再表示時は loading から始める。
       setReceived((prev) => (prev.watchKey === null ? prev : { ...prev, watchKey: null }));
     };
-  }, [topic, paramsKey, watchKey]);
+  }, [channel, paramsKey, watchKey]);
 
   const loading = received.watchKey !== watchKey;
   const failed = loading ? false : received.failed;
@@ -56,23 +56,23 @@ export function useLive<K extends TopicName>(
 
 // enabled の間だけ購読する。購読が止まっている間や読み込み中は前の値を残さず、
 // 再開時は loading から始める。
-export function useLiveWhile<K extends TopicName>(
+export function useLiveWhile<K extends ChannelName>(
   enabled: boolean,
-  topic: K,
-  ...params: TopicParams<K>
-): LiveState<TopicValue<K>> {
+  channel: K,
+  ...params: ChannelParams<K>
+): LiveState<ChannelValue<K>> {
   const [received, setReceived] = useState<{
     watchKey: string;
-    state: LiveState<TopicValue<K>>;
+    state: LiveState<ChannelValue<K>>;
   } | null>(null);
   const paramsKey = JSON.stringify(params);
-  const watchKey = enabled ? JSON.stringify([topic, paramsKey]) : null;
+  const watchKey = enabled ? JSON.stringify([channel, paramsKey]) : null;
 
   useEffect(() => {
     if (watchKey === null) {
       return;
     }
-    const liveWatch = watch(topic, JSON.parse(paramsKey) as TopicParams<K>, (event) => {
+    const liveWatch = watch(channel, JSON.parse(paramsKey) as ChannelParams<K>, (event) => {
       if (event.kind === "value") {
         setReceived({ watchKey, state: { value: event.value, loading: false, failed: false } });
       } else {
@@ -83,7 +83,7 @@ export function useLiveWhile<K extends TopicName>(
       liveWatch.stop();
       setReceived(null);
     };
-  }, [topic, paramsKey, watchKey]);
+  }, [channel, paramsKey, watchKey]);
 
   const current = received !== null && received.watchKey === watchKey ? received.state : null;
   return useMemo(() => current ?? { value: undefined, loading: true, failed: false }, [current]);

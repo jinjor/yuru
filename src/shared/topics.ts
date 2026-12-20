@@ -8,7 +8,7 @@ import { FilePath, RepoId, TopicId, WorktreeId } from "./arg-names.js";
 export type TopicNameError = { kind: "empty-name" } | { kind: "topic-not-found" };
 
 // 左ペインで選んでいるもの。repo の main か、topic。
-export type WorkspaceSelection =
+export type SidebarSelection =
   | { kind: "main"; repoId: string }
   | { kind: "topic"; topicId: string };
 
@@ -20,11 +20,11 @@ export interface TopicListItem {
   selectedWorktreeId: string | null;
 }
 
-export interface WorkspaceState {
+export interface TopicsState {
   // 登録された repo の topic。repo ごとの表示順のまま並ぶ。
   topics: TopicListItem[];
   // 最後に選んでいたもの。一度も選んでいなければ null。
-  selection: WorkspaceSelection | null;
+  selection: SidebarSelection | null;
 }
 
 // topic に紐づく worktree 1 件。main は常に先頭にいる。
@@ -74,61 +74,61 @@ const Selection = Type.Union([
   Type.Object({ kind: Type.Literal("topic"), topicId: TopicId }),
 ]);
 
-export const workspaceContract = {
+export const topicsContract = {
   invokes: {
     // 新しい topic を repo の先頭に作る。作った topic には main だけが紐づく。
-    "workspace:createTopic": {
+    "topics:create": {
       args: Type.Tuple([RepoId, TopicName]),
       result: Type.Unsafe<{ topicId: string }>({}),
       error: Type.Unsafe<TopicNameError>({}),
     },
-    "workspace:renameTopic": {
+    "topics:rename": {
       args: Type.Tuple([TopicId, TopicName]),
       result: Type.Unsafe<void>({}),
       error: Type.Unsafe<TopicNameError>({}),
     },
     // 並び替え後の、その repo の全 topic の ID。今ある topic と食い違えば保存しない。
-    "workspace:reorderTopics": {
+    "topics:reorder": {
       args: Type.Tuple([RepoId, Type.Array(TopicId)]),
       result: Type.Unsafe<void>({}),
     },
     // topic を閉じたときに消える worktree。確認ダイアログに出す。
-    "workspace:listTopicCloseTargets": {
+    "topics:listCloseTargets": {
       args: Type.Tuple([TopicId]),
       result: Type.Unsafe<TopicCloseTarget[]>({}),
     },
     // topic を閉じる。session の runtime を止め、topic の session が作った worktree を消し、
     // Bookmarks を消す。main と外で作られた worktree、agent の session 履歴は残る。
-    "workspace:closeTopic": {
+    "topics:close": {
       args: Type.Tuple([TopicId]),
       result: Type.Unsafe<void>({}),
     },
-    "workspace:saveSelection": {
+    "topics:saveSelection": {
       args: Type.Tuple([Selection]),
       result: Type.Unsafe<void>({}),
     },
-    "workspace:saveSelectedWorktree": {
+    "topics:saveSelectedWorktree": {
       args: Type.Tuple([TopicId, WorktreeId]),
       result: Type.Unsafe<void>({}),
     },
     // ターミナルのパスのリンクの行き先。相対パスは topic の repo のルート基準。開けなければ null。
-    "workspace:resolveTopicPath": {
+    "topics:resolvePath": {
       args: Type.Tuple([TopicId, FilePath]),
       result: Type.Unsafe<TopicPathTarget | null>({}),
     },
   },
-  topics: {
+  channels: {
     // topic の一覧と、最後に選んでいたもの。
-    "workspace:state": {
+    "topics:state": {
       params: Type.Tuple([]),
-      value: Type.Unsafe<WorkspaceState>({}),
+      value: Type.Unsafe<TopicsState>({}),
     },
     // topic に紐づく worktree。先頭が main。
-    "workspace:topicWorktrees": {
+    "topics:worktrees": {
       params: Type.Tuple([TopicId]),
       value: Type.Unsafe<TopicWorktree[]>({}),
     },
-    "workspace:topicPullRequests": {
+    "topics:pullRequests": {
       params: Type.Tuple([TopicId]),
       value: Type.Unsafe<TopicPullRequestCounts>({}),
     },

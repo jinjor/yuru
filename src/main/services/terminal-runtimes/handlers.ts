@@ -1,7 +1,7 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { TerminalRuntimes } from "./terminal-runtimes.js";
 
-type TerminalRuntimesChannel =
+type TerminalRuntimesIpcName =
   | "terminalRuntimes:hasWorkingAgent"
   | "terminalRuntimes:kill"
   | "terminalRuntimes:attachPty"
@@ -11,7 +11,7 @@ type TerminalRuntimesChannel =
   | "terminalRuntimes:resizePty";
 
 export function terminalRuntimesHandlers(terminalRuntimes: TerminalRuntimes): {
-  [K in TerminalRuntimesChannel]: IpcHandler<K>;
+  [K in TerminalRuntimesIpcName]: IpcHandler<K>;
 } {
   return {
     "terminalRuntimes:hasWorkingAgent": () => terminalRuntimes.hasWorkingAgent(),

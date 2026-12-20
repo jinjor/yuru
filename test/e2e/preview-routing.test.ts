@@ -59,12 +59,12 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
         throw new Error("live:subscribe is not registered");
       }
       ipcMain.removeHandler("live:subscribe");
-      ipcMain.handle("live:subscribe", (event, subscriptionId, topic, params) => {
-        if (topic === "preview:diffDocument") {
+      ipcMain.handle("live:subscribe", (event, subscriptionId, channel, params) => {
+        if (channel === "preview:diffDocument") {
           calls.push((params as string[])[1]);
           return;
         }
-        return subscribe(event, subscriptionId, topic, params);
+        return subscribe(event, subscriptionId, channel, params);
       });
     });
     await window.getByRole("tab", { name: "Files", exact: true }).click();

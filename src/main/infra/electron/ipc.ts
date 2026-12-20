@@ -4,21 +4,21 @@ import { Compile } from "typebox/compile";
 import type { Result, UnexpectedError } from "../../../shared/result.js";
 import { invalidArguments } from "../arguments.js";
 
-// IPC の契約。channel の名前ごとの引数のスキーマを、invoke (返事をする) と send (返事をしない)
+// IPC の契約。IPC 名ごとの引数のスキーマを、invoke (返事をする) と send (返事をしない)
 // に分けて持つ。invoke に error があるときは、処理が固有エラーを Result で返す。
 interface IpcContract {
   invoke: Readonly<Record<string, { args: TSchema; error?: TSchema }>>;
   send: Readonly<Record<string, { args: TSchema }>>;
 }
 
-// channel 1 つの処理。引数は契約のスキーマで確かめてから渡すので、ここでは形を問わない。
+// IPC 名 1 つの処理。引数は契約のスキーマで確かめてから渡すので、ここでは形を問わない。
 type Handler = (...args: never[]) => unknown;
 
 type AcceptsSender = (name: string, event: IpcMainEvent | IpcMainInvokeEvent) => boolean;
 
 type RecordError = (error: unknown) => { message: string; detail?: string };
 
-// 渡された処理を、それぞれ契約の invoke か send として登録する。どんな channel があるかは
+// 渡された処理を、それぞれ契約の invoke か send として登録する。どんな IPC 名があるかは
 // 知らず、作る側から契約と処理を受け取る。処理は引数だけを受け取り、acceptsSender が認めた
 // 送り元からだけ呼ぶ。契約にない名前の処理は、組み立ての誤りなので投げる。
 export function registerIpcHandlers(

@@ -1,5 +1,5 @@
 import path from "path";
-import type { TopicWorktree } from "../../../shared/workspace.js";
+import type { TopicWorktree } from "../../../shared/topics.js";
 import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.js";
 import type { StoredTopic } from "./store.js";
 

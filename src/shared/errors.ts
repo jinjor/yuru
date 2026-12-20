@@ -29,7 +29,7 @@ export const errorsContract = {
       args: Type.Tuple([Type.String() /* message */, Type.Union([Type.String(), Type.Null()])]),
     },
   },
-  topics: {
+  channels: {
     // エラーログ。
     errors: {
       params: Type.Tuple([]),

@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TopicListItem, WorkspaceSelection } from "../../shared/workspace";
+import type { TopicListItem, SidebarSelection } from "../../shared/topics";
 import type { RepoListItem } from "../../shared/worktrees";
 import { EmptyState } from "../lib/EmptyState";
 import { IconButton } from "../lib/IconButton";
@@ -16,7 +16,7 @@ interface RepoListProps {
   // 購読している一覧。
   repos: RepoListItem[];
   topics: TopicListItem[];
-  selection: WorkspaceSelection | null;
+  selection: SidebarSelection | null;
   onSelectMain: (repoId: string) => void;
   onSelectTopic: (topicId: string) => void;
   // topic を閉じる直前に呼ぶ。選んでいた topic なら、ここで次の選択へ移る。
@@ -82,7 +82,7 @@ export function RepoList({
         sortTopicsByIds(current, repoId, topicIds),
       );
       // ドラッグ中に topic が増減していた場合、並びは書かれない。どちらでも購読している一覧に戻す。
-      void invoke("workspace:reorderTopics", repoId, topicIds).then(settle);
+      void invoke("topics:reorder", repoId, topicIds).then(settle);
     },
     [liveTopics],
   );
@@ -92,7 +92,7 @@ export function RepoList({
     onTopicClosing(topic);
     setClosingTopicIds((prev) => new Set(prev).add(topic.topicId));
     // 返事が届いた時点で、閉じた topic を含まない一覧がもう届いている。
-    void invoke("workspace:closeTopic", topic.topicId).finally(() => {
+    void invoke("topics:close", topic.topicId).finally(() => {
       setClosingTopicIds((prev) => {
         const next = new Set(prev);
         next.delete(topic.topicId);
@@ -193,7 +193,7 @@ export function RepoList({
           submitLabel="Create"
           onClose={() => setCreatingRepoId(null)}
           onSubmit={async (name) => {
-            const result = await invoke("workspace:createTopic", creatingRepoId, name);
+            const result = await invoke("topics:create", creatingRepoId, name);
             if (result.ok) {
               setCreatingRepoId(null);
               onSelectTopic(result.data.topicId);
@@ -209,7 +209,7 @@ export function RepoList({
           submitLabel="Save"
           onClose={() => setRenamingTopicId(null)}
           onSubmit={async (name) => {
-            const result = await invoke("workspace:renameTopic", renamingTopic.topicId, name);
+            const result = await invoke("topics:rename", renamingTopic.topicId, name);
             if (result.ok) {
               setRenamingTopicId(null);
             }
@@ -231,7 +231,7 @@ export function RepoList({
 interface RepoCardsProps {
   repo: RepoListItem;
   topics: TopicListItem[];
-  selection: WorkspaceSelection | null;
+  selection: SidebarSelection | null;
   closingTopicIds: ReadonlySet<string>;
   openMenuTopicId: string | null;
   onToggleMenu: (topicId: string) => void;

@@ -58,7 +58,7 @@ export const sessionsContract = {
       result: Type.Unsafe<StartedTerminalRuntime>({}),
     },
   },
-  topics: {
+  channels: {
     "sessions:topicSessions": {
       params: Type.Tuple([TopicId]),
       value: Type.Unsafe<TopicSessions>({}),

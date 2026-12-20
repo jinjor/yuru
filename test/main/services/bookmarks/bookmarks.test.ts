@@ -38,7 +38,7 @@ const { GitHub } = await import("../../../../src/main/services/github/github.ts"
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { ExternalUrl } = await import("../../../../src/main/services/external-url/external-url.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { Workspace } = await import("../../../../src/main/services/workspace/workspace.ts");
+const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
 
 const pullRequest75: FetchedGitHubItem = {
   status: {
@@ -67,26 +67,26 @@ function createServices() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const workspace = new Workspace(
-    { workspaceChanged: async () => {} },
+  const topics = new Topics(
+    { topicsChanged: async () => {} },
     { repos, worktrees, agents: new Agents({ errors }), errors },
   );
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },
-    { gitHub, errors, externalUrl: new ExternalUrl(), workspace },
+    { gitHub, errors, externalUrl: new ExternalUrl(), topics },
   );
-  return { gitHub, workspace, bookmarks };
+  return { gitHub, topics, bookmarks };
 }
 
-async function createTopic(workspace: InstanceType<typeof Workspace>): Promise<string> {
-  const result = await workspace.createTopic("repo", "Topic");
+async function createTopic(topics: InstanceType<typeof Topics>): Promise<string> {
+  const result = await topics.createTopic("repo", "Topic");
   assert.ok(result.ok);
   return result.data.topicId;
 }
 
 test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れていなければ保存した値でなく URL を出す", async (t) => {
-  const { gitHub, workspace, bookmarks } = createServices();
-  const topicId = await createTopic(workspace);
+  const { gitHub, topics, bookmarks } = createServices();
+  const topicId = await createTopic(topics);
   const fetchedUrl = "https://github.com/jinjor/yuru/pull/75";
   const pendingUrl = "https://github.com/jinjor/yuru/issues/76";
   addBookmarks(
@@ -128,8 +128,8 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
 });
 
 test("絶対パスは file のブックマークとしてファイル名を title にする", async () => {
-  const { workspace, bookmarks } = createServices();
-  const topicId = await createTopic(workspace);
+  const { topics, bookmarks } = createServices();
+  const topicId = await createTopic(topics);
 
   assert.deepEqual(await bookmarks.addBookmark(topicId, "/tmp/../tmp/e2e-ci-notes.md"), {
     ok: true,
@@ -141,8 +141,8 @@ test("絶対パスは file のブックマークとしてファイル名を titl
 });
 
 test("開けない URL や無くなった topic には登録しない", async () => {
-  const { workspace, bookmarks } = createServices();
-  const topicId = await createTopic(workspace);
+  const { topics, bookmarks } = createServices();
+  const topicId = await createTopic(topics);
 
   assert.deepEqual(await bookmarks.addBookmark(topicId, "javascript:alert(1)"), {
     ok: false,
@@ -155,13 +155,13 @@ test("開けない URL や無くなった topic には登録しない", async ()
 });
 
 test("topic を閉じると、その topic のブックマークだけを消す", async () => {
-  const { workspace, bookmarks } = createServices();
-  const closingTopicId = await createTopic(workspace);
-  const keptTopicId = await createTopic(workspace);
+  const { topics, bookmarks } = createServices();
+  const closingTopicId = await createTopic(topics);
+  const keptTopicId = await createTopic(topics);
   addBookmarks(closingTopicId, [{ url: "https://example.com/a", title: "a" }]);
   addBookmarks(keptTopicId, [{ url: "https://example.com/b", title: "b" }]);
 
-  await workspace.closeTopic(closingTopicId);
+  await topics.closeTopic(closingTopicId);
 
   assert.deepEqual(bookmarks.listTopicBookmarks(closingTopicId), []);
   assert.deepEqual(

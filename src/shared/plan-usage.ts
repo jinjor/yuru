@@ -32,7 +32,7 @@ export type ProviderPlanUsage = { provider: AgentId } & (
 );
 
 export const planUsageContract = {
-  topics: {
+  channels: {
     // プランの利用状況。この配列に居る provider がインストール済みの provider でもある。
     "planUsage:providers": {
       params: Type.Tuple([]),

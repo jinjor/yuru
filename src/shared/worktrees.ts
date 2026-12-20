@@ -65,7 +65,7 @@ export const worktreesContract = {
       error: Type.Unsafe<WorktreeRemovalError>({}),
     },
   },
-  topics: {
+  channels: {
     // repo と worktree の顔ぶれ・Git の位置だけ。session や PR は含まない。
     "worktrees:repoList": {
       params: Type.Tuple([]),

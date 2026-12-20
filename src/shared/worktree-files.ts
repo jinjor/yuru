@@ -53,7 +53,7 @@ export const worktreeFilesContract = {
       result: Type.Unsafe<void>({}),
     },
   },
-  topics: {
+  channels: {
     // Files のツリーの、絶対パス rootPath の下の relativePath のディレクトリ 1 段ぶん。購読して
     // いる間は監視し、中身が変わると届く。ディレクトリが無ければ null (表示中に消えるのは普通に
     // 起こる)。

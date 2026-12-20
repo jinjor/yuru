@@ -17,7 +17,7 @@ import type {
   TerminalRuntimeOwner,
   TerminalRuntimes,
 } from "../terminal-runtimes/index.js";
-import type { StoredTopic, Workspace } from "../workspace/index.js";
+import type { StoredTopic, Topics } from "../topics/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { createTerminalEnv } from "./terminal-env.js";
 import { toTopicNameFromPrompt } from "./topic-name.js";
@@ -32,7 +32,7 @@ interface SessionsEvents {
 interface SessionsServices {
   repos: Repos;
   worktrees: Worktrees;
-  workspace: Workspace;
+  topics: Topics;
   agents: Agents;
   terminalRuntimes: TerminalRuntimes;
   errors: Errors;
@@ -49,7 +49,7 @@ interface ApiSessionRequest {
 }
 
 // topic の agent の session と、repo の main で開く素のターミナル。端末そのものは
-// TerminalRuntimes、session の記録は Workspace が持つ。
+// TerminalRuntimes、session の記録は Topics が持つ。
 export class Sessions {
   // resume を始めてから端末が動き出すまでの session。同じ session を二重に起動しない。
   private readonly activatingSessionIds = new Set<string>();
@@ -73,14 +73,14 @@ export class Sessions {
         this.handleRuntimeExited(info);
       },
     });
-    services.workspace.addTopicCloseListener({
+    services.topics.addTopicCloseListener({
       stopProcesses: (topicId) => this.stopTopicRuntimes(topicId),
     });
   }
 
   // topic の session の表示状態。並びは topic の session の並び。
   async getTopicSessions(topicId: string): Promise<TopicSessions> {
-    const sessions = this.services.workspace.findTopic(topicId)?.sessions ?? [];
+    const sessions = this.services.topics.findTopic(topicId)?.sessions ?? [];
     const previews = await Promise.all(
       sessions.map((session) =>
         session.agentSessionId === null
@@ -118,7 +118,7 @@ export class Sessions {
 
   async createTopicSession(topicId: string, provider: AgentId): Promise<StartedTerminalRuntime> {
     try {
-      const topic = this.services.workspace.findTopic(topicId);
+      const topic = this.services.topics.findTopic(topicId);
       if (!topic) {
         throw new Error("This topic no longer exists.");
       }
@@ -145,7 +145,7 @@ export class Sessions {
       const focusWorktreePath =
         request.worktreePath === null ? null : path.resolve(request.worktreePath);
       if (focusWorktreePath !== null) {
-        this.services.workspace.linkWorktree(topic.data.id, focusWorktreePath, false);
+        this.services.topics.linkWorktree(topic.data.id, focusWorktreePath, false);
       }
       await this.startNewSession(topic.data, request.provider, {
         focusWorktreePath,
@@ -178,7 +178,7 @@ export class Sessions {
     if (this.services.terminalRuntimes.findSessionRuntime(topicId, sessionId)) {
       throw new Error("This session is still running. Exit it in the terminal before detaching.");
     }
-    this.services.workspace.updateTopicSessions(topicId, (sessions) =>
+    this.services.topics.updateTopicSessions(topicId, (sessions) =>
       sessions.filter((session) => session.sessionId !== sessionId),
     );
     await this.events.topicSessionsChanged(topicId);
@@ -187,7 +187,7 @@ export class Sessions {
   // 並び替えは renderer が持っている、その topic の全 session を順に送る。書けなかった時は
   // 一覧が古かった時なので、Errors には残さない。renderer は今の並びに戻す。
   async reorderTopicSessions(topicId: string, sessionIds: string[]): Promise<void> {
-    this.services.workspace.updateTopicSessions(topicId, (sessions) => {
+    this.services.topics.updateTopicSessions(topicId, (sessions) => {
       const byId = new Map(sessions.map((session) => [session.sessionId, session]));
       const reordered = sessionIds.flatMap((sessionId) => byId.get(sessionId) ?? []);
       return reordered.length === sessions.length && new Set(sessionIds).size === sessionIds.length
@@ -220,7 +220,7 @@ export class Sessions {
     request: ApiSessionRequest,
   ): Promise<Result<StoredTopic, { message: string }>> {
     if (request.topicId !== null) {
-      const topic = this.services.workspace.findTopic(request.topicId);
+      const topic = this.services.topics.findTopic(request.topicId);
       return topic ? ok(topic) : fail({ message: "The topic of this session no longer exists." });
     }
     const targetPath = request.worktreePath ?? request.repoPath;
@@ -234,8 +234,8 @@ export class Sessions {
     const name =
       toTopicNameFromPrompt(request.initialPrompt) ??
       (request.worktreePath ? path.basename(request.worktreePath) : "New topic");
-    const created = await this.services.workspace.createTopic(repo.id, name);
-    const topic = created.ok ? this.services.workspace.findTopic(created.data.topicId) : null;
+    const created = await this.services.topics.createTopic(repo.id, name);
+    const topic = created.ok ? this.services.topics.findTopic(created.data.topicId) : null;
     return topic ? ok(topic) : fail({ message: "Could not create a topic for this session." });
   }
 
@@ -254,10 +254,10 @@ export class Sessions {
       sessionId,
       repoPath: repo.repoPath,
       topicName: topic.name,
-      worktrees: await this.services.workspace.listTopicWorktrees(topic.id),
+      worktrees: await this.services.topics.listTopicWorktrees(topic.id),
       ...options,
     });
-    this.services.workspace.updateTopicSessions(topic.id, (sessions) => [
+    this.services.topics.updateTopicSessions(topic.id, (sessions) => [
       ...sessions,
       { sessionId, provider, agentSessionId: null, cwd: launch.cwd },
     ]);
@@ -288,7 +288,7 @@ export class Sessions {
     topicId: string,
     sessionId: string,
   ): Promise<Result<StartedTerminalRuntime, SessionStartError>> {
-    const topic = this.services.workspace.findTopic(topicId);
+    const topic = this.services.topics.findTopic(topicId);
     const session = topic?.sessions.find((entry) => entry.sessionId === sessionId);
     const repo = topic ? this.services.repos.findById(topic.repoId) : null;
     if (!topic || !session || !repo) {
@@ -389,7 +389,7 @@ export class Sessions {
       return;
     }
     const { topicId, sessionId } = info.owner;
-    this.services.workspace.updateTopicSessions(topicId, (sessions) =>
+    this.services.topics.updateTopicSessions(topicId, (sessions) =>
       sessions.map((session) =>
         session.sessionId === sessionId ? { ...session, agentSessionId } : session,
       ),
@@ -402,7 +402,7 @@ export class Sessions {
   private handleRuntimeExited(info: TerminalRuntimeInfo): void {
     if (info.owner.kind === "session" && info.agentSessionId === null) {
       const { topicId, sessionId } = info.owner;
-      const unresolved = this.services.workspace
+      const unresolved = this.services.topics
         .findTopic(topicId)
         ?.sessions.some(
           (session) => session.sessionId === sessionId && session.agentSessionId === null,
@@ -415,7 +415,7 @@ export class Sessions {
   }
 
   private forgetSession(topicId: string, sessionId: string): void {
-    this.services.workspace.updateTopicSessions(topicId, (sessions) =>
+    this.services.topics.updateTopicSessions(topicId, (sessions) =>
       sessions.filter((session) => session.sessionId !== sessionId),
     );
   }

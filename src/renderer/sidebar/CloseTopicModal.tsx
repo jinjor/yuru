@@ -1,6 +1,6 @@
 import { AlertTriangle, GitBranch } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { TopicCloseTarget, TopicListItem } from "../../shared/workspace";
+import type { TopicCloseTarget, TopicListItem } from "../../shared/topics";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
@@ -19,7 +19,7 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void invoke("workspace:listTopicCloseTargets", topic.topicId).then((result) => {
+    void invoke("topics:listCloseTargets", topic.topicId).then((result) => {
       if (cancelled) {
         return;
       }

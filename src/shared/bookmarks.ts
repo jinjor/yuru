@@ -54,7 +54,7 @@ export const bookmarksContract = {
       error: Type.Unsafe<BookmarkError>({}),
     },
   },
-  topics: {
+  channels: {
     // topic のブックマーク。
     bookmarks: {
       params: Type.Tuple([TopicId]),

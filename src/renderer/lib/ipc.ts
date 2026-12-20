@@ -6,9 +6,9 @@ import type {
   Events,
   SendArgs,
   SendName,
-  TopicName,
-  TopicParams,
-  TopicValue,
+  ChannelName,
+  ChannelParams,
+  ChannelValue,
 } from "../../shared/ipc";
 
 // preload が出す橋に触れるのは、このモジュールだけ。
@@ -41,13 +41,13 @@ interface LiveWatch {
   stop(): void;
 }
 
-type LiveWatchEvent<K extends TopicName> =
-  | { kind: "value"; value: TopicValue<K> }
+type LiveWatchEvent<K extends ChannelName> =
+  | { kind: "value"; value: ChannelValue<K> }
   | { kind: "failed" };
 
-export function watch<K extends TopicName>(
-  topic: K,
-  params: TopicParams<K>,
+export function watch<K extends ChannelName>(
+  channel: K,
+  params: ChannelParams<K>,
   listener: (event: LiveWatchEvent<K>) => void,
 ): LiveWatch {
   reportVisibility();
@@ -55,7 +55,7 @@ export function watch<K extends TopicName>(
   let stopped = false;
   const stopValue = subscribe("live:value", (id, value) => {
     if (id === subscriptionId) {
-      listener({ kind: "value", value: value as TopicValue<K> });
+      listener({ kind: "value", value: value as ChannelValue<K> });
     }
   });
   const stopFailed = subscribe("live:failed", (id) => {
@@ -63,7 +63,7 @@ export function watch<K extends TopicName>(
       listener({ kind: "failed" });
     }
   });
-  void invoke("live:subscribe", subscriptionId, topic, params).then(
+  void invoke("live:subscribe", subscriptionId, channel, params).then(
     (result) => {
       if (!stopped && !result.ok) {
         listener({ kind: "failed" });

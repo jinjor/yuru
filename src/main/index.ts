@@ -1,7 +1,7 @@
 import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
-import { Sessions, sessionsHandlers, sessionsTopics } from "./services/sessions/index.js";
+import { Sessions, sessionsHandlers, sessionsChannels } from "./services/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { installApplicationMenu } from "./application-menu.js";
 import { showContextMenu } from "./context-menu.js";
@@ -14,38 +14,42 @@ import {
 } from "./infra/electron/session.js";
 import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
-import { Bookmarks, bookmarkHandlers, bookmarkTopics } from "./services/bookmarks/index.js";
-import { Changes, changesTopics } from "./services/changes/index.js";
-import { Review, reviewHandlers, reviewTopics } from "./services/review/index.js";
+import { Bookmarks, bookmarkHandlers, bookmarkChannels } from "./services/bookmarks/index.js";
+import { Changes, changesChannels } from "./services/changes/index.js";
+import { Review, reviewHandlers, reviewChannels } from "./services/review/index.js";
 import { Agents, agentsHandlers } from "./services/agents/index.js";
 import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
 import { Repos, reposHandlers } from "./services/repos/index.js";
-import { Worktrees, worktreesHandlers, worktreesTopics } from "./services/worktrees/index.js";
+import { Worktrees, worktreesHandlers, worktreesChannels } from "./services/worktrees/index.js";
 import { GitHub } from "./services/github/index.js";
-import { Layout, layoutHandlers, layoutTopics } from "./services/layout/index.js";
-import { Workspace, workspaceHandlers, workspaceTopics } from "./services/workspace/index.js";
-import { WorktreeFiles, filesHandlers, filesTopics } from "./services/worktree-files/index.js";
+import { Layout, layoutHandlers, layoutChannels } from "./services/layout/index.js";
+import { Topics, topicsHandlers, topicsChannels } from "./services/topics/index.js";
+import { WorktreeFiles, filesHandlers, filesChannels } from "./services/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
 import {
   invokes,
   sends,
-  topics,
+  channels,
   type EventName,
   type Events,
   type IpcHandlers,
-  type TopicTypes,
+  type ChannelTypes,
 } from "../shared/ipc.js";
-import { PlanUsage, planUsageTopics } from "./services/plan-usage/index.js";
-import { RateLimit, rateLimitHandlers, rateLimitTopics } from "./services/rate-limit/index.js";
+import { PlanUsage, planUsageChannels } from "./services/plan-usage/index.js";
+import { RateLimit, rateLimitHandlers, rateLimitChannels } from "./services/rate-limit/index.js";
 import { TerminalRuntimes, terminalRuntimesHandlers } from "./services/terminal-runtimes/index.js";
-import { YuruUpdate, yuruUpdateHandlers, yuruUpdateTopics } from "./services/yuru-update/index.js";
-import { Errors, errorsHandlers, errorsTopics } from "./services/errors/index.js";
+import {
+  YuruUpdate,
+  yuruUpdateHandlers,
+  yuruUpdateChannels,
+} from "./services/yuru-update/index.js";
+import { Errors, errorsHandlers, errorsChannels } from "./services/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
   Preview,
   previewHandlers,
-  previewTopics,
+  previewChannels,
 } from "./services/preview/index.js";
 import {
   createApiRequestHandler,
@@ -106,19 +110,19 @@ const worktrees = new Worktrees(
         "worktrees:pullRequest",
         (pullRequestWorktreeId) => pullRequestWorktreeId === worktreeId,
       );
-      void live.invalidate("workspace:topicPullRequests");
+      void live.invalidate("topics:pullRequests");
     },
   },
   { repos, gitHub, errors },
 );
 
-const workspace = new Workspace(
+const topics = new Topics(
   {
-    workspaceChanged: async () => {
+    topicsChanged: async () => {
       await Promise.all([
-        live.invalidate("workspace:state"),
-        live.invalidate("workspace:topicWorktrees"),
-        live.invalidate("workspace:topicPullRequests"),
+        live.invalidate("topics:state"),
+        live.invalidate("topics:worktrees"),
+        live.invalidate("topics:pullRequests"),
       ]);
     },
   },
@@ -172,7 +176,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, workspace, agents, terminalRuntimes, errors },
+  { repos, worktrees, topics, agents, terminalRuntimes, errors },
 );
 
 const rateLimit = new RateLimit(
@@ -193,7 +197,7 @@ const bookmarks = new Bookmarks(
       void live.invalidate("bookmarks");
     },
   },
-  { gitHub, errors, externalUrl, workspace },
+  { gitHub, errors, externalUrl, topics },
 );
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
@@ -215,22 +219,22 @@ const yuruUpdate = new YuruUpdate(
   { errors },
 );
 
-const live = new Live<TopicTypes>(
-  topics,
+const live = new Live<ChannelTypes>(
+  channels,
   {
-    ...errorsTopics(errors),
-    ...planUsageTopics(planUsage, { saveEnergy }),
-    ...worktreesTopics(worktrees, { saveEnergy }),
-    ...workspaceTopics(workspace),
-    ...layoutTopics(layout),
-    ...filesTopics(worktreeFiles),
-    ...yuruUpdateTopics(yuruUpdate),
-    ...bookmarkTopics(bookmarks),
-    ...sessionsTopics(sessions),
-    ...rateLimitTopics(rateLimit),
-    ...changesTopics(changes, { saveEnergy }),
-    ...reviewTopics(review),
-    ...previewTopics(preview),
+    ...errorsChannels(errors),
+    ...planUsageChannels(planUsage, { saveEnergy }),
+    ...worktreesChannels(worktrees, { saveEnergy }),
+    ...topicsChannels(topics),
+    ...layoutChannels(layout),
+    ...filesChannels(worktreeFiles),
+    ...yuruUpdateChannels(yuruUpdate),
+    ...bookmarkChannels(bookmarks),
+    ...sessionsChannels(sessions),
+    ...rateLimitChannels(rateLimit),
+    ...changesChannels(changes, { saveEnergy }),
+    ...reviewChannels(review),
+    ...previewChannels(preview),
   },
   (subscriptionId, update) => {
     if (update.kind === "value") {
@@ -352,7 +356,7 @@ function ipcHandlers(): IpcHandlers {
     ...agentsHandlers(agents),
     ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
-    ...workspaceHandlers(workspace),
+    ...topicsHandlers(topics),
     ...layoutHandlers(layout),
     ...sessionsHandlers(sessions),
     ...terminalRuntimesHandlers(terminalRuntimes),
@@ -365,8 +369,8 @@ function ipcHandlers(): IpcHandlers {
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdate),
     ...externalUrlHandlers(externalUrl),
-    "live:subscribe": (subscriptionId, topic, params) =>
-      live.subscribe(subscriptionId, topic, params),
+    "live:subscribe": (subscriptionId, channel, params) =>
+      live.subscribe(subscriptionId, channel, params),
     "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
     "window:reportVisibility": (visible) => {
       updateWindowState({ visible });
@@ -406,13 +410,13 @@ app.whenReady().then(async () => {
       message: `Removed ${removedRepo.repoPath} from Yuru because it is no longer a Git repository.`,
     });
   }
-  workspace.removeUnresolvedSessions();
+  topics.removeUnresolvedSessions();
   try {
     apiServer = await startApiServer({
       socketPath: apiSocketPath,
       handleRequest: createApiRequestHandler({
         createTaskWorktree: (topicId, repoPath, branchName) =>
-          workspace.createWorktreeFromApi(topicId, repoPath, branchName),
+          topics.createWorktreeFromApi(topicId, repoPath, branchName),
         createSession: (request) => sessions.createSessionFromApi(request),
       }),
       onError: (error) => errors.recordAppError(errors.toAppError(error)),

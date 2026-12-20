@@ -1,13 +1,13 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TopicListItem, WorkspaceSelection } from "../../src/shared/workspace.ts";
+import type { TopicListItem, SidebarSelection } from "../../src/shared/topics.ts";
 import type { RepoListItem } from "../../src/shared/worktrees.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 interface ActiveWatch {
-  topic: string;
+  channel: string;
   params: unknown[];
   listener: (event: { kind: "value"; value: unknown } | { kind: "failed" }) => void;
   stopped: boolean;
@@ -15,7 +15,7 @@ interface ActiveWatch {
 
 const watches: ActiveWatch[] = [];
 let latestRepoListProps: {
-  selection: WorkspaceSelection | null;
+  selection: SidebarSelection | null;
   onSelectMain: (repoId: string) => void;
   onSelectTopic: (topicId: string) => void;
   onTopicClosing: (topic: TopicListItem) => void;
@@ -28,11 +28,11 @@ const { invoke } = vi.hoisted(() => ({
 vi.mock("../../src/renderer/lib/ipc.ts", () => ({
   invoke,
   watch: (
-    topic: string,
+    channel: string,
     params: unknown[],
     listener: (event: { kind: "value"; value: unknown } | { kind: "failed" }) => void,
   ) => {
-    const entry: ActiveWatch = { topic, params, listener, stopped: false };
+    const entry: ActiveWatch = { channel, params, listener, stopped: false };
     watches.push(entry);
     return {
       stop: () => {
@@ -69,10 +69,10 @@ vi.mock("../../src/renderer/yuru-update/YuruUpdateRow.tsx", () => ({
 
 const { App } = await import("../../src/renderer/App.tsx");
 
-function latestWatch(topic: string): ActiveWatch {
-  const entry = [...watches].reverse().find((item) => item.topic === topic && !item.stopped);
+function latestWatch(channel: string): ActiveWatch {
+  const entry = [...watches].reverse().find((item) => item.channel === channel && !item.stopped);
   if (!entry) {
-    throw new Error(`No active watch for ${topic}`);
+    throw new Error(`No active watch for ${channel}`);
   }
   return entry;
 }
@@ -100,11 +100,11 @@ function makeTopic(topicId: string, repoId: string): TopicListItem {
 async function deliver(
   repos: RepoListItem[],
   topics: TopicListItem[],
-  selection: WorkspaceSelection | null,
+  selection: SidebarSelection | null,
 ): Promise<void> {
   await act(async () => {
     latestWatch("worktrees:repoList").listener({ kind: "value", value: repos });
-    latestWatch("workspace:state").listener({ kind: "value", value: { topics, selection } });
+    latestWatch("topics:state").listener({ kind: "value", value: { topics, selection } });
     latestWatch("layout:state").listener({ kind: "value", value: null });
   });
 }
@@ -154,7 +154,7 @@ test("App は保存してあった選択を選び直し、選んだ topic の画
   });
   expect(view("main-view-repo-1")?.style.display).not.toBe("none");
   expect(view("topic-view-topic-b")?.style.display).toBe("none");
-  expect(invoke).toHaveBeenCalledWith("workspace:saveSelection", { kind: "main", repoId: "repo-1" });
+  expect(invoke).toHaveBeenCalledWith("topics:saveSelection", { kind: "main", repoId: "repo-1" });
 });
 
 test("App は保存してあった選択が無くなっていれば何も選ばない", async () => {
@@ -210,7 +210,7 @@ test("App は選んでいた topic が外から消えたら、残っているも
 
   // 一時的な一覧取得の失敗では選択を変えない。
   await act(async () => {
-    latestWatch("workspace:state").listener({ kind: "failed" });
+    latestWatch("topics:state").listener({ kind: "failed" });
   });
   expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "topic-a" });
 

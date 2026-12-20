@@ -29,7 +29,7 @@ export const reviewContract = {
       result: Type.Unsafe<void>({}),
     },
   },
-  topics: {
+  channels: {
     // worktree の各ファイルが Reviewed 済みか。base branch が不明なら null。
     "review:state": {
       params: Type.Tuple([WorktreeId]),

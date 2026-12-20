@@ -606,10 +606,10 @@ export const rules = [
     },
   },
   {
-    id: "channel-names",
-    rule: "shared/<service>.ts に書く channel 名は、service の名前を camelCase にして : を付けたもので始める (worktree-files なら worktreeFiles:read)。",
-    reason: "channel 名から、その処理を持つ service と契約のファイルが分かるようにする。",
-    fix: "channel 名の前半を service の名前にそろえるか、契約をその channel の service のファイルに移す。",
+    id: "ipc-names",
+    rule: "shared/<service>.ts に書く IPC 名は、service の名前を camelCase にして : を付けたもので始める (worktree-files なら worktreeFiles:read)。",
+    reason: "IPC 名から、その処理を持つ service と契約のファイルが分かるようにする。",
+    fix: "IPC 名の前半を service の名前にそろえるか、契約をその IPC 名の service のファイルに移す。",
     check(project) {
       const services = serviceNames(project);
       const violations = [];
@@ -627,7 +627,7 @@ export const rules = [
             key.value.includes(":") &&
             !key.value.startsWith(prefix)
           ) {
-            violations.push({ file, detail: `names a channel ${key.value}` });
+            violations.push({ file, detail: `uses the IPC name ${key.value}` });
           }
         });
       }
@@ -687,10 +687,10 @@ export const rules = [
   },
   {
     id: "generic-preload",
-    rule: "preload は channel 名を持たない。ipcRenderer には、受け取った名前をそのまま渡す。",
+    rule: "preload は IPC 名を持たない。ipcRenderer には、受け取った名前をそのまま渡す。",
     reason:
-      "channel を足すたびに preload を書き換えなくて済むようにする。名前と型は shared/ipc.ts の契約だけが持つ。",
-    fix: "invoke・send・event の channel は shared/ipc.ts の契約に足し、preload の汎用の橋（invoke・send・on）を通す。",
+      "IPC 名を足すたびに preload を書き換えなくて済むようにする。名前と型は shared/ipc.ts の契約だけが持つ。",
+    fix: "invoke・send・event の IPC 名は shared/ipc.ts の契約に足し、preload の汎用の橋（invoke・send・on）を通す。",
     check(project) {
       const violations = [];
       for (const { file, parseResult } of project.files) {
@@ -744,7 +744,7 @@ export const rules = [
   },
   {
     id: "service-entry",
-    rule: "main/services/<service> の外からは、その service の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Topics で終わるもの）は、組み立て役の main/index.ts だけが import する。",
+    rule: "main/services/<service> の外からは、その service の index.ts だけを import する。index.ts が出すプロセスの外からの入口（名前が Handlers か Channels で終わるもの）は、組み立て役の main/index.ts だけが import する。",
     reason:
       "service の中身は自由に変えられるようにする。ほかの service に使わせるクラスと、プロセスの外からの入口を分け、service 同士を IPC の型でつながない。",
     fix: "使いたいものを、その service の index.ts から export して使う。ほかの service の入口ではなく、入口が呼んでいるクラスのメソッドを使う。",
@@ -766,7 +766,7 @@ export const rules = [
           if (file === "main/index.ts") {
             continue;
           }
-          for (const name of names.filter((importName) => /(Handlers|Topics)$/.test(importName))) {
+          for (const name of names.filter((importName) => /(Handlers|Channels)$/.test(importName))) {
             violations.push({ file, detail: `imports ${name} from ${target}` });
           }
         }
@@ -776,7 +776,7 @@ export const rules = [
   },
   {
     id: "service-exports",
-    rule: "main/services/<service>/index.ts が export する値は、クラスと定数、プロセスの外からの入口（名前が Handlers か Topics で終わる関数）だけ。型は自由。",
+    rule: "main/services/<service>/index.ts が export する値は、クラスと定数、プロセスの外からの入口（名前が Handlers か Channels で終わる関数）だけ。型は自由。",
     reason:
       "ほかの service を使うには、そのクラスのインスタンスをコンストラクタで受け取るしかなくなる。コンストラクタを見れば、その service が依存する service が全部わかる。",
     fix: "公開していた関数は、その service のクラスのメソッドにする（中身は今の関数を呼ぶだけでよい）。使う側はインスタンスをコンストラクタで受け取る。",
@@ -787,7 +787,7 @@ export const rules = [
             !(
               kind === "class" ||
               kind === "constant" ||
-              (kind === "function" && /(Handlers|Topics)$/.test(name))
+              (kind === "function" && /(Handlers|Channels)$/.test(name))
             ),
         )
         .map(({ file, name }) => ({
@@ -954,14 +954,14 @@ export const rules = [
   },
   {
     id: "entry-own-service",
-    rule: "service の handlers.ts と topics.ts は、その service の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの service、main のほかの場所、モジュールは不可。",
+    rule: "service の handlers.ts と channels.ts は、その service の中と shared、購読の型（main/infra/live.ts）だけを import する。ほかの service、main のほかの場所、モジュールは不可。",
     reason:
-      "handler と topic は、IPC の名前を、その service のインスタンスの操作に読み替えるだけにする。ほかの service を使うことは、service の中で決める。",
-    fix: "要るものはその service のインスタンスに持たせ（ほかの service ならコンストラクタで受け取る）、handler と topic はインスタンスを呼ぶだけにする。",
+      "handler と channel は、IPC の名前を、その service のインスタンスの操作に読み替えるだけにする。ほかの service を使うことは、service の中で決める。",
+    fix: "要るものはその service のインスタンスに持たせ（ほかの service ならコンストラクタで受け取る）、handler と channel はインスタンスを呼ぶだけにする。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
-        const entry = /^(main\/services\/[^/]+)\/(handlers|topics)\.ts$/.exec(file);
+        const entry = /^(main\/services\/[^/]+)\/(handlers|channels)\.ts$/.exec(file);
         if (!entry) {
           continue;
         }

@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, test } from "vitest";
-import type { TopicWorktree } from "../../../../src/shared/workspace.ts";
-import { resolveTopicPathTarget } from "../../../../src/main/services/workspace/path-target.ts";
+import type { TopicWorktree } from "../../../../src/shared/topics.ts";
+import { resolveTopicPathTarget } from "../../../../src/main/services/topics/path-target.ts";
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-path-target-")));
 const repoPath = path.join(root, "repo");

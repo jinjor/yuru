@@ -3,7 +3,7 @@ import type { Bookmark, BookmarkError } from "../../../shared/bookmarks.js";
 import type { Result } from "../../../shared/result.js";
 import type { ExternalUrl } from "../external-url/index.js";
 import type { GitHub, GitHubStatus, GitHubSubscription } from "../github/index.js";
-import type { Workspace } from "../workspace/index.js";
+import type { Topics } from "../topics/index.js";
 import {
   bookmarkImagePath,
   deleteBookmarkImage,
@@ -37,7 +37,7 @@ export class Bookmarks {
   private readonly gitHubStatus: GitHubStatus;
   private readonly errors: Errors;
   private readonly externalUrl: ExternalUrl;
-  private readonly workspace: Workspace;
+  private readonly topics: Topics;
   private readonly gitHubItems: GitHubSubscription;
 
   constructor(
@@ -46,7 +46,7 @@ export class Bookmarks {
       gitHub: GitHub;
       errors: Errors;
       externalUrl: ExternalUrl;
-      workspace: Workspace;
+      topics: Topics;
     },
   ) {
     this.dependencies = dependencies;
@@ -54,13 +54,13 @@ export class Bookmarks {
     this.gitHub = services.gitHub;
     this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.externalUrl = services.externalUrl;
-    this.workspace = services.workspace;
+    this.topics = services.topics;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
     this.gitHubItems = this.gitHubStatus.subscribe(() => {
       this.dependencies.notifyAllChanged();
     });
     this.watchGitHubItems();
-    this.workspace.addTopicCloseListener({
+    this.topics.addTopicCloseListener({
       onClosed: (topicId) => {
         this.removeTopic(topicId);
       },
@@ -78,7 +78,7 @@ export class Bookmarks {
     if (!bookmark) {
       return fail({ kind: "invalid-url", url });
     }
-    if (!this.workspace.findTopic(topicId)) {
+    if (!this.topics.findTopic(topicId)) {
       return fail({ kind: "topic-unavailable" });
     }
     const added = addBookmarks(topicId, [bookmark]);
@@ -105,7 +105,7 @@ export class Bookmarks {
 
   // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
   async addImage(topicId: string, dataUrl: string): Promise<Result<void, BookmarkError>> {
-    if (!this.workspace.findTopic(topicId)) {
+    if (!this.topics.findTopic(topicId)) {
       return fail({ kind: "topic-unavailable" });
     }
     const url = saveBookmarkImage(dataUrl);

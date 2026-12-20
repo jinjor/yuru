@@ -90,7 +90,7 @@ export const previewContract = {
       args: Type.Tuple([Url]),
     },
   },
-  topics: {
+  channels: {
     // テキストの差分のプレビュー。params は worktree、ファイル、scope。scope は Changes
     // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。
     "preview:diffDocument": {

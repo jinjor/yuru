@@ -95,7 +95,7 @@ test("shared で引数の省略と undefined を違反にし、DTO の optional 
   ]);
 });
 
-test("preload で ipcRenderer に channel 名を直接渡すと違反にする", (t) => {
+test("preload で ipcRenderer に IPC 名を直接渡すと違反にする", (t) => {
   const root = createSourceTree(t, {
     "preload/index.ts": [
       'import { ipcRenderer } from "electron";',
@@ -143,7 +143,7 @@ test("service の外からは index.ts だけを、その入口 (Handlers) は m
   ]);
 });
 
-test("service の index.ts が出す値は、クラスと定数と入口 (Handlers・Topics) だけ", (t) => {
+test("service の index.ts が出す値は、クラスと定数と入口 (Handlers・Channels) だけ", (t) => {
   const root = createSourceTree(t, {
     "main/services/a/a.ts": [
       "export class A {}",
@@ -167,10 +167,10 @@ test("service の index.ts が出す値は、クラスと定数と入口 (Handle
   ]);
 });
 
-test("service の handlers.ts と topics.ts は、その service の中と shared と購読の型だけを import できる", (t) => {
+test("service の handlers.ts と channels.ts は、その service の中と shared と購読の型だけを import できる", (t) => {
   const root = createSourceTree(t, {
     "shared/ipc.ts": "export type IpcHandler = () => void;\n",
-    "main/infra/live.ts": "export type TopicSource = { load(): void };\n",
+    "main/infra/live.ts": "export type ChannelSource = { load(): void };\n",
     "main/infra/exec.ts": "export const exec = 1;\n",
     "main/services/errors/index.ts": "export const errors = 1;\n",
     "main/services/review/review.ts": "export const review = 1;\n",
@@ -183,10 +183,10 @@ test("service の handlers.ts と topics.ts は、その service の中と share
       "export const reviewHandlers = [review, errors, exec, shell] as unknown as IpcHandler;",
       "",
     ].join("\n"),
-    "main/services/review/topics.ts": [
-      'import type { TopicSource } from "../../infra/live.js";',
+    "main/services/review/channels.ts": [
+      'import type { ChannelSource } from "../../infra/live.js";',
       'import { review } from "./review.js";',
-      "export const reviewTopics = review as unknown as TopicSource;",
+      "export const reviewChannels = review as unknown as ChannelSource;",
       "",
     ].join("\n"),
     "main/services/review/store.ts":
@@ -643,16 +643,16 @@ test("shared のファイルが、service の名前でも共通のファイル�
   ]);
 });
 
-test("shared/<service>.ts の channel 名が service の名前で始まらなければ違反にする", (t) => {
+test("shared/<service>.ts の IPC 名が service の名前で始まらなければ違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/services/code-search/index.ts": "export const a = 1;\n",
     "shared/code-search.ts":
       'export const contract = { invokes: { "codeSearch:search": {}, "search:cancel": {} } };\n',
-    "shared/ipc.ts": 'export const contract = { topics: { "live:subscribe": {} } };\n',
+    "shared/ipc.ts": 'export const contract = { channels: { "live:subscribe": {} } };\n',
   });
 
-  assert.deepEqual(violationsOf(root, "channel-names"), [
-    "shared/code-search.ts: names a channel search:cancel",
+  assert.deepEqual(violationsOf(root, "ipc-names"), [
+    "shared/code-search.ts: uses the IPC name search:cancel",
   ]);
 });
 

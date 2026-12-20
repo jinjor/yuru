@@ -21,7 +21,7 @@ vi.mock("electron", () => ({
 const accepted = { accepted: true };
 const rejected = { accepted: false };
 
-// テストで使う channel の処理だけを、Yuru の契約で登録する。
+// テストで使う IPC 名の処理だけを、Yuru の契約で登録する。
 function register(t: TestContext, handlers: Partial<IpcHandlers>) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   t.onTestFinished(() => {

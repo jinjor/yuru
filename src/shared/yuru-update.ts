@@ -23,7 +23,7 @@ export const yuruUpdateContract = {
       result: Type.Unsafe<void>({}),
     },
   },
-  topics: {
+  channels: {
     // Yuru 自身の更新の進み具合。
     "yuruUpdate:state": {
       params: Type.Tuple([]),

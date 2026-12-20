@@ -19,7 +19,7 @@ export const rateLimitContract = {
       result: Type.Unsafe<void>({}),
     },
   },
-  topics: {
+  channels: {
     // rate limit で止まっている session。止まっていなければ null。
     "rateLimit:stop": {
       params: Type.Tuple([TerminalRuntimeId]),

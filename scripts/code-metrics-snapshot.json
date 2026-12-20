@@ -1,7 +1,7 @@
 {
   "directoryModularity": 0.3015,
   "files": 300,
-  "lines": 28180,
+  "lines": 28177,
   "functions": 1133,
   "cognitiveTotal": 3973,
   "cyclomaticTotal": 4208,

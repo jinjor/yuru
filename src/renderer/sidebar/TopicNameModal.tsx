@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Result, UnexpectedError } from "../../shared/result";
-import type { TopicNameError } from "../../shared/workspace";
+import type { TopicNameError } from "../../shared/topics";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";

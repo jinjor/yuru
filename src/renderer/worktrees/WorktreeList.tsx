@@ -1,6 +1,6 @@
 import { GitBranch, House, LoaderCircle, MoreVertical, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useCallback, useState } from "react";
-import type { TopicWorktree } from "../../shared/workspace";
+import type { TopicWorktree } from "../../shared/topics";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { Popover, type PopoverAnchor } from "../lib/Popover";

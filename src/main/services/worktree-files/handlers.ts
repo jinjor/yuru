@@ -1,7 +1,7 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { WorktreeFiles } from "./worktree-files.js";
 
-type FilesChannel =
+type FilesIpcName =
   | "worktreeFiles:listAll"
   | "worktreeFiles:listRecent"
   | "worktreeFiles:recordRecent"
@@ -10,7 +10,7 @@ type FilesChannel =
   | "worktreeFiles:write";
 
 export function filesHandlers(worktreeFiles: WorktreeFiles): {
-  [K in FilesChannel]: IpcHandler<K>;
+  [K in FilesIpcName]: IpcHandler<K>;
 } {
   return {
     "worktreeFiles:listAll": (worktreeId) => worktreeFiles.listAll(worktreeId),

@@ -28,7 +28,7 @@ const { GitHub } = await import("../../../../src/main/services/github/github.ts"
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Sessions } = await import("../../../../src/main/services/sessions/sessions.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { Workspace } = await import("../../../../src/main/services/workspace/workspace.ts");
+const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
 
 interface StartedRuntime {
   terminalRuntimeId: string;
@@ -107,8 +107,8 @@ function createHarness() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const workspace = new Workspace(
-    { workspaceChanged: async () => {} },
+  const topics = new Topics(
+    { topicsChanged: async () => {} },
     { repos, worktrees, agents, errors },
   );
   const terminalRuntimes = new FakeTerminalRuntimes();
@@ -127,7 +127,7 @@ function createHarness() {
     {
       repos,
       worktrees,
-      workspace,
+      topics,
       agents,
       terminalRuntimes: terminalRuntimes as unknown as TerminalRuntimesType,
       errors,
@@ -158,7 +158,7 @@ function createHarness() {
 
   return {
     sessions,
-    workspace,
+    topics,
     errors,
     agents,
     terminalRuntimes,
@@ -174,16 +174,16 @@ function createHarness() {
 }
 
 async function createTopic(
-  workspace: InstanceType<typeof Workspace>,
+  topics: InstanceType<typeof Topics>,
   name = "Topic",
 ): Promise<string> {
-  const result = await workspace.createTopic("repo", name);
+  const result = await topics.createTopic("repo", name);
   assert.ok(result.ok);
   return result.data.topicId;
 }
 
-function storedSessions(workspace: InstanceType<typeof Workspace>, topicId: string) {
-  return workspace.findTopic(topicId)?.sessions ?? [];
+function storedSessions(topics: InstanceType<typeof Topics>, topicId: string) {
+  return topics.findTopic(topicId)?.sessions ?? [];
 }
 
 beforeEach(() => {
@@ -203,8 +203,8 @@ afterAll(() => {
 });
 
 test("createTopicSession は repo のルートで agent を起動し、session ID が分かったら記録する", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
 
   const started = await sessions.createTopicSession(topicId, "claude");
 
@@ -215,7 +215,7 @@ test("createTopicSession は repo のルートで agent を起動し、session I
   assert.equal(runtime.request.env.YURU_REPO_PATH, repoPath);
   assert.equal(runtime.request.env.YURU_WORKTREE_PATH, undefined);
   assert.equal(runtime.info.owner.kind, "session");
-  const [recorded] = storedSessions(workspace, topicId);
+  const [recorded] = storedSessions(topics, topicId);
   assert.deepEqual(
     { provider: recorded.provider, agentSessionId: recorded.agentSessionId },
     { provider: "claude", agentSessionId: null },
@@ -223,13 +223,13 @@ test("createTopicSession は repo のルートで agent を起動し、session I
 
   await resolveSessionId("claude-session-1");
 
-  assert.equal(storedSessions(workspace, topicId)[0].agentSessionId, "claude-session-1");
+  assert.equal(storedSessions(topics, topicId)[0].agentSessionId, "claude-session-1");
   assert.equal(terminalRuntimes.getInfos().get(runtime.terminalRuntimeId)?.agentSessionId, "claude-session-1");
 });
 
 test("session を作る前に終わった session は記録から消し、作った後に終わった session は残す", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
   await sessions.createTopicSession(topicId, "claude");
   await sessions.createTopicSession(topicId, "codex");
   await resolveSessionId("claude-session-1");
@@ -238,14 +238,14 @@ test("session を作る前に終わった session は記録から消し、作っ
   terminalRuntimes.exit("runtime-2");
 
   assert.deepEqual(
-    storedSessions(workspace, topicId).map((session) => session.agentSessionId),
+    storedSessions(topics, topicId).map((session) => session.agentSessionId),
     ["claude-session-1"],
   );
 });
 
 test("getTopicSessions は topic の session の並びで、動いているかとプレビューを返す", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
   await sessions.createTopicSession(topicId, "claude");
   await resolveSessionId("claude-session-1");
   await sessions.createTopicSession(topicId, "codex");
@@ -279,12 +279,12 @@ test("getTopicSessions は topic の session の並びで、動いているか�
 });
 
 test("resumeTopicSession は記録した cwd で再開し、動いていれば同じ runtime を返す", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
   await sessions.createTopicSession(topicId, "claude");
   await resolveSessionId("claude-session-1");
   terminalRuntimes.exit("runtime-1");
-  const [{ sessionId }] = storedSessions(workspace, topicId);
+  const [{ sessionId }] = storedSessions(topics, topicId);
 
   const resumed = await sessions.resumeTopicSession(topicId, sessionId);
   const again = await sessions.resumeTopicSession(topicId, sessionId);
@@ -300,56 +300,56 @@ test("resumeTopicSession は記録した cwd で再開し、動いていれば�
 });
 
 test("resumeTopicSession は agent の履歴から消えた session を記録から外す", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId, agents } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId, agents } = createHarness();
+  const topicId = await createTopic(topics);
   await sessions.createTopicSession(topicId, "claude");
   await resolveSessionId("claude-session-1");
   terminalRuntimes.exit("runtime-1");
   vi.spyOn(agents.getAgent("claude"), "hasStoredSession").mockResolvedValue(false);
-  const [{ sessionId }] = storedSessions(workspace, topicId);
+  const [{ sessionId }] = storedSessions(topics, topicId);
 
   await assert.rejects(() => sessions.resumeTopicSession(topicId, sessionId), /no longer exists/);
 
-  assert.deepEqual(storedSessions(workspace, topicId), []);
+  assert.deepEqual(storedSessions(topics, topicId), []);
 });
 
 test("detachTopicSession は動いている session を外させず、止まっていれば記録だけ外す", async () => {
-  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
   await sessions.createTopicSession(topicId, "claude");
   await resolveSessionId("claude-session-1");
-  const [{ sessionId }] = storedSessions(workspace, topicId);
+  const [{ sessionId }] = storedSessions(topics, topicId);
 
   await assert.rejects(() => sessions.detachTopicSession(topicId, sessionId), /still running/);
   terminalRuntimes.exit("runtime-1");
   await sessions.detachTopicSession(topicId, sessionId);
 
-  assert.deepEqual(storedSessions(workspace, topicId), []);
+  assert.deepEqual(storedSessions(topics, topicId), []);
 });
 
 test("reorderTopicSessions は顔ぶれが同じときだけ並びを書く", async () => {
-  const { sessions, workspace, resolveSessionId } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
   for (const provider of ["claude", "codex"] satisfies AgentId[]) {
     await sessions.createTopicSession(topicId, provider);
     await resolveSessionId(`${provider}-session`);
   }
-  const [first, second] = storedSessions(workspace, topicId).map((session) => session.sessionId);
+  const [first, second] = storedSessions(topics, topicId).map((session) => session.sessionId);
 
   await sessions.reorderTopicSessions(topicId, [second]);
   assert.deepEqual(
-    storedSessions(workspace, topicId).map((session) => session.sessionId),
+    storedSessions(topics, topicId).map((session) => session.sessionId),
     [first, second],
   );
   await sessions.reorderTopicSessions(topicId, [second, first]);
   assert.deepEqual(
-    storedSessions(workspace, topicId).map((session) => session.sessionId),
+    storedSessions(topics, topicId).map((session) => session.sessionId),
     [second, first],
   );
 });
 
 test("createSessionFromApi は topic の外からなら、prompt の 1 行目を名前にした topic を repo に作る", async () => {
-  const { sessions, workspace, terminalRuntimes } = createHarness();
+  const { sessions, topics, terminalRuntimes } = createHarness();
 
   const result = await sessions.createSessionFromApi({
     topicId: null,
@@ -360,15 +360,15 @@ test("createSessionFromApi は topic の外からなら、prompt の 1 行目を
   });
 
   assert.ok(result.ok);
-  const topic = workspace.findTopic(result.data.topicId);
+  const topic = topics.findTopic(result.data.topicId);
   assert.equal(topic?.name, "Fix the flaky test");
   assert.equal(topic?.sessions.length, 1);
   assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
 });
 
 test("createSessionFromApi は topic の端末からなら同じ topic に session を加え、worktree を紐づける", async () => {
-  const { sessions, workspace } = createHarness();
-  const topicId = await createTopic(workspace);
+  const { sessions, topics } = createHarness();
+  const topicId = await createTopic(topics);
   const worktreePath = path.join(repoRealPath, ".yuru", "worktrees", "child");
 
   const result = await sessions.createSessionFromApi({
@@ -379,10 +379,10 @@ test("createSessionFromApi は topic の端末からなら同じ topic に sessi
   });
 
   assert.deepEqual(result, { ok: true, data: { topicId, provider: "claude" } });
-  assert.deepEqual(workspace.findTopic(topicId)?.worktrees, [
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [
     { worktreePath, createdByTopic: false },
   ]);
-  assert.equal(storedSessions(workspace, topicId).length, 1);
+  assert.equal(storedSessions(topics, topicId).length, 1);
 });
 
 test("createSessionFromApi は登録されていない repo の path を拒否して Errors に残す", async () => {
@@ -414,15 +414,15 @@ test("openMainTerminal は topic を持たない素のターミナルを repo �
 });
 
 test("topic を閉じると、その topic の session の runtime だけを止める", async () => {
-  const { sessions, workspace, terminalRuntimes } = createHarness();
-  const closingTopicId = await createTopic(workspace, "Closing");
-  const keptTopicId = await createTopic(workspace, "Kept");
+  const { sessions, topics, terminalRuntimes } = createHarness();
+  const closingTopicId = await createTopic(topics, "Closing");
+  const keptTopicId = await createTopic(topics, "Kept");
   await sessions.createTopicSession(closingTopicId, "claude");
   await sessions.createTopicSession(keptTopicId, "claude");
   await sessions.openMainTerminal("repo");
 
-  await workspace.closeTopic(closingTopicId);
+  await topics.closeTopic(closingTopicId);
 
   assert.deepEqual(terminalRuntimes.killed, ["runtime-1"]);
-  assert.equal(workspace.findTopic(closingTopicId), null);
+  assert.equal(topics.findTopic(closingTopicId), null);
 });
