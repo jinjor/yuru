@@ -7,15 +7,14 @@ import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.j
 import {
   normalizeRealPath,
   normalizeWorktreePaths,
-  resolveMentionedWorktreePaths,
   type WorktreeSessionHint,
 } from "../session-detection.js";
 import { readTextFileIfExists } from "../store-utils.js";
 import {
-  loadWorktreeContextPrompt,
+  loadSessionContextPrompt,
   USER_REQUEST_PREFIX,
-  WORKTREE_CONTEXT_PROMPT_MARKER,
-} from "../worktree-context-prompt.js";
+  SESSION_CONTEXT_PROMPT_MARKER,
+} from "../session-context-prompt.js";
 import { antigravityBrainDir, antigravityTranscriptPath } from "./paths.js";
 import { loadAntigravityPlanUsage } from "./plan-usage.js";
 import {
@@ -138,7 +137,7 @@ async function loadWorktreeSessionHints(
       "--glob",
       "transcript.jsonl",
       "--regexp",
-      WORKTREE_CONTEXT_PROMPT_MARKER,
+      SESSION_CONTEXT_PROMPT_MARKER,
       "--",
       brainDir,
     ],
@@ -179,9 +178,9 @@ function extractConversationIdFromTranscriptPath(
   return parts[0] || null;
 }
 
-async function hasWorktreeMentionInTranscript(
+async function hasSessionMarkerInTranscript(
   agentSessionId: string,
-  worktreePath: string,
+  sessionMarker: string,
 ): Promise<boolean> {
   const content = await readTextFileIfExists(antigravityTranscriptPath(agentSessionId));
   if (!content) {
@@ -192,10 +191,7 @@ async function hasWorktreeMentionInTranscript(
       continue;
     }
     const userContent = extractUserInputContent(line);
-    if (
-      userContent !== null &&
-      resolveMentionedWorktreePaths(userContent, [worktreePath]).length > 0
-    ) {
+    if (userContent !== null && userContent.includes(sessionMarker)) {
       return true;
     }
   }
@@ -204,11 +200,12 @@ async function hasWorktreeMentionInTranscript(
 
 // The session a launch created is the new top-level conversation under its
 // launch working directory whose transcript recorded the injected context.
-// Because the context names the worktree, concurrent launches for different
-// worktrees of the same repo never match each other's session. The wait has no
+// Because the context names the Yuru session, concurrent launches in the same
+// repo never match each other's session. The wait has no
 // deadline of its own so login/trust screens remain answerable until exit.
 async function waitForSessionId(
   launch: Launch,
+  sessionMarker: string,
   existingSessionIds: ReadonlySet<string>,
   started: StartedAgent,
 ): Promise<string> {
@@ -226,7 +223,7 @@ async function waitForSessionId(
       [],
     );
     for (const candidate of candidates) {
-      if (await hasWorktreeMentionInTranscript(candidate.agentSessionId, launch.worktreePath)) {
+      if (await hasSessionMarkerInTranscript(candidate.agentSessionId, sessionMarker)) {
         return candidate.agentSessionId;
       }
     }
@@ -266,24 +263,24 @@ export const agent: Agent = {
     return {
       cwd: session.cwd,
       args: ["--conversation", session.agentSessionId],
-      worktreePath: session.project,
     };
   },
-  async createWorktreeLaunch(context) {
-    // agy has no --append-system-prompt equivalent; the worktree context goes
+  async createSessionLaunch(context) {
+    // agy has no --append-system-prompt equivalent; the session context goes
     // as the first user message via --prompt-interactive, with the user's
     // initial request joined into the same message when present.
-    const prompt = await loadWorktreeContextPrompt(context);
+    const prompt = await loadSessionContextPrompt(context);
     const args: string[] = [];
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
     args.push("--prompt-interactive", toFirstUserMessage(prompt, context.initialPrompt));
-    const launch = { cwd: context.repoPath, args, worktreePath: context.worktreePath };
+    const launch = { cwd: context.repoPath, args };
     const existingSessionIds = withAntigravityStore((db) => listSessionIds(db), new Set<string>());
     return {
       ...launch,
-      waitForSessionId: (started) => waitForSessionId(launch, existingSessionIds, started),
+      waitForSessionId: (started) =>
+        waitForSessionId(launch, context.sessionId, existingSessionIds, started),
     };
   },
 };

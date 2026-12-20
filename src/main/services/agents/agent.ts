@@ -43,21 +43,25 @@ export interface StartedAgent {
 export interface Launch {
   cwd: string;
   args: string[];
-  worktreePath: string;
 }
 
-// worktree で新しい session を始める起動。session ID は、起動した CLI が作るまで分からない。
-export interface WorktreeLaunch extends Launch {
+// topic で新しい session を始める起動。session ID は、起動した CLI が作るまで分からない。
+export interface SessionLaunch extends Launch {
   // 起動した CLI を受け取り、この起動で作られた session の ID が分かるまで待つ。分かる前に
   // CLI が終わったら例外。
   waitForSessionId(started: StartedAgent): Promise<string>;
 }
 
-export interface WorktreeContext {
+// session を始める topic。agent には context として渡す。
+export interface SessionContext {
+  // Yuru が session に付けた ID。agent が作った session を見分ける印として context に入れる。
+  sessionId: string;
+  // session を起動する repo のルート。
   repoPath: string;
-  worktreePath: string;
-  worktreeName: string;
-  branchName: string;
+  topicName: string;
+  worktrees: readonly { label: string; worktreePath: string; branch: string | null }[];
+  // yuru CLI で worktree を指定して始めた session の作業場所。指定がなければ null。
+  focusWorktreePath: string | null;
   initialPrompt?: string;
   model?: string;
 }
@@ -67,7 +71,6 @@ interface ResumeSessionTarget {
   agentSessionId: string;
   // Directory to launch the resume in (where the agent stored the session).
   cwd: string;
-  project: string;
 }
 
 // provider が返したプランの利用状況。取得そのものに失敗した場合は例外になるので、
@@ -105,7 +108,7 @@ export interface Agent {
   // する。標準の置き場所を読む agent は持たない (Agents がそこに置く)。
   installYuruSkill?(sourceSkillPath: string): Promise<void>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
-  createWorktreeLaunch(context: WorktreeContext): Promise<WorktreeLaunch>;
+  createSessionLaunch(context: SessionContext): Promise<SessionLaunch>;
   // Prefer explicit titles or visible input prompts over output, which can
   // include idle animations. Read the screen only when the provider needs it.
   // null means the provider does not expose a recognized state.

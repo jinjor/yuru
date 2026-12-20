@@ -7,6 +7,8 @@ import { PanelHeader } from "../lib/PanelHeader";
 import styles from "./preview.module.css";
 
 interface CodePanelHeaderProps {
+  // 開いているファイルの worktree の名前。worktree の外のファイルなら null (External と出す)。
+  worktreeBadge: string | null;
   baseBranch?: string;
   // repo-relative なファイルパス (前方がディレクトリ、末尾がファイル名)。
   path: string;
@@ -33,6 +35,7 @@ function splitPath(path: string): { name: string; dir: string } {
 }
 
 export function CodePanelHeader({
+  worktreeBadge,
   baseBranch,
   path,
   mode,
@@ -50,6 +53,22 @@ export function CodePanelHeader({
 
   return (
     <PanelHeader className={styles.codePanelHeader}>
+      {worktreeBadge === null ? (
+        <span
+          className={`${styles.codePanelScopeLabel} ${styles.codePanelWorktreeBadge} ${styles.external}`}
+          aria-label="Worktree: External"
+        >
+          External
+        </span>
+      ) : (
+        <span
+          className={`${styles.codePanelScopeLabel} ${styles.codePanelWorktreeBadge}`}
+          aria-label={`Worktree: ${worktreeBadge}`}
+          title={worktreeBadge}
+        >
+          <span>{worktreeBadge}</span>
+        </span>
+      )}
       <div className={styles.codePanelFilemeta}>
         <span className={styles.codePanelFilename} role="heading" aria-level={2}>
           {name}

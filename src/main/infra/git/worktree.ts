@@ -119,27 +119,6 @@ export async function createWorktree(
   await exec("git", ["worktree", "add", "-b", branchName, worktreePath], repoPath);
 }
 
-// origin から branch を取り込む。取り込みと存在確認を兼ね、標準の fetch refspec なら
-// remote-tracking ref (origin/<branch>) もこの fetch で更新される。`refs/heads/` を
-// 付けて渡すのは、branch 名がオプションとして解釈される余地をなくすため。
-export async function fetchOriginBranch(repoPath: string, branchName: string): Promise<void> {
-  await exec("git", ["fetch", "origin", `refs/heads/${branchName}`], repoPath);
-}
-
-// origin/<branch> を起点に、同名の local branch を upstream 付きで作って worktree を掘る。
-export async function createWorktreeFromOriginBranch(
-  repoPath: string,
-  worktreePath: string,
-  branchName: string,
-): Promise<void> {
-  await fs.promises.mkdir(path.dirname(worktreePath), { recursive: true });
-  await exec(
-    "git",
-    ["worktree", "add", "--track", "-b", branchName, worktreePath, `origin/${branchName}`],
-    repoPath,
-  );
-}
-
 export async function removeWorktree(repoPath: string, worktreePath: string): Promise<void> {
   await exec("git", ["worktree", "remove", worktreePath], repoPath);
 }

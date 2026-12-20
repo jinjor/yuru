@@ -1,31 +1,41 @@
-import { expect, test, type ElectronApplication } from "playwright/test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, test, type ElectronApplication, type Locator, type Page } from "playwright/test";
 import path from "node:path";
 import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
   createEmptyRepo,
-  createGitWorktree,
-  errorsRow,
-  git,
   gitOutput,
   launchWindow,
-  primarySessionButton,
-  primarySessionRows,
+  mainCard,
   readMetadata,
+  readTopics,
   registerRepo,
   repoGroup,
   repoGroups,
-  seedClaudeStoredSession,
+  seedTopics,
   sidebar,
-  suggestedSession,
-  suggestedSessions,
-  worktreeCard,
-  worktreeCards,
+  sidebarCards,
+  topicCard,
   writeMetadata,
 } from "./helpers";
+
+// カードを掴んで、target の縦の中心まで動かして離す。
+async function dragCard(window: Page, card: Locator, target: Locator): Promise<void> {
+  const cardBox = await card.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(cardBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  const startX = cardBox!.x + cardBox!.width / 2;
+  await window.mouse.move(startX, cardBox!.y + cardBox!.height / 2);
+  await window.mouse.down();
+  await window.mouse.move(startX, targetBox!.y + targetBox!.height / 2, { steps: 8 });
+  await window.mouse.up();
+}
+
+function topicNames(context: Parameters<typeof readTopics>[0]) {
+  return readTopics(context).then((stored) => stored.topics.map((topic) => topic.name));
+}
 
 test("repo 未登録なら空状態とセッション未選択メッセージが出る", async () => {
   const context = await createE2eContext();
@@ -36,12 +46,13 @@ test("repo 未登録なら空状態とセッション未選択メッセージが
     const window = launched.window;
 
     await expect(sidebar(window).getByText("No repositories", { exact: true })).toBeVisible();
-    await expect(window.getByRole("main")).toContainText("Select a worktree");
+    await expect(window.getByRole("main")).toContainText("Select a topic");
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
+
 
 test("登録済み repo は名前と path と main terminal カードを表示する", async () => {
   const context = await createE2eContext();
@@ -57,20 +68,23 @@ test("登録済み repo は名前と path と main terminal カードを表示�
       path.basename(repoDir),
     ]);
     await expect(sidebar(window).getByText(repoDir, { exact: true })).toBeVisible();
-    await expect(window.getByRole("button", { name: "New worktree" })).toBeEnabled();
+    await expect(window.getByRole("button", { name: "New topic" })).toBeEnabled();
 
-    const mainCard = worktreeCard(window, "terminal");
-    await expect(mainCard).toContainText("main");
-    await expect(mainCard).toContainText("terminal");
+    const main = mainCard(window);
+    await expect(main).toContainText("main");
+    await expect(main).toContainText("terminal");
+    // main は削除も並び替えもできないので、メニューを持たない。
+    await expect(main.getByRole("button", { name: "More actions" })).toHaveCount(0);
     const headCommittedAt =
       Number(gitOutput(["show", "-s", "--format=%ct", "HEAD"], repoDir).trim()) * 1000;
-    await expect(mainCard.getByRole("time")).toHaveText(formatHeadCommittedAt(headCommittedAt));
-    await expect(worktreeCards(window)).toHaveCount(1);
+    await expect(main.getByRole("time")).toHaveText(formatHeadCommittedAt(headCommittedAt));
+    await expect(sidebarCards(window)).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
+
 
 function formatHeadCommittedAt(timestamp: number): string {
   const date = new Date(timestamp);
@@ -93,12 +107,14 @@ test("コミット無し repo は main worktree を no commits 表示にする",
     await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
     ]);
-    await expect(worktreeCard(window, "(no commits)")).toContainText("terminal");
+    await expect(mainCard(window)).toContainText("(no commits)");
+    await expect(mainCard(window)).toContainText("terminal");
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
+
 
 test("複数 repo を登録するとそれぞれの repo 行を表示する", async () => {
   const context = await createE2eContext();
@@ -111,7 +127,6 @@ test("複数 repo を登録するとそれぞれの repo 行を表示する", as
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -126,192 +141,6 @@ test("複数 repo を登録するとそれぞれの repo 行を表示する", as
   }
 });
 
-test("branch・detached・metadata 無しの task worktree を一覧表示する", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    const featurePath = await createGitWorktree(context, repoDir, "feature/list-row");
-    await createGitWorktree(context, repoDir, "unused-detached-name", {
-      detached: true,
-      worktreeName: "detached-row",
-    });
-    const head = gitOutput(["rev-parse", "--short=7", "HEAD"], repoDir).trim();
-    await registerRepo(context, repoDir);
-
-    const launched = await launchWindow(context);
-    app = launched.app;
-    const window = launched.window;
-
-    const featureCard = worktreeCard(window, "feature/list-row");
-    await expect(featureCard).toBeVisible();
-    await expect(featureCard.locator(".lucide-git-branch")).toBeVisible();
-    await expect(featureCard).toContainText("no session");
-    await expect(featureCard).toHaveAttribute("title", featurePath);
-    await expect(worktreeCard(window, `detached @ ${head}`)).toBeVisible();
-    await expect(worktreeCards(window)).toHaveCount(3);
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
-
-test("task worktree を path の辞書順ではなく作成順で表示する", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    const worktreesDir = await mkdtemp(path.join(tmpdir(), "yuru-e2e-ordered-worktrees-"));
-    context.addCleanupDir(worktreesDir);
-    for (const branch of ["z-created-first", "a-created-second", "m-created-third"]) {
-      git(["worktree", "add", "-b", branch, path.join(worktreesDir, branch)], repoDir);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    await registerRepo(context, repoDir);
-
-    const launched = await launchWindow(context);
-    app = launched.app;
-
-    // カードの文字は worktree 名から始まり、その後に session の状態などが続く。
-    await expect(worktreeCards(launched.window)).toHaveText([
-      /^main/,
-      /^z-created-first/,
-      /^a-created-second/,
-      /^m-created-third/,
-    ]);
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
-
-test("provider store から primary と suggested Claude session の概要を表示する", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    const primaryPath = await createGitWorktree(context, repoDir, "primary-row");
-    const suggestedPath = await createGitWorktree(context, repoDir, "suggested-row");
-    const primarySessionId = await seedClaudeStoredSession(context.tmpHome, {
-      project: primaryPath,
-      preview: "Primary preview from store",
-    });
-    await seedClaudeStoredSession(context.tmpHome, {
-      project: suggestedPath,
-      preview: "Suggested preview from store",
-      cwdEvidence: suggestedPath,
-    });
-    await registerRepo(context, repoDir, [
-      {
-        worktreePath: primaryPath,
-        primarySessions: [{ provider: "claude", agentSessionId: primarySessionId }],
-      },
-    ]);
-
-    const launched = await launchWindow(context);
-    app = launched.app;
-    const window = launched.window;
-
-    const primaryCard = worktreeCard(window, "Primary preview from store");
-    await expect(
-      primaryCard.getByLabel("Claude primary session inactive", { exact: true }),
-    ).toBeVisible();
-
-    const suggestedCard = worktreeCard(window, "suggested-row");
-    await expect(suggestedCard).toContainText("no session");
-    await suggestedCard.click();
-    await expect(suggestedSession(window, "Suggested preview from store")).toBeVisible();
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
-
-test("suggested session が複数ある worktree はホームに全件を並べる", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    const worktreePath = await createGitWorktree(context, repoDir, "many-suggestions");
-    await seedClaudeStoredSession(context.tmpHome, {
-      project: worktreePath,
-      preview: "First suggested preview",
-      cwdEvidence: worktreePath,
-    });
-    await seedClaudeStoredSession(context.tmpHome, {
-      project: worktreePath,
-      preview: "Second suggested preview",
-      cwdEvidence: worktreePath,
-    });
-    await registerRepo(context, repoDir);
-
-    const launched = await launchWindow(context);
-    app = launched.app;
-    const window = launched.window;
-
-    const card = worktreeCard(window, "many-suggestions");
-    await card.click();
-    await expect(suggestedSessions(window)).toHaveCount(2);
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
-
-test("provider store から消えた primary session は通知して detach される", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    const worktreePath = await createGitWorktree(context, repoDir, "missing-primary");
-    await registerRepo(context, repoDir, [
-      {
-        worktreePath,
-        primarySessions: [
-          { provider: "claude", agentSessionId: "missing-claude-session" },
-          { provider: "codex", agentSessionId: "missing-codex-session" },
-        ],
-      },
-    ]);
-
-    const launched = await launchWindow(context);
-    app = launched.app;
-    const window = launched.window;
-
-    const card = worktreeCard(window, "(no messages)");
-    await expect(card.getByLabel("Claude primary session inactive", { exact: true })).toBeVisible();
-    // 選択では resume しないため、detach は Terminal からの明示 resume で起こる。
-    await card.click();
-    await primarySessionButton(window, "Claude").click();
-
-    const claudeToast = window.getByRole("alert").filter({
-      hasText: "claude session missing-claude-session was not found in saved conversations.",
-    });
-    await expect(claudeToast).toContainText("This session no longer exists.");
-
-    await expect(primarySessionRows(window).filter({ hasText: "Claude" })).toHaveCount(0);
-    await expect(primarySessionRows(window).filter({ hasText: "Codex" })).toBeVisible();
-    await expect(errorsRow(window).getByLabel(/ errors$/)).toHaveText("1");
-
-    await claudeToast.getByRole("button", { name: "Dismiss notification" }).click();
-    await expect(window.getByRole("alert")).toHaveCount(0);
-
-    await primarySessionButton(window, "Codex").click();
-    await expect(
-      window.getByRole("alert").filter({
-        hasText: "codex session missing-codex-session was not found in saved conversations.",
-      }),
-    ).toBeVisible();
-    await expect(window.getByRole("alert")).toHaveCount(0, { timeout: 7_000 });
-
-    await expect(worktreeCard(window, "missing-primary")).toContainText("no session");
-    const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees[0].primarySessions).toEqual([]);
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
 
 test("repo 行をドラッグすると並びが変わり metadata にも保存される", async () => {
   const context = await createE2eContext();
@@ -324,7 +153,6 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -358,6 +186,7 @@ test("repo 行をドラッグすると並びが変わり metadata にも保存�
   }
 });
 
+
 test("repo 行を HTML プレビューの上までドラッグして離しても並び替わる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
@@ -371,7 +200,6 @@ test("repo 行を HTML プレビューの上までドラッグして離しても
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -416,6 +244,7 @@ test("repo 行を HTML プレビューの上までドラッグして離しても
   }
 });
 
+
 test("最後の移動と同じフレームで離しても離した位置に並び替わる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
@@ -427,7 +256,6 @@ test("最後の移動と同じフレームで離しても離した位置に並�
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -482,49 +310,170 @@ test("最後の移動と同じフレームで離しても離した位置に並�
   }
 });
 
-test("worktree カードをドラッグすると並びが変わり metadata にも保存される", async () => {
+
+test("topic カードをドラッグすると同じ repo の中で並びが変わり、topics.json にも保存される", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    const worktreesDir = await mkdtemp(path.join(tmpdir(), "yuru-e2e-reorder-worktrees-"));
-    context.addCleanupDir(worktreesDir);
-    for (const branch of ["first", "second", "third"]) {
-      git(["worktree", "add", "-b", branch, path.join(worktreesDir, branch)], repoDir);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "first" },
+      { repoId, name: "second" },
+      { repoId, name: "third" },
+    ]);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+
+    await expect(sidebarCards(window)).toHaveText([/^main/, /^first/, /^second/, /^third/]);
+    await dragCard(window, topicCard(window, "third"), topicCard(window, "first"));
+
+    await expect(sidebarCards(window)).toHaveText([/^main/, /^third/, /^first/, /^second/]);
+    // 並び替えは選択を変えない。
+    await expect(sidebar(window).getByRole("option", { selected: true })).toHaveCount(0);
+    await expect.poll(() => topicNames(context)).toEqual(["third", "first", "second"]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("topic カードは main より上にも、別の repo にも動かせない", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const firstRepo = await createCommittedRepo(context);
+    const secondRepo = await createCommittedRepo(context);
     await writeMetadata(context, {
-      repos: [{ id: "repo-1", repoPath: repoDir }],
-      taskWorktrees: [],
+      repos: [
+        { id: "repo-1", repoPath: firstRepo },
+        { id: "repo-2", repoPath: secondRepo },
+      ],
+    });
+    await seedTopics(context, [
+      { repoId: "repo-1", name: "a-first" },
+      { repoId: "repo-1", name: "a-second" },
+      { repoId: "repo-2", name: "b-first" },
+    ]);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    const firstCards = repoGroup(window, firstRepo).getByRole("option");
+    const secondCards = repoGroup(window, secondRepo).getByRole("option");
+    await expect(firstCards).toHaveText([/^main/, /^a-first/, /^a-second/]);
+
+    // main の位置まで上げても、main の後ろに留まる。
+    const mainBox = await mainCard(window, firstRepo).boundingBox();
+    const cardBox = await topicCard(window, "a-second").boundingBox();
+    const startX = cardBox!.x + cardBox!.width / 2;
+    await window.mouse.move(startX, cardBox!.y + cardBox!.height / 2);
+    await window.mouse.down();
+    await window.mouse.move(startX, mainBox!.y, { steps: 8 });
+    await window.mouse.up();
+    await expect(firstCards).toHaveText([/^main/, /^a-second/, /^a-first/]);
+
+    // 別の repo のカードの上で離しても、元の repo から出ない。
+    await dragCard(window, topicCard(window, "a-first"), topicCard(window, "b-first"));
+    await expect(firstCards).toHaveText([/^main/, /^a-second/, /^a-first/]);
+    await expect(secondCards).toHaveText([/^main/, /^b-first/]);
+    await expect
+      .poll(async () => (await readTopics(context)).topics.map((topic) => [topic.repoId, topic.name]))
+      .toEqual([
+        ["repo-1", "a-second"],
+        ["repo-1", "a-first"],
+        ["repo-2", "b-first"],
+      ]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("repo を掴んで動かしている間は配下のカードの操作が発火しない", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const firstRepo = await createCommittedRepo(context);
+    const secondRepo = await createCommittedRepo(context);
+    await writeMetadata(context, {
+      repos: [
+        { id: "repo-1", repoPath: firstRepo },
+        { id: "repo-2", repoPath: secondRepo },
+      ],
     });
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    // カードの文字は worktree 名から始まり、その後に session の状態などが続く。
-    await expect(worktreeCards(window)).toHaveText([/^main/, /^first/, /^second/, /^third/]);
-
-    const firstCardBox = await worktreeCard(window, "first").boundingBox();
-    const thirdCardBox = await worktreeCard(window, "third").boundingBox();
-    expect(firstCardBox).not.toBeNull();
-    expect(thirdCardBox).not.toBeNull();
-    const startX = thirdCardBox!.x + thirdCardBox!.width / 2;
-    await window.mouse.move(startX, thirdCardBox!.y + thirdCardBox!.height / 2);
+    const heading = repoGroup(window, secondRepo).getByRole("heading", {
+      name: path.basename(secondRepo),
+      exact: true,
+    });
+    const box = await heading.boundingBox();
+    await window.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await window.mouse.down();
-    // 先頭の task worktree カードの位置まで上げると、その手前に落ちる。
-    await window.mouse.move(startX, firstCardBox!.y + firstCardBox!.height / 2, { steps: 8 });
+    await window.mouse.move(box!.x + box!.width / 2, box!.y - 20, { steps: 4 });
+    // ドラッグ中に通り過ぎた main カードは選ばれない。
+    await window.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + 40, { steps: 4 });
     await window.mouse.up();
-
-    await expect(worktreeCards(window)).toHaveText([/^main/, /^third/, /^first/, /^second/]);
-    // 並び替えは選択を変えない。
     await expect(sidebar(window).getByRole("option", { selected: true })).toHaveCount(0);
-    await expect
-      .poll(async () =>
-        (await readMetadata(context)).repos[0].worktreeOrder?.map((worktreePath) =>
-          path.basename(worktreePath),
-        ),
-      )
-      .toEqual(["third", "first", "second"]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("カードはキーボードの Enter と Space で選べる", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "keyboard" }]);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+
+    await topicCard(window, "keyboard").focus();
+    await window.keyboard.press("Enter");
+    await expect(topicCard(window, "keyboard")).toHaveAttribute("aria-selected", "true");
+    await mainCard(window).focus();
+    await window.keyboard.press(" ");
+    await expect(mainCard(window)).toHaveAttribute("aria-selected", "true");
+    await expect(topicCard(window, "keyboard")).toHaveAttribute("aria-selected", "false");
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("長い repo のパスや topic 名は省略され、サイドバーを横にはみ出さない", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const repoId = await registerRepo(context, repoDir);
+    const longName = "very long topic name ".repeat(8).trim();
+    await seedTopics(context, [{ repoId, name: longName }]);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+
+    const card = topicCard(window, longName);
+    await expect(card).toBeVisible();
+    const sidebarBox = await sidebar(window).boundingBox();
+    const cardBox = await card.boundingBox();
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(sidebarBox!.x + sidebarBox!.width);
+    const overflow = await sidebar(window)
+      .getByRole("list", { name: "Repos" })
+      .evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    // 名前は 1 行に収まらない分を切って表示する。
+    const truncated = await card
+      .getByText(longName, { exact: true })
+      .evaluate((element) => element.scrollWidth > element.clientWidth);
+    expect(truncated).toBe(true);
   } finally {
     await closeYuru(app);
     await context.cleanup();

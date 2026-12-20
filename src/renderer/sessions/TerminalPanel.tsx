@@ -1,89 +1,58 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { InvokeResponse } from "../../shared/ipc";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { StartedTerminalRuntime } from "../../shared/sessions";
+import type { Result, UnexpectedError } from "../../shared/result";
 import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
-import type { WorktreeListItem } from "../../shared/worktrees";
+import { BookmarksButton } from "../bookmarks/BookmarksButton";
 import { useErrorToast } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
+import { PanelHeader } from "../lib/PanelHeader";
 import { useLive } from "../lib/useLive";
 import { RateLimitStopBar } from "./RateLimitStopBar";
-import { TerminalBar } from "./TerminalBar";
-import { TerminalHome } from "./TerminalHome";
-import { TerminalHost } from "./TerminalHost";
-import { sortPrimarySessionsByKeys } from "./primarySessionOrder";
+import { MainTerminalHome, TopicTerminalHome } from "./TerminalHome";
+import { type PathLinkPosition, TerminalHost } from "./TerminalHost";
+import { type TerminalTab, TerminalTabs } from "./TerminalTabs";
+import { sortSessionsByIds, toSessionOrder } from "./sessionOrder";
 import styles from "./sessions.module.css";
 
-interface TerminalPanelProps {
-  worktree: WorktreeListItem;
-  githubRepoSlug: string | null;
-  onPathLinkActivate: (targetPath: string, line?: number) => void;
-}
+type StartResult = Result<StartedTerminalRuntime, { kind: "already-starting" } | UnexpectedError>;
 
-// worktree のターミナルの欄。タブの下で、選んだ runtime のターミナルとホームを切り替える。
-export function TerminalPanel({
-  worktree,
-  githubRepoSlug,
-  onPathLinkActivate,
-}: TerminalPanelProps) {
-  const { worktreeId } = worktree;
+type PathLinkActivate = (
+  targetPath: string,
+  line: number | undefined,
+  position: PathLinkPosition,
+) => void;
+
+// タブで選んだ runtime と、runtime の開始・終了の操作。選んだ runtime が生きている間だけ
+// 表示し、fresh mount、ホーム選択、表示中の runtime の exit はすべてホームになる。生死は
+// 購読している一覧から導くため、hidden 中の exit も漏れない (復帰時に取り直す)。
+function useTerminalRuntimeSelection(liveTerminalRuntimeIds: readonly TerminalRuntimeId[]) {
   const showErrorToast = useErrorToast();
-  const worktreeSessions = useLive("sessions:worktreeSessions", worktreeId).value;
-  // 並び替えた primary session の並び。書き込みの返事が届くまで、タブとホームの両方で
-  // 届いている並びの代わりに描く。
-  const [pendingOrder, setPendingOrder] = useState<{ token: object; keys: string[] } | null>(null);
-  const displayedWorktreeSessions =
-    worktreeSessions && pendingOrder
-      ? {
-          ...worktreeSessions,
-          primarySessions: sortPrimarySessionsByKeys(
-            worktreeSessions.primarySessions,
-            pendingOrder.keys,
-          ),
-        }
-      : worktreeSessions;
-  // この worktree で明示的に選んだ terminal runtime。null はホームを表す。
   const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
     useState<TerminalRuntimeId | null>(null);
-  // 選択した runtime が生きている間だけ表示する。fresh mount、ホーム選択、表示中 runtime
-  // の exit はすべてホームになる。生死は取得した表示状態から導出するため、hidden 中の
-  // exit も漏れない (復帰時に取り直す)。
   const displayedTerminalRuntimeId =
-    selectedTerminalRuntimeId &&
-    displayedWorktreeSessions?.activeTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
+    selectedTerminalRuntimeId && liveTerminalRuntimeIds.includes(selectedTerminalRuntimeId)
       ? selectedTerminalRuntimeId
       : null;
 
-  // 渡すのはこの worktree の全 primary session の key。ドラッグ中に session が増減していた
-  // 場合、並びは書かれない。どちらでも、返事が届いたら届いている並びに戻す。
-  const reorderPrimarySessions = (agentSessionKeys: string[]): void => {
-    const token = {};
-    setPendingOrder({ token, keys: agentSessionKeys });
-    const settle = (): void => {
-      setPendingOrder((prev) => (prev?.token === token ? null : prev));
-    };
-    void invoke("sessions:reorderPrimary", worktreeId, agentSessionKeys).then(settle);
-  };
+  // 開始・resume・detach の共通ガード。実行中は後続の操作を無視して、二重起動や開始と解除の
+  // 競合を防ぐ。画面ごとに instance が訪問中ずっと生きているため、hidden 中に完了した結果も
+  // 自分自身にしか届かず、別の画面の表示を引き戻さない。
+  const isBusyRef = useRef(false);
+  const runExclusive = useCallback(async (operation: () => Promise<void>): Promise<void> => {
+    if (isBusyRef.current) {
+      return;
+    }
+    isBusyRef.current = true;
+    try {
+      await operation();
+    } finally {
+      isBusyRef.current = false;
+    }
+  }, []);
 
-  // resume / promote / 新規 session / standalone terminal 開始 / detach の共通ガード。
-  // 実行中は後続の session 操作を無視して、二重起動や開始と解除の競合を防ぐ。
-  // worktree ごとに instance が worktree の訪問中ずっと生きているため、hidden 中に完了した
-  // 結果も自分自身にしか届かず、別の worktree の表示を引き戻さない。
-  const isStartingRef = useRef(false);
   const startTerminalRuntime = useCallback(
-    async (
-      start: () => Promise<
-        InvokeResponse<
-          | "sessions:create"
-          | "sessions:resumePrimary"
-          | "sessions:resumeSuggested"
-          | "sessions:openTerminal"
-        >
-      >,
-    ): Promise<void> => {
-      if (isStartingRef.current) {
-        return;
-      }
-      isStartingRef.current = true;
-      try {
+    (start: () => Promise<StartResult>): Promise<void> =>
+      runExclusive(async () => {
         const result = await start();
         if (!result.ok) {
           if (result.error.kind === "already-starting") {
@@ -93,32 +62,10 @@ export function TerminalPanel({
           }
           return;
         }
-        // 返事が届いた時点で、表示状態はもう新しい runtime を含んでいる。返事を待つ間は
-        // ガードを外さず、その間の再クリックを無視して二重起動を防ぐ。
+        // 返事が届いた時点で、購読している一覧はもう新しい runtime を含んでいる。
         setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
-      } finally {
-        isStartingRef.current = false;
-      }
-    },
-    [showErrorToast],
-  );
-
-  const detachPrimarySession = useCallback(
-    async (agentSessionKey: string): Promise<void> => {
-      if (isStartingRef.current) {
-        return;
-      }
-      isStartingRef.current = true;
-      try {
-        // 返事が届いた時点で、表示状態から primary はもう消えていて、Terminal は既存 / 新規
-        // session の選択肢に切り替わっている。返事を待つ間はガードを外さず、古い Resume /
-        // Detach への再操作を無視する。
-        await invoke("sessions:detachPrimary", worktreeId, agentSessionKey);
-      } finally {
-        isStartingRef.current = false;
-      }
-    },
-    [worktreeId],
+      }),
+    [runExclusive, showErrorToast],
   );
 
   const killingTerminalRuntimeIdsRef = useRef(new Set<TerminalRuntimeId>());
@@ -140,68 +87,205 @@ export function TerminalPanel({
     });
   }, []);
 
-  // main worktree は選択しただけで standalone terminal を開く (生きている runtime の再利用は
-  // openWorktreeTerminal の IPC 側が行う)。terminal の exit 後に自動で開き直すことはせず、
-  // Home の Open Terminal から開く。
-  const isMainWorktree = worktree.isMainWorktree === true;
-  useEffect(() => {
-    if (!isMainWorktree) {
-      return;
-    }
-    void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
-  }, [isMainWorktree, startTerminalRuntime, worktreeId]);
+  return useMemo(
+    () => ({
+      displayedTerminalRuntimeId,
+      selectTerminalRuntime: setSelectedTerminalRuntimeId,
+      runExclusive,
+      startTerminalRuntime,
+      killTerminalRuntime,
+    }),
+    [displayedTerminalRuntimeId, runExclusive, startTerminalRuntime, killTerminalRuntime],
+  );
+}
 
+interface TerminalPanelProps {
+  tabs: ReactNode;
+  meta?: ReactNode;
+  terminal: ReactNode;
+}
+
+function TerminalPanel({ tabs, meta, terminal }: TerminalPanelProps) {
   return (
     <section className={styles.terminalPanel} aria-label="Terminal panel">
-      <TerminalBar
-        currentBranch={worktree.branch}
-        worktreeSessions={displayedWorktreeSessions}
-        worktreeId={worktreeId}
-        selectedTerminalRuntimeId={displayedTerminalRuntimeId}
-        onKillTerminalRuntime={(terminalRuntimeId) => {
-          void killTerminalRuntime(terminalRuntimeId);
-        }}
-        onReorderPrimarySessions={reorderPrimarySessions}
-        onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
-      />
-      {displayedTerminalRuntimeId ? (
-        <Fragment key={displayedTerminalRuntimeId}>
-          <RateLimitStopBar terminalRuntimeId={displayedTerminalRuntimeId} />
+      <PanelHeader className={styles.terminalBar}>
+        {tabs}
+        {meta && <div className={styles.terminalBarMeta}>{meta}</div>}
+      </PanelHeader>
+      {terminal}
+    </section>
+  );
+}
+
+interface TopicTerminalPanelProps {
+  topicId: string;
+  topicName: string;
+  githubRepoSlug: string | null;
+  onPathLinkActivate: PathLinkActivate;
+  // Bookmarks の画像とファイルを開く。path は絶対パス。
+  onOpenPath: (path: string) => void;
+}
+
+// topic のターミナルの欄。タブで session を切り替え、ホームから session を始める。
+export function TopicTerminalPanel({
+  topicId,
+  topicName,
+  githubRepoSlug,
+  onPathLinkActivate,
+  onOpenPath,
+}: TopicTerminalPanelProps) {
+  const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
+  // 並び替えた session の並び。書き込みの返事が届くまで、タブとホームの両方で届いている
+  // 並びの代わりに描く。
+  const [pendingOrder, setPendingOrder] = useState<{ token: object; ids: string[] } | null>(null);
+  const sessions =
+    liveSessions && pendingOrder ? sortSessionsByIds(liveSessions, pendingOrder.ids) : liveSessions;
+  const tabs: TerminalTab[] = (sessions ?? []).flatMap((session) =>
+    session.state === "active" && session.terminalRuntimeId
+      ? [
+          {
+            terminalRuntimeId: session.terminalRuntimeId,
+            label: session.preview || "(no messages)",
+            session,
+          },
+        ]
+      : [],
+  );
+  const runtime = useTerminalRuntimeSelection(tabs.map((tab) => tab.terminalRuntimeId));
+
+  // 渡すのはこの topic の全 session の ID。ドラッグ中に session が増減していた場合、並びは
+  // 書かれない。どちらでも、返事が届いたら届いている並びに戻す。
+  const reorderSessions = (sessionIds: string[]): void => {
+    const token = {};
+    setPendingOrder({ token, ids: sessionIds });
+    void invoke("sessions:reorder", topicId, sessionIds).then(() => {
+      setPendingOrder((prev) => (prev?.token === token ? null : prev));
+    });
+  };
+
+  const { displayedTerminalRuntimeId } = runtime;
+  return (
+    <TerminalPanel
+      tabs={
+        <TerminalTabs
+          tabs={tabs}
+          selectedTerminalRuntimeId={displayedTerminalRuntimeId}
+          onSelectTerminalRuntime={runtime.selectTerminalRuntime}
+          onKillTerminalRuntime={(terminalRuntimeId) => {
+            void runtime.killTerminalRuntime(terminalRuntimeId);
+          }}
+          onReorderSessionTabs={(tabSessionIds, movedSessionId) => {
+            const sessionIds = (sessions ?? []).map((session) => session.sessionId);
+            reorderSessions(toSessionOrder(sessionIds, tabSessionIds, movedSessionId));
+          }}
+        />
+      }
+      meta={<BookmarksButton topicId={topicId} topicName={topicName} onOpenPath={onOpenPath} />}
+      terminal={
+        displayedTerminalRuntimeId ? (
+          <Fragment key={displayedTerminalRuntimeId}>
+            <RateLimitStopBar terminalRuntimeId={displayedTerminalRuntimeId} />
+            <TerminalHost
+              bookmarkTopicId={topicId}
+              currentGitHubRepoSlug={githubRepoSlug}
+              onPathLinkActivate={onPathLinkActivate}
+              terminalRuntimeId={displayedTerminalRuntimeId}
+            />
+          </Fragment>
+        ) : (
+          <TopicTerminalHome
+            sessions={sessions}
+            onSelectSession={runtime.selectTerminalRuntime}
+            onResumeSession={(sessionId) => {
+              void runtime.startTerminalRuntime(() =>
+                invoke("sessions:resume", topicId, sessionId),
+              );
+            }}
+            onDetachSession={(sessionId) => {
+              // 返事が届いた時点で、一覧から session はもう消えている。返事を待つ間はガードを
+              // 外さず、古い Resume / Detach への再操作を無視する。
+              void runtime.runExclusive(async () => {
+                await invoke("sessions:detach", topicId, sessionId);
+              });
+            }}
+            onReorderSessions={reorderSessions}
+            onCreateSession={(provider) => {
+              void runtime.startTerminalRuntime(() => invoke("sessions:create", topicId, provider));
+            }}
+          />
+        )
+      }
+    />
+  );
+}
+
+interface MainTerminalPanelProps {
+  repoId: string;
+  githubRepoSlug: string | null;
+  onPathLinkActivate: PathLinkActivate;
+}
+
+const noTerminals: TerminalRuntimeId[] = [];
+
+// main のターミナルの欄。repo のルートで開いた素のターミナルをタブで切り替える。
+export function MainTerminalPanel({
+  repoId,
+  githubRepoSlug,
+  onPathLinkActivate,
+}: MainTerminalPanelProps) {
+  const liveTerminals = useLive("sessions:mainTerminals", repoId).value;
+  const terminals = liveTerminals ?? noTerminals;
+  const runtime = useTerminalRuntimeSelection(terminals);
+  const { displayedTerminalRuntimeId, selectTerminalRuntime, startTerminalRuntime } = runtime;
+
+  // 初めて開いたとき、ターミナルが無ければ 1 つ開き、あれば先頭を出す。全部閉じた後に
+  // 自動で開き直すことはせず、Home の Open Terminal から開く。
+  const openedOnceRef = useRef(false);
+  useEffect(() => {
+    if (liveTerminals === undefined || openedOnceRef.current) {
+      return;
+    }
+    openedOnceRef.current = true;
+    if (liveTerminals.length > 0) {
+      selectTerminalRuntime(liveTerminals[0]);
+      return;
+    }
+    void startTerminalRuntime(() => invoke("sessions:openMainTerminal", repoId));
+  }, [liveTerminals, repoId, selectTerminalRuntime, startTerminalRuntime]);
+
+  return (
+    <TerminalPanel
+      tabs={
+        <TerminalTabs
+          tabs={terminals.map((terminalRuntimeId) => ({
+            terminalRuntimeId,
+            label: "Terminal",
+            session: null,
+          }))}
+          selectedTerminalRuntimeId={displayedTerminalRuntimeId}
+          onSelectTerminalRuntime={selectTerminalRuntime}
+          onKillTerminalRuntime={(terminalRuntimeId) => {
+            void runtime.killTerminalRuntime(terminalRuntimeId);
+          }}
+        />
+      }
+      terminal={
+        displayedTerminalRuntimeId ? (
           <TerminalHost
+            key={displayedTerminalRuntimeId}
+            bookmarkTopicId={null}
             currentGitHubRepoSlug={githubRepoSlug}
             onPathLinkActivate={onPathLinkActivate}
             terminalRuntimeId={displayedTerminalRuntimeId}
-            worktreeId={worktreeId}
           />
-        </Fragment>
-      ) : (
-        <TerminalHome
-          isMainWorktree={isMainWorktree}
-          primarySessions={displayedWorktreeSessions?.primarySessions}
-          worktreeId={worktreeId}
-          onSelectPrimarySession={setSelectedTerminalRuntimeId}
-          onResumePrimarySession={(agentSessionKey) => {
-            void startTerminalRuntime(() =>
-              invoke("sessions:resumePrimary", worktreeId, agentSessionKey),
-            );
-          }}
-          onDetachPrimarySession={(agentSessionKey) => {
-            void detachPrimarySession(agentSessionKey);
-          }}
-          onReorderPrimarySessions={reorderPrimarySessions}
-          onResumeSuggestedSession={(agentSessionKey) => {
-            void startTerminalRuntime(() =>
-              invoke("sessions:resumeSuggested", worktreeId, agentSessionKey),
-            );
-          }}
-          onCreateSessionForWorktree={(provider) => {
-            void startTerminalRuntime(() => invoke("sessions:create", worktreeId, provider));
-          }}
-          onOpenWorktreeTerminal={() => {
-            void startTerminalRuntime(() => invoke("sessions:openTerminal", worktreeId));
-          }}
-        />
-      )}
-    </section>
+        ) : (
+          <MainTerminalHome
+            onOpenTerminal={() => {
+              void startTerminalRuntime(() => invoke("sessions:openMainTerminal", repoId));
+            }}
+          />
+        )
+      }
+    />
   );
 }

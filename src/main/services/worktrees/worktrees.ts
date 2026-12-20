@@ -4,13 +4,11 @@ import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import { toRepoId, toWorktreeId, toWorktreePath, toWorktreePathKey } from "./worktree-identity.js";
+import { toRepoId, toWorktreeId, toWorktreePathKey } from "./worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   branchExists,
   createWorktree,
-  createWorktreeFromOriginBranch,
-  fetchOriginBranch,
   isWorktreeDirty,
   hasInitializedSubmodules,
   listWorktrees,
@@ -23,8 +21,6 @@ import { resolveWorktreeRoot } from "./root.js";
 import type { GitHub, GitHubStatus, GitHubSubscription, GitHubTarget } from "../github/index.js";
 import type { GitHubPullRequest } from "../../../shared/github.js";
 import type {
-  CreatedTaskWorktree,
-  CreateWorktreeError,
   RepoListItem,
   WorktreeListItem,
   WorktreeProcessRef,
@@ -33,7 +29,6 @@ import type {
 } from "../../../shared/worktrees.js";
 import type { Result } from "../../../shared/result.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { saveTaskWorktreeOrder } from "./worktree-order.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
@@ -51,33 +46,12 @@ function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTar
     : null;
 }
 
-function createWorktreeErrorMessage(error: CreateWorktreeError): string {
-  switch (error.kind) {
-    case "repo-not-registered":
-      return `Repository "${error.repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`;
-    case "worktree-exists":
-      return `Worktree "${error.worktreeName}" already exists`;
-    case "branch-exists":
-      return `Branch "${error.branchName}" already exists`;
-    case "git-failed":
-      return error.detail ?? error.message;
-  }
-}
-
 interface WorktreesDependencies {
   // repo と worktree の一覧が変わったことを画面に知らせる。読み直した一覧を送り終えてから
   // 解決する。renderer から頼まれた操作は、これを待ってから返す。
   notifyRepoListChanged(): Promise<void>;
   // worktree の PR が変わった。
   pullRequestChanged(worktreeId: string): void;
-}
-
-// 登録された repo 1 つぶんの task worktree の path。Git の worktree 一覧を読めなかった repo は、
-// path の代わりに読めなかった理由を持つ。
-export interface RepoTaskWorktreePaths {
-  repoId: string;
-  repoPath: string;
-  worktreePaths: { ok: true; data: string[] } | { ok: false; error: unknown };
 }
 
 // worktree に結びつくものを持つ service が、その worktree の削除について受ける知らせ。
@@ -103,6 +77,7 @@ export class Worktrees {
   private worktreeWatcher: WorktreeWatcher | null = null;
   private readonly branchPullRequests: GitHubSubscription;
   private readonly removalListeners: WorktreeRemovalListener[] = [];
+  private readonly repoListListeners: ((repoList: readonly RepoListItem[]) => void)[] = [];
 
   constructor(
     dependencies: WorktreesDependencies,
@@ -123,6 +98,16 @@ export class Worktrees {
     this.removalListeners.push(listener);
   }
 
+  // 一覧を読み直すたびに知らせを受ける。worktree に結びつくものを持つ service が、作られたときに頼む。
+  addRepoListListener(listener: (repoList: readonly RepoListItem[]) => void): void {
+    this.repoListListeners.push(listener);
+  }
+
+  // 最後に読み直した一覧。まだ読んでいなければ null。
+  getLatestRepoList(): RepoListItem[] | null {
+    return this.repoList;
+  }
+
   // worktree の作業ツリーのルート。worktree が既に無ければ null。
   resolveRoot(worktreeId: string): Promise<string | null> {
     return resolveWorktreeRoot(worktreeId);
@@ -135,51 +120,16 @@ export class Worktrees {
     return repoId ? this.repos.findById(repoId) : null;
   }
 
-  // repo の worktree の ID。同じ worktree を指す path なら、どう書かれていても同じ ID になる。
-  toWorktreeId(repoId: string, worktreePath: string): string {
-    return toWorktreeId(repoId, worktreePath);
-  }
-
-  // ID の worktree の path。Git に問い合わせず、実在も確かめない。worktree ID でなければ null。
-  toWorktreePath(worktreeId: string): string | null {
-    return toWorktreePath(worktreeId);
-  }
-
-  // 同じ worktree を指す path なら同じになる値。path で worktree を突き合わせる時に使う。
-  toWorktreePathKey(worktreePath: string): string {
-    return toWorktreePathKey(worktreePath);
-  }
-
-  // 登録された repo ごとの task worktree の path。path は findWorktree と同じく正規化してある。
-  async listTaskWorktreePathsByRepo(): Promise<RepoTaskWorktreePaths[]> {
-    const result: RepoTaskWorktreePaths[] = [];
-    for (const repo of this.repos.listRepos()) {
-      result.push({
-        repoId: repo.id,
-        repoPath: repo.repoPath,
-        worktreePaths: await this.listTaskWorktreePaths(repo.repoPath),
-      });
-    }
-    return result;
-  }
-
-  private async listTaskWorktreePaths(
-    repoPath: string,
-  ): Promise<RepoTaskWorktreePaths["worktreePaths"]> {
-    let gitWorktrees;
-    try {
-      gitWorktrees = await listWorktrees(repoPath);
-    } catch (error) {
-      return { ok: false, error };
-    }
-    return { ok: true, data: gitWorktrees.map((worktree) => toWorktreePathKey(worktree.path)) };
-  }
-
-  // path にある worktree の ID。登録された repo ごとに Git の worktree 一覧を読んで探す。
-  // どの repo の worktree でもなければ null。
+  // path にある worktree の ID。repo のルート (main) か、登録された repo ごとに Git の worktree
+  // 一覧を読んで探す。どの repo の worktree でもなければ null。
   async findWorktreeId(worktreePath: string): Promise<string | null> {
     const worktreePathKey = toWorktreePathKey(worktreePath);
-    for (const repo of this.repos.listRepos()) {
+    const repos = this.repos.listRepos();
+    const mainRepo = repos.find((repo) => toWorktreePathKey(repo.repoPath) === worktreePathKey);
+    if (mainRepo) {
+      return toWorktreeId(mainRepo.id, worktreePathKey);
+    }
+    for (const repo of repos) {
       if (!(await isSupportedGitRepo(repo.repoPath))) {
         continue;
       }
@@ -261,6 +211,9 @@ export class Worktrees {
         }
       }
     }
+    for (const listener of this.repoListListeners) {
+      listener(repoList);
+    }
     return repoList;
   }
 
@@ -280,82 +233,37 @@ export class Worktrees {
     }
   }
 
-  // 並び替えは renderer が持っている一覧の全 task worktree を順に送る。書けなかった時は
-  // 一覧が古かった時なので、error center には残さない。renderer は今の並びに戻す。
-  async reorderTaskWorktrees(repoId: string, worktreePaths: string[]): Promise<void> {
-    const repo = this.repos.findById(repoId);
-    if (!repo || !(await saveTaskWorktreeOrder(repo, worktreePaths))) {
-      return;
-    }
-    await this.dependencies.notifyRepoListChanged();
-  }
-
-  async createTaskWorktree(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<CreatedTaskWorktree, CreateWorktreeError>> {
-    return this.createWithGit(repoPath, branchName, (worktreePath) =>
-      createWorktree(repoPath, worktreePath, branchName),
-    );
-  }
-
+  // 新しい task worktree を、repo の .yuru/worktrees の下に、HEAD から切った branch で作る。
   async createForRepoPath(
     repoPath: string,
     branchName: string,
   ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>> {
-    const result = await this.createWithGit(repoPath, branchName, (worktreePath) =>
-      createWorktree(repoPath, worktreePath, branchName),
-    );
-    if (!result.ok) {
-      return fail({ message: createWorktreeErrorMessage(result.error) });
-    }
-    return ok({
-      worktreePath: resolveTaskWorktreePath(repoPath, branchName),
-      branchName,
-    });
-  }
-
-  // 第 2 の worktree 作成方法。branch を HEAD から切る代わりに origin から取り込む。
-  async createFromRemoteBranch(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<CreatedTaskWorktree, CreateWorktreeError>> {
-    return this.createWithGit(repoPath, branchName, async (worktreePath) => {
-      await fetchOriginBranch(repoPath, branchName);
-      await createWorktreeFromOriginBranch(repoPath, worktreePath, branchName);
-    });
-  }
-
-  // 両方の作成方法で共通の、名前解決・事前チェック・作成後の登録。branch の作り方だけが違う。
-  private async createWithGit(
-    repoPath: string,
-    branchName: string,
-    runGitCreate: (worktreePath: string) => Promise<void>,
-  ): Promise<Result<CreatedTaskWorktree, CreateWorktreeError>> {
     const worktreeName = branchName.replace(/\//g, "-");
     const worktreePath = resolveTaskWorktreePath(repoPath, branchName);
-
-    const repo = this.repos.findByPath(repoPath);
-    if (!repo) {
-      return fail({ kind: "repo-not-registered", repoPath });
+    if (!this.repos.findByPath(repoPath)) {
+      return fail({
+        message: `Repository "${repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`,
+      });
     }
-
     if (fs.existsSync(worktreePath)) {
-      return fail({ kind: "worktree-exists", worktreeName });
+      return fail({ message: `Worktree "${worktreeName}" already exists` });
     }
     if (await branchExists(repoPath, branchName)) {
-      return fail({ kind: "branch-exists", branchName });
+      return fail({ message: `Branch "${branchName}" already exists` });
     }
-
     try {
-      await runGitCreate(worktreePath);
+      await createWorktree(repoPath, worktreePath, branchName);
     } catch (error) {
       const appError = this.errors.toAppError(error, { command: "git" });
-      return fail({ kind: "git-failed", message: appError.message, detail: appError.detail });
+      return fail({ message: appError.detail ?? appError.message });
     }
     this.watchRepos();
+    return ok({ worktreePath: toWorktreePathKey(worktreePath), branchName });
+  }
+
+  // worktree の一覧が変わったことを画面に知らせ、読み直し終わるまで待つ。
+  async refreshRepoList(): Promise<void> {
     await this.dependencies.notifyRepoListChanged();
-    return ok({ worktreeId: toWorktreeId(repo.id, worktreePath) });
   }
 
   // 確認ダイアログを閉じる前の削除準備。通常削除の初回だけ force が必要か先に確認し、
@@ -521,7 +429,7 @@ export class Worktrees {
 
   // worktree の repo と Git の位置。worktreePath は toWorktreePathKey で正規化してあり、同じ
   // worktree なら、どこから引いても同じ文字列になる。削除の知らせで渡す path も同じ。
-  async findWorktree(worktreeId: string): Promise<{
+  private async findWorktree(worktreeId: string): Promise<{
     repoId: string;
     repoPath: string;
     worktreePath: string;

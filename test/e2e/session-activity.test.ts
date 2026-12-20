@@ -5,22 +5,22 @@ import {
   codexHasAssistantReply,
   createCommittedRepo,
   createE2eContext,
-  createWorktreeDialog,
   launchWindow,
   newSessionButton,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
   seedClaudeHome,
   seedCodexHome,
+  seedTopics,
+  topicCard,
   visibleWorktreeView,
-  worktreeCard,
   type E2eContext,
 } from "./helpers";
 
 interface ProviderActivityE2e {
   id: "claude" | "codex";
   label: "Claude" | "Codex";
-  branchName: string;
+  topicName: string;
   modelCommandCompleteText: string;
   seedHome(home: string, trustedRepoPath: string): Promise<void>;
   hasAssistantReply(home: string, cwd: string): boolean;
@@ -31,7 +31,7 @@ const providers: ProviderActivityE2e[] = [
   {
     id: "claude",
     label: "Claude",
-    branchName: "activity-claude",
+    topicName: "Activity Claude",
     modelCommandCompleteText: "Set model to",
     seedHome: seedClaudeHome,
     hasAssistantReply: claudeHasAssistantReply,
@@ -45,7 +45,7 @@ const providers: ProviderActivityE2e[] = [
   {
     id: "codex",
     label: "Codex",
-    branchName: "activity-codex",
+    topicName: "Activity Codex",
     modelCommandCompleteText: "Model changed to",
     seedHome: (home, repoPath) => seedCodexHome(home, repoPath, "gpt-6-astra"),
     hasAssistantReply: (home) => codexHasAssistantReply(home),
@@ -65,14 +65,15 @@ for (const provider of providers) {
     let app: ElectronApplication | null = null;
     try {
       const repoDir = await createCommittedRepo(context);
-      await registerRepo(context, repoDir);
+      const repoId = await registerRepo(context, repoDir);
+      await seedTopics(context, [{ repoId, name: provider.topicName }]);
       await provider.seedHome(context.tmpHome, repoDir);
 
       const launched = await launchWindow(context);
       app = launched.app;
       const window = launched.window;
 
-      await startWorktreeSession(window, provider);
+      await startTopicSession(window, provider);
       await expectActivity(window, provider, "waiting");
       if (provider.id === "codex") {
         await runIdleRedraw(app, window, provider);
@@ -119,13 +120,9 @@ async function runIdleRedraw(
   }
 }
 
-async function startWorktreeSession(window: Page, provider: ProviderActivityE2e): Promise<void> {
-  await window.getByRole("button", { name: "New worktree" }).click();
-  await createWorktreeDialog(window)
-    .getByRole("textbox", { name: "Branch name" })
-    .fill(provider.branchName);
-  await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
-  // worktree 作成後、Terminal の session start surface から provider を選ぶ。
+async function startTopicSession(window: Page, provider: ProviderActivityE2e): Promise<void> {
+  // topic を選び、Home から provider を選ぶ。
+  await topicCard(window, provider.topicName).click();
   const sessionView = visibleWorktreeView(window);
   await newSessionButton(window, provider.label).click();
   await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
@@ -151,7 +148,7 @@ async function runNormalConversation(
   }).toPass({ timeout: 90_000 });
   await expectActivity(window, provider, "waiting", 30_000);
   // カードのプレビューが、操作なしで最新の assistant メッセージに更新される
-  await expect(worktreeCard(window, provider.branchName)).toContainText(marker, {
+  await expect(topicCard(window, provider.topicName)).toContainText(marker, {
     timeout: 15_000,
   });
 }
@@ -261,8 +258,8 @@ async function expectActivity(
 }
 
 function sessionDot(window: Page, provider: ProviderActivityE2e, activity: "working" | "waiting") {
-  return worktreeCard(window, provider.branchName).getByLabel(
-    `${provider.label} primary session active · ${activity}`,
+  return topicCard(window, provider.topicName).getByLabel(
+    `${provider.label} session active · ${activity}`,
     { exact: true },
   );
 }
@@ -278,7 +275,7 @@ async function readSessionDotLabels(
   window: Page,
   provider: ProviderActivityE2e,
 ): Promise<string[]> {
-  return worktreeCard(window, provider.branchName)
+  return topicCard(window, provider.topicName)
     .getByLabel(/ session /)
     .evaluateAll((dots) => dots.map((dot) => dot.getAttribute("aria-label") ?? "(no aria-label)"));
 }

@@ -1,0 +1,88 @@
+@layer features {
+  /* 中央の列。上がコードパネル、下がターミナル。コードパネルが占める高さは App が
+     --code-panel-size に置く (どの画面でも同じ割合にする)。 */
+  .centerColumn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    &.hasCodePanel {
+      > :first-child {
+        flex: 0 0 var(--code-panel-size, 60%);
+        min-height: 0;
+      }
+
+      > :last-child {
+        flex: 1 1 auto;
+        min-height: 180px;
+      }
+    }
+  }
+
+  .centerSplitHandle {
+    z-index: 2;
+
+    &::before {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  /* 右の列。幅は App が --explorer-width に置く。 */
+  .rightColumn {
+    width: var(--explorer-width, 375px);
+    min-width: var(--explorer-width, 375px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-panel);
+  }
+
+  /* パスのリンクの行き先を選ばせる浮き窓の行 */
+  .choiceItem {
+    width: 100%;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--bg-selected);
+      outline: none;
+    }
+  }
+
+  .choiceItemName {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-family: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    svg {
+      flex-shrink: 0;
+      color: var(--text-subtle);
+    }
+  }
+
+  .choiceItemMeta {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--text-subtle);
+  }
+}

@@ -1,0 +1,63 @@
+@layer features {
+  /* Explorer panel */
+  .explorerPanel {
+    flex: 1;
+    min-height: 0;
+    background: var(--bg-panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    .panelHeaderStack {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    /* 件数の付いたタブが並ぶと、ラベルのままでは既定の幅を埋めやすい。
+       このタブ列だけ、間を詰めてラベルを出せる幅を広げる (ピルの内側は Tab の compact で詰める)。 */
+    .panelTabs,
+    .explorerTabProbe {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .panelTabCount {
+      min-width: 18px;
+      height: var(--tab-pill-badge-height);
+      padding: 0 5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      line-height: 1;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .panelTabs [aria-selected="true"] .panelTabCount {
+      background: rgba(123, 193, 255, 0.22);
+    }
+
+    /* タブ列の段階 (ラベル / アイコンと件数 / アイコンだけ) は ExplorerPanel が幅を測って決める。
+       要る幅は件数の桁数で変わるため、固定の閾値では余裕があるうちから畳むことになる。 */
+    .panelTabIcon {
+      display: inline-flex;
+    }
+
+    /* 段階を決めるための控えのタブ列。実物と違って縮まないので、実物が畳まれても
+       幅が動かない。動くと「畳む → 収まる → 戻す」の往復になる。 */
+    .panelTabsProbes {
+      position: absolute;
+      top: 0;
+      left: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .explorerTabProbe {
+      width: max-content;
+    }
+  }
+}

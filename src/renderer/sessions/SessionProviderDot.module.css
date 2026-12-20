@@ -80,60 +80,6 @@
       opacity: 0.52;
       filter: saturate(0.72);
     }
-
-    &.suggested {
-      background: transparent;
-
-      &.providerClaude {
-        background: transparent;
-        box-shadow: inset 0 0 0 1.5px #d68949;
-      }
-
-      &.providerCodex {
-        background: transparent;
-        box-shadow: inset 0 0 0 1.5px #64b8f5;
-      }
-
-      &.providerDevin {
-        background: transparent;
-        box-shadow: inset 0 0 0 1.5px #10b981;
-      }
-
-      &.providerAntigravity {
-        background: transparent;
-        box-shadow: inset 0 0 0 1.5px #a3e635;
-      }
-
-      &.active {
-        &.providerClaude {
-          background: #ffbf80;
-          box-shadow:
-            0 0 0 1px rgba(255, 180, 98, 0.35),
-            0 0 10px rgba(255, 180, 98, 0.28);
-        }
-
-        &.providerCodex {
-          background: #8cd0ff;
-          box-shadow:
-            0 0 0 1px rgba(123, 193, 255, 0.35),
-            0 0 10px rgba(123, 193, 255, 0.28);
-        }
-
-        &.providerDevin {
-          background: #34d399;
-          box-shadow:
-            0 0 0 1px rgba(52, 211, 153, 0.35),
-            0 0 10px rgba(52, 211, 153, 0.28);
-        }
-
-        &.providerAntigravity {
-          background: #c7f464;
-          box-shadow:
-            0 0 0 1px rgba(182, 240, 82, 0.35),
-            0 0 10px rgba(182, 240, 82, 0.28);
-        }
-      }
-    }
   }
 
   @keyframes sessions-provider-dot-working {

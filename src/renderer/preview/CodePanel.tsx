@@ -22,9 +22,18 @@ interface CodePanelProps {
   // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
   scope?: GitDiffScope;
   worktreeId: string;
+  // ヘッダの左端に出す、開いているファイルの worktree の名前。外のファイルは External と出す。
+  worktreeLabel: string;
 }
 
-export function CodePanel({ line, onClose, path, scope, worktreeId }: CodePanelProps) {
+export function CodePanel({
+  line,
+  onClose,
+  path,
+  scope,
+  worktreeId,
+  worktreeLabel,
+}: CodePanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
   // 別のファイルに移っても、次の値が届くまでは前の値のまま (Reviewed のチェックのガワを保つ)。
   const fileReviewLive = useLive("review:file", worktreeId, path, scope ?? null);
@@ -62,6 +71,7 @@ export function CodePanel({ line, onClose, path, scope, worktreeId }: CodePanelP
   return (
     <section className={styles.codePanel} aria-label="Code panel">
       <CodePanelHeader
+        worktreeBadge={isExternal ? null : worktreeLabel}
         path={path}
         baseBranch={fileReview?.baseBranch}
         mode={mode}

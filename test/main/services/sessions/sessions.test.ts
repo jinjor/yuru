@@ -1,39 +1,104 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
 import type { AgentId } from "../../../../src/shared/agents.ts";
-import type { Agent } from "../../../../src/main/services/agents/index.ts";
-import type { WorktreeSessionHint } from "../../../../src/main/services/agents/session-detection.ts";
-import type { TerminalRuntimeInfo } from "../../../../src/main/services/terminal-runtimes/index.ts";
-import type { AgentActivityState } from "../../../../src/shared/terminal-runtimes.ts";
-
-type StoredSessionSnapshot = Awaited<ReturnType<Agent["loadStoredSessions"]>>[number];
+import type { StartedAgent } from "../../../../src/main/services/agents/index.ts";
+import type {
+  TerminalRuntimeInfo,
+  TerminalRuntimes as TerminalRuntimesType,
+} from "../../../../src/main/services/terminal-runtimes/index.ts";
+import type { TerminalLaunchRequest } from "../../../../src/main/services/terminal-runtimes/runtime.ts";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-sessions-test-"));
-const metadataPath = path.join(tempDir, "metadata.json");
-process.env.YURU_METADATA_PATH = metadataPath;
-process.env.YURU_HOME = tempDir;
+const yuruHome = path.join(tempDir, "home");
+process.env.YURU_METADATA_PATH = path.join(tempDir, "metadata.json");
+process.env.YURU_HOME = yuruHome;
+
+const repoPath = path.join(tempDir, "repo");
+fs.mkdirSync(repoPath);
+execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repoPath });
+const repoRealPath = fs.realpathSync(repoPath);
 
 const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Sessions } = await import("../../../../src/main/services/sessions/sessions.ts");
-const { TerminalRuntimes } =
-  await import("../../../../src/main/services/terminal-runtimes/terminal-runtimes.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { attachPrimarySessionByPath, detachPrimarySessionByPath, upsertTaskWorktree } =
-  await import("../../../../src/main/services/sessions/primary-session-metadata.ts");
-const { toWorktreeId } =
-  await import("../../../../src/main/services/worktrees/worktree-identity.ts");
+const { Workspace } = await import("../../../../src/main/services/workspace/workspace.ts");
 
-function createHarness(options: {
-  hints?: (worktreePaths: readonly string[]) => Promise<WorktreeSessionHint[]>;
-  snapshots?: () => Promise<StoredSessionSnapshot[]>;
-  preview?: (provider: AgentId, agentSessionId: string) => Promise<string | null>;
-}) {
+interface StartedRuntime {
+  terminalRuntimeId: string;
+  request: TerminalLaunchRequest;
+  info: TerminalRuntimeInfo;
+}
+
+// PTY を起動しない TerminalRuntimes。起動を記録し、終了をテストから起こせる。
+class FakeTerminalRuntimes {
+  readonly started: StartedRuntime[] = [];
+  readonly killed: string[] = [];
+  private readonly running = new Map<string, TerminalRuntimeInfo>();
+  private readonly listeners: Parameters<TerminalRuntimesType["addTerminalRuntimeListener"]>[0][] =
+    [];
+
+  addTerminalRuntimeListener(
+    listener: Parameters<TerminalRuntimesType["addTerminalRuntimeListener"]>[0],
+  ): void {
+    this.listeners.push(listener);
+  }
+
+  startTerminal(request: TerminalLaunchRequest) {
+    const terminalRuntimeId = `runtime-${this.started.length + 1}`;
+    this.started.push({ terminalRuntimeId, request, info: request.info });
+    this.running.set(terminalRuntimeId, request.info);
+    return { terminalRuntimeId, terminal: {} as StartedAgent["terminal"], pid: 1 };
+  }
+
+  getInfos(): Map<string, TerminalRuntimeInfo> {
+    return new Map(this.running);
+  }
+
+  findSessionRuntime(topicId: string, sessionId: string) {
+    for (const [terminalRuntimeId, info] of this.running) {
+      if (
+        info.owner.kind === "session" &&
+        info.owner.topicId === topicId &&
+        info.owner.sessionId === sessionId
+      ) {
+        return { terminalRuntimeId, activityState: "working" as const };
+      }
+    }
+    return null;
+  }
+
+  setAgentSessionId(terminalRuntimeId: string, agentSessionId: string): void {
+    const info = this.running.get(terminalRuntimeId);
+    if (info && info.provider !== null) {
+      this.running.set(terminalRuntimeId, { ...info, agentSessionId });
+    }
+  }
+
+  async killTerminalRuntime(terminalRuntimeId: string): Promise<void> {
+    this.killed.push(terminalRuntimeId);
+    this.exit(terminalRuntimeId);
+  }
+
+  exit(terminalRuntimeId: string): void {
+    const info = this.running.get(terminalRuntimeId);
+    if (!info) {
+      return;
+    }
+    this.running.delete(terminalRuntimeId);
+    for (const listener of this.listeners) {
+      listener.onExited?.(terminalRuntimeId, info);
+    }
+  }
+}
+
+function createHarness() {
   const errors = new Errors({ noticesChanged: () => {} });
   const agents = new Agents({ errors });
   const repos = new Repos({ repoListChanged: async () => {} });
@@ -42,82 +107,91 @@ function createHarness(options: {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const terminalRuntimes = new TerminalRuntimes(
-    { ptyData: () => {}, terminalRuntimeExited: () => {} },
-    { agents, errors },
+  const workspace = new Workspace(
+    { workspaceChanged: async () => {} },
+    { repos, worktrees, agents, errors },
   );
+  const terminalRuntimes = new FakeTerminalRuntimes();
+  const changedTopics: string[] = [];
+  const changedMainRepos: string[] = [];
   const sessions = new Sessions(
-    { worktreeSessionsChanged: async () => {} },
+    {
+      topicSessionsChanged: async (topicId) => {
+        changedTopics.push(topicId);
+      },
+      mainTerminalsChanged: async (repoId) => {
+        changedMainRepos.push(repoId);
+      },
+    },
     { apiSocketPath: "/tmp/test.sock", yuruCliPath: "/tmp/yuru" },
-    { repos, worktrees, agents, terminalRuntimes, errors },
+    {
+      repos,
+      worktrees,
+      workspace,
+      agents,
+      terminalRuntimes: terminalRuntimes as unknown as TerminalRuntimesType,
+      errors,
+    },
   );
 
-  let hintScans = 0;
+  // 起動した CLI が作る session の ID は、テストが resolveSessionId で渡すまで分からない。
+  const pendingSessionIds: ((agentSessionId: string) => void)[] = [];
   for (const agent of agents.listAgents()) {
-    vi.spyOn(agent, "loadStoredSessions").mockImplementation(async () => {
-      if (agent.id !== "codex" || !options.snapshots) {
-        return [];
-      }
-      return options.snapshots();
-    });
-    vi.spyOn(agent, "loadWorktreeSessionHints").mockImplementation(async (worktreePaths) => {
-      if (agent.id !== "codex") {
-        return [];
-      }
-      hintScans += 1;
-      return options.hints ? options.hints(worktreePaths) : [];
-    });
-    vi.spyOn(agent, "loadStoredSessionPreview").mockImplementation(async (agentSessionId) => {
-      const lastMessage = options.preview ? await options.preview(agent.id, agentSessionId) : null;
-      return lastMessage === null ? null : { lastMessage, timestamp: 0 };
-    });
+    vi.spyOn(agent, "createSessionLaunch").mockImplementation(async (context) => ({
+      cwd: context.repoPath,
+      args: ["--session", context.sessionId],
+      waitForSessionId: () =>
+        new Promise<string>((resolve) => {
+          pendingSessionIds.push(resolve);
+        }),
+    }));
+    vi.spyOn(agent, "createResumeLaunch").mockImplementation(async (target) => ({
+      cwd: target.cwd,
+      args: ["--resume", target.agentSessionId],
+    }));
+    vi.spyOn(agent, "hasStoredSession").mockResolvedValue(true);
+    vi.spyOn(agent, "loadStoredSessionPreview").mockImplementation(async (agentSessionId) => ({
+      lastMessage: `preview of ${agentSessionId}`,
+      timestamp: 0,
+    }));
   }
 
   return {
     sessions,
+    workspace,
     errors,
-    getHintScans: () => hintScans,
-    // 動いている端末を、PTY を起動せずに与える。
-    setRunningTerminals: (
-      runtimes: {
-        terminalRuntimeId: string;
-        info: TerminalRuntimeInfo;
-        activityState: AgentActivityState;
-      }[],
-    ) => {
-      vi.spyOn(terminalRuntimes, "getInfos").mockReturnValue(
-        new Map(runtimes.map((runtime) => [runtime.terminalRuntimeId, runtime.info])),
-      );
-      vi.spyOn(terminalRuntimes, "findAgentSessionRuntime").mockImplementation(
-        (provider, agentSessionId) => {
-          const runtime = runtimes.find(
-            ({ info }) => info.provider === provider && info.agentSessionId === agentSessionId,
-          );
-          return runtime
-            ? { terminalRuntimeId: runtime.terminalRuntimeId, activityState: runtime.activityState }
-            : null;
-        },
-      );
-      vi.spyOn(terminalRuntimes, "listUnresolvedAgentRuntimes").mockReturnValue(
-        runtimes.flatMap(({ terminalRuntimeId, info, activityState }) =>
-          info.provider !== null && info.agentSessionId === null
-            ? [
-                {
-                  terminalRuntimeId,
-                  provider: info.provider,
-                  launchWorktreePath: info.launchWorktreePath,
-                  activityState,
-                },
-              ]
-            : [],
-        ),
-      );
+    agents,
+    terminalRuntimes,
+    changedTopics,
+    changedMainRepos,
+    resolveSessionId: async (agentSessionId: string) => {
+      const resolve = pendingSessionIds.shift();
+      assert.ok(resolve);
+      resolve(agentSessionId);
+      await new Promise((done) => setImmediate(done));
     },
   };
 }
 
+async function createTopic(
+  workspace: InstanceType<typeof Workspace>,
+  name = "Topic",
+): Promise<string> {
+  const result = await workspace.createTopic("repo", name);
+  assert.ok(result.ok);
+  return result.data.topicId;
+}
+
+function storedSessions(workspace: InstanceType<typeof Workspace>, topicId: string) {
+  return workspace.findTopic(topicId)?.sessions ?? [];
+}
+
 beforeEach(() => {
-  fs.rmSync(metadataPath, { force: true });
+  fs.rmSync(yuruHome, { recursive: true, force: true });
+  fs.writeFileSync(
+    process.env.YURU_METADATA_PATH!,
+    JSON.stringify({ repos: [{ id: "repo", repoPath }] }),
+  );
 });
 
 afterEach(() => {
@@ -128,312 +202,227 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-function snapshot(
-  agentSessionId: string,
-  project: string,
-  timestamp: number,
-): StoredSessionSnapshot {
-  return {
-    provider: "codex",
-    agentSessionId,
-    project,
-    timestamp,
-    lastMessage: "",
-  };
-}
+test("createTopicSession は repo のルートで agent を起動し、session ID が分かったら記録する", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
 
-test("worktree ごとに走査結果をキャッシュし、forgetSuggestedSessions で再走査する", async () => {
-  const worktreePath = path.join(tempDir, "wt-a");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  const { sessions, getHintScans } = createHarness({
-    snapshots: async () => [snapshot("s1", worktreePath, 10)],
-    hints: async () => [{ provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 }],
-    preview: async () => "first preview",
-  });
+  const started = await sessions.createTopicSession(topicId, "claude");
 
-  const first = await sessions.getSuggestedSessions(worktreeId);
-  const second = await sessions.getSuggestedSessions(worktreeId);
+  const [runtime] = terminalRuntimes.started;
+  assert.equal(started.terminalRuntimeId, runtime.terminalRuntimeId);
+  assert.equal(runtime.request.cwd, repoPath);
+  assert.equal(runtime.request.env.YURU_TOPIC_ID, topicId);
+  assert.equal(runtime.request.env.YURU_REPO_PATH, repoPath);
+  assert.equal(runtime.request.env.YURU_WORKTREE_PATH, undefined);
+  assert.equal(runtime.info.owner.kind, "session");
+  const [recorded] = storedSessions(workspace, topicId);
+  assert.deepEqual(
+    { provider: recorded.provider, agentSessionId: recorded.agentSessionId },
+    { provider: "claude", agentSessionId: null },
+  );
 
-  assert.equal(getHintScans(), 1);
-  assert.equal(first.length, 1);
-  assert.deepEqual(second, first);
+  await resolveSessionId("claude-session-1");
 
-  sessions.forgetSuggestedSessions(worktreeId);
-  await sessions.getSuggestedSessions(worktreeId);
-  assert.equal(getHintScans(), 2);
+  assert.equal(storedSessions(workspace, topicId)[0].agentSessionId, "claude-session-1");
+  assert.equal(terminalRuntimes.getInfos().get(runtime.terminalRuntimeId)?.agentSessionId, "claude-session-1");
 });
 
-test("primary の追加と detach は再走査なしで除外結果に反映される", async () => {
-  const worktreePath = path.join(tempDir, "wt-b");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  upsertTaskWorktree("repo-1", worktreePath);
+test("session を作る前に終わった session は記録から消し、作った後に終わった session は残す", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
+  await sessions.createTopicSession(topicId, "claude");
+  await sessions.createTopicSession(topicId, "codex");
+  await resolveSessionId("claude-session-1");
 
-  const { sessions, getHintScans } = createHarness({
-    snapshots: async () => [snapshot("s1", worktreePath, 5), snapshot("s2", worktreePath, 9)],
-    hints: async () => [
-      { provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 },
-      { provider: "codex", agentSessionId: "s2", worktreePath, worktreeRank: 1 },
-    ],
-    preview: async (_provider, id) => `preview:${id}`,
-  });
+  terminalRuntimes.exit("runtime-1");
+  terminalRuntimes.exit("runtime-2");
 
-  const initial = await sessions.getSuggestedSessions(worktreeId);
   assert.deepEqual(
-    initial.map((item) => item.agentSessionKey),
-    ["codex:s1", "codex:s2"],
+    storedSessions(workspace, topicId).map((session) => session.agentSessionId),
+    ["claude-session-1"],
   );
-
-  attachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "s1" });
-  const afterAttach = await sessions.getSuggestedSessions(worktreeId);
-  assert.deepEqual(
-    afterAttach.map((item) => item.agentSessionKey),
-    ["codex:s2"],
-  );
-
-  detachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "s1" });
-  const afterDetach = await sessions.getSuggestedSessions(worktreeId);
-  assert.deepEqual(
-    afterDetach.map((item) => item.agentSessionKey),
-    ["codex:s1", "codex:s2"],
-  );
-  assert.equal(getHintScans(), 1);
 });
 
-test("キャッシュした候補に対して最新の preview を都度読み込み、並びと timestamp を保つ", async () => {
-  const worktreePath = path.join(tempDir, "wt-c");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  let currentPreview = "old preview";
+test("getTopicSessions は topic の session の並びで、動いているかとプレビューを返す", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
+  await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session-1");
+  await sessions.createTopicSession(topicId, "codex");
+  await resolveSessionId("codex-session-1");
+  terminalRuntimes.exit("runtime-1");
 
-  const { sessions, getHintScans } = createHarness({
-    snapshots: async () => [snapshot("s1", worktreePath, 5), snapshot("s2", worktreePath, 9)],
-    hints: async () => [
-      { provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 },
-      { provider: "codex", agentSessionId: "s2", worktreePath, worktreeRank: 1 },
-    ],
-    preview: async (_provider, id) => (id === "s1" ? currentPreview : "static"),
-  });
+  const result = await sessions.getTopicSessions(topicId);
 
-  const first = await sessions.getSuggestedSessions(worktreeId);
-  assert.equal(first[0]?.preview, "old preview");
-
-  currentPreview = "updated preview";
-  const second = await sessions.getSuggestedSessions(worktreeId);
-  assert.equal(getHintScans(), 1);
   assert.deepEqual(
-    second.map((item) => [item.agentSessionKey, item.preview, item.timestamp]),
+    result.sessions.map(({ provider, state, preview, terminalRuntimeId }) => ({
+      provider,
+      state,
+      preview,
+      terminalRuntimeId,
+    })),
     [
-      ["codex:s1", "updated preview", 5],
-      ["codex:s2", "static", 9],
+      {
+        provider: "claude",
+        state: "inactive",
+        preview: "preview of claude-session-1",
+        terminalRuntimeId: null,
+      },
+      {
+        provider: "codex",
+        state: "active",
+        preview: "preview of codex-session-1",
+        terminalRuntimeId: "runtime-2",
+      },
     ],
   );
 });
 
-test("走査が失敗したら Errors に記録し、forget 後に再試行できる", async () => {
-  const worktreePath = path.join(tempDir, "wt-d");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  let shouldFail = true;
+test("resumeTopicSession は記録した cwd で再開し、動いていれば同じ runtime を返す", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
+  await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session-1");
+  terminalRuntimes.exit("runtime-1");
+  const [{ sessionId }] = storedSessions(workspace, topicId);
 
-  const { sessions, errors, getHintScans } = createHarness({
-    snapshots: async () => [snapshot("s1", worktreePath, 1)],
-    hints: async () => {
-      if (shouldFail) {
-        throw new Error("scan failed");
-      }
-      return [{ provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 }];
-    },
+  const resumed = await sessions.resumeTopicSession(topicId, sessionId);
+  const again = await sessions.resumeTopicSession(topicId, sessionId);
+
+  assert.deepEqual(resumed, { ok: true, data: { terminalRuntimeId: "runtime-2" } });
+  assert.deepEqual(again, resumed);
+  assert.deepEqual(terminalRuntimes.started[1].request.startupCommand?.args, [
+    "--resume",
+    "claude-session-1",
+  ]);
+  assert.equal(terminalRuntimes.started[1].request.cwd, repoPath);
+  assert.equal(terminalRuntimes.started.length, 2);
+});
+
+test("resumeTopicSession は agent の履歴から消えた session を記録から外す", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId, agents } = createHarness();
+  const topicId = await createTopic(workspace);
+  await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session-1");
+  terminalRuntimes.exit("runtime-1");
+  vi.spyOn(agents.getAgent("claude"), "hasStoredSession").mockResolvedValue(false);
+  const [{ sessionId }] = storedSessions(workspace, topicId);
+
+  await assert.rejects(() => sessions.resumeTopicSession(topicId, sessionId), /no longer exists/);
+
+  assert.deepEqual(storedSessions(workspace, topicId), []);
+});
+
+test("detachTopicSession は動いている session を外させず、止まっていれば記録だけ外す", async () => {
+  const { sessions, workspace, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
+  await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session-1");
+  const [{ sessionId }] = storedSessions(workspace, topicId);
+
+  await assert.rejects(() => sessions.detachTopicSession(topicId, sessionId), /still running/);
+  terminalRuntimes.exit("runtime-1");
+  await sessions.detachTopicSession(topicId, sessionId);
+
+  assert.deepEqual(storedSessions(workspace, topicId), []);
+});
+
+test("reorderTopicSessions は顔ぶれが同じときだけ並びを書く", async () => {
+  const { sessions, workspace, resolveSessionId } = createHarness();
+  const topicId = await createTopic(workspace);
+  for (const provider of ["claude", "codex"] satisfies AgentId[]) {
+    await sessions.createTopicSession(topicId, provider);
+    await resolveSessionId(`${provider}-session`);
+  }
+  const [first, second] = storedSessions(workspace, topicId).map((session) => session.sessionId);
+
+  await sessions.reorderTopicSessions(topicId, [second]);
+  assert.deepEqual(
+    storedSessions(workspace, topicId).map((session) => session.sessionId),
+    [first, second],
+  );
+  await sessions.reorderTopicSessions(topicId, [second, first]);
+  assert.deepEqual(
+    storedSessions(workspace, topicId).map((session) => session.sessionId),
+    [second, first],
+  );
+});
+
+test("createSessionFromApi は topic の外からなら、prompt の 1 行目を名前にした topic を repo に作る", async () => {
+  const { sessions, workspace, terminalRuntimes } = createHarness();
+
+  const result = await sessions.createSessionFromApi({
+    topicId: null,
+    repoPath,
+    worktreePath: null,
+    provider: "codex",
+    initialPrompt: "Fix the flaky test\nDetails follow.",
   });
 
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  assert.deepEqual(await sessions.getSuggestedSessions(worktreeId), []);
+  assert.ok(result.ok);
+  const topic = workspace.findTopic(result.data.topicId);
+  assert.equal(topic?.name, "Fix the flaky test");
+  assert.equal(topic?.sessions.length, 1);
+  assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
+});
+
+test("createSessionFromApi は topic の端末からなら同じ topic に session を加え、worktree を紐づける", async () => {
+  const { sessions, workspace } = createHarness();
+  const topicId = await createTopic(workspace);
+  const worktreePath = path.join(repoRealPath, ".yuru", "worktrees", "child");
+
+  const result = await sessions.createSessionFromApi({
+    topicId,
+    repoPath,
+    worktreePath,
+    provider: "claude",
+  });
+
+  assert.deepEqual(result, { ok: true, data: { topicId, provider: "claude" } });
+  assert.deepEqual(workspace.findTopic(topicId)?.worktrees, [
+    { worktreePath, createdByTopic: false },
+  ]);
+  assert.equal(storedSessions(workspace, topicId).length, 1);
+});
+
+test("createSessionFromApi は登録されていない repo の path を拒否して Errors に残す", async () => {
+  const { sessions, errors } = createHarness();
+
+  const result = await sessions.createSessionFromApi({
+    topicId: null,
+    repoPath: path.join(tempDir, "unknown"),
+    worktreePath: null,
+    provider: "claude",
+  });
+
+  assert.equal(result.ok, false);
   assert.equal(errors.listErrorNotices().length, 1);
-  assert.deepEqual(await sessions.getSuggestedSessions(worktreeId), []);
-  assert.equal(getHintScans(), 1);
-
-  shouldFail = false;
-  sessions.forgetSuggestedSessions(worktreeId);
-  const retried = await sessions.getSuggestedSessions(worktreeId);
-  assert.equal(getHintScans(), 2);
-  assert.deepEqual(
-    retried.map((item) => item.agentSessionKey),
-    ["codex:s1"],
-  );
 });
 
-test("primary session に、動いている runtime とその活動状態、保存済みの最新メッセージを載せる", async () => {
-  const worktreePath = path.join(tempDir, "wt-e");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  upsertTaskWorktree("repo-1", worktreePath);
-  attachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "codex-1" });
-  attachPrimarySessionByPath(worktreePath, { provider: "claude", agentSessionId: "claude-1" });
+test("openMainTerminal は topic を持たない素のターミナルを repo のルートで開く", async () => {
+  const { sessions, terminalRuntimes, changedMainRepos } = createHarness();
 
-  const { sessions, setRunningTerminals } = createHarness({
-    preview: async (_provider, id) => (id === "codex-1" ? "latest message" : null),
-  });
-  setRunningTerminals([
-    {
-      terminalRuntimeId: "runtime-1",
-      info: {
-        provider: "codex",
-        agentSessionId: "codex-1",
-        launchWorktreePath: worktreePath,
-        startedAt: 0,
-      },
-      activityState: "working",
-    },
-  ]);
+  await sessions.openMainTerminal("repo");
+  await sessions.openMainTerminal("repo");
 
-  assert.deepEqual((await sessions.getWorktreeSessions(worktreeId)).primarySessions, [
-    {
-      provider: "codex",
-      agentSessionKey: "codex:codex-1",
-      activeTerminalRuntimeId: "runtime-1",
-      state: "active",
-      activityState: "working",
-      preview: "latest message",
-    },
-    {
-      provider: "claude",
-      agentSessionKey: "claude:claude-1",
-      activeTerminalRuntimeId: null,
-      state: "inactive",
-      activityState: "waiting",
-      preview: "",
-    },
-  ]);
+  assert.deepEqual(sessions.listMainTerminals("repo"), ["runtime-1", "runtime-2"]);
+  const [runtime] = terminalRuntimes.started;
+  assert.equal(runtime.request.cwd, repoPath);
+  assert.equal(runtime.request.env.YURU_TOPIC_ID, undefined);
+  assert.equal(runtime.request.startupCommand, undefined);
+  assert.deepEqual(changedMainRepos, ["repo", "repo"]);
 });
 
-test("session ID 未確定の runtime は primary が 1 件も無い時だけ行になる", async () => {
-  const worktreePath = path.join(tempDir, "wt-f");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-  upsertTaskWorktree("repo-1", worktreePath);
+test("topic を閉じると、その topic の session の runtime だけを止める", async () => {
+  const { sessions, workspace, terminalRuntimes } = createHarness();
+  const closingTopicId = await createTopic(workspace, "Closing");
+  const keptTopicId = await createTopic(workspace, "Kept");
+  await sessions.createTopicSession(closingTopicId, "claude");
+  await sessions.createTopicSession(keptTopicId, "claude");
+  await sessions.openMainTerminal("repo");
 
-  const { sessions, setRunningTerminals } = createHarness({});
-  setRunningTerminals([
-    {
-      terminalRuntimeId: "runtime-pending",
-      info: {
-        provider: "devin",
-        agentSessionId: null,
-        launchWorktreePath: worktreePath,
-        startedAt: 0,
-      },
-      activityState: "working",
-    },
-  ]);
+  await workspace.closeTopic(closingTopicId);
 
-  assert.deepEqual((await sessions.getWorktreeSessions(worktreeId)).primarySessions, [
-    {
-      provider: "devin",
-      agentSessionKey: null,
-      activeTerminalRuntimeId: "runtime-pending",
-      state: "active",
-      activityState: "working",
-      preview: "",
-    },
-  ]);
-
-  attachPrimarySessionByPath(worktreePath, { provider: "codex", agentSessionId: "codex-1" });
-  assert.deepEqual(
-    (await sessions.getWorktreeSessions(worktreeId)).primarySessions.map(
-      (item) => item.agentSessionKey,
-    ),
-    ["codex:codex-1"],
-  );
-});
-
-test("suggested session に、動いている runtime とその活動状態を載せる", async () => {
-  const worktreePath = path.join(tempDir, "wt-g");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
-
-  const { sessions, setRunningTerminals } = createHarness({
-    snapshots: async () => [snapshot("s1", worktreePath, 3)],
-    hints: async () => [{ provider: "codex", agentSessionId: "s1", worktreePath, worktreeRank: 0 }],
-    preview: async () => "hello",
-  });
-  setRunningTerminals([
-    {
-      terminalRuntimeId: "runtime-2",
-      info: {
-        provider: "codex",
-        agentSessionId: "s1",
-        launchWorktreePath: worktreePath,
-        startedAt: 0,
-      },
-      activityState: "working",
-    },
-  ]);
-
-  assert.deepEqual(await sessions.getSuggestedSessions(worktreeId), [
-    {
-      provider: "codex",
-      agentSessionKey: "codex:s1",
-      activeTerminalRuntimeId: "runtime-2",
-      state: "active",
-      activityState: "working",
-      preview: "hello",
-      timestamp: 3,
-    },
-  ]);
-});
-
-test("非対応 provider の primary session が残っていても表示対象から除き、他を壊さない", async () => {
-  const worktreeA = path.join(tempDir, "wt-legacy-mixed");
-  const worktreeB = path.join(tempDir, "wt-legacy-only");
-  const worktreeAId = toWorktreeId("repo-1", worktreeA);
-  const worktreeBId = toWorktreeId("repo-1", worktreeB);
-  fs.writeFileSync(
-    metadataPath,
-    JSON.stringify({
-      repos: [],
-      taskWorktrees: [
-        {
-          repoId: "repo-1",
-          worktreePath: worktreeA,
-          primarySessions: [
-            { provider: "kimi", agentSessionId: "kimi-1" },
-            { provider: "codex", agentSessionId: "codex-1" },
-          ],
-        },
-        {
-          repoId: "repo-1",
-          worktreePath: worktreeB,
-          primarySessions: [{ provider: "kimi", agentSessionId: "kimi-2" }],
-        },
-      ],
-    }),
-  );
-
-  const { sessions, setRunningTerminals } = createHarness({
-    preview: async () => "hello",
-  });
-  setRunningTerminals([
-    {
-      terminalRuntimeId: "runtime-pending",
-      info: {
-        provider: "devin",
-        agentSessionId: null,
-        launchWorktreePath: worktreeB,
-        startedAt: 0,
-      },
-      activityState: "working",
-    },
-  ]);
-
-  assert.deepEqual(
-    (await sessions.getWorktreeSessions(worktreeAId)).primarySessions.map(
-      (item) => item.agentSessionKey,
-    ),
-    ["codex:codex-1"],
-  );
-  // 非対応の primary しか無い worktree でも、ID 未確定の runtime を隠さない。
-  assert.deepEqual((await sessions.getWorktreeSessions(worktreeBId)).primarySessions, [
-    {
-      provider: "devin",
-      agentSessionKey: null,
-      activeTerminalRuntimeId: "runtime-pending",
-      state: "active",
-      activityState: "working",
-      preview: "",
-    },
-  ]);
+  assert.deepEqual(terminalRuntimes.killed, ["runtime-1"]);
+  assert.equal(workspace.findTopic(closingTopicId), null);
 });

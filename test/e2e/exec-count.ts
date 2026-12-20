@@ -48,7 +48,6 @@ export const REAL_PROVIDER_E2E_FILES = [
   "provider-session.test.ts",
   "session-activity.test.ts",
   "devin-activity.test.ts",
-  "worktree-view-keep-alive.test.ts",
 ] as const;
 
 // 3 秒・10 秒ポーリングの境界による ±数回の揺れは許容しつつ、構造的な増加（二重走査や

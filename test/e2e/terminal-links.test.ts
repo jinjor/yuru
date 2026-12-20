@@ -2,7 +2,11 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { existsSync } from "node:fs";
+import { createFakeAgentBin, fakeAgentEnv, fakePrintCommand } from "./fake-agents";
 import {
+  bookmarksButton,
+  bookmarksPopover,
   closeYuru,
   codePanel,
   createCommittedRepo,
@@ -11,31 +15,56 @@ import {
   expectPreviewPath,
   git,
   launchWindow,
+  newSessionButton,
+  openedExternalUrls,
   openMainTerminal,
-  pushLiveValue,
-  recordLiveSubscriptions,
   registerRepo,
+  seedTopics,
   sidebar,
+  stubOpenExternal,
+  topicCard,
   visibleWorktreeView,
-  worktreeCard,
+  worktreeRow,
+  type E2eContext,
 } from "./helpers";
-import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity";
 
-// 実ブラウザを開かないよう shell.openExternal を記録用スタブに差し替える。
-async function stubOpenExternal(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    (globalThis as { __openedExternalUrls?: string[] }).__openedExternalUrls = opened;
-    shell.openExternal = async (url: string) => {
-      opened.push(url);
-    };
-  });
+// topic を選び、fake の agent の session を 1 つ動かした状態で起動する。agent の端末に
+// print で文字列を出させ、topic の session のターミナルのリンクを確かめる。
+async function launchTopicSession(
+  context: E2eContext,
+  repoDir: string,
+  worktreePaths: string[] = [],
+): Promise<{ app: ElectronApplication; window: Page }> {
+  const repoId = await registerRepo(context, repoDir);
+  await seedTopics(context, [
+    {
+      repoId,
+      name: "Links",
+      worktrees: worktreePaths.map((worktreePath) => ({ worktreePath, createdByTopic: true })),
+    },
+  ]);
+  const binDir = await createFakeAgentBin(context.tmpHome);
+  const { app, window } = await launchWindow(context, { env: fakeAgentEnv(binDir) });
+  await stubOpenExternal(app);
+  await topicCard(window, "Links").click();
+  await newSessionButton(window, "Codex").click();
+  await expect(window.locator(".xterm")).toContainText("FAKE_CODEX started", { timeout: 10_000 });
+  return { app, window };
 }
 
-function openedExternalUrls(app: ElectronApplication): Promise<string[]> {
-  return app.evaluate(
-    () => (globalThis as { __openedExternalUrls?: string[] }).__openedExternalUrls ?? [],
-  );
+// agent に text を出力させ、その行を返す。
+async function printInAgent(window: Page, text: string): Promise<Locator> {
+  await window.locator(".xterm").click();
+  await window.keyboard.type(fakePrintCommand(text));
+  await window.keyboard.press("Enter");
+  const row = window.locator(".xterm-rows > div", { hasText: text }).last();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  return row;
+}
+
+async function openBookmarkList(window: Page): Promise<Locator> {
+  await bookmarksButton(window).click();
+  return bookmarksPopover(window).getByRole("list", { name: "Bookmarks" });
 }
 
 function collectDialogs(window: Page): string[] {
@@ -105,35 +134,7 @@ test("OSC 8 ハイパーリンクのクリックは確認ダイアログなし�
   }
 });
 
-test("standalone terminal の URL は Bookmarks に追加されない", async () => {
-  const context = await createE2eContext();
-  let app: ElectronApplication | null = null;
-  try {
-    const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
-    app = launched.app;
-    const window = launched.window;
-
-    await openMainTerminal(window);
-    await window.locator(".xterm").click();
-    await window.keyboard.type("H=http; printf '%s://127.0.0.1:1/from-terminal\\n' \"$H\"");
-    await window.keyboard.press("Enter");
-    await expect(
-      window.locator(".xterm-rows > div", {
-        hasText: "http://127.0.0.1:1/from-terminal",
-      }),
-    ).toBeVisible({ timeout: 10_000 });
-
-    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
-    await expect(window.getByText("No bookmarks", { exact: true })).toBeVisible();
-  } finally {
-    await closeYuru(app);
-    await context.cleanup();
-  }
-});
-
-test("ターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて Bookmarks に登録する", async () => {
+test("main の素のターミナルの URL は開くだけで、どこにもブックマークしない", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -146,30 +147,37 @@ test("ターミナルの全角括弧内の URL をクリックすると括弧や
 
     await openMainTerminal(window);
     await window.locator(".xterm").click();
-    // リンクテキストをシェル変数で組み立て、echo された入力行が出力行と
-    // 同じテキストにならないようにする（クリック対象の行を一意にするため）。
-    await window.keyboard.type("H=http; printf '（%s://example.com/clicked）。後続文\\n' \"$H\"");
+    await window.keyboard.type("H=http; printf '%s://127.0.0.1:1/from-terminal\\n' \"$H\"");
     await window.keyboard.press("Enter");
     const linkRow = window.locator(".xterm-rows > div", {
-      hasText: "http://example.com/clicked",
+      hasText: "http://127.0.0.1:1/from-terminal",
     });
     await expect(linkRow).toBeVisible({ timeout: 10_000 });
+    await clickTerminalRowStart(linkRow, window);
 
-    // 行の上には xterm のオーバーレイ要素が重なっていて locator.click() は
-    // hit-target チェックで進まないため、座標を計算して mouse で直接クリックする。
-    // リンクは行頭から始まるので、行の左端付近を狙う。
-    const box = await linkRow.boundingBox();
-    if (!box) {
-      throw new Error("Link row is not visible");
-    }
-    const x = box.x + 20;
-    const y = box.y + box.height / 2;
-    await window.mouse.move(x, y);
-    await window.mouse.click(x, y);
+    await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://127.0.0.1:1/from-terminal"]);
+    await expect(bookmarksButton(window)).toHaveCount(0);
+    expect(existsSync(path.join(context.yuruHome, "topic-bookmarks.json"))).toBe(false);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const launched = await launchTopicSession(context, repoDir);
+    app = launched.app;
+    const window = launched.window;
+
+    const linkRow = await printInAgent(window, "（http://example.com/clicked）。後続文");
+    await clickTerminalRowStart(linkRow, window);
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://example.com/clicked"]);
-    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
-    const bookmarks = window.getByRole("list", { name: "Bookmarks" });
+    const bookmarks = await openBookmarkList(window);
     await expect(bookmarks.getByRole("listitem")).toHaveCount(1);
     await expect(bookmarks).toContainText("http://example.com/clicked");
   } finally {
@@ -178,82 +186,108 @@ test("ターミナルの全角括弧内の URL をクリックすると括弧や
   }
 });
 
-test("ターミナルで #番号をクリックすると現在の GitHub Issue / PR を開いて Bookmarks に登録する", async () => {
+test("topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
     git(["remote", "add", "origin", "https://github.com/jinjor/yuru.git"], repoDir);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicSession(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await stubOpenExternal(app);
 
-    await openMainTerminal(window);
-    await window.locator(".xterm").click();
-    await window.keyboard.type("N=75; printf '#%s\\n' \"$N\"");
-    await window.keyboard.press("Enter");
-    const referenceRow = window.locator(".xterm-rows > div", { hasText: "#75" });
-    await expect(referenceRow).toBeVisible({ timeout: 10_000 });
-
+    const referenceRow = await printInAgent(window, "#75");
     await clickTerminalRowStart(referenceRow, window);
 
     const expectedUrl = "https://github.com/jinjor/yuru/pull/75";
     await expect.poll(() => openedExternalUrls(app!)).toEqual([expectedUrl]);
-    await window.getByRole("tab", { name: "Bookmarks", exact: true }).click();
-    const bookmark = window
-      .getByRole("list", { name: "Bookmarks" })
-      .getByRole("listitem")
-      .filter({ hasText: expectedUrl });
-    await expect(bookmark).toHaveCount(1);
+    const bookmarks = await openBookmarkList(window);
+    await expect(bookmarks.getByRole("listitem").filter({ hasText: expectedUrl })).toHaveCount(1);
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
 
-test("Terminal ヘッダの PR をクリックすると Bookmarks に登録する", async () => {
+test("topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる", async () => {
+  test.setTimeout(60_000);
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
-    const repoDir = await createCommittedRepo(context);
-    const worktreePath = await createGitWorktree(context, repoDir, "bookmark-pr");
-    const repoId = await registerRepo(context, repoDir, [{ worktreePath }]);
-    const launched = await launchWindow(context);
+    const repoDir = await createCommittedRepo(context, {
+      "src/shared.ts": "export const shared = 1;\nexport const second = 2;\nexport const third = 3;\n",
+    });
+    const feature = await createGitWorktree(context, repoDir, "feature");
+    await writeFile(path.join(feature, "src", "feature-only.ts"), "line1\nline2\nfeature target\n");
+    const launched = await launchTopicSession(context, repoDir, [feature]);
     app = launched.app;
     const window = launched.window;
-    await recordLiveSubscriptions(app, window);
-    await stubOpenExternal(app);
-    await worktreeCard(window, "bookmark-pr").click();
 
-    const pullRequestUrl = "http://127.0.0.1:1/pull/74";
-    const worktreeId = toWorktreeId(repoId, worktreePath);
-    const sessionView = visibleWorktreeView(window);
-    const pullRequestBadge = window.getByRole("main").getByRole("button", { name: "Open #74" });
-    // 開いた WorktreeView が PR を購読し始めるまでは、送っても届かない。届くまで送り直す。
-    await expect(async () => {
-      await pushLiveValue(app!, "worktrees:pullRequest", [worktreeId], {
-        kind: "pr",
-        number: 74,
-        state: "open",
-        isApproved: false,
-        url: pullRequestUrl,
-      });
-      await expect(pullRequestBadge).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await pullRequestBadge.click();
+    // feature にしかないファイルは、選んでいなくても feature で開く。
+    const onlyRow = await printInAgent(window, "src/feature-only.ts:3");
+    await clickTerminalRowStart(onlyRow, window);
+    await expectPreviewPath(window, "src/feature-only.ts");
+    await expect(codePanel(window).getByLabel(/^Worktree: /)).toHaveText("feature");
+    const targetLine = codePanel(window).getByRole("group", { name: "Line 3", exact: true });
+    await expect(targetLine).toHaveAttribute("aria-current", "true");
+    await expect(targetLine).toContainText("feature target");
 
-    await expect.poll(() => openedExternalUrls(app!)).toEqual([pullRequestUrl]);
-    await sessionView.getByRole("tab", { name: "Bookmarks", exact: true }).click();
-    await expect(
-      sessionView
-        .getByRole("list", { name: "Bookmarks" })
-        .getByRole("listitem")
-        .filter({ hasText: pullRequestUrl }),
-    ).toHaveCount(1);
+    // どちらにもあるファイルは、選んでいる worktree を先頭にして選ばせる。
+    await worktreeRow(window, "feature").click();
+    const sharedRow = await printInAgent(window, "src/shared.ts:2");
+    await clickTerminalRowStart(sharedRow, window);
+    const choice = window.getByRole("menu", { name: "src/shared.ts を開く worktree" });
+    await expect(choice.getByRole("menuitem")).toHaveText([/^feature/, /^main/]);
+    await choice.getByRole("menuitem", { name: /^main/ }).click();
+    await expectPreviewPath(window, "src/shared.ts");
+    await expect(codePanel(window).getByLabel(/^Worktree: /)).toHaveText("main");
+    await expect(codePanel(window).getByRole("group", { name: "Line 2", exact: true })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   } finally {
     await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  const outsideDir = await mkdtemp(path.join(tmpdir(), "yuru-e2e-link-outside-"));
+  try {
+    const repoDir = await createCommittedRepo(context, { "README.md": "main readme\n" });
+    // yuru CLI と同じく、repo の下の .yuru/worktrees に作る。
+    const feature = path.join(repoDir, ".yuru", "worktrees", "feature");
+    git(["worktree", "add", "-b", "feature", feature], repoDir);
+    await writeFile(path.join(feature, "README.md"), "feature readme\n");
+    await writeFile(path.join(outsideDir, "notes.md"), "outside notes\n");
+    const launched = await launchTopicSession(context, repoDir, [feature]);
+    app = launched.app;
+    const window = launched.window;
+
+    // repo のルートから辿ると feature の中に入る相対パス。
+    const nestedRow = await printInAgent(window, ".yuru/worktrees/feature/README.md");
+    await clickTerminalRowStart(nestedRow, window);
+    await expectPreviewPath(window, "README.md");
+    await expect(codePanel(window).getByLabel(/^Worktree: /)).toHaveText("feature");
+    await expect(codePanel(window)).toContainText("feature readme");
+
+    // main の中の絶対パス。
+    const absoluteRow = await printInAgent(window, `${repoDir}/README.md`);
+    await clickTerminalRowStart(absoluteRow, window);
+    await expect(codePanel(window).getByLabel(/^Worktree: /)).toHaveText("main");
+    await expect(codePanel(window)).toContainText("main readme");
+
+    // どの worktree にも入らない絶対パス。
+    const outsideRow = await printInAgent(window, `${outsideDir}/notes.md`);
+    await clickTerminalRowStart(outsideRow, window);
+    await expect(codePanel(window).getByLabel("Worktree: External")).toBeVisible();
+    await expect(codePanel(window)).toContainText("outside notes");
+  } finally {
+    await closeYuru(app);
+    await rm(outsideDir, { recursive: true, force: true });
     await context.cleanup();
   }
 });

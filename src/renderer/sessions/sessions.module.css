@@ -52,18 +52,6 @@
       min-width: 0;
     }
 
-    .terminalBarBranch {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      min-width: 0;
-      font-size: 11px;
-      color: var(--text-subtle);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     .terminalHost {
       flex: 1;
       position: relative;
@@ -153,19 +141,13 @@
       text-align: left;
     }
 
-    .primarySessionAction,
-    .suggestedSessionAction {
+    .sessionAction {
       background: #27344d;
       cursor: pointer;
 
       &:hover {
         background: #30405d;
       }
-    }
-
-    .suggestedSessionAction:focus-visible {
-      outline: 2px solid rgba(123, 193, 255, 0.42);
-      outline-offset: 2px;
     }
 
     .sessionHomeRow {

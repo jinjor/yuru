@@ -4,7 +4,7 @@ import {
   codePanel,
   createCommittedRepo,
   createE2eContext,
-  createGitWorktree,
+  seedTopics,
   explorerPanel,
   launchWindow,
   openMainTerminal,
@@ -56,15 +56,19 @@ test("サイドバーのリサイズで幅が clamp 範囲内で変わる", asyn
   }
 });
 
-test("worktree が多い時も左ペインの repo 一覧をスクロールできる", async () => {
+test("topic が多い時も左ペインの repo 一覧をスクロールできる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    for (let index = 0; index < 18; index += 1) {
-      await createGitWorktree(context, repoDir, `long-list-${index.toString().padStart(2, "0")}`);
-    }
-    await registerRepo(context, repoDir);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(
+      context,
+      Array.from({ length: 18 }, (_, index) => ({
+        repoId,
+        name: `long-list-${index.toString().padStart(2, "0")}`,
+      })),
+    );
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
@@ -113,7 +117,7 @@ test("Changes パネルのリサイズで幅が変わる", async () => {
   }
 });
 
-test("右ペインを最小まで縮めるとタブがアイコンになり、はみ出さない", async () => {
+test("右ペインを最小まで縮めても 3 つのタブがはみ出さない", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -126,18 +130,13 @@ test("右ペインを最小まで縮めるとタブがアイコンになり、�
 
     const changesPanel = explorerPanel(window);
     const tabs = explorerPanel(window).getByRole("tab");
-    await expect(tabs.filter({ hasText: "Bookmarks" })).toHaveCount(1);
+    await expect(tabs).toHaveText(["Changes", "Files", "Search"]);
 
     // ハンドルを右へ動かすと右ペインが縮む。下限の 220px まで送る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 300, 0);
     expect(await elementWidth(changesPanel)).toBe(220);
 
-    // ラベルがアイコンに替わり、4 つのタブがパネルの中に収まっている。
-    await expect(tabs).toHaveCount(4);
-    await expect(tabs.locator("svg")).toHaveCount(4);
-    await expect(explorerPanel(window).getByRole("tablist", { name: "Panels" })).not.toContainText(
-      "Bookmarks",
-    );
+    await expect(tabs).toHaveCount(3);
     const panelRight = await elementRight(changesPanel);
     const lastTabRight = await elementRight(tabs.last());
     expect(lastTabRight).toBeLessThanOrEqual(panelRight);
@@ -158,12 +157,11 @@ test("ラベルは本当に入らなくなるまで残る", async () => {
     const window = launched.window;
     await openMainTerminal(window);
 
-    // 件数が 1 つも出ていないとき、ラベル付きのタブ列に要るのは 294px。
-    // 340px はまだ余裕があるので、ラベルは残る。
+    // 件数が 1 つも出ていなければ、340px ではまだラベルが入る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 35, 0);
     expect(await elementWidth(explorerPanel(window))).toBe(340);
     await expect(explorerPanel(window).getByRole("tablist", { name: "Panels" })).toContainText(
-      "Bookmarks",
+      "Search",
     );
   } finally {
     await closeYuru(app);

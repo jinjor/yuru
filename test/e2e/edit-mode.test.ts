@@ -13,9 +13,10 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
-  writeFiles,
+  seedTopics,
+  selectTopicWorktree,
   visibleWorktreeView,
-  worktreeCard,
+  writeFiles,
 } from "./helpers";
 
 // 編集アイコン (表示モードの切り替えの右端 = 編集)。無効な時は名前が無効の理由になる。
@@ -213,7 +214,8 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
       "app.ts": "export const value = 'before';\n",
     });
     const otherWorktree = await createGitWorktree(context, repoDir, "edit-hidden");
-    await registerRepo(context, repoDir, [{ worktreePath: otherWorktree }]);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "edit-hidden", worktrees: [{ worktreePath: otherWorktree }] }]);
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
@@ -224,7 +226,7 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     await editButton(window).click();
     await expect(sessionView.locator(".cm-content")).toContainText("'before'");
 
-    await worktreeCard(window, "edit-hidden").click();
+    await selectTopicWorktree(window, "edit-hidden", "edit-hidden");
     await expect(sessionView.locator(".cm-content")).toHaveCount(0);
     writeFileSync(path.join(repoDir, "app.ts"), "export const value = 'after';\n");
     await openMainTerminal(window);

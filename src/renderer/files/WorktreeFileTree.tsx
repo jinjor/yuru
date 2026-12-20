@@ -28,6 +28,8 @@ interface WorktreeFileTreeProps {
   height: number;
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
+  // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
+  pastePathBase: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
   worktreeId: string;
@@ -42,6 +44,7 @@ export function WorktreeFileTree({
   height,
   narrow,
   onPreviewSelectionChange,
+  pastePathBase,
   previewSelection,
   ref,
   worktreeId,
@@ -103,7 +106,7 @@ export function WorktreeFileTree({
             void invoke("worktreeFiles:showPathMenu", worktreeId, node.path);
           },
           onFileClick: () => onPreviewSelectionChange({ path: node.path }),
-          pastePath: node.path,
+          pastePath: pastePathBase + node.path,
         };
       }}
       selectedPath={previewPath && !isExternalPath(previewPath) ? previewPath : null}

@@ -11,7 +11,8 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
-  worktreeCard,
+  seedTopics,
+  selectTopicWorktree,
   writeFiles,
 } from "./helpers";
 
@@ -100,7 +101,8 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
     await writeFiles(otherWorktree, {
       "src/recent-one.ts": "export const label = 'from other worktree';\n",
     });
-    await registerRepo(context, repoDir, [{ worktreePath: otherWorktree }]);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "recent-other", worktrees: [{ worktreePath: otherWorktree }] }]);
 
     let launched = await launchWindow(context);
     app = launched.app;
@@ -116,8 +118,7 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
     app = launched.app;
     const window = launched.window;
     // 別の worktree でも、同じ repo で開いたファイルがそのまま候補になる。
-    await worktreeCard(window, "recent-other").click();
-    await expect(worktreeCard(window, "recent-other")).toHaveAttribute("aria-selected", "true");
+    await selectTopicWorktree(window, "recent-other", "recent-other");
 
     await window.keyboard.press("Meta+P");
     await expect(window.getByPlaceholder("Search files by name")).toHaveValue("");

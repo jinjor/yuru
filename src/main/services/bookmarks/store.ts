@@ -1,36 +1,37 @@
-import fs from "fs";
 import path from "path";
 import type { Bookmark } from "../../../shared/bookmarks.js";
+import { readJsonFile, writeJsonFile } from "../../infra/json-file.js";
 import { getYuruHome } from "../../yuru-paths.js";
 
+// topic ごとのブックマーク。v1 の Yuru が worktree ごとに書く bookmarks.json とは別のファイル。
 interface BookmarkStore {
-  worktrees: Record<string, Bookmark[]>;
+  topics: Record<string, Bookmark[]>;
 }
 
-const storePath = () => path.join(getYuruHome(), "bookmarks.json");
+const storePath = () => path.join(getYuruHome(), "topic-bookmarks.json");
+
+function isStoredBookmark(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const bookmark = value as { url?: unknown; title?: unknown; kind?: unknown };
+  return (
+    typeof bookmark.url === "string" &&
+    typeof bookmark.title === "string" &&
+    (bookmark.kind === undefined || bookmark.kind === "image" || bookmark.kind === "file")
+  );
+}
 
 function loadStore(): BookmarkStore {
-  if (!fs.existsSync(storePath())) {
-    return { worktrees: {} };
+  const value = readJsonFile(storePath()) as { topics?: unknown } | null;
+  if (value === null) {
+    return { topics: {} };
   }
-  const value = JSON.parse(fs.readFileSync(storePath(), "utf8")) as {
-    worktrees?: unknown;
-  };
-  if (!value.worktrees || typeof value.worktrees !== "object" || Array.isArray(value.worktrees)) {
-    throw new Error("Bookmarks must contain a worktrees object.");
+  if (!value.topics || typeof value.topics !== "object" || Array.isArray(value.topics)) {
+    throw new Error("Bookmarks must contain a topics object.");
   }
-  for (const bookmarks of Object.values(value.worktrees)) {
-    if (
-      !Array.isArray(bookmarks) ||
-      bookmarks.some(
-        (bookmark) =>
-          !bookmark ||
-          typeof bookmark !== "object" ||
-          typeof bookmark.url !== "string" ||
-          typeof bookmark.title !== "string" ||
-          (bookmark.kind !== undefined && bookmark.kind !== "image"),
-      )
-    ) {
+  for (const bookmarks of Object.values(value.topics)) {
+    if (!Array.isArray(bookmarks) || !bookmarks.every(isStoredBookmark)) {
       throw new Error("Bookmarks must contain URL and title strings.");
     }
   }
@@ -38,69 +39,66 @@ function loadStore(): BookmarkStore {
 }
 
 function saveStore(store: BookmarkStore): void {
-  fs.mkdirSync(path.dirname(storePath()), { recursive: true });
-  fs.writeFileSync(storePath(), `${JSON.stringify(store, null, 2)}\n`);
+  writeJsonFile(storePath(), store);
 }
 
-export function loadBookmarks(worktreePath: string): Bookmark[] {
-  return loadStore().worktrees[path.resolve(worktreePath)] ?? [];
+export function loadBookmarks(topicId: string): Bookmark[] {
+  return loadStore().topics[topicId] ?? [];
 }
 
-// 全 worktree のブックマーク。ステータスのポーリングが tick ごとに全体を見るので、
-// worktree ごとに読み直さずに 1 回で済ませる。キーは path.resolve 済みの worktree path。
+// 全 topic のブックマーク。ステータスのポーリングが tick ごとに全体を見るので、topic ごとに
+// 読み直さずに 1 回で済ませる。
 export function loadAllBookmarks(): Map<string, Bookmark[]> {
-  return new Map(Object.entries(loadStore().worktrees));
+  return new Map(Object.entries(loadStore().topics));
 }
 
-export function addBookmarks(worktreePath: string, urls: readonly string[]): Bookmark[] {
+// 増やしたブックマークを返す。同じ url のブックマークがあれば増やさない。
+export function addBookmarks(topicId: string, bookmarks: readonly Bookmark[]): Bookmark[] {
   const store = loadStore();
-  const key = path.resolve(worktreePath);
-  const bookmarks = store.worktrees[key] ?? [];
-  const known = new Set(bookmarks.map(({ url }) => url));
-  const added = urls.flatMap((url) => {
-    if (known.has(url)) {
-      return [];
+  const existing = store.topics[topicId] ?? [];
+  const known = new Set(existing.map(({ url }) => url));
+  const added = bookmarks.filter((bookmark) => {
+    if (known.has(bookmark.url)) {
+      return false;
     }
-    known.add(url);
-    return [{ url, title: url }];
+    known.add(bookmark.url);
+    return true;
   });
   if (added.length > 0) {
-    store.worktrees[key] = [...bookmarks, ...added];
+    store.topics[topicId] = [...existing, ...added];
     saveStore(store);
   }
   return added;
 }
 
 // 貼り付けた画像。URL 由来のリンクと違って実体が 1 件ずつ別ファイルなので、重複判定はしない。
-export function addImageBookmark(worktreePath: string, url: string, title: string): void {
+export function addImageBookmark(topicId: string, url: string, title: string): void {
   const store = loadStore();
-  const key = path.resolve(worktreePath);
-  store.worktrees[key] = [...(store.worktrees[key] ?? []), { url, title, kind: "image" }];
+  store.topics[topicId] = [...(store.topics[topicId] ?? []), { url, title, kind: "image" }];
   saveStore(store);
 }
 
 // 消した Bookmark を返す。画像が抱えている実体ファイルの後始末は呼び出し側が行う。
-export function removeBookmark(worktreePath: string, url: string): Bookmark | null {
+export function removeBookmark(topicId: string, url: string): Bookmark | null {
   const store = loadStore();
-  const key = path.resolve(worktreePath);
-  const existing = store.worktrees[key];
+  const existing = store.topics[topicId];
   const removed = existing?.find((bookmark) => bookmark.url === url);
   if (!existing || !removed) {
     return null;
   }
   const bookmarks = existing.filter((bookmark) => bookmark.url !== url);
   if (bookmarks.length > 0) {
-    store.worktrees[key] = bookmarks;
+    store.topics[topicId] = bookmarks;
   } else {
-    delete store.worktrees[key];
+    delete store.topics[topicId];
   }
   saveStore(store);
   return removed;
 }
 
-export function updateBookmarkTitle(worktreePath: string, url: string, title: string): boolean {
+export function updateBookmarkTitle(topicId: string, url: string, title: string): boolean {
   const store = loadStore();
-  const bookmark = store.worktrees[path.resolve(worktreePath)]?.find((entry) => entry.url === url);
+  const bookmark = store.topics[topicId]?.find((entry) => entry.url === url);
   if (!bookmark || bookmark.title === title) {
     return false;
   }
@@ -109,14 +107,14 @@ export function updateBookmarkTitle(worktreePath: string, url: string, title: st
   return true;
 }
 
-export function removeBookmarks(worktreePath: string): Bookmark[] {
+// topic のブックマークを全部消し、消したものを返す。
+export function removeBookmarks(topicId: string): Bookmark[] {
   const store = loadStore();
-  const key = path.resolve(worktreePath);
-  const removed = store.worktrees[key];
+  const removed = store.topics[topicId];
   if (!removed) {
     return [];
   }
-  delete store.worktrees[key];
+  delete store.topics[topicId];
   saveStore(store);
   return removed;
 }

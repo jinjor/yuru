@@ -125,13 +125,14 @@ function writeTranscript(id: string, entries: readonly object[]): void {
   fs.writeFileSync(path.join(logsDir, "transcript.jsonl"), content, "utf-8");
 }
 
-// workDir で起動する、worktreePath の worktree での起動。
-function launchWorktree(workDir: string, worktreePath: string) {
-  return antigravityAgent.createWorktreeLaunch({
+// workDir で起動する、Yuru の session sessionId の起動。
+function launchSession(workDir: string, sessionId: string) {
+  return antigravityAgent.createSessionLaunch({
+    sessionId,
     repoPath: workDir,
-    worktreePath,
-    worktreeName: path.basename(worktreePath),
-    branchName: path.basename(worktreePath),
+    topicName: "topic",
+    worktrees: [{ label: "main", worktreePath: workDir, branch: null }],
+    focusWorktreePath: null,
   });
 }
 
@@ -152,39 +153,43 @@ test("Antigravity は agy コマンドで起動する", () => {
   assert.equal(antigravityAgent.id, "antigravity");
 });
 
-test("createWorktreeLaunch は worktree context と初期依頼を --prompt-interactive で渡す", async () => {
+test("createSessionLaunch は session context と初期依頼を --prompt-interactive で渡す", async () => {
   const repoPath = path.join(tempDir, "repo-launch");
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
   fs.mkdirSync(worktreePath, { recursive: true });
 
-  const request = await antigravityAgent.createWorktreeLaunch({
+  const request = await antigravityAgent.createSessionLaunch({
+    sessionId: "session-1",
     repoPath,
-    worktreePath,
-    worktreeName: "task-a",
-    branchName: "feature/task-a",
+    topicName: "Fix CI",
+    worktrees: [
+      { label: "main", worktreePath: repoPath, branch: "main" },
+      { label: "task-a", worktreePath, branch: "feature/task-a" },
+    ],
+    focusWorktreePath: worktreePath,
     initialPrompt: "fix the flaky test",
     model: "gemini-4-neon-high",
   });
 
   assert.equal(request.cwd, repoPath);
-  assert.equal(request.worktreePath, worktreePath);
   assert.deepEqual(request.args.slice(0, 3), [
     "--model",
     "gemini-4-neon-high",
     "--prompt-interactive",
   ]);
   const firstMessage = request.args[3];
-  assert.match(firstMessage, /Yuru opened this session for the task worktree 'task-a'/);
-  assert.match(firstMessage, new RegExp(worktreePath.replace(/[.]/g, "\\.")));
+  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/);
+  assert.match(firstMessage, new RegExp(`Use ${worktreePath.replace(/[.]/g, "\\.")} as the working directory`));
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
-test("createWorktreeLaunch は初期依頼が無ければ context だけを渡す", async () => {
-  const request = await antigravityAgent.createWorktreeLaunch({
+test("createSessionLaunch は初期依頼が無ければ context だけを渡す", async () => {
+  const request = await antigravityAgent.createSessionLaunch({
+    sessionId: "session-2",
     repoPath: tempDir,
-    worktreePath: tempDir,
-    worktreeName: "wt",
-    branchName: "wt",
+    topicName: "wt",
+    worktrees: [{ label: "main", worktreePath: tempDir, branch: null }],
+    focusWorktreePath: null,
   });
 
   assert.equal(request.args[0], "--prompt-interactive");
@@ -196,7 +201,6 @@ test("createResumeLaunch は記録された cwd で --conversation する", asyn
     provider: "antigravity",
     agentSessionId: "179e671e-e740-4340-a70b-b72acd06ac7f",
     cwd: "/some/dir",
-    project: "/some/dir",
   });
 
   assert.equal(request.cwd, "/some/dir");
@@ -377,11 +381,9 @@ test("subagent や killed な会話は注入文の言及があっても suggeste
 
 test("waitForSessionId は注入 context を記録した新規 session を返す", async () => {
   const workDir = path.join(tempDir, "launch-a");
-  const worktreePath = path.join(tempDir, "wt-a");
   fs.mkdirSync(workDir, { recursive: true });
-  fs.mkdirSync(worktreePath, { recursive: true });
 
-  const launch = await launchWorktree(workDir, worktreePath);
+  const launch = await launchSession(workDir, "session-a");
   setTimeout(100).then(() => {
     writeAntigravitySession({
       id: "conv-fresh",
@@ -391,7 +393,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
         {
           step_index: 0,
           type: "USER_INPUT",
-          content: `Yuru opened this session ... Use ${worktreePath} as the working directory.`,
+          content: "Yuru opened this session (Yuru session session-a) for the topic 'topic'.",
         },
       ],
     });
@@ -402,12 +404,9 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
 
 test("waitForSessionId は同じ cwd の他の新規 session ではなく自分の session を返す", async () => {
   const workDir = path.join(tempDir, "launch-b");
-  const worktreePath = path.join(tempDir, "wt-b");
-  const otherWorktreePath = path.join(tempDir, "wt-other");
   fs.mkdirSync(workDir, { recursive: true });
-  fs.mkdirSync(worktreePath, { recursive: true });
-  const launch = await launchWorktree(workDir, worktreePath);
-  // 同時に走る別 worktree 向けの起動が、この起動の後で、先に session を作る。
+  const launch = await launchSession(workDir, "session-b");
+  // 同時に走る別の Yuru session の起動が、この起動の後で、先に session を作る。
   writeAntigravitySession({
     id: "conv-other-launch",
     workDirs: [workDir],
@@ -416,7 +415,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
       {
         step_index: 0,
         type: "USER_INPUT",
-        content: `Yuru opened this session ... Use ${otherWorktreePath} as the working directory.`,
+        content: "Yuru opened this session (Yuru session session-other) for the topic 'topic'.",
       },
     ],
   });
@@ -431,7 +430,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
       {
         step_index: 0,
         type: "USER_INPUT",
-        content: `Yuru opened this session ... Use ${worktreePath} as the working directory.`,
+        content: "Yuru opened this session (Yuru session session-b) for the topic 'topic'.",
       },
     ]);
   });
@@ -441,7 +440,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
 
 test("waitForSessionId は process が終了すると失敗する", async () => {
   const terminal = fakeAgentTerminal();
-  const launch = await launchWorktree(path.join(tempDir, "launch-c"), "/wt/c");
+  const launch = await launchSession(path.join(tempDir, "launch-c"), "session-c");
   setTimeout(200).then(() => {
     terminal.exited = true;
   });

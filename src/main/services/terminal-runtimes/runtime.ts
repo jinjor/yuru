@@ -5,8 +5,13 @@ import type { AgentTerminal } from "../agents/index.js";
 
 export type TerminalRuntimeKind = AgentId | "standalone";
 
+// runtime を開いた場所。topic の session か、repo の main で開いた素のターミナル。
+export type TerminalRuntimeOwner =
+  | { kind: "session"; topicId: string; sessionId: string }
+  | { kind: "main"; repoId: string };
+
 interface TerminalRuntimeBase {
-  launchWorktreePath: string;
+  owner: TerminalRuntimeOwner;
   startedAt: number;
 }
 

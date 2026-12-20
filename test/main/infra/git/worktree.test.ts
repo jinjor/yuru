@@ -7,8 +7,6 @@ import { test } from "vitest";
 
 import {
   branchExists,
-  createWorktreeFromOriginBranch,
-  fetchOriginBranch,
   hasInitializedSubmodules,
   isWorktreeDirty,
   listWorktrees,
@@ -154,54 +152,6 @@ test("初期化済み submodule は clean でも通常削除を妨げ、force �
     );
     await removeWorktreeForce(repoPath, worktreePath);
     assert.equal(fs.existsSync(worktreePath), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("fetchOriginBranch と createWorktreeFromOriginBranch で remote branch から worktree を作る", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-remote-branch-test-"));
-  const remotePath = path.join(root, "remote");
-  const repoPath = path.join(root, "repo");
-
-  try {
-    createCommittedRepo(remotePath, { "README.md": "# remote\n" });
-    runGit(["switch", "-c", "feature/pr-head"], remotePath);
-    fs.writeFileSync(path.join(remotePath, "pr.txt"), "from pr\n");
-    runGit(["add", "pr.txt"], remotePath);
-    runGit(["commit", "-m", "pr work"], remotePath);
-
-    createCommittedRepo(repoPath, { "README.md": "# local\n" });
-    runGit(["remote", "add", "origin", remotePath], repoPath);
-
-    await fetchOriginBranch(repoPath, "feature/pr-head");
-    const worktreePath = path.join(repoPath, ".yuru", "worktrees", "feature-pr-head");
-    await createWorktreeFromOriginBranch(repoPath, worktreePath, "feature/pr-head");
-
-    assert.equal(fs.readFileSync(path.join(worktreePath, "pr.txt"), "utf8"), "from pr\n");
-    assert.equal(
-      runGitOutput(
-        ["rev-parse", "--abbrev-ref", "feature/pr-head@{upstream}"],
-        worktreePath,
-      ).trim(),
-      "origin/feature/pr-head",
-    );
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("fetchOriginBranch は origin に無い branch で失敗する", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-remote-branch-missing-test-"));
-  const remotePath = path.join(root, "remote");
-  const repoPath = path.join(root, "repo");
-
-  try {
-    createCommittedRepo(remotePath, { "README.md": "# remote\n" });
-    createCommittedRepo(repoPath, { "README.md": "# local\n" });
-    runGit(["remote", "add", "origin", remotePath], repoPath);
-
-    await assert.rejects(fetchOriginBranch(repoPath, "no-such-branch"), /no-such-branch/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

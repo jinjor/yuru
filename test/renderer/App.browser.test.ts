@@ -1,6 +1,7 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { TopicListItem, WorkspaceSelection } from "../../src/shared/workspace.ts";
 import type { RepoListItem } from "../../src/shared/worktrees.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -14,12 +15,18 @@ interface ActiveWatch {
 
 const watches: ActiveWatch[] = [];
 let latestRepoListProps: {
-  selectedWorktreeId: string | null;
-  onSelectWorktree: (worktreeId: string) => void;
+  selection: WorkspaceSelection | null;
+  onSelectMain: (repoId: string) => void;
+  onSelectTopic: (topicId: string) => void;
+  onTopicClosing: (topic: TopicListItem) => void;
 } | null = null;
 
+const { invoke } = vi.hoisted(() => ({
+  invoke: vi.fn(async (..._args: unknown[]) => ({ ok: true, data: undefined })),
+}));
+
 vi.mock("../../src/renderer/lib/ipc.ts", () => ({
-  invoke: vi.fn(async () => ({ ok: true, data: undefined })),
+  invoke,
   watch: (
     topic: string,
     params: unknown[],
@@ -35,19 +42,21 @@ vi.mock("../../src/renderer/lib/ipc.ts", () => ({
   },
 }));
 
-vi.mock("../../src/renderer/worktrees/RepoList.tsx", () => ({
-  RepoList: (props: {
-    selectedWorktreeId: string | null;
-    onSelectWorktree: (worktreeId: string) => void;
-  }) => {
+vi.mock("../../src/renderer/sidebar/RepoList.tsx", () => ({
+  RepoList: (props: NonNullable<typeof latestRepoListProps>) => {
     latestRepoListProps = props;
-    return h("div", { "data-testid": "repo-list" }, props.selectedWorktreeId ?? "none");
+    return h("div", { "data-testid": "repo-list" });
   },
 }));
 
-vi.mock("../../src/renderer/worktrees/WorktreeView.tsx", () => ({
-  WorktreeView: ({ worktree }: { worktree: { worktreeId: string } }) =>
-    h("div", { "data-testid": `worktree-view-${worktree.worktreeId}` }, worktree.worktreeId),
+vi.mock("../../src/renderer/topics/MainView.tsx", () => ({
+  MainView: ({ repoId }: { repoId: string }) =>
+    h("div", { "data-testid": `main-view-${repoId}` }, repoId),
+}));
+
+vi.mock("../../src/renderer/topics/TopicView.tsx", () => ({
+  TopicView: ({ topicId }: { topicId: string }) =>
+    h("div", { "data-testid": `topic-view-${topicId}` }, topicId),
 }));
 
 vi.mock("../../src/renderer/errors/ErrorsRow.tsx", () => ({ ErrorsRow: () => null }));
@@ -68,28 +77,40 @@ function latestWatch(topic: string): ActiveWatch {
   return entry;
 }
 
-function makeRepos(taskWorktreeIds: string[]): RepoListItem[] {
-  return [
-    {
-      id: "repo-1",
-      repoPath: "/repo",
-      mainWorktree: {
-        worktreeId: "worktree:repo-1:/repo",
-        worktreePath: "/repo",
-        name: "repo",
-        branch: "main",
-        headSha: "a".repeat(40),
-        isMainWorktree: true,
-      },
-      taskWorktrees: taskWorktreeIds.map((worktreeId) => ({
-        worktreeId,
-        worktreePath: "/repo/.yuru/worktrees/feat",
-        name: "feat",
-        branch: "feat",
-        headSha: "b".repeat(40),
-      })),
+function makeRepo(id: string): RepoListItem {
+  return {
+    id,
+    repoPath: `/${id}`,
+    mainWorktree: {
+      worktreeId: `worktree:${id}:/${id}`,
+      worktreePath: `/${id}`,
+      name: id,
+      branch: "main",
+      headSha: "a".repeat(40),
+      isMainWorktree: true,
     },
-  ];
+    taskWorktrees: [],
+  };
+}
+
+function makeTopic(topicId: string, repoId: string): TopicListItem {
+  return { topicId, repoId, name: topicId, selectedWorktreeId: null };
+}
+
+async function deliver(
+  repos: RepoListItem[],
+  topics: TopicListItem[],
+  selection: WorkspaceSelection | null,
+): Promise<void> {
+  await act(async () => {
+    latestWatch("worktrees:repoList").listener({ kind: "value", value: repos });
+    latestWatch("workspace:state").listener({ kind: "value", value: { topics, selection } });
+    latestWatch("layout:state").listener({ kind: "value", value: null });
+  });
+}
+
+function view(testId: string): HTMLElement | null {
+  return host?.querySelector<HTMLElement>(`[data-testid="${testId}"]`) ?? null;
 }
 
 let root: Root | null = null;
@@ -98,6 +119,7 @@ let host: HTMLDivElement | null = null;
 beforeEach(() => {
   watches.length = 0;
   latestRepoListProps = null;
+  invoke.mockClear();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -112,62 +134,87 @@ afterEach(() => {
   host = null;
 });
 
-test("App は外部削除で一覧から消えた選択を解除し、同パス再作成でも勝手に選択せず新しい view を用意する", async () => {
-  const taskId = "worktree:repo-1:/repo/.yuru/worktrees/feat";
+test("App は保存してあった選択を選び直し、選んだ topic の画面だけを見せる", async () => {
   await act(async () => {
     root?.render(h(App));
   });
-  await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "value", value: makeRepos([taskId]) });
-  });
-  await act(async () => {
-    latestRepoListProps?.onSelectWorktree(taskId);
-  });
-  expect(latestRepoListProps?.selectedWorktreeId).toBe(taskId);
-  const firstView = host?.querySelector<HTMLElement>(`[data-testid="worktree-view-${taskId}"]`);
-  expect(firstView).not.toBeNull();
-  expect(firstView?.style.display).not.toBe("none");
-
-  // 一時的な一覧取得失敗では選択を消さない。
-  await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "failed" });
-  });
-  expect(latestRepoListProps?.selectedWorktreeId).toBe(taskId);
-
-  // 外部で削除されて一覧から消えたら選択が外れ、view もアンマウントされる。
-  await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "value", value: makeRepos([]) });
-  });
-  expect(latestRepoListProps?.selectedWorktreeId).toBeNull();
-  expect(host?.textContent).toContain("Select a worktree");
-  expect(host?.querySelector(`[data-testid="worktree-view-${taskId}"]`)).toBeNull();
-
-  // 同じパス (同じ ID) で作り直されて一覧に戻っても勝手に選択されず、前の DOM は引き継がない。
-  await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "value", value: makeRepos([taskId]) });
-  });
-  expect(latestRepoListProps?.selectedWorktreeId).toBeNull();
-  expect(host?.textContent).toContain("Select a worktree");
-  const recreatedView = host?.querySelector<HTMLElement>(
-    `[data-testid="worktree-view-${taskId}"]`,
+  await deliver(
+    [makeRepo("repo-1")],
+    [makeTopic("topic-a", "repo-1"), makeTopic("topic-b", "repo-1")],
+    { kind: "topic", topicId: "topic-b" },
   );
-  expect(recreatedView).not.toBe(firstView);
-  expect(recreatedView?.style.display).toBe("none");
+
+  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "topic-b" });
+  expect(view("topic-view-topic-b")?.style.display).not.toBe("none");
+  expect(view("topic-view-topic-a")?.style.display).toBe("none");
+  expect(view("main-view-repo-1")?.style.display).toBe("none");
+
+  await act(async () => {
+    latestRepoListProps?.onSelectMain("repo-1");
+  });
+  expect(view("main-view-repo-1")?.style.display).not.toBe("none");
+  expect(view("topic-view-topic-b")?.style.display).toBe("none");
+  expect(invoke).toHaveBeenCalledWith("workspace:saveSelection", { kind: "main", repoId: "repo-1" });
 });
 
-test("App は新規作成で最新一覧が届いた後の選択をそのまま保つ", async () => {
-  const newTaskId = "worktree:repo-1:/repo/.yuru/worktrees/new-feat";
+test("App は保存してあった選択が無くなっていれば何も選ばない", async () => {
   await act(async () => {
     root?.render(h(App));
   });
-  await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "value", value: makeRepos([]) });
+  await deliver([makeRepo("repo-1")], [makeTopic("topic-a", "repo-1")], {
+    kind: "topic",
+    topicId: "gone",
   });
 
-  // Live の契約どおり、作成の返答より先に新しい worktree を含む一覧が届いてから選択される。
+  expect(latestRepoListProps?.selection).toBeNull();
+  expect(host?.textContent).toContain("Select a topic");
+});
+
+test("App は選んでいる topic を閉じる前に、同じ repo の topic、無ければ別の repo の topic、無ければ main へ移る", async () => {
+  const repos = [makeRepo("repo-1"), makeRepo("repo-2")];
   await act(async () => {
-    latestWatch("worktrees:repoList").listener({ kind: "value", value: makeRepos([newTaskId]) });
-    latestRepoListProps?.onSelectWorktree(newTaskId);
+    root?.render(h(App));
   });
-  expect(latestRepoListProps?.selectedWorktreeId).toBe(newTaskId);
+  await deliver(
+    repos,
+    [makeTopic("a1", "repo-1"), makeTopic("b1", "repo-2"), makeTopic("a2", "repo-1")],
+    { kind: "topic", topicId: "a1" },
+  );
+
+  await act(async () => {
+    latestRepoListProps?.onTopicClosing(makeTopic("a1", "repo-1"));
+  });
+  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "a2" });
+
+  await deliver(repos, [makeTopic("b1", "repo-2"), makeTopic("a2", "repo-1")], null);
+  await act(async () => {
+    latestRepoListProps?.onTopicClosing(makeTopic("a2", "repo-1"));
+  });
+  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "b1" });
+
+  await deliver(repos, [makeTopic("b1", "repo-2")], null);
+  await act(async () => {
+    latestRepoListProps?.onTopicClosing(makeTopic("b1", "repo-2"));
+  });
+  expect(latestRepoListProps?.selection).toEqual({ kind: "main", repoId: "repo-2" });
+});
+
+test("App は選んでいた topic が外から消えたら、残っているものへ移る", async () => {
+  await act(async () => {
+    root?.render(h(App));
+  });
+  await deliver([makeRepo("repo-1")], [makeTopic("topic-a", "repo-1")], {
+    kind: "topic",
+    topicId: "topic-a",
+  });
+
+  // 一時的な一覧取得の失敗では選択を変えない。
+  await act(async () => {
+    latestWatch("workspace:state").listener({ kind: "failed" });
+  });
+  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "topic-a" });
+
+  await deliver([makeRepo("repo-1")], [], null);
+  expect(latestRepoListProps?.selection).toEqual({ kind: "main", repoId: "repo-1" });
+  expect(view("topic-view-topic-a")).toBeNull();
 });

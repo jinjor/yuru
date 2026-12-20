@@ -6,6 +6,7 @@ import { changesContract } from "./changes.js";
 import { codeSearchContract } from "./code-search.js";
 import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
+import { layoutContract } from "./layout.js";
 import { previewContract } from "./preview.js";
 import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
@@ -14,6 +15,7 @@ import { sessionsContract } from "./sessions.js";
 import { planUsageContract } from "./plan-usage.js";
 import { terminalRuntimesContract, type TerminalRuntimesEvents } from "./terminal-runtimes.js";
 import { worktreeFilesContract } from "./worktree-files.js";
+import { workspaceContract } from "./workspace.js";
 import { worktreesContract } from "./worktrees.js";
 import { yuruUpdateContract } from "./yuru-update.js";
 
@@ -32,12 +34,14 @@ export const invokes = {
   ...codeSearchContract.invokes,
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,
+  ...layoutContract.invokes,
   ...previewContract.invokes,
   ...rateLimitContract.invokes,
   ...reposContract.invokes,
   ...reviewContract.invokes,
   ...sessionsContract.invokes,
   ...terminalRuntimesContract.invokes,
+  ...workspaceContract.invokes,
   ...worktreeFilesContract.invokes,
   ...worktreesContract.invokes,
   ...yuruUpdateContract.invokes,
@@ -69,11 +73,13 @@ export const topics = {
   ...bookmarksContract.topics,
   ...changesContract.topics,
   ...errorsContract.topics,
+  ...layoutContract.topics,
   ...previewContract.topics,
   ...rateLimitContract.topics,
   ...reviewContract.topics,
   ...sessionsContract.topics,
   ...planUsageContract.topics,
+  ...workspaceContract.topics,
   ...worktreeFilesContract.topics,
   ...worktreesContract.topics,
   ...yuruUpdateContract.topics,

@@ -1,21 +1,26 @@
-import { expect, test, type ElectronApplication, type Page } from "playwright/test";
+import { expect, test, type ElectronApplication, type Locator, type Page } from "playwright/test";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
+  errorLog,
+  errorsRow,
   launchWindow,
+  mainCard,
   openMainTerminal,
+  readTopics,
   registerRepo,
-  repoGroup,
   sessionHome,
+  terminalHomeTab,
+  terminalRuntimeTabs,
+  topicsPath,
   visibleWorktreeView,
-  worktreeCard,
   writeMetadata,
 } from "./helpers";
 
-test("main worktree の standalone terminal を開いて入力と exit を扱える", async () => {
+test("main の素のターミナルを開いて入力と exit を扱い、Home から開き直せる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -27,7 +32,7 @@ test("main worktree の standalone terminal を開いて入力と exit を扱え
 
     await openMainTerminal(window);
     const sessionView = visibleWorktreeView(window);
-    await expect(window.getByRole("main").getByText("main", { exact: true })).toBeVisible();
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Terminal"]);
 
     await sessionView.locator(".xterm").click();
     await window.keyboard.type("printf 'YURU_ECHO_OK\\n'");
@@ -36,25 +41,36 @@ test("main worktree の standalone terminal を開いて入力と exit を扱え
       timeout: 10_000,
     });
 
-    // terminal が終了しても worktree の選択は保たれ、Terminal は
-    // Open Terminal を出す session start surface に戻る。
+    // ターミナルが終わるとタブが消え、Open Terminal を出す Home に戻る。
     await window.keyboard.type("exit");
     await window.keyboard.press("Enter");
     await expect(sessionHome(window).getByRole("button", { name: "Open Terminal" })).toBeVisible({
       timeout: 10_000,
     });
+    await expect(terminalRuntimeTabs(window)).toHaveCount(0);
     await expect(sessionView.locator(".xterm")).toHaveCount(0);
 
-    // Open Terminal で同じ worktree に新しい terminal を開き直せる。
+    // Open Terminal で開き直せ、続けて押すとタブが増える。
     await sessionHome(window).getByRole("button", { name: "Open Terminal" }).click();
     await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 10_000 });
+    await terminalHomeTab(window).click();
+    await sessionHome(window).getByRole("button", { name: "Open Terminal" }).click();
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Terminal", "Terminal"]);
+
+    // × で閉じたタブの分だけ減り、全部閉じると Home に戻る。
+    const killButtons = window.getByRole("main").getByRole("button", { name: "Kill runtime: Terminal" });
+    await killButtons.first().click();
+    await expect(terminalRuntimeTabs(window)).toHaveCount(1);
+    await killButtons.first().click();
+    await expect(terminalRuntimeTabs(window)).toHaveCount(0);
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
 
-test("worktree 選択を切り替えると対応する terminal runtime に切り替わる", async () => {
+test("repo の main を切り替えると、その repo の素のターミナルに切り替わる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -65,7 +81,6 @@ test("worktree 選択を切り替えると対応する terminal runtime に切�
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -117,7 +132,7 @@ test("worktree 選択を切り替えると対応する terminal runtime に切�
   }
 });
 
-test("main worktree の terminal から現在の repo と別の repo に worktree を作成できる", async () => {
+test("main の素のターミナルから作った worktree はどの topic にも紐づかず、Errors に知らせる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -128,7 +143,6 @@ test("main worktree の terminal から現在の repo と別の repo に worktre
         { id: "repo-1", repoPath: firstRepo },
         { id: "repo-2", repoPath: secondRepo },
       ],
-      taskWorktrees: [],
     });
     const launched = await launchWindow(context);
     app = launched.app;
@@ -146,7 +160,6 @@ test("main worktree の terminal から現在の repo と別の repo に worktre
       `Created worktree ${currentWorktreePath}`,
       { timeout: 10_000 },
     );
-    await expect(worktreeCard(window, "current-repo-api")).toBeVisible();
     expect(existsSync(currentWorktreePath)).toBe(true);
 
     await sessionView.locator(".xterm").click();
@@ -160,17 +173,26 @@ test("main worktree の terminal から現在の repo と別の repo に worktre
       `Created worktree ${crossRepoWorktreePath}`,
       { timeout: 10_000 },
     );
-    await expect(
-      repoGroup(window, secondRepo).getByRole("option").filter({ hasText: "cross-repo-api" }),
-    ).toBeVisible();
     expect(existsSync(crossRepoWorktreePath)).toBe(true);
     expect(existsSync(path.join(firstRepo, ".yuru", "worktrees", "cross-repo-api"))).toBe(false);
+
+    // topic の外で作ったので、どの topic にも入らず、紐づかない worktree として知らせる。
+    const topics = existsSync(topicsPath(context)) ? (await readTopics(context)).topics : [];
+    expect(topics).toEqual([]);
+    await expect(errorsRow(window).getByLabel(/ warnings$/)).toHaveText("2", { timeout: 15_000 });
+    await errorsRow(window).click();
+    await expect(errorLog(window)).toContainText(
+      'Worktree "current-repo-api" is not linked to any topic.',
+    );
+    await expect(errorLog(window)).toContainText(
+      'Worktree "cross-repo-api" is not linked to any topic.',
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
 
-function mainTerminalCardForRepo(window: Page, repoPath: string) {
-  return repoGroup(window, repoPath).getByRole("option").filter({ hasText: "terminal" });
+function mainTerminalCardForRepo(window: Page, repoPath: string): Locator {
+  return mainCard(window, repoPath);
 }

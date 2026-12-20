@@ -1,0 +1,27 @@
+@layer lib {
+  .popover {
+    position: fixed;
+    z-index: 100;
+    min-width: 240px;
+    max-width: 360px;
+    background: linear-gradient(180deg, #222a38 0%, #1a2030 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    padding: 6px;
+
+    .popoverHeading {
+      padding: 5px 8px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-subtle);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}

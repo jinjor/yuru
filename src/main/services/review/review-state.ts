@@ -44,6 +44,11 @@ async function worktreeBlobOid(cwd: string, filePath: string): Promise<string> {
     if (isErrnoException(error) && error.code === "ENOENT") {
       return MISSING_BLOB_OID;
     }
+    // git status は、未追跡の入れ子のリポジトリ (repo の下に作った worktree など) を
+    // ディレクトリのまま挙げる。中身はこの repo の blob にならない。
+    if (isErrnoException(error) && error.code === "EISDIR") {
+      return MISSING_BLOB_OID;
+    }
     throw error;
   }
   return blobOid(content);

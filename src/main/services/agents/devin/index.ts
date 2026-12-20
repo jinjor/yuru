@@ -4,14 +4,13 @@ import type { Launch, StartedAgent, SessionPreview, Agent, SessionSnapshot } fro
 import {
   normalizeRealPath,
   normalizeWorktreePaths,
-  resolveMentionedWorktreePaths,
   type WorktreeSessionHint,
 } from "../session-detection.js";
 import {
-  loadWorktreeContextPrompt,
+  loadSessionContextPrompt,
   USER_REQUEST_PREFIX,
-  WORKTREE_CONTEXT_PROMPT_MARKER,
-} from "../worktree-context-prompt.js";
+  SESSION_CONTEXT_PROMPT_MARKER,
+} from "../session-context-prompt.js";
 import { loadDevinPlanUsage } from "./plan-usage.js";
 import { detectDevinMentionHints, detectDevinWorkDirHint } from "./session-detection.js";
 import {
@@ -113,10 +112,7 @@ async function loadWorktreeSessionHints(
         hints.push(hint);
       }
     }
-    for (const [sessionId, contents] of readMarkerUserMessages(
-      db,
-      WORKTREE_CONTEXT_PROMPT_MARKER,
-    )) {
+    for (const [sessionId, contents] of readMarkerUserMessages(db, SESSION_CONTEXT_PROMPT_MARKER)) {
       if (!visibleIds.has(sessionId)) {
         continue;
       }
@@ -131,13 +127,14 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
 }
 
 // The session a launch created is the new one under its working directory that
-// recorded the injected context: the context names the worktree, so launches
-// for different worktrees never match each other's session even though they
-// all run devin in the repository root. The wait has no deadline of its own —
+// recorded the injected context: the context names the Yuru session, so
+// launches never match each other's session even though they all run devin in
+// the repository root. The wait has no deadline of its own —
 // a trust or login screen can hold the launch before the session exists, and
 // only the process exiting ends it.
 async function waitForSessionId(
   launch: Launch,
+  sessionMarker: string,
   existingSessionIds: ReadonlySet<string>,
   started: StartedAgent,
 ): Promise<string> {
@@ -159,8 +156,8 @@ async function waitForSessionId(
       );
       return (
         candidates.find((candidate) =>
-          (contentsBySession.get(candidate.agentSessionId) ?? []).some(
-            (content) => resolveMentionedWorktreePaths(content, [launch.worktreePath]).length > 0,
+          (contentsBySession.get(candidate.agentSessionId) ?? []).some((content) =>
+            content.includes(sessionMarker),
           ),
         )?.agentSessionId ?? null
       );
@@ -192,25 +189,25 @@ export const agent: Agent = {
     return {
       cwd: session.cwd,
       args: ["--resume", session.agentSessionId],
-      worktreePath: session.project,
     };
   },
-  async createWorktreeLaunch(context) {
-    // devin has no --append-system-prompt equivalent; the worktree context goes
+  async createSessionLaunch(context) {
+    // devin has no --append-system-prompt equivalent; the session context goes
     // as the first user message through the positional prompt. `--` keeps a
     // prompt with option-looking words in the prompt operand, and the user's
     // initial request rides in the same first message.
-    const prompt = await loadWorktreeContextPrompt(context);
+    const prompt = await loadSessionContextPrompt(context);
     const args: string[] = [];
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
     args.push("--", toFirstUserMessage(prompt, context.initialPrompt));
-    const launch = { cwd: context.repoPath, args, worktreePath: context.worktreePath };
+    const launch = { cwd: context.repoPath, args };
     const existingSessionIds = withDevinStore((db) => listSessionIds(db), new Set<string>());
     return {
       ...launch,
-      waitForSessionId: (started) => waitForSessionId(launch, existingSessionIds, started),
+      waitForSessionId: (started) =>
+        waitForSessionId(launch, context.sessionId, existingSessionIds, started),
     };
   },
   detectActivityState,

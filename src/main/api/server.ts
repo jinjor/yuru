@@ -20,26 +20,27 @@ export interface ApiServer {
   stop(): Promise<void>;
 }
 
+// yuru CLI から始める session。topicId は CLI を動かした topic の session の端末から届く
+// (YURU_TOPIC_ID)。届かなければ、repoPath か worktreePath の repo に新しい topic を作る。
+interface ApiSessionRequest {
+  topicId: string | null;
+  repoPath: string | null;
+  worktreePath: string | null;
+  provider: AgentId;
+  initialPrompt?: string;
+  model?: string;
+}
+
 interface ApiService {
-  createTaskWorktreeForRepoPath(
+  // topicId は CLI を動かした topic の session の端末から届く。作った worktree はその topic に紐づく。
+  createTaskWorktree(
+    topicId: string | null,
     repoPath: string,
     branchName: string,
   ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>>;
-  createSessionForWorktreePath(
-    worktreePath: string,
-    provider: AgentId,
-    initialPrompt?: string,
-    model?: string,
-  ): Promise<
-    Result<
-      {
-        worktreePath: string;
-        provider: AgentId;
-        agentSessionId: string | null;
-      },
-      { message: string }
-    >
-  >;
+  createSession(
+    request: ApiSessionRequest,
+  ): Promise<Result<{ topicId: string; provider: AgentId }, { message: string }>>;
 }
 
 interface StartApiServerOptions {
@@ -59,6 +60,14 @@ function fail(message: string): Result<never, { message: string }> {
 
 function isAgentId(value: unknown): value is AgentId {
   return AGENT_IDS.some((provider) => provider === value);
+}
+
+function isOptionalNonEmptyString(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === "string" && value.length > 0);
+}
+
+function isOptionalAbsolutePath(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === "string" && path.isAbsolute(value));
 }
 
 function parseRequest(line: string): Result<ApiRequest, { message: string }> {
@@ -141,33 +150,43 @@ function handleApiRequest(request: ApiRequest): Result<unknown, { message: strin
 export function createApiRequestHandler(service: ApiService): ApiRequestHandler {
   return (request) => {
     if (request.command === "worktree.create") {
-      const { repoPath, branchName } = request.args;
+      const { repoPath, branchName, topicId } = request.args;
       if (
         typeof repoPath !== "string" ||
         !path.isAbsolute(repoPath) ||
-        typeof branchName !== "string"
+        typeof branchName !== "string" ||
+        !isOptionalNonEmptyString(topicId)
       ) {
         return fail(
-          "worktree.create requires an absolute string repoPath and a string branchName argument.",
+          "worktree.create requires an absolute string repoPath, a string branchName, and an optional non-empty string topicId argument.",
         );
       }
-      return service.createTaskWorktreeForRepoPath(repoPath, branchName);
+      return service.createTaskWorktree(topicId ?? null, repoPath, branchName);
     }
 
     if (request.command === "session.create") {
-      const { worktreePath, provider, prompt, model } = request.args;
+      const { topicId, repoPath, worktreePath, provider, prompt, model } = request.args;
       if (
-        typeof worktreePath !== "string" ||
-        !path.isAbsolute(worktreePath) ||
+        !isOptionalNonEmptyString(topicId) ||
+        !isOptionalAbsolutePath(repoPath) ||
+        !isOptionalAbsolutePath(worktreePath) ||
+        (topicId === undefined && repoPath === undefined && worktreePath === undefined) ||
         !isAgentId(provider) ||
         (prompt !== undefined && typeof prompt !== "string") ||
-        (model !== undefined && (typeof model !== "string" || model.length === 0))
+        !isOptionalNonEmptyString(model)
       ) {
         return fail(
-          "session.create requires an absolute string worktreePath, a supported provider, an optional string prompt, and an optional non-empty string model.",
+          "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional string prompt, and an optional non-empty string model.",
         );
       }
-      return service.createSessionForWorktreePath(worktreePath, provider, prompt, model);
+      return service.createSession({
+        topicId: topicId ?? null,
+        repoPath: repoPath ?? null,
+        worktreePath: worktreePath ?? null,
+        provider,
+        initialPrompt: prompt,
+        model,
+      });
     }
 
     return handleApiRequest(request);

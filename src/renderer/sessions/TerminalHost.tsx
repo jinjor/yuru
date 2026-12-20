@@ -14,12 +14,23 @@ import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import { invoke, send, subscribe } from "../lib/ipc";
 import styles from "./sessions.module.css";
 
+// クリックした場所 (viewport の座標)。行き先を選ばせる浮き窓をそこに出す。
+export interface PathLinkPosition {
+  x: number;
+  y: number;
+}
+
 interface TerminalHostProps {
+  // URL のリンクを開いたときに Bookmarks へ足す topic。null なら足さない。
+  bookmarkTopicId: string | null;
   currentGitHubRepoSlug: string | null;
   // ファイルまたはディレクトリへのパスリンクのクリック。行き先の判定は受け取る側が行う。
-  onPathLinkActivate: (targetPath: string, line?: number) => void;
+  onPathLinkActivate: (
+    targetPath: string,
+    line: number | undefined,
+    position: PathLinkPosition,
+  ) => void;
   terminalRuntimeId: string;
-  worktreeId: string;
 }
 
 interface TerminalInstance {
@@ -37,10 +48,10 @@ interface PastePathDropTarget {
 }
 
 export function TerminalHost({
+  bookmarkTopicId,
   currentGitHubRepoSlug,
   onPathLinkActivate,
   terminalRuntimeId,
-  worktreeId,
 }: TerminalHostProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<TerminalInstance | null>(null);
@@ -54,16 +65,19 @@ export function TerminalHost({
   }, []);
   const fileDropTarget = usePastePathDrop(pasteDroppedPath);
   const onPathLinkActivateRef = useRef(onPathLinkActivate);
-  const worktreeIdRef = useRef(worktreeId);
+  const bookmarkTopicIdRef = useRef(bookmarkTopicId);
   useLayoutEffect(() => {
     onPathLinkActivateRef.current = onPathLinkActivate;
-    worktreeIdRef.current = worktreeId;
-  }, [onPathLinkActivate, worktreeId]);
+    bookmarkTopicIdRef.current = bookmarkTopicId;
+  }, [onPathLinkActivate, bookmarkTopicId]);
 
-  // URL リンクをクリックしたら開くだけでなくブックマークにも登録する。
+  // URL リンクをクリックしたら開くだけでなく topic のブックマークにも登録する。
   // 重複は main 側で除外される。
   const registerUrlBookmark = useCallback((url: string): void => {
-    void invoke("bookmarks:add", worktreeIdRef.current, url);
+    const topicId = bookmarkTopicIdRef.current;
+    if (topicId !== null) {
+      void invoke("bookmarks:add", topicId, url);
+    }
   }, []);
 
   const fitTerminal = useCallback((): void => {
@@ -132,14 +146,17 @@ export function TerminalHost({
             range: entry.range,
             text: entry.text,
             decorations: { pointerCursor: true, underline: true },
-            activate(): void {
+            activate(event: MouseEvent): void {
               if (entry.kind === "url") {
                 registerUrlBookmark(entry.url);
                 void invoke("externalUrl:open", entry.url);
                 return;
               }
 
-              onPathLinkActivateRef.current(entry.path, entry.line);
+              onPathLinkActivateRef.current(entry.path, entry.line, {
+                x: event.clientX,
+                y: event.clientY,
+              });
             },
           };
         });

@@ -135,13 +135,14 @@ function appendDevinUserMessage(id: string, content: string): void {
   });
 }
 
-// workDir で起動する、worktreePath の worktree での起動。
-function launchWorktree(workDir: string, worktreePath: string) {
-  return devinAgent.createWorktreeLaunch({
+// workDir で起動する、Yuru の session sessionId の起動。
+function launchSession(workDir: string, sessionId: string) {
+  return devinAgent.createSessionLaunch({
+    sessionId,
     repoPath: workDir,
-    worktreePath,
-    worktreeName: path.basename(worktreePath),
-    branchName: path.basename(worktreePath),
+    topicName: "topic",
+    worktrees: [{ label: "main", worktreePath: workDir, branch: null }],
+    focusWorktreePath: null,
   });
 }
 
@@ -208,36 +209,40 @@ test("返答後の通常入力待ちも再描画やバックグラウンド shel
   }
 });
 
-test("createWorktreeLaunch は worktree context と初期依頼を最初の user message として渡す", async () => {
+test("createSessionLaunch は session context と初期依頼を最初の user message として渡す", async () => {
   const repoPath = path.join(tempDir, "repo-launch");
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
   fs.mkdirSync(worktreePath, { recursive: true });
 
-  const request = await devinAgent.createWorktreeLaunch({
+  const request = await devinAgent.createSessionLaunch({
+    sessionId: "session-1",
     repoPath,
-    worktreePath,
-    worktreeName: "task-a",
-    branchName: "feature/task-a",
+    topicName: "Fix CI",
+    worktrees: [
+      { label: "main", worktreePath: repoPath, branch: "main" },
+      { label: "task-a", worktreePath, branch: "feature/task-a" },
+    ],
+    focusWorktreePath: null,
     initialPrompt: "fix the flaky test",
     model: "swe-2-high",
   });
 
   assert.equal(request.cwd, repoPath);
-  assert.equal(request.worktreePath, worktreePath);
   assert.deepEqual(request.args.slice(0, 2), ["--model", "swe-2-high"]);
   assert.equal(request.args[2], "--");
   const firstMessage = request.args[3];
-  assert.match(firstMessage, /Yuru opened this session for the task worktree 'task-a'/);
+  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/);
   assert.match(firstMessage, new RegExp(worktreePath.replace(/[.]/g, "\\.")));
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
-test("createWorktreeLaunch は初期依頼が無ければ context だけを渡す", async () => {
-  const request = await devinAgent.createWorktreeLaunch({
+test("createSessionLaunch は初期依頼が無ければ context だけを渡す", async () => {
+  const request = await devinAgent.createSessionLaunch({
+    sessionId: "session-2",
     repoPath: tempDir,
-    worktreePath: tempDir,
-    worktreeName: "wt",
-    branchName: "wt",
+    topicName: "wt",
+    worktrees: [{ label: "main", worktreePath: tempDir, branch: null }],
+    focusWorktreePath: null,
   });
 
   assert.equal(request.args.at(-2), "--");
@@ -249,7 +254,6 @@ test("createResumeLaunch は記録された cwd で --resume する", async () =
     provider: "devin",
     agentSessionId: "calm-otter",
     cwd: "/some/dir",
-    project: "/some/dir",
   });
 
   assert.equal(request.cwd, "/some/dir");
@@ -400,11 +404,9 @@ test("hidden session は注入文の言及があっても suggested に出ない
 
 test("waitForSessionId は注入 context を記録した新規 session を返す", async () => {
   const workDir = path.join(tempDir, "launch-a");
-  const worktreePath = path.join(tempDir, "wt-a");
   fs.mkdirSync(workDir, { recursive: true });
-  fs.mkdirSync(worktreePath, { recursive: true });
 
-  const launch = await launchWorktree(workDir, worktreePath);
+  const launch = await launchSession(workDir, "session-a");
   setTimeout(100).then(() => {
     writeDevinSession({
       id: "fresh-newt",
@@ -413,7 +415,7 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
       messages: [
         {
           role: "user",
-          content: `Yuru opened this session ... Use ${worktreePath} as the working directory.`,
+          content: "Yuru opened this session (Yuru session session-a) for the topic 'topic'.",
         },
       ],
     });
@@ -424,12 +426,9 @@ test("waitForSessionId は注入 context を記録した新規 session を返す
 
 test("waitForSessionId は同じ cwd の他の新規 session ではなく自分の session を返す", async () => {
   const workDir = path.join(tempDir, "launch-b");
-  const worktreePath = path.join(tempDir, "wt-b");
-  const otherWorktreePath = path.join(tempDir, "wt-other");
   fs.mkdirSync(workDir, { recursive: true });
-  fs.mkdirSync(worktreePath, { recursive: true });
-  const launch = await launchWorktree(workDir, worktreePath);
-  // 同時に走る別 worktree 向けの起動が、この起動の後で、先に session を作る。
+  const launch = await launchSession(workDir, "session-b");
+  // 同時に走る別の Yuru session の起動が、この起動の後で、先に session を作る。
   writeDevinSession({
     id: "other-launch",
     workDir,
@@ -437,7 +436,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     messages: [
       {
         role: "user",
-        content: `Yuru opened this session ... Use ${otherWorktreePath} as the working directory.`,
+        content: "Yuru opened this session (Yuru session session-other) for the topic 'topic'.",
       },
     ],
   });
@@ -446,7 +445,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
     writeDevinSession({ id: "mine", workDir, createdAt: Date.now(), messages: [] });
     appendDevinUserMessage(
       "mine",
-      `Yuru opened this session ... Use ${worktreePath} as the working directory.`,
+      "Yuru opened this session (Yuru session session-b) for the topic 'topic'.",
     );
   });
 
@@ -455,7 +454,7 @@ test("waitForSessionId は同じ cwd の他の新規 session ではなく自分�
 
 test("waitForSessionId は process が終了すると失敗する", async () => {
   const terminal = fakeAgentTerminal();
-  const launch = await launchWorktree(path.join(tempDir, "launch-c"), "/wt/c");
+  const launch = await launchSession(path.join(tempDir, "launch-c"), "session-c");
   setTimeout(200).then(() => {
     terminal.exited = true;
   });

@@ -13,7 +13,7 @@ import {
   claudeSessionFilePath,
   pidFilePath,
 } from "./paths.js";
-import { loadWorktreeContextPrompt } from "../worktree-context-prompt.js";
+import { loadSessionContextPrompt } from "../session-context-prompt.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyClaudeTranscriptLine } from "./rate-limit-stop.js";
 import { installYuruPlugin, yuruPluginDir } from "./yuru-plugin.js";
@@ -280,15 +280,14 @@ export const agent: Agent = {
     return {
       cwd: session.cwd,
       args: ["--plugin-dir", yuruPluginDir(), "--resume", session.agentSessionId],
-      worktreePath: session.project,
     };
   },
-  async createWorktreeLaunch(context) {
+  async createSessionLaunch(context) {
     const args = ["--plugin-dir", yuruPluginDir()];
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
-    args.push("--append-system-prompt", await loadWorktreeContextPrompt(context));
+    args.push("--append-system-prompt", await loadSessionContextPrompt(context));
     if (context.initialPrompt !== undefined) {
       // Claude still recognizes command names such as `doctor` after `--`.
       // A leading space keeps every value in the prompt operand while `--`
@@ -298,7 +297,6 @@ export const agent: Agent = {
     return {
       cwd: context.repoPath,
       args,
-      worktreePath: context.worktreePath,
       waitForSessionId,
     };
   },

@@ -22,6 +22,8 @@ import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.
 import { Repos, reposHandlers } from "./services/repos/index.js";
 import { Worktrees, worktreesHandlers, worktreesTopics } from "./services/worktrees/index.js";
 import { GitHub } from "./services/github/index.js";
+import { Layout, layoutHandlers, layoutTopics } from "./services/layout/index.js";
+import { Workspace, workspaceHandlers, workspaceTopics } from "./services/workspace/index.js";
 import { WorktreeFiles, filesHandlers, filesTopics } from "./services/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
 import {
@@ -104,10 +106,26 @@ const worktrees = new Worktrees(
         "worktrees:pullRequest",
         (pullRequestWorktreeId) => pullRequestWorktreeId === worktreeId,
       );
+      void live.invalidate("workspace:topicPullRequests");
     },
   },
   { repos, gitHub, errors },
 );
+
+const workspace = new Workspace(
+  {
+    workspaceChanged: async () => {
+      await Promise.all([
+        live.invalidate("workspace:state"),
+        live.invalidate("workspace:topicWorktrees"),
+        live.invalidate("workspace:topicPullRequests"),
+      ]);
+    },
+  },
+  { repos, worktrees, agents, errors },
+);
+
+const layout = new Layout();
 
 const worktreeFiles = new WorktreeFiles({ errors, worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
@@ -145,23 +163,16 @@ const terminalRuntimes = new TerminalRuntimes(
 
 const sessions = new Sessions(
   {
-    // 提案する session の一覧は、対象 worktree の primary 除外や、他 worktree で動いている
-    // 同じ session の実行状態・preview にも連動するので、どの worktree が変わっても読み直す。
-    worktreeSessionsChanged: async (worktreeId) => {
-      await Promise.all([
-        live.invalidate(
-          "sessions:worktreeSessions",
-          (watchedWorktreeId) => watchedWorktreeId === worktreeId,
-        ),
-        live.invalidate("sessions:suggested"),
-      ]);
-    },
+    topicSessionsChanged: (topicId) =>
+      live.invalidate("sessions:topicSessions", (watchedTopicId) => watchedTopicId === topicId),
+    mainTerminalsChanged: (repoId) =>
+      live.invalidate("sessions:mainTerminals", (watchedRepoId) => watchedRepoId === repoId),
   },
   {
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, agents, terminalRuntimes, errors },
+  { repos, worktrees, workspace, agents, terminalRuntimes, errors },
 );
 
 const rateLimit = new RateLimit(
@@ -175,18 +186,14 @@ const rateLimit = new RateLimit(
 
 const bookmarks = new Bookmarks(
   {
-    notifyChanged: (worktreePath) => {
-      const worktreePathKey = worktrees.toWorktreePathKey(worktreePath);
-      void live.invalidate(
-        "bookmarks",
-        (worktreeId) => worktrees.toWorktreePath(worktreeId) === worktreePathKey,
-      );
+    notifyChanged: (topicId) => {
+      void live.invalidate("bookmarks", (watchedTopicId) => watchedTopicId === topicId);
     },
     notifyAllChanged: () => {
       void live.invalidate("bookmarks");
     },
   },
-  { gitHub, errors, externalUrl, worktrees },
+  { gitHub, errors, externalUrl, workspace },
 );
 
 // 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
@@ -214,6 +221,8 @@ const live = new Live<TopicTypes>(
     ...errorsTopics(errors),
     ...planUsageTopics(planUsage, { saveEnergy }),
     ...worktreesTopics(worktrees, { saveEnergy }),
+    ...workspaceTopics(workspace),
+    ...layoutTopics(layout),
     ...filesTopics(worktreeFiles),
     ...yuruUpdateTopics(yuruUpdate),
     ...bookmarkTopics(bookmarks),
@@ -343,6 +352,8 @@ function ipcHandlers(): IpcHandlers {
     ...agentsHandlers(agents),
     ...reposHandlers(repos),
     ...worktreesHandlers(worktrees),
+    ...workspaceHandlers(workspace),
+    ...layoutHandlers(layout),
     ...sessionsHandlers(sessions),
     ...terminalRuntimesHandlers(terminalRuntimes),
     ...rateLimitHandlers(rateLimit),
@@ -389,32 +400,20 @@ app.whenReady().then(async () => {
       detail: appError.message,
     });
   }
-  // 壊れた repo を先に消しておくと、その repo の worktree list 失敗が
-  // stale task worktree cleanup の skip として二重に警告されない。消した repo の
-  // primary session の記録は、続く sessions の掃除が消す。
   for (const removedRepo of await repos.cleanupBroken()) {
     errors.recordAppWarning({
       code: "git_failed",
       message: `Removed ${removedRepo.repoPath} from Yuru because it is no longer a Git repository.`,
     });
   }
-  const cleanupResult = await sessions.cleanupStaleTaskWorktrees();
-  for (const skippedRepo of cleanupResult.skippedRepos) {
-    const appError = errors.toAppError(skippedRepo.error);
-    errors.recordAppWarning({
-      ...appError,
-      message: `Skipped stale task worktree cleanup for ${skippedRepo.repoPath}.`,
-      detail: appError.message,
-    });
-  }
+  workspace.removeUnresolvedSessions();
   try {
     apiServer = await startApiServer({
       socketPath: apiSocketPath,
       handleRequest: createApiRequestHandler({
-        createTaskWorktreeForRepoPath: (repoPath, branchName) =>
-          worktrees.createForRepoPath(repoPath, branchName),
-        createSessionForWorktreePath: (worktreePath, provider, initialPrompt, model) =>
-          sessions.createSessionForWorktreePath(worktreePath, provider, initialPrompt, model),
+        createTaskWorktree: (topicId, repoPath, branchName) =>
+          workspace.createWorktreeFromApi(topicId, repoPath, branchName),
+        createSession: (request) => sessions.createSessionFromApi(request),
       }),
       onError: (error) => errors.recordAppError(errors.toAppError(error)),
     });

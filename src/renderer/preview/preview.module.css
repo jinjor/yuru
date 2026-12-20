@@ -55,6 +55,18 @@
       }
     }
 
+    /* 左端の worktree のバッジ。長い名前は切る。 */
+    .codePanelWorktreeBadge {
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+
+      &.external {
+        border-color: rgba(123, 193, 255, 0.35);
+        color: var(--accent);
+      }
+    }
+
     /* モード切替: アイコンのセグメント (コンパクト) */
     .codePanelModeSegment {
       display: inline-flex;

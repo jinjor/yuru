@@ -12,21 +12,45 @@ import {
   git,
   gitOutput,
   launchWindow,
-  readMetadata,
+  readTopics,
   registerRepo,
   removalDialog,
   removeButton,
-  worktreeCard,
+  seedTopics,
+  worktreeRow,
   type E2eContext,
 } from "./helpers";
 
-// カードの ︙ メニューを開いて Remove を押し、最初の確認ダイアログを開く。
-async function openRemovalDialog(window: Page, branch: string): Promise<void> {
-  const card = worktreeCard(window, branch);
-  await card.hover();
-  await card.getByRole("button", { name: "More actions" }).click();
-  await card.getByRole("menuitem", { name: "Remove worktree…" }).click();
+// 右ペインの worktree の行の ︙ メニューから Remove worktree… を選び、最初の確認ダイアログを開く。
+async function openRemovalDialog(window: Page, label: string): Promise<void> {
+  const row = worktreeRow(window, label);
+  await row.hover();
+  await row.getByRole("button", { name: "More actions" }).click();
+  await window.getByRole("menuitem", { name: "Remove worktree…" }).click();
   await expect(removalDialog(window)).toBeVisible();
+}
+
+// repo を登録し、worktree を紐づけた topic を選んだ状態で起動するようにする。
+async function seedRemovalTopic(
+  context: E2eContext,
+  repoDir: string,
+  worktreePaths: string[],
+): Promise<void> {
+  const repoId = await registerRepo(context, repoDir);
+  const [topicId] = await seedTopics(context, [
+    {
+      repoId,
+      name: "Removal",
+      worktrees: worktreePaths.map((worktreePath) => ({ worktreePath, createdByTopic: true })),
+    },
+  ]);
+  const stored = await readTopics(context);
+  stored.selection = { kind: "topic", topicId };
+  await writeFile(path.join(context.yuruHome, "topics.json"), JSON.stringify(stored));
+}
+
+async function linkedWorktreeCount(context: E2eContext): Promise<number> {
+  return (await readTopics(context)).topics[0].worktrees.length;
 }
 
 async function createGitRemovalTestEnv(
@@ -74,13 +98,13 @@ function worktreePaths(context: E2eContext, repoDir: string): string[] {
     .map((line) => line.slice("worktree ".length));
 }
 
-test("clean な worktree を削除すると一覧・metadata・review record・git から消える", async () => {
+test("clean な worktree を削除すると一覧・topic の紐づけ・review record・git から消える", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
     const worktreePath = await createGitWorktree(context, repoDir, "feature/remove-me");
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
     const fileReviewsPath = path.join(context.yuruHome, "file-reviews.json");
     await writeFile(
       fileReviewsPath,
@@ -101,16 +125,15 @@ test("clean な worktree を削除すると一覧・metadata・review record・g
     app = launched.app;
     const window = launched.window;
 
-    await expect(worktreeCard(window, "feature/remove-me")).toBeVisible();
-    await openRemovalDialog(window, "feature/remove-me");
+    await expect(worktreeRow(window, "feature-remove-me")).toBeVisible();
+    await openRemovalDialog(window, "feature-remove-me");
 
     await removeButton(window).click();
 
     await expect(removalDialog(window)).toHaveCount(0);
-    await expect(worktreeCard(window, "feature/remove-me")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-remove-me")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
-    const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees).toHaveLength(0);
+    expect(await linkedWorktreeCount(context)).toBe(0);
     const fileReviews = JSON.parse(await readFile(fileReviewsPath, "utf8")) as {
       worktrees: Record<string, Record<string, string>>;
     };
@@ -128,10 +151,7 @@ test("worktree1 の実削除中に開いた worktree2 のモーダルは完了�
     const repoDir = await createCommittedRepo(context);
     const worktree1Path = await createGitWorktree(context, repoDir, "feature/remove-one");
     const worktree2Path = await createGitWorktree(context, repoDir, "feature/remove-two");
-    await registerRepo(context, repoDir, [
-      { worktreePath: worktree1Path },
-      { worktreePath: worktree2Path },
-    ]);
+    await seedRemovalTopic(context, repoDir, [worktree1Path, worktree2Path]);
 
     const launched = await launchWindow(context, {
       env: await createGitRemovalTestEnv(context, "slow"),
@@ -139,16 +159,16 @@ test("worktree1 の実削除中に開いた worktree2 のモーダルは完了�
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/remove-one");
+    await openRemovalDialog(window, "feature-remove-one");
     await removeButton(window).click();
 
-    const removingCard = worktreeCard(window, "feature/remove-one");
+    const removingCard = worktreeRow(window, "feature-remove-one");
     await expect(removalDialog(window)).toHaveCount(0);
     await expect(removingCard).toContainText("Removing…");
     await expect(removingCard).toHaveAttribute("aria-disabled", "true");
     await expect(removingCard.getByRole("button", { name: "More actions" })).toHaveCount(0);
 
-    await openRemovalDialog(window, "feature/remove-two");
+    await openRemovalDialog(window, "feature-remove-two");
     await expect(removalDialog(window)).toContainText("feature/remove-two");
 
     await expect(removingCard).toHaveCount(0);
@@ -178,13 +198,13 @@ test("worktree を cwd にしたプロセスの詳細を確認して停止・削
     { cwd: worktreePath, stdio: "ignore" },
   );
   try {
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/busy");
+    await openRemovalDialog(window, "feature-busy");
     await removeButton(window).click();
 
     // 事前確認が終わると、worktree を使っているプロセスと判断材料を改めて確認できる。
@@ -192,7 +212,7 @@ test("worktree を cwd にしたプロセスの詳細を確認して停止・削
     await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
     await expect(removalDialog(window).getByRole("code")).toContainText("setInterval");
     await expect(removalDialog(window).getByText(/^PID \d+$/)).toBeVisible();
-    await expect(worktreeCard(window, "feature/busy")).toBeVisible();
+    await expect(worktreeRow(window, "feature-busy")).toBeVisible();
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 
     await expect(removeButton(window)).toHaveText("Stop and remove");
@@ -200,9 +220,9 @@ test("worktree を cwd にしたプロセスの詳細を確認して停止・削
 
     await expect(removalDialog(window)).toBeVisible();
     await expect(removeButton(window)).toBeDisabled();
-    await expect(worktreeCard(window, "feature/busy")).not.toBeDisabled();
+    await expect(worktreeRow(window, "feature-busy")).not.toBeDisabled();
 
-    await expect(worktreeCard(window, "feature/busy")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-busy")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
     await expect.poll(() => blocker.exitCode !== null || blocker.signalCode !== null).toBe(true);
   } finally {
@@ -225,13 +245,13 @@ test("SIGTERM 後も残るプロセスがあればモーダルを維持して再
     { cwd: worktreePath, stdio: "ignore" },
   );
   try {
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/stubborn");
+    await openRemovalDialog(window, "feature-stubborn");
     await removeButton(window).click();
     await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
 
@@ -241,7 +261,7 @@ test("SIGTERM 後も残るプロセスがあればモーダルを維持して再
 
     await expect(removalDialog(window)).toBeVisible();
     await expect(removalDialog(window).getByRole("listitem")).toHaveCount(1);
-    await expect(worktreeCard(window, "feature/stubborn")).not.toBeDisabled();
+    await expect(worktreeRow(window, "feature-stubborn")).not.toBeDisabled();
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
   } finally {
     if (blocker.exitCode === null && blocker.signalCode === null) {
@@ -262,13 +282,13 @@ test("複数の残存プロセスを一覧で確認してすべて停止・削�
     spawn("sleep", ["61"], { cwd: worktreePath, stdio: "ignore" }),
   ];
   try {
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/multiple-busy");
+    await openRemovalDialog(window, "feature-multiple-busy");
     await removeButton(window).click();
 
     await expect(removalDialog(window)).toContainText("2 processes are still using this worktree");
@@ -277,7 +297,7 @@ test("複数の残存プロセスを一覧で確認してすべて停止・削�
 
     await removeButton(window).click();
 
-    await expect(worktreeCard(window, "feature/multiple-busy")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-multiple-busy")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
     await expect
       .poll(() =>
@@ -306,19 +326,18 @@ test("残留ロックのある worktree は unlock を挟んで削除できる",
       ["worktree", "lock", "--reason", "claude session stale (pid 1 start now)", worktreePath],
       repoDir,
     );
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/stale-lock");
+    await openRemovalDialog(window, "feature-stale-lock");
     await removeButton(window).click();
 
-    await expect(worktreeCard(window, "feature/stale-lock")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-stale-lock")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
-    const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees).toHaveLength(0);
+    expect(await linkedWorktreeCount(context)).toBe(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -333,13 +352,13 @@ test("dirty な worktree は事前確認で force 確認へ切り替わり削除
     const worktreePath = await createGitWorktree(context, repoDir, "feature/dirty");
     // untracked file を置いて dirty にする → 通常の `git worktree remove` は拒否される
     await writeFile(path.join(worktreePath, "scratch.txt"), "work in progress\n");
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/dirty");
+    await openRemovalDialog(window, "feature-dirty");
 
     // Remove → 実削除前の dirty 確認で、force 確認ダイアログに差し替わる
     await removeButton(window).click();
@@ -350,10 +369,9 @@ test("dirty な worktree は事前確認で force 確認へ切り替わり削除
 
     await removeButton(window).click();
 
-    await expect(worktreeCard(window, "feature/dirty")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-dirty")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
-    const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees).toHaveLength(0);
+    expect(await linkedWorktreeCount(context)).toBe(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -374,13 +392,13 @@ test("初期化済み submodule がある clean な worktree は force 確認後
     const worktreePath = await createGitWorktree(context, repoDir, "feature/submodule");
     git(["-c", "protocol.file.allow=always", "submodule", "update", "--init"], worktreePath);
     expect(gitOutput(["status", "--porcelain"], worktreePath)).toBe("");
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/submodule");
+    await openRemovalDialog(window, "feature-submodule");
     await removeButton(window).click();
     await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
     await expect(
@@ -390,10 +408,9 @@ test("初期化済み submodule がある clean な worktree は force 確認後
     expect(worktreePaths(context, repoDir)).toContain(worktreePath);
 
     await removeButton(window).click();
-    await expect(worktreeCard(window, "feature/submodule")).toHaveCount(0);
+    await expect(worktreeRow(window, "feature-submodule")).toHaveCount(0);
     expect(worktreePaths(context, repoDir)).not.toContain(worktreePath);
-    const metadata = await readMetadata(context);
-    expect(metadata.taskWorktrees).toHaveLength(0);
+    expect(await linkedWorktreeCount(context)).toBe(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -406,7 +423,7 @@ test("実削除中に dirty になったら warning を記録してカードを�
   try {
     const repoDir = await createCommittedRepo(context);
     const worktreePath = await createGitWorktree(context, repoDir, "feature/became-dirty");
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context, {
       env: await createGitRemovalTestEnv(context, "slow"),
@@ -414,9 +431,9 @@ test("実削除中に dirty になったら warning を記録してカードを�
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/became-dirty");
+    await openRemovalDialog(window, "feature-became-dirty");
     await removeButton(window).click();
-    const card = worktreeCard(window, "feature/became-dirty");
+    const card = worktreeRow(window, "feature-became-dirty");
     await expect(card).toBeDisabled();
 
     await writeFile(path.join(worktreePath, "late-change.txt"), "changed during removal\n");
@@ -438,7 +455,7 @@ test("実削除中に dirty になったら warning を記録してカードを�
     await window.keyboard.press("Escape");
 
     // 再試行すると事前確認で dirty を検出し、明示的な force 操作で削除できる。
-    await openRemovalDialog(window, "feature/became-dirty");
+    await openRemovalDialog(window, "feature-became-dirty");
     await removeButton(window).click();
     await expect(window.getByRole("dialog", { name: "Force remove worktree" })).toBeVisible();
     await removeButton(window).click();
@@ -455,7 +472,7 @@ test("予期しない実削除エラーを記録してカードを再操作可�
   try {
     const repoDir = await createCommittedRepo(context);
     const worktreePath = await createGitWorktree(context, repoDir, "feature/remove-failure");
-    await registerRepo(context, repoDir, [{ worktreePath }]);
+    await seedRemovalTopic(context, repoDir, [worktreePath]);
 
     const launched = await launchWindow(context, {
       env: await createGitRemovalTestEnv(context, "fail-once"),
@@ -463,9 +480,9 @@ test("予期しない実削除エラーを記録してカードを再操作可�
     app = launched.app;
     const window = launched.window;
 
-    await openRemovalDialog(window, "feature/remove-failure");
+    await openRemovalDialog(window, "feature-remove-failure");
     await removeButton(window).click();
-    const card = worktreeCard(window, "feature/remove-failure");
+    const card = worktreeRow(window, "feature-remove-failure");
     await expect(card).toBeDisabled();
 
     await expect(card).not.toBeDisabled();
@@ -476,7 +493,7 @@ test("予期しない実削除エラーを記録してカードを再操作可�
     await expect(errorLog(window)).toContainText("simulated worktree removal failure");
     await window.keyboard.press("Escape");
 
-    await openRemovalDialog(window, "feature/remove-failure");
+    await openRemovalDialog(window, "feature-remove-failure");
     await removeButton(window).click();
     await expect(card).toHaveCount(0);
   } finally {

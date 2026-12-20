@@ -83,7 +83,7 @@ function createHarness(options: {
         listener.onExited?.(terminalRuntimeId, {
           provider: null,
           agentSessionId: null,
-          launchWorktreePath: "/tmp/worktree",
+          owner: { kind: "main", repoId: "repo" },
           startedAt: 0,
         });
       }

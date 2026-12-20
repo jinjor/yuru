@@ -1,9 +1,9 @@
-import { loadMetadata, saveMetadata, type RepoMetadata } from "../../metadata.js";
+import { loadRepoMetadata, saveRepoMetadata, type RepoMetadata } from "../../metadata.js";
 
 // metadata.json のうち、Yuru に登録した repo の記録。
 
 export function loadRepos(): RepoMetadata[] {
-  return loadMetadata().repos;
+  return loadRepoMetadata();
 }
 
 export function findRepoByPath(repoPath: string): RepoMetadata | null {
@@ -14,20 +14,14 @@ export function findRepoByPath(repoPath: string): RepoMetadata | null {
 // 並び替えるまでの間に壊れた・追加されたもの) は末尾にそのまま残す。壊れた repo の掃除は
 // 起動時の Repos.cleanupBroken の仕事で、並び替えは何も消さない。
 export function saveRepoOrder(repoIds: readonly string[]): void {
-  const metadata = loadMetadata();
-  const sentRepoIds = new Set(repoIds);
-
-  metadata.repos = [
-    ...repoIds
-      .map((repoId) => metadata.repos.find((repo) => repo.id === repoId))
-      .filter((repo) => repo !== undefined),
-    ...metadata.repos.filter((repo) => !sentRepoIds.has(repo.id)),
-  ];
-  saveMetadata(metadata);
+  saveRepoMetadata((repos) => {
+    const known = new Set(repos.map((repo) => repo.id));
+    const sent = repoIds.filter((repoId) => known.has(repoId));
+    const sentSet = new Set(sent);
+    return [...sent, ...repos.filter((repo) => !sentSet.has(repo.id)).map((repo) => repo.id)];
+  });
 }
 
 export function removeRepos(repoIds: ReadonlySet<string>): void {
-  const metadata = loadMetadata();
-  metadata.repos = metadata.repos.filter((repo) => !repoIds.has(repo.id));
-  saveMetadata(metadata);
+  saveRepoMetadata((repos) => repos.filter((repo) => !repoIds.has(repo.id)).map((repo) => repo.id));
 }

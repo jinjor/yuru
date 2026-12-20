@@ -3,7 +3,6 @@ import { Pencil, X } from "lucide-react";
 import { type ShowErrorToast, useErrorToast } from "../lib/ErrorToast";
 import type { Bookmark, BookmarkError } from "../../shared/bookmarks";
 import type { UnexpectedError } from "../../shared/result";
-import type { PreviewSelection } from "../preview/previewSelection";
 import { EmptyState } from "../lib/EmptyState";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
@@ -12,10 +11,11 @@ import { invoke } from "../lib/ipc";
 import styles from "./BookmarksPane.module.css";
 
 interface BookmarksPaneProps {
-  // 一覧はタブのカウントにも要るので、取得と購読は ExplorerPanel が持つ。
+  // 一覧はボタンの件数にも要るので、取得と購読は BookmarksButton が持つ。
   bookmarks: readonly Bookmark[];
-  onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
-  worktreeId: string;
+  // 画像とファイルのブックマークを開く。path は絶対パス。
+  onOpenPath: (path: string) => void;
+  topicId: string;
 }
 
 interface BookmarkRowProps {
@@ -31,7 +31,10 @@ function notifyBookmarkError(
 ): void {
   switch (error.kind) {
     case "invalid-url":
-      showErrorToast("Only http/https/chrome URLs can be bookmarked.", error.url);
+      showErrorToast(
+        "Only http/https/chrome URLs and absolute file paths can be bookmarked.",
+        error.url,
+      );
       return;
     case "unsupported-image":
       showErrorToast(`Only ${error.supportedFormats.join(", ")} images can be bookmarked.`);
@@ -42,8 +45,8 @@ function notifyBookmarkError(
     case "github-title-managed":
       showErrorToast("GitHub bookmarks follow the GitHub title and can't be renamed.", error.url);
       return;
-    case "worktree-unavailable":
-      showErrorToast("Selected worktree is no longer available.");
+    case "topic-unavailable":
+      showErrorToast("This topic is no longer available.");
       return;
     case "unexpected":
       showErrorToast(error.message, error.detail);
@@ -51,8 +54,8 @@ function notifyBookmarkError(
   }
 }
 
-// 一覧の 1 行。画像はサムネイルとタイトルを横に並べ、リンクはタイトルの下に
-// ステータスバッジと URL のメタ行を出す。
+// 一覧の 1 行。画像はサムネイルとタイトルを横に並べ、リンクとファイルはタイトルの下に
+// ステータスバッジと URL (ファイルはパス) のメタ行を出す。
 function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowProps) {
   const isImage = bookmark.kind === "image";
   return (
@@ -86,14 +89,10 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
   );
 }
 
-// worktree に紐づくブックマークの一覧と、その下の入力欄。入力欄には URL を入れるか、
+// topic に紐づくブックマークの一覧と、その下の入力欄。入力欄には URL か絶対パスを入れるか、
 // 画像を貼り付けて Enter で登録する。ターミナルの URL クリックでも登録できる。
-// クリックすると、リンクは既定ブラウザ、画像はプレビューで開く。
-export function BookmarksPane({
-  bookmarks,
-  onPreviewSelectionChange,
-  worktreeId,
-}: BookmarksPaneProps) {
+// クリックすると、リンクは既定ブラウザ、画像とファイルはコードパネルで開く。
+export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneProps) {
   const showErrorToast = useErrorToast();
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -107,9 +106,9 @@ export function BookmarksPane({
   // 追加したものは末尾に入るので、一覧が届いたら末尾まで送って結果を見せる。
   const scrollToEndRef = useRef(false);
 
-  const [previousWorktreeId, setPreviousWorktreeId] = useState(worktreeId);
-  if (previousWorktreeId !== worktreeId) {
-    setPreviousWorktreeId(worktreeId);
+  const [previousTopicId, setPreviousTopicId] = useState(topicId);
+  if (previousTopicId !== topicId) {
+    setPreviousTopicId(topicId);
     setEditingUrl(null);
     setComposeUrl("");
     setAttachedImage(null);
@@ -126,12 +125,16 @@ export function BookmarksPane({
     }
   }, [bookmarks]);
 
-  // 画像は保存した実体をプレビューで開く。リンクは既定ブラウザ。
+  // 画像は保存した実体を、ファイルはそのパスをコードパネルで開く。リンクは既定ブラウザ。
   const openBookmark = (bookmark: Bookmark): void => {
     if (bookmark.kind === "image") {
       if (bookmark.imagePath) {
-        onPreviewSelectionChange({ path: bookmark.imagePath });
+        onOpenPath(bookmark.imagePath);
       }
+      return;
+    }
+    if (bookmark.kind === "file") {
+      onOpenPath(bookmark.url);
       return;
     }
     void invoke("externalUrl:open", bookmark.url).then((result) => {
@@ -150,7 +153,7 @@ export function BookmarksPane({
     if (!title || title === bookmark.title) {
       return;
     }
-    void invoke("bookmarks:rename", worktreeId, bookmark.url, title).then((result) => {
+    void invoke("bookmarks:rename", topicId, bookmark.url, title).then((result) => {
       if (!result.ok) {
         notifyBookmarkError(showErrorToast, result.error);
       }
@@ -160,7 +163,7 @@ export function BookmarksPane({
   // 入力は成功したときだけ空にする。失敗しても入れ直さずに直せるようにしておく。
   const submitCompose = (): void => {
     if (attachedImage) {
-      void invoke("bookmarks:addImage", worktreeId, attachedImage).then((result) => {
+      void invoke("bookmarks:addImage", topicId, attachedImage).then((result) => {
         if (!result.ok) {
           notifyBookmarkError(showErrorToast, result.error);
           return;
@@ -174,7 +177,7 @@ export function BookmarksPane({
     if (!url) {
       return;
     }
-    void invoke("bookmarks:add", worktreeId, url).then((result) => {
+    void invoke("bookmarks:add", topicId, url).then((result) => {
       if (!result.ok) {
         notifyBookmarkError(showErrorToast, result.error);
         return;
@@ -242,7 +245,7 @@ export function BookmarksPane({
                 bookmark={bookmark}
                 onOpen={() => openBookmark(bookmark)}
                 onRemove={() => {
-                  void invoke("bookmarks:remove", worktreeId, bookmark.url);
+                  void invoke("bookmarks:remove", topicId, bookmark.url);
                 }}
                 onStartRename={() => {
                   cancellingRef.current = false;
@@ -285,7 +288,7 @@ export function BookmarksPane({
               setComposeUrl("");
             }
           }}
-          placeholder="Paste a URL or image"
+          placeholder="URL または /tmp/file.md を追加..."
         />
       </div>
     </div>

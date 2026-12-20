@@ -8,7 +8,7 @@ import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.j
 import { listFilesRecursive, parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
 import type { WorktreeSessionHint } from "../session-detection.js";
 import { codexSessionDateDirFromId, getCodexHistoryPath, getCodexSessionsDir } from "./paths.js";
-import { loadWorktreeContextPrompt } from "../worktree-context-prompt.js";
+import { loadSessionContextPrompt } from "../session-context-prompt.js";
 import { detectCodexWorktreeSessionLines } from "./session-detection.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyCodexRolloutLine } from "./rate-limit-stop.js";
@@ -378,11 +378,10 @@ export const agent: Agent = {
     return {
       cwd: session.cwd,
       args: ["resume", "--all", session.agentSessionId, "-c", TERMINAL_TITLE_CONFIG],
-      worktreePath: session.project,
     };
   },
-  async createWorktreeLaunch(context) {
-    const prompt = await loadWorktreeContextPrompt(context);
+  async createSessionLaunch(context) {
+    const prompt = await loadSessionContextPrompt(context);
     const args: string[] = [];
     if (context.model !== undefined) {
       args.push("--model", context.model);
@@ -396,7 +395,6 @@ export const agent: Agent = {
     return {
       cwd: context.repoPath,
       args,
-      worktreePath: context.worktreePath,
       waitForSessionId: (started) =>
         waitForSessionId(context.repoPath, existingSessionIds, started),
     };

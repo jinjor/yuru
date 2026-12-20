@@ -231,50 +231,6 @@ test("並行する listRepos で古い読み込みが後から終わっても最
   assert.deepEqual(getPullRequestSpy.mock.calls, [["owner/repo", "feat", "sha-new"]]);
 });
 
-test("findWorktree は worktreeId の repoId に一致する repo だけを調べ、他の repo を走査しない", async () => {
-  const repoAPath = path.join(tempDir, "repo-1");
-  const repoBPath = path.join(tempDir, "repo-2");
-  const wtBPath = path.join(repoBPath, ".yuru", "worktrees", "feat-b");
-
-  const { worktrees, repos } = createHarness();
-  vi.spyOn(repos, "listRepos").mockReturnValue([
-    { id: "repo-1", repoPath: repoAPath },
-    { id: "repo-2", repoPath: repoBPath },
-  ]);
-  vi.spyOn(repos, "findById").mockImplementation((id) =>
-    id === "repo-1"
-      ? { id: "repo-1", repoPath: repoAPath }
-      : id === "repo-2"
-        ? { id: "repo-2", repoPath: repoBPath }
-        : null,
-  );
-  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
-  vi.mocked(getCurrentBranch).mockResolvedValue("main");
-  vi.mocked(getHeadSha).mockResolvedValue("head-sha");
-  vi.mocked(listWorktrees).mockResolvedValue([
-    {
-      path: wtBPath,
-      branch: "feat-b",
-      headSha: "sha-b",
-      locked: false,
-      createdAt: 0,
-    } satisfies WorktreeInfo,
-  ]);
-
-  const found = await worktrees.findWorktree(toWorktreeId("repo-2", wtBPath));
-
-  assert.deepEqual(found, {
-    repoId: "repo-2",
-    repoPath: repoBPath,
-    worktreePath: wtBPath,
-    branch: "feat-b",
-    headSha: "sha-b",
-    locked: false,
-  });
-  assert.deepEqual(vi.mocked(isSupportedGitRepo).mock.calls, [[repoBPath]]);
-  assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [[repoBPath]]);
-});
-
 test("findWorktreeRepo は worktreeId が持つ repoId から repo を解決する", () => {
   const repos = [
     { id: "repo-a", repoPath: "/repos/a" },
@@ -342,6 +298,17 @@ test("findWorktreeId は一致する Git worktree がなければ null を返す
   assert.equal(await worktrees.findWorktreeId("/repos/a/.yuru/worktrees/missing"), null);
 });
 
+test("findWorktreeId は repo のルートなら Git に問い合わせずに main の ID を返す", async () => {
+  fs.writeFileSync(
+    metadataPath,
+    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
+  );
+  const { worktrees } = createHarness();
+
+  assert.equal(await worktrees.findWorktreeId("/repos/a/"), toWorktreeId("repo-a", "/repos/a"));
+  assert.deepEqual(vi.mocked(listWorktrees).mock.calls, []);
+});
+
 test("findWorktreeId は利用できない登録 repo を読み飛ばす", async () => {
   fs.writeFileSync(
     metadataPath,
@@ -363,51 +330,6 @@ test("findWorktreeId は利用できない登録 repo を読み飛ばす", async
 
   assert.equal(worktreeId, toWorktreeId("repo-a", "/repos/a/.yuru/worktrees/task-a"));
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"]]);
-});
-
-test("listTaskWorktreePathsByRepo は repo ごとの task worktree の path を正規化して返し、読めなかった repo は理由を返す", async () => {
-  fs.writeFileSync(
-    metadataPath,
-    JSON.stringify({
-      repos: [
-        { id: "repo-a", repoPath: "/repos/a" },
-        { id: "repo-b", repoPath: "/repos/b" },
-      ],
-      taskWorktrees: [],
-    }),
-  );
-  const { worktrees } = createHarness();
-  const listError = new Error("cannot list worktrees");
-  vi.mocked(listWorktrees).mockImplementation(async (repoPath) => {
-    if (repoPath === "/repos/b") {
-      throw listError;
-    }
-    return [gitWorktree("/repos/a/.yuru/worktrees/task-a/.")];
-  });
-
-  assert.deepEqual(await worktrees.listTaskWorktreePathsByRepo(), [
-    {
-      repoId: "repo-a",
-      repoPath: "/repos/a",
-      worktreePaths: { ok: true, data: ["/repos/a/.yuru/worktrees/task-a"] },
-    },
-    { repoId: "repo-b", repoPath: "/repos/b", worktreePaths: { ok: false, error: listError } },
-  ]);
-});
-
-test("findWorktree は main worktree の path も正規化して返す", async () => {
-  fs.writeFileSync(
-    metadataPath,
-    JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a/" }], taskWorktrees: [] }),
-  );
-  const { worktrees } = createHarness();
-  vi.mocked(isSupportedGitRepo).mockResolvedValue(true);
-  vi.mocked(getCurrentBranch).mockResolvedValue("main");
-  vi.mocked(getHeadSha).mockResolvedValue("head-sha");
-
-  const found = await worktrees.findWorktree(toWorktreeId("repo-a", "/repos/a/"));
-
-  assert.equal(found?.worktreePath, "/repos/a");
 });
 
 test("executeRemoval は削除の失敗や早期 return でも一覧を再取得する", async () => {

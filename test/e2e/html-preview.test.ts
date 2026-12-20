@@ -9,7 +9,8 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
-  worktreeCard,
+  seedTopics,
+  topicCard,
   writeFiles,
 } from "./helpers";
 
@@ -210,7 +211,8 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
 </script>`,
     });
     const second = await createGitWorktree(context, repoDir, "html-links-second");
-    await registerRepo(context, repoDir, [{ worktreePath: second }]);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "html-links-second", worktrees: [{ worktreePath: second }] }]);
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
@@ -229,7 +231,7 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
     await preview
       .locator("body")
       .evaluate(() => (window as unknown as { armAttack(): void }).armAttack());
-    await worktreeCard(window, "html-links-second").click();
+    await topicCard(window, "html-links-second").click();
     await expect(window.getByTitle(/^Preview of /)).toBeHidden();
     await expect
       .poll(() =>

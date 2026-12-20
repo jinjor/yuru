@@ -316,11 +316,10 @@ test("yuru worktree create は現在の repo を渡して作成結果を表示�
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const result = await runCli(["worktree", "create", "child/task"], {
-    ...process.env,
-    YURU_API_SOCKET: socketPath,
-    YURU_REPO_PATH: "/repo",
-  });
+  const result = await runCli(
+    ["worktree", "create", "child/task"],
+    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_REPO_PATH: "/repo" }),
+  );
 
   assert.deepEqual(result, {
     code: 0,
@@ -360,11 +359,10 @@ test("yuru worktree create は --repo で別の repo を指定できる", async 
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const result = await runCli(["worktree", "create", "child-task", "--repo", "/other"], {
-    ...process.env,
-    YURU_API_SOCKET: socketPath,
-    YURU_REPO_PATH: "/current",
-  });
+  const result = await runCli(
+    ["worktree", "create", "child-task", "--repo", "/other"],
+    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_REPO_PATH: "/current" }),
+  );
 
   assert.deepEqual(result, {
     code: 0,
@@ -419,28 +417,36 @@ test("yuru worktree create は branch name を必須にする", async () => {
   });
 });
 
-test("yuru session create は worktree、provider、model、prompt を渡して作成結果を表示する", async (t) => {
+// Yuru の端末の中で走らせても、親の端末の値が混ざらない env。
+function cleanYuruEnv(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.YURU_TOPIC_ID;
+  delete env.YURU_REPO_PATH;
+  delete env.YURU_WORKTREE_PATH;
+  return { ...env, ...overrides };
+}
+
+async function startSessionApi(t: TestContext, requests: unknown[], topicId: string) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-session-create-"));
   const socketPath = path.join(tempDir, "api.sock");
-  const requests: unknown[] = [];
   const server = await startApiServer({
     socketPath,
     handleRequest(request) {
       requests.push(request);
-      return {
-        ok: true,
-        data: {
-          worktreePath: "/repo/.yuru/worktrees/child-task",
-          provider: "claude",
-          agentSessionId: "claude-session-id",
-        },
-      };
+      const provider = (request.args as { provider: string }).provider;
+      return { ok: true, data: { topicId, provider } };
     },
   });
   t.onTestFinished(async () => {
     await server.stop();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
+  return socketPath;
+}
+
+test("yuru session create は端末の topic と repo、worktree、provider、model、prompt を渡す", async (t) => {
+  const requests: unknown[] = [];
+  const socketPath = await startSessionApi(t, requests, "topic-1");
 
   const result = await runCli(
     [
@@ -455,22 +461,20 @@ test("yuru session create は worktree、provider、model、prompt を渡して�
       "--prompt",
       "Implement step 3.\nKeep the change focused.",
     ],
-    {
-      ...process.env,
-      YURU_API_SOCKET: socketPath,
-      YURU_WORKTREE_PATH: "/repo/.yuru/worktrees/current-task",
-    },
+    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_TOPIC_ID: "topic-1", YURU_REPO_PATH: "/repo" }),
   );
 
   assert.deepEqual(result, {
     code: 0,
-    stdout: "Created claude session for /repo/.yuru/worktrees/child-task\n",
+    stdout: "Created claude session in topic topic-1\n",
     stderr: "",
   });
   assert.deepEqual(requests, [
     {
       command: "session.create",
       args: {
+        topicId: "topic-1",
+        repoPath: "/repo",
         worktreePath: "/repo/.yuru/worktrees/child-task",
         provider: "claude",
         model: "claude-sonnet-5",
@@ -480,8 +484,40 @@ test("yuru session create は worktree、provider、model、prompt を渡して�
   ]);
 });
 
-test("yuru session create は --worktree 省略時に現在の worktree を渡す", async (t) => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-current-session-"));
+test("yuru session create は topic の外の端末からなら repo だけを渡す", async (t) => {
+  const requests: unknown[] = [];
+  const socketPath = await startSessionApi(t, requests, "new-topic");
+
+  const result = await runCli(
+    ["session", "create", "--provider", "codex"],
+    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_REPO_PATH: "/repo" }),
+  );
+
+  assert.deepEqual(result, {
+    code: 0,
+    stdout: "Created codex session in topic new-topic\n",
+    stderr: "",
+  });
+  assert.deepEqual(requests, [
+    { command: "session.create", args: { repoPath: "/repo", provider: "codex" } },
+  ]);
+});
+
+test("yuru session create は topic も repo も worktree も無ければ明示指定を求める", async () => {
+  const result = await runCli(
+    ["session", "create", "--provider", "codex"],
+    cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock" }),
+  );
+
+  assert.deepEqual(result, {
+    code: 1,
+    stdout: "",
+    stderr: "No session target is available. Pass --worktree <absolute-worktree-path>.\n",
+  });
+});
+
+test("yuru worktree create は topic の端末からなら topic の ID も渡す", async (t) => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-topic-worktree-"));
   const socketPath = path.join(tempDir, "api.sock");
   const requests: unknown[] = [];
   const server = await startApiServer({
@@ -490,11 +526,7 @@ test("yuru session create は --worktree 省略時に現在の worktree を渡�
       requests.push(request);
       return {
         ok: true,
-        data: {
-          worktreePath: "/repo",
-          provider: "codex",
-          agentSessionId: null,
-        },
+        data: { worktreePath: "/repo/.yuru/worktrees/child", branchName: "child" },
       };
     },
   });
@@ -503,39 +535,18 @@ test("yuru session create は --worktree 省略時に現在の worktree を渡�
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const result = await runCli(["session", "create", "--provider", "codex"], {
-    ...process.env,
-    YURU_API_SOCKET: socketPath,
-    YURU_WORKTREE_PATH: "/repo",
-  });
+  const result = await runCli(
+    ["worktree", "create", "child"],
+    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_REPO_PATH: "/repo", YURU_TOPIC_ID: "topic-1" }),
+  );
 
-  assert.deepEqual(result, {
-    code: 0,
-    stdout: "Created codex session for /repo\n",
-    stderr: "",
-  });
+  assert.equal(result.code, 0);
   assert.deepEqual(requests, [
     {
-      command: "session.create",
-      args: {
-        worktreePath: "/repo",
-        provider: "codex",
-      },
+      command: "worktree.create",
+      args: { repoPath: "/repo", branchName: "child", topicId: "topic-1" },
     },
   ]);
-});
-
-test("yuru session create は現在の worktree がなければ明示指定を求める", async () => {
-  const env: NodeJS.ProcessEnv = { ...process.env, YURU_API_SOCKET: "/unused/api.sock" };
-  delete env.YURU_WORKTREE_PATH;
-
-  const result = await runCli(["session", "create", "--provider", "codex"], env);
-
-  assert.deepEqual(result, {
-    code: 1,
-    stdout: "",
-    stderr: "No worktree target is available. Pass --worktree <absolute-worktree-path>.\n",
-  });
 });
 
 test(

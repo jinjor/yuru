@@ -7,11 +7,10 @@ import {
   type Page,
 } from "playwright/test";
 import type { AgentId } from "../../src/shared/agents";
-import type { RepoListItem } from "../../src/shared/worktrees";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, realpathSync, readdirSync } from "node:fs";
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -23,30 +22,45 @@ export interface E2eContext {
   cleanup(): Promise<void>;
 }
 
-export interface TaskWorktreeMetadataSeed {
-  worktreePath: string;
-  primarySessions?: Array<{
-    provider: AgentId;
-    agentSessionId: string;
-    cwd?: string;
-  }>;
-}
-
 export interface MetadataSeed {
   repos: Array<{
     id: string;
     repoPath: string;
-    worktreeOrder?: string[];
   }>;
-  taskWorktrees: Array<{
+}
+
+// topics.json に書く topic。省いた値は空で埋める。
+export interface TopicSeed {
+  id?: string;
+  repoId: string;
+  name: string;
+  sessions?: Array<{
+    sessionId?: string;
+    provider: AgentId;
+    agentSessionId: string | null;
+    cwd: string;
+  }>;
+  worktrees?: Array<{ worktreePath: string; createdByTopic?: boolean }>;
+  selectedWorktreeId?: string | null;
+}
+
+export type SelectionSeed = { kind: "main"; repoId: string } | { kind: "topic"; topicId: string };
+
+export interface StoredTopicsFile {
+  topics: Array<{
+    id: string;
     repoId: string;
-    worktreePath: string;
-    primarySessions: Array<{
+    name: string;
+    sessions: Array<{
+      sessionId: string;
       provider: AgentId;
-      agentSessionId: string;
-      cwd?: string;
+      agentSessionId: string | null;
+      cwd: string;
     }>;
+    worktrees: Array<{ worktreePath: string; createdByTopic: boolean }>;
+    selectedWorktreeId: string | null;
   }>;
+  selection: SelectionSeed | null;
 }
 
 interface LaunchYuruOptions {
@@ -268,14 +282,21 @@ export async function readLiveValue<T>(window: Page, topic: string, params: unkn
   )) as T;
 }
 
-// 最初の repo の task worktree を名前で探し、その ID を返す。
-export async function findTaskWorktreeId(window: Page, name: string): Promise<string> {
-  const repos = await readLiveValue<RepoListItem[]>(window, "worktrees:repoList", []);
-  const worktree = repos[0]?.taskWorktrees.find((entry) => entry.name === name);
-  if (!worktree) {
-    throw new Error(`The task worktree ${name} was not listed`);
-  }
-  return worktree.worktreeId;
+// 外部ブラウザで開く代わりに、開こうとした URL を main に記録する。
+export async function stubOpenExternal(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as { __openedExternalUrls?: string[] }).__openedExternalUrls = opened;
+    shell.openExternal = async (url: string) => {
+      opened.push(url);
+    };
+  });
+}
+
+export function openedExternalUrls(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(
+    () => (globalThis as { __openedExternalUrls?: string[] }).__openedExternalUrls ?? [],
+  );
 }
 
 export async function closeYuru(app: ElectronApplication | null): Promise<void> {
@@ -364,21 +385,43 @@ export async function createGitWorktree(
   return worktreePath;
 }
 
-export async function registerRepo(
-  context: E2eContext,
-  repoPath: string,
-  taskWorktrees: TaskWorktreeMetadataSeed[] = [],
-): Promise<string> {
+export async function registerRepo(context: E2eContext, repoPath: string): Promise<string> {
   const repoId = randomUUID();
-  await writeMetadata(context, {
-    repos: [{ id: repoId, repoPath }],
-    taskWorktrees: taskWorktrees.map((entry) => ({
-      repoId,
-      worktreePath: entry.worktreePath,
-      primarySessions: entry.primarySessions ?? [],
-    })),
-  });
+  await writeMetadata(context, { repos: [{ id: repoId, repoPath }] });
   return repoId;
+}
+
+// topics.json を書き、topic の ID を返す。並びは repo ごとの表示順。
+export async function seedTopics(
+  context: E2eContext,
+  topics: TopicSeed[],
+  selection: SelectionSeed | null = null,
+): Promise<string[]> {
+  const stored: StoredTopicsFile = {
+    topics: topics.map((topic) => ({
+      id: topic.id ?? randomUUID(),
+      repoId: topic.repoId,
+      name: topic.name,
+      sessions: (topic.sessions ?? []).map((session) => ({
+        sessionId: session.sessionId ?? randomUUID(),
+        provider: session.provider,
+        agentSessionId: session.agentSessionId,
+        cwd: session.cwd,
+      })),
+      worktrees: (topic.worktrees ?? []).map((worktree) => ({
+        worktreePath: worktree.worktreePath,
+        createdByTopic: worktree.createdByTopic ?? false,
+      })),
+      selectedWorktreeId: topic.selectedWorktreeId ?? null,
+    })),
+    selection,
+  };
+  await writeFile(topicsPath(context), `${JSON.stringify(stored, null, 2)}\n`);
+  return stored.topics.map((topic) => topic.id);
+}
+
+export async function readTopics(context: E2eContext): Promise<StoredTopicsFile> {
+  return JSON.parse(await readFile(topicsPath(context), "utf8")) as StoredTopicsFile;
 }
 
 export async function writeMetadata(context: E2eContext, metadata: MetadataSeed): Promise<void> {
@@ -452,102 +495,8 @@ async function seedCodexVersionCheck(codexDir: string): Promise<void> {
   );
 }
 
-export async function trustCodexProject(home: string, projectPath: string): Promise<void> {
-  await appendFile(
-    path.join(home, ".codex", "config.toml"),
-    `[projects.${JSON.stringify(projectPath)}]\ntrust_level = "trusted"\n`,
-  );
-}
-
-export async function trustClaudeProject(home: string, projectPath: string): Promise<void> {
-  const dotClaudePath = path.join(home, ".claude.json");
-  const dotClaude = JSON.parse(await readFile(dotClaudePath, "utf8")) as {
-    projects: Record<string, unknown>;
-  };
-  dotClaude.projects[projectPath] = {
-    hasTrustDialogAccepted: true,
-    hasCompletedProjectOnboarding: true,
-  };
-  await writeFile(dotClaudePath, JSON.stringify(dotClaude));
-}
-
-// Simulates work done outside Yuru: runs the real Claude CLI headlessly inside
-// `cwd` so it persists a genuine, resumable session there, then adds the history
-// entry an interactive session would have written (headless `claude -p` does not
-// write one) so Yuru's history-based resume lookup can find it. Returns the id.
-export function createExternalClaudeSession(home: string, cwd: string, prompt: string): string {
-  execFileSync("claude", ["-p", prompt], {
-    cwd,
-    env: { ...process.env, HOME: home },
-    stdio: "ignore",
-    timeout: 90_000,
-  });
-  const projectDir = path.join(home, ".claude", "projects", cwd.replace(/[/.]/g, "-"));
-  const sessionFile = readdirSync(projectDir).find((entry) => entry.endsWith(".jsonl"));
-  if (!sessionFile) {
-    throw new Error(`No Claude session file was created under ${projectDir}`);
-  }
-  const sessionId = sessionFile.replace(/\.jsonl$/, "");
-  appendFileSync(
-    path.join(home, ".claude", "history.jsonl"),
-    `${JSON.stringify({ sessionId, project: cwd, display: "", timestamp: Date.now() })}\n`,
-  );
-  return sessionId;
-}
-
-// Codex counterpart of createExternalClaudeSession: runs the real Codex CLI
-// non-interactively inside `cwd` so it persists a genuine, resumable rollout
-// recorded under that directory. Codex's session_meta carries the cwd, so Yuru
-// discovers it as a suggested session without needing a separate history entry.
-export function createExternalCodexSession(home: string, cwd: string, prompt: string): void {
-  execFileSync("codex", ["exec", prompt], {
-    cwd,
-    env: { ...process.env, HOME: home },
-    stdio: "ignore",
-    timeout: 120_000,
-  });
-}
-
-export async function seedClaudeStoredSession(
-  home: string,
-  options: {
-    project: string;
-    sessionId?: string;
-    preview?: string;
-    cwdEvidence?: string;
-    timestamp?: number;
-  },
-): Promise<string> {
-  const sessionId = options.sessionId ?? randomUUID();
-  const timestamp = options.timestamp ?? Date.now();
-  const sessionFilePath = claudeSessionFilePath(home, options.project, sessionId);
-  await mkdir(path.dirname(sessionFilePath), { recursive: true });
-  await mkdir(path.join(home, ".claude"), { recursive: true });
-  await writeFile(
-    path.join(home, ".claude", "history.jsonl"),
-    `${JSON.stringify({ sessionId, project: options.project, display: "", timestamp })}\n`,
-    { flag: "a" },
-  );
-
-  const lines: string[] = [];
-  if (options.cwdEvidence) {
-    lines.push(JSON.stringify({ sessionId, cwd: options.cwdEvidence }));
-  }
-  if (options.preview) {
-    lines.push(
-      JSON.stringify({
-        type: "assistant",
-        timestamp: new Date(timestamp).toISOString(),
-        message: { role: "assistant", content: options.preview },
-      }),
-    );
-  }
-  await writeFile(sessionFilePath, `${lines.join("\n")}\n`);
-  return sessionId;
-}
-
 export async function openMainTerminal(window: Page): Promise<void> {
-  await worktreeCard(window, "terminal").click();
+  await mainCard(window).click();
   await expect(visibleWorktreeView(window).locator(".xterm")).toBeVisible({ timeout: 10_000 });
 }
 
@@ -575,28 +524,19 @@ export function homeSection(window: Page, label: string): Locator {
   return sessionHome(window).getByRole("group", { name: label, exact: true });
 }
 
-// Home の Sessions に並ぶ primary session の行。行の名前は preview。
-export function primarySessionRows(window: Page): Locator {
+// Home の Sessions に並ぶ topic の session の行。行の名前は preview。
+export function sessionRows(window: Page): Locator {
   return homeSection(window, "Sessions").getByRole("listitem");
 }
 
 // 行の本体のボタン。active なら表示し、inactive なら resume する。名前は行の preview と agent 名を
 // 含むので、そのどちらかで選べる。同じ行の Detach は名前で区別される。
-export function primarySessionButton(window: Page, name: string): Locator {
-  return primarySessionRows(window).getByRole("button", { name });
+export function sessionButton(window: Page, name: string | RegExp): Locator {
+  return sessionRows(window).getByRole("button", { name });
 }
 
 export function newSessionButton(window: Page, provider: string): Locator {
   return homeSection(window, "New session").getByRole("button", { name: provider, exact: true });
-}
-
-// Home の Suggested に並ぶ session の行。行の名前は preview。
-export function suggestedSessions(window: Page): Locator {
-  return homeSection(window, "Suggested").getByRole("listitem");
-}
-
-export function suggestedSession(window: Page, preview: string): Locator {
-  return homeSection(window, "Suggested").getByRole("listitem", { name: preview });
 }
 
 // 中央の列のタブ。Home のタブはアイコンだけで文字を持たないので、文字のあるタブが runtime のタブ。
@@ -613,9 +553,32 @@ export function codePanel(window: Page): Locator {
   return window.getByRole("region", { name: "Code panel" });
 }
 
-// 右の Explorer (Changes / Files / Search / Bookmarks のタブを持つパネル)。
+// 右の Explorer (Changes / Files / Search のタブを持つパネル)。
 export function explorerPanel(window: Page): Locator {
-  return window.getByRole("complementary", { name: "Explorer" });
+  return window.getByRole("region", { name: "Explorer" });
+}
+
+// 右ペイン。topic なら WORKTREES と Explorer、main なら Explorer だけを持つ。
+export function rightPane(window: Page): Locator {
+  return window.getByRole("complementary", { name: "Right pane" });
+}
+
+export function worktreeList(window: Page): Locator {
+  return rightPane(window).getByRole("listbox", { name: "Worktrees" });
+}
+
+// 右ペインの worktree の行。名前は main / worktree 名 / {repo}/{worktree}。
+export function worktreeRow(window: Page, label: string): Locator {
+  return worktreeList(window).getByRole("option", { name: label, exact: true });
+}
+
+// ターミナルバーの Bookmarks ボタン。topic を選んでいるときだけ出る。
+export function bookmarksButton(window: Page): Locator {
+  return window.getByRole("main").getByRole("button", { name: "Bookmarks", exact: true });
+}
+
+export function bookmarksPopover(window: Page): Locator {
+  return window.getByRole("dialog", { name: /^Bookmarks · / });
 }
 
 // Explorer の Search タブ。
@@ -628,10 +591,10 @@ export function fileSearch(window: Page): Locator {
   return window.getByRole("dialog", { name: "Search files" });
 }
 
-// Activity で hidden な WorktreeView の DOM も残る。role で探すと hidden な要素は
-// 外れるので、表示中の WorktreeView (中央の列と右の Explorer) だけに scope できる。
+// Activity で hidden な topic と main の画面の DOM も残る。role で探すと hidden な要素は
+// 外れるので、表示中の画面 (中央の列と右ペイン) だけに scope できる。
 export function visibleWorktreeView(window: Page): Locator {
-  return window.getByRole("main").or(explorerPanel(window));
+  return window.getByRole("main").or(rightPane(window));
 }
 
 // 左のサイドバー (repo と worktree の一覧など)。
@@ -639,9 +602,18 @@ export function sidebar(window: Page): Locator {
   return window.getByRole("complementary", { name: "Sidebar" });
 }
 
-// repo の + から開く worktree の作成ダイアログ。
-export function createWorktreeDialog(window: Page): Locator {
-  return window.getByRole("dialog", { name: "Create Worktree" });
+// repo の + から開く topic の作成ダイアログ。
+export function createTopicDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Create Topic" });
+}
+
+export function renameTopicDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Rename Topic" });
+}
+
+// topic カードの ⋮ → Close topic… で開く確認ダイアログ。
+export function closeTopicDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: /を閉じる$/ });
 }
 
 // worktree の削除の確認ダイアログ。force が要ると見出しが Force remove worktree に変わる。
@@ -669,16 +641,47 @@ export function repoGroup(window: Page, repoPath: string): Locator {
 }
 
 export function repoGroups(window: Page): Locator {
-  return sidebar(window).getByRole("listitem");
+  return sidebar(window)
+    .getByRole("list", { name: "Repos" })
+    .getByRole("listitem", { name: /^\// });
 }
 
-// サイドバーの worktree のカード。選ばれているカードが aria-selected になる。
-export function worktreeCards(window: Page): Locator {
+// サイドバーのカード (main と topic)。選ばれているカードが aria-selected になる。
+export function sidebarCards(window: Page): Locator {
   return sidebar(window).getByRole("option");
 }
 
-export function worktreeCard(window: Page, text: string): Locator {
-  return worktreeCards(window).filter({ hasText: text });
+// repo の main のカード。repoPath を省くと最初の repo の main。
+export function mainCard(window: Page, repoPath?: string): Locator {
+  const scope = repoPath ? repoGroup(window, repoPath) : sidebar(window);
+  return scope.getByRole("option", { name: "main", exact: true }).first();
+}
+
+export function topicCard(window: Page, name: string): Locator {
+  return sidebar(window).getByRole("option", { name, exact: true });
+}
+
+// topic を選び、右ペインでその worktree を選ぶ。
+export async function selectTopicWorktree(
+  window: Page,
+  topicName: string,
+  worktreeLabel: string,
+): Promise<void> {
+  await topicCard(window, topicName).click();
+  await worktreeRow(window, worktreeLabel).click();
+  await expect(worktreeRow(window, worktreeLabel)).toHaveAttribute("aria-selected", "true");
+}
+
+// topic カードの ⋮ から項目を選ぶ。
+export async function openTopicMenuItem(
+  window: Page,
+  topicName: string,
+  item: "Rename topic…" | "Close topic…",
+): Promise<void> {
+  const card = topicCard(window, topicName);
+  await card.hover();
+  await card.getByRole("button", { name: "More actions" }).click();
+  await sidebar(window).getByRole("menuitem", { name: item }).click();
 }
 
 export function claudeConversationCount(home: string, project: string): number {
@@ -756,12 +759,6 @@ function metadataPath(context: E2eContext): string {
   return path.join(context.yuruHome, "metadata.json");
 }
 
-function claudeSessionFilePath(home: string, project: string, sessionId: string): string {
-  return path.join(
-    home,
-    ".claude",
-    "projects",
-    project.replace(/[/.]/g, "-"),
-    `${sessionId}.jsonl`,
-  );
+export function topicsPath(context: E2eContext): string {
+  return path.join(context.yuruHome, "topics.json");
 }

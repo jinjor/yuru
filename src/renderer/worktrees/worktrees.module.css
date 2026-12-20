@@ -1,359 +1,159 @@
 @layer features {
-  .worktreeView {
-    flex: 1;
-    min-width: 0;
+  /* topic の worktree の一覧 (右ペインの上) */
+  .worktreeList {
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-
-    &.hasPreview {
-      > :first-child {
-        flex: 0 0 var(--preview-size, 60%);
-        min-height: 0;
-      }
-
-      > :last-child {
-        flex: 1 1 auto;
-        min-height: 180px;
-      }
-    }
-  }
-
-  .worktreeViewSplitHandle {
-    z-index: 2;
-
-    &::before {
-      background: rgba(255, 255, 255, 0.16);
-    }
-  }
-
-  /* Explorer panel */
-  .explorerPanel {
     background: var(--bg-panel);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
 
-    .panelHeaderStack {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    /* タブ 4 つに件数が 2 つ付くと、ラベルのままでは既定の幅をほぼ埋めてしまう。
-       このタブ列だけ、間を詰めてラベルを出せる幅を広げる (ピルの内側は Tab の compact で詰める)。 */
-    .panelTabs,
-    .explorerTabProbe {
+    .worktreeListHeader {
+      padding: 12px 14px;
       display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .panelTabCount {
-      min-width: 18px;
-      height: var(--tab-pill-badge-height);
-      padding: 0 5px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      line-height: 1;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .panelTabs [aria-selected="true"] .panelTabCount {
-      background: rgba(123, 193, 255, 0.22);
-    }
-
-    /* タブ列の段階 (ラベル / アイコンと件数 / アイコンだけ) は ExplorerPanel が幅を測って決める。
-       要る幅は件数の桁数で変わるため、固定の閾値では余裕があるうちから畳むことになる。 */
-    .panelTabIcon {
-      display: inline-flex;
-    }
-
-    /* 段階を決めるための控えのタブ列。実物と違って縮まないので、実物が畳まれても
-       幅が動かない。動くと「畳む → 収まる → 戻す」の往復になる。 */
-    .panelTabsProbes {
-      position: absolute;
-      top: 0;
-      left: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .explorerTabProbe {
-      width: max-content;
-    }
-  }
-
-  /* Repo list */
-  .repoList {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-bottom: 12px;
-
-    .repoGroup {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-
-      /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる。
-         repoGroupDragging は、掴まれている間だけ ReorderItem が group を包む要素に付ける。 */
-      .repoGroupDragging > & {
-        background: #1d2532;
-        border-radius: 10px;
-        border-bottom-color: transparent;
-
-        /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
-        .repoWorktrees {
-          opacity: 0.35;
-        }
-      }
-    }
-
-    .repoRow {
-      padding: 8px 16px;
-      display: flex;
-      flex-direction: row;
       align-items: center;
       gap: 8px;
-      min-width: 0;
+      border-bottom: 1px solid var(--border);
+
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+      }
     }
 
-    .repoRowText {
+    .worktreeListCount {
+      font-size: 11px;
+      color: var(--text-subtle);
+      font-family: var(--font-mono);
+    }
+
+    .worktreeListRows {
+      padding: 6px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 21, 29, 0.28);
+      max-height: 224px;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      min-width: 0;
-      flex: 1;
     }
 
-    .repoRowNewBtn {
-      border-color: var(--border-strong);
-      color: var(--text);
-
-      &:hover:not(:disabled) {
-        border-color: var(--accent);
-      }
-    }
-
-    .repoName {
-      font-size: 13px;
-      color: var(--text);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .repoPath {
-      font-size: 11px;
-      color: var(--text-subtle);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .repoWorktrees {
-      display: flex;
-      flex-direction: column;
-      padding: 0 16px 8px;
-      gap: 8px;
-    }
-
-    .worktreeCard {
+    .worktreeRow {
       position: relative;
+      min-height: 28px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
       display: flex;
-      flex-direction: column;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: linear-gradient(180deg, #1b212c 0%, #151a23 100%);
+      align-items: center;
+      gap: 6px;
       cursor: pointer;
+      min-width: 0;
       outline: none;
       transition:
-        background 120ms ease,
-        border-color 120ms ease,
-        box-shadow 120ms ease;
+        background 100ms ease,
+        border-color 100ms ease;
 
-      &:hover,
-      &.actionOpen {
-        border-color: var(--border-strong);
-      }
-
-      &.selected {
-        border-color: var(--accent);
-        background: linear-gradient(180deg, #27344d 0%, #1f2a3f 100%);
-        box-shadow: 0 0 0 1px rgba(123, 193, 255, 0.12);
+      &:hover {
+        background: var(--bg-hover);
       }
 
       &:focus-visible {
         border-color: var(--accent);
-        box-shadow: 0 0 0 2px rgba(123, 193, 255, 0.18);
       }
 
-      &.removing,
-      &.removing:hover {
-        border-color: var(--border);
+      &.selected {
+        background: rgba(123, 193, 255, 0.14);
+        border-color: rgba(123, 193, 255, 0.32);
+
+        .worktreeRowName {
+          color: var(--text);
+          font-weight: 600;
+        }
+
+        .worktreeRowActions {
+          background: linear-gradient(90deg, transparent 0%, #243349 28%);
+        }
+      }
+
+      &.removing {
         cursor: default;
         opacity: 0.72;
       }
 
-      &.inactive:not(.selected) .primarySessionSummaryPreview {
-        color: var(--text-subtle);
-      }
-
-      &.hasPrimary .worktreeSummary {
-        min-height: 60px;
-      }
-
-      &:hover .worktreeOverflow,
-      &.selected .worktreeOverflow,
-      &.actionOpen .worktreeOverflow {
-        opacity: 1;
-        pointer-events: auto;
-      }
-
-      /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。
-         worktreeCardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
-      .worktreeCardDragging > & {
-        box-shadow:
-          0 0 0 1px var(--border-strong),
-          0 14px 28px rgba(0, 0, 0, 0.55);
-
-        /* 掴んでいる間はホバーで出る副操作を隠す */
-        .worktreeOverflow {
-          opacity: 0;
-          pointer-events: none;
-        }
+      &:hover .worktreeRowActions,
+      &:focus-within .worktreeRowActions {
+        display: flex;
       }
     }
 
-    .worktreeSummary {
-      min-height: 48px;
-      padding: 9px 12px 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 5px;
-      min-width: 0;
+    .worktreeRowIcon {
+      flex-shrink: 0;
+      color: var(--text-subtle);
     }
 
-    .worktreeHeading {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .worktreeName {
-      display: block;
+    .worktreeRowName {
       flex: 1;
       min-width: 0;
-      font-size: 13px;
-      line-height: 1.15;
-      font-weight: 700;
-      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .worktreeBranchIcon {
-      vertical-align: -2px;
-      margin-right: 5px;
+    .worktreeRowRepoPrefix {
       color: var(--text-subtle);
+      font-weight: 400;
     }
 
-    .worktreeHeadTime {
-      flex-shrink: 0;
-      font-size: 11px;
-      line-height: 1.15;
-      color: var(--text-subtle);
-    }
-
-    .worktreeHint {
-      font-size: 11px;
-      line-height: 1.15;
-      color: var(--text-subtle);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .worktreeRemoving {
+    .worktreeRowRemoving {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
       color: var(--text-muted);
       font-size: 11px;
-      line-height: 1.15;
 
       svg {
         animation: global(spin) 900ms linear infinite;
       }
     }
 
-    .primarySessionSummary {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .primarySessionSummaryPreview {
-      min-width: 0;
-      flex: 1;
-      font-size: 12px;
-      line-height: 1.2;
-      color: var(--text-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    /* Worktree card overflow menu (removal entry) */
-    .worktreeOverflow {
+    .worktreeRowActions {
       position: absolute;
-      top: 7px;
-      right: 7px;
-      background: rgba(17, 21, 29, 0.6);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 120ms ease;
-    }
-
-    .worktreeCardMenu {
-      position: absolute;
-      top: 34px;
-      right: 7px;
-      z-index: 5;
-      min-width: 184px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border-strong);
-      border-radius: 9px;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-      padding: 5px;
-    }
-
-    .worktreeCardMenuItem {
-      width: 100%;
-      display: flex;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: none;
       align-items: center;
-      gap: 8px;
-      padding: 7px 9px;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
+      padding-left: 10px;
+      background: linear-gradient(90deg, transparent 0%, var(--bg-hover) 28%);
+    }
+  }
+
+  .worktreeMenuItem {
+    width: 100%;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+
+    &.danger {
       color: var(--danger);
-      font: inherit;
-      font-size: 12px;
-      text-align: left;
-      cursor: pointer;
 
       &:hover {
-        background: rgba(240, 143, 134, 0.12);
+        background: rgba(240, 143, 134, 0.14);
       }
     }
   }

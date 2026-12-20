@@ -6,16 +6,16 @@ import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
-  createWorktreeDialog,
   launchWindow,
   newSessionButton,
   PROMPT_TYPE_DELAY_MS,
   registerRepo,
+  seedTopics,
+  topicCard,
   visibleWorktreeView,
-  worktreeCard,
 } from "./helpers";
 
-const BRANCH = "activity-devin";
+const TOPIC = "Activity Devin";
 const MODEL_PICKER_PLACEHOLDER = "Type to search";
 const PERMISSION_FOOTER = "↑↓ select · e edit · ↵ confirm · esc cancel";
 const QUESTION_FOOTER = "↑↓ select · ↵ confirm · ? help me out · esc cancel";
@@ -26,7 +26,8 @@ test("Devin: 選択肢の再描画中は待機し、選択後は作業中に戻�
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: TOPIC }]);
     await seedDevinHome(context.tmpHome, repoDir);
     const launched = await launchWindow(context, {
       env: {
@@ -45,9 +46,7 @@ test("Devin: 選択肢の再描画中は待機し、選択後は作業中に戻�
     });
     app = launched.app;
     const window = launched.window;
-    await window.getByRole("button", { name: "New worktree" }).click();
-    await createWorktreeDialog(window).getByRole("textbox", { name: "Branch name" }).fill(BRANCH);
-    await createWorktreeDialog(window).getByRole("button", { name: "Create", exact: true }).click();
+    await topicCard(window, TOPIC).click();
     await newSessionButton(window, "Devin").click();
     const terminal = visibleWorktreeView(window).locator(".xterm");
     await expect(terminal).toContainText("Devin CLI", { timeout: 30_000 });
@@ -141,7 +140,7 @@ async function expectActivity(window: Page, activity: "working" | "waiting"): Pr
 }
 
 function sessionDot(window: Page, activity: "working" | "waiting") {
-  return worktreeCard(window, BRANCH).getByLabel(`Devin primary session active · ${activity}`, {
+  return topicCard(window, TOPIC).getByLabel(`Devin session active · ${activity}`, {
     exact: true,
   });
 }

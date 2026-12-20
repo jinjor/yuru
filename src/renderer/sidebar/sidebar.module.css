@@ -1,0 +1,334 @@
+@layer features {
+  /* Repo list */
+  .repoList {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 12px;
+
+    .repoGroup {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+
+      /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる。
+         repoGroupDragging は、掴まれている間だけ ReorderItem が group を包む要素に付ける。 */
+      .repoGroupDragging > & {
+        background: #1d2532;
+        border-radius: 10px;
+        border-bottom-color: transparent;
+
+        /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
+        .repoCards {
+          opacity: 0.35;
+        }
+      }
+    }
+
+    .repoRow {
+      padding: 8px 16px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .repoRowText {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .repoRowNewBtn {
+      border-color: var(--border-strong);
+      color: var(--text);
+
+      &:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+    }
+
+    .repoName {
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .repoPath {
+      font-size: 11px;
+      color: var(--text-subtle);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .repoCards {
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px 8px;
+      gap: 8px;
+    }
+
+    /* main と topic のカード */
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #1b212c 0%, #151a23 100%);
+      cursor: pointer;
+      outline: none;
+      transition:
+        background 120ms ease,
+        border-color 120ms ease,
+        box-shadow 120ms ease;
+
+      &:hover,
+      &.actionOpen {
+        border-color: var(--border-strong);
+      }
+
+      &.selected {
+        border-color: var(--accent);
+        background: linear-gradient(180deg, #27344d 0%, #1f2a3f 100%);
+        box-shadow: 0 0 0 1px rgba(123, 193, 255, 0.12);
+      }
+
+      &:focus-visible {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px rgba(123, 193, 255, 0.18);
+      }
+
+      &.busy,
+      &.busy:hover {
+        border-color: var(--border);
+        cursor: default;
+        opacity: 0.72;
+      }
+
+      &:hover .cardOverflow,
+      &.selected .cardOverflow,
+      &.actionOpen .cardOverflow {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。
+         cardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
+      .cardDragging > & {
+        box-shadow:
+          0 0 0 1px var(--border-strong),
+          0 14px 28px rgba(0, 0, 0, 0.55);
+
+        /* 掴んでいる間はホバーで出る副操作を隠す */
+        .cardOverflow {
+          opacity: 0;
+          pointer-events: none;
+        }
+      }
+    }
+
+    .cardSummary {
+      min-height: 48px;
+      padding: 9px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .cardHeading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+
+      &.hasOverflow {
+        padding-right: 20px;
+      }
+    }
+
+    .cardName {
+      display: block;
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cardBranchIcon {
+      vertical-align: -2px;
+      margin-right: 5px;
+      color: var(--text-subtle);
+    }
+
+    .cardHeadTime {
+      flex-shrink: 0;
+      font-size: 11px;
+      line-height: 1.15;
+      color: var(--text-subtle);
+    }
+
+    .cardHint {
+      font-size: 11px;
+      line-height: 1.15;
+      color: var(--text-subtle);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cardProgress {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.15;
+
+      svg {
+        animation: global(spin) 900ms linear infinite;
+      }
+    }
+
+    /* topic の session ごとの行 */
+    .topicSessions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .topicSessionRow {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+
+      &.inactive .topicSessionPreview {
+        color: var(--text-subtle);
+      }
+    }
+
+    .topicSessionPreview {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      line-height: 1.2;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* topic の worktree の PR を状態ごとに数えたもの */
+    .pullRequestSummary {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .pullRequestPill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      line-height: 1.2;
+      border: 1px solid transparent;
+
+      &.open {
+        color: #aee9c2;
+        background: rgba(59, 122, 81, 0.22);
+        border-color: rgba(122, 215, 161, 0.28);
+      }
+
+      &.draft {
+        color: #c2cad2;
+        background: rgba(110, 119, 129, 0.22);
+        border-color: rgba(160, 170, 180, 0.26);
+      }
+
+      &.merged {
+        color: #bfc5ff;
+        background: rgba(70, 78, 150, 0.22);
+        border-color: rgba(144, 155, 255, 0.24);
+      }
+
+      &.closed {
+        color: #f1b3aa;
+        background: rgba(128, 58, 49, 0.22);
+        border-color: rgba(240, 143, 134, 0.22);
+      }
+    }
+
+    /* topic カードの ⋮ メニュー */
+    .cardOverflow {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      background: rgba(17, 21, 29, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+
+    .topicCardMenu {
+      position: absolute;
+      top: 34px;
+      right: 7px;
+      z-index: 5;
+      min-width: 184px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+      padding: 5px;
+    }
+
+    .topicCardMenuItem {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--bg-hover);
+      }
+
+      &.danger {
+        color: var(--danger);
+
+        &:hover {
+          background: rgba(240, 143, 134, 0.12);
+        }
+      }
+    }
+  }
+}

@@ -11,7 +11,7 @@ import {
 } from "./helpers";
 
 function mainTerminalCard(window: Page, repo: string) {
-  return repoGroup(window, repo).getByRole("option").filter({ hasText: "terminal" });
+  return repoGroup(window, repo).getByRole("option", { name: "main", exact: true });
 }
 
 async function exerciseMouse(window: Page): Promise<void> {
@@ -72,7 +72,6 @@ for (const encoding of ["sgr", "legacy"]) {
           { id: "repo-1", repoPath: first },
           { id: "repo-2", repoPath: second },
         ],
-        taskWorktrees: [],
       });
       const launched = await launchWindow(context);
       app = launched.app;

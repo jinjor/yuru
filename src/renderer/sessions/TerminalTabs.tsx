@@ -1,68 +1,50 @@
 import { Fragment } from "react";
 import { House, X } from "lucide-react";
-import type { WorktreeSessions } from "../../shared/sessions";
+import type { TopicSessionItem } from "../../shared/sessions";
 import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { IconButton } from "../lib/IconButton";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../lib/Reorder";
 import { Tab } from "../lib/Tab";
-import { toPrimarySessionOrder } from "./primarySessionOrder";
 import styles from "./sessions.module.css";
 
-export interface TerminalTabsProps {
-  // まだ届いていなければ undefined。
-  worktreeSessions: WorktreeSessions | undefined;
+export interface TerminalTab {
+  terminalRuntimeId: TerminalRuntimeId;
+  label: string;
+  // session のタブなら、その session。素のターミナルなら null。
+  session: TopicSessionItem | null;
+}
+
+interface TerminalTabsProps {
+  tabs: readonly TerminalTab[];
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
   onKillTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId) => void;
-  // タブの並び替え。渡すのはホームと同じ、この worktree の全 primary session の key。
-  onReorderPrimarySessions: (agentSessionKeys: string[]) => void;
+  // session のタブの並び替え。並び替え後のタブの session ID と、動かした session の ID。
+  // 渡さなければ並び替えられない。
+  onReorderSessionTabs?: (tabSessionIds: string[], movedSessionId: string) => void;
 }
 
+// ターミナルの欄のタブ列。先頭の Home タブは常にあり、掴めず、落とす先にもならない。
 export function TerminalTabs({
-  worktreeSessions,
+  tabs,
   selectedTerminalRuntimeId,
   onSelectTerminalRuntime,
   onKillTerminalRuntime,
-  onReorderPrimarySessions,
+  onReorderSessionTabs,
 }: TerminalTabsProps) {
-  // 届くまでは、どの runtime が動いているか分からないので、Home タブだけを出す。
-  const activeTerminalRuntimeIds = worktreeSessions?.activeTerminalRuntimeIds ?? [];
-  const primarySessions = worktreeSessions?.primarySessions ?? [];
-
-  const activeTerminalRuntimeIdSet = new Set(activeTerminalRuntimeIds);
-  const primaryTerminalRuntimeIds = primarySessions.flatMap((session) => {
-    const terminalRuntimeId = session.activeTerminalRuntimeId;
-    return terminalRuntimeId && activeTerminalRuntimeIdSet.has(terminalRuntimeId)
-      ? [terminalRuntimeId]
-      : [];
-  });
-  const primaryTerminalRuntimeIdSet = new Set(primaryTerminalRuntimeIds);
-  const orderedTerminalRuntimeIds = [
-    ...primaryTerminalRuntimeIds,
-    ...activeTerminalRuntimeIds.filter(
-      (terminalRuntimeId) => !primaryTerminalRuntimeIdSet.has(terminalRuntimeId),
-    ),
-  ];
-
-  // 並び替えの ID はホームと同じ agentSessionKey。掴めるのは primary session のタブだけで、
-  // Home タブと primary でない runtime のタブは掴めず、落とす先にもならない。
-  const tabKeys = primarySessions.flatMap((session) =>
-    session.agentSessionKey !== null &&
-    session.activeTerminalRuntimeId !== null &&
-    activeTerminalRuntimeIdSet.has(session.activeTerminalRuntimeId)
-      ? [session.agentSessionKey]
-      : [],
-  );
-  const handleReorderTabs = (nextTabKeys: string[], movedKey: string): void => {
-    const primarySessionKeys = primarySessions.flatMap((session) =>
-      session.agentSessionKey === null ? [] : [session.agentSessionKey],
-    );
-    onReorderPrimarySessions(toPrimarySessionOrder(primarySessionKeys, nextTabKeys, movedKey));
-  };
+  const tabSessionIds = onReorderSessionTabs
+    ? tabs.flatMap((tab) => (tab.session ? [tab.session.sessionId] : []))
+    : [];
 
   return (
-    <ReorderGroup itemIds={tabKeys} axis="horizontal" onReorder={handleReorderTabs}>
+    <ReorderGroup
+      itemIds={tabSessionIds}
+      axis="horizontal"
+      onReorder={(nextTabSessionIds, movedSessionId) => {
+        onReorderSessionTabs?.(nextTabSessionIds, movedSessionId);
+      }}
+    >
       <div className={styles.sessionTabs} role="tablist">
         <Tab
           className={`${styles.sessionTab} ${styles.sessionTabHome}`}
@@ -73,18 +55,12 @@ export function TerminalTabs({
         >
           <House size={14} strokeWidth={2} aria-hidden="true" />
         </Tab>
-        {orderedTerminalRuntimeIds.map((terminalRuntimeId) => {
-          const session = primarySessions.find(
-            (candidate) => candidate.activeTerminalRuntimeId === terminalRuntimeId,
-          );
-          const label = session?.preview || (session ? "(no messages)" : "Terminal");
-          const selected = selectedTerminalRuntimeId === terminalRuntimeId;
-          const agentSessionKey = session?.agentSessionKey;
+        {tabs.map(({ terminalRuntimeId, label, session }) => {
           const tab = (
             <Tab
               className={styles.sessionTab}
               label={label}
-              selected={selected}
+              selected={selectedTerminalRuntimeId === terminalRuntimeId}
               onSelect={() => onSelectTerminalRuntime(terminalRuntimeId)}
               trailing={
                 <ReorderIgnore>
@@ -102,7 +78,6 @@ export function TerminalTabs({
             >
               {session && (
                 <SessionProviderDot
-                  kind="primary"
                   provider={session.provider}
                   state={session.state}
                   activityState={session.activityState}
@@ -111,10 +86,10 @@ export function TerminalTabs({
               <span className={styles.sessionTabLabel}>{label}</span>
             </Tab>
           );
-          return agentSessionKey ? (
+          return session && onReorderSessionTabs ? (
             <ReorderItem
               key={terminalRuntimeId}
-              id={agentSessionKey}
+              id={session.sessionId}
               draggingClassName={styles.sessionTabDragging}
             >
               {tab}

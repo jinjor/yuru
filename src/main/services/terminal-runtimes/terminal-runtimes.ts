@@ -216,7 +216,7 @@ export class TerminalRuntimes {
         terminalRuntimeId,
         command: startupCommand?.command ?? launchCommand.command,
         launchCwd: request.cwd,
-        worktreePath: info.launchWorktreePath,
+        owner: info.owner,
         exitCode,
         signal,
         killRequested,
@@ -263,38 +263,18 @@ export class TerminalRuntimes {
     );
   }
 
-  // agent の session を動かしている runtime と、その活動状態。動いていなければ null。
-  findAgentSessionRuntime(
-    provider: AgentId,
-    agentSessionId: string,
+  // topic の session を動かしている runtime と、その活動状態。動いていなければ null。
+  findSessionRuntime(
+    topicId: string,
+    sessionId: string,
   ): { terminalRuntimeId: TerminalRuntimeId; activityState: AgentActivityState } | null {
     for (const [terminalRuntimeId, runtime] of this.runtimes) {
-      if (runtime.info.provider === provider && runtime.info.agentSessionId === agentSessionId) {
+      const { owner } = runtime.info;
+      if (owner.kind === "session" && owner.topicId === topicId && owner.sessionId === sessionId) {
         return { terminalRuntimeId, activityState: this.resolveActivityState(runtime) };
       }
     }
     return null;
-  }
-
-  // session ID がまだ分かっていない agent の runtime と、その活動状態。起動した順に並ぶ。
-  listUnresolvedAgentRuntimes(): {
-    terminalRuntimeId: TerminalRuntimeId;
-    provider: AgentId;
-    launchWorktreePath: string;
-    activityState: AgentActivityState;
-  }[] {
-    const unresolvedRuntimes = [];
-    for (const [terminalRuntimeId, runtime] of this.runtimes) {
-      if (runtime.info.provider !== null && runtime.info.agentSessionId === null) {
-        unresolvedRuntimes.push({
-          terminalRuntimeId,
-          provider: runtime.info.provider,
-          launchWorktreePath: runtime.info.launchWorktreePath,
-          activityState: this.resolveActivityState(runtime),
-        });
-      }
-    }
-    return unresolvedRuntimes;
   }
 
   // 更新のための再起動が止めてしまう作業があるか。動いている agent の活動状態で決まる。

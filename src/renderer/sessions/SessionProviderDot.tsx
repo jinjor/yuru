@@ -1,12 +1,11 @@
-import { type WorktreeSessionState } from "../../shared/sessions";
+import type { TopicSessionState } from "../../shared/sessions";
 import type { AgentActivityState } from "../../shared/terminal-runtimes";
 import { AGENT_LABELS, type AgentId } from "../../shared/agents";
 import styles from "./SessionProviderDot.module.css";
 
 interface SessionProviderDotProps {
-  kind: "primary" | "suggested";
   provider: AgentId;
-  state: WorktreeSessionState;
+  state: TopicSessionState;
   activityState: AgentActivityState;
 }
 
@@ -18,7 +17,7 @@ const PROVIDER_CLASSES: Record<AgentId, string> = {
   antigravity: styles.providerAntigravity,
 };
 
-const STATE_CLASSES: Record<WorktreeSessionState, string> = {
+const STATE_CLASSES: Record<TopicSessionState, string> = {
   active: styles.active,
   inactive: styles.inactive,
 };
@@ -29,19 +28,10 @@ export function ProviderDot({ provider }: { provider: AgentId }) {
   );
 }
 
-export function SessionProviderDot({
-  kind,
-  provider,
-  state,
-  activityState,
-}: SessionProviderDotProps) {
+export function SessionProviderDot({ provider, state, activityState }: SessionProviderDotProps) {
   const stateLabel = state === "active" ? `${state} · ${activityState}` : state;
   const providerName = AGENT_LABELS[provider];
-  const kindLabel = kind === "suggested" ? "suggested session" : "primary session";
-  const title =
-    kind === "suggested"
-      ? `${providerName} · suggested · ${stateLabel}`
-      : `${providerName} · ${stateLabel}`;
+  const title = `${providerName} · ${stateLabel}`;
 
   return (
     <span
@@ -49,14 +39,13 @@ export function SessionProviderDot({
         styles.providerDot,
         styles.sessionProviderDot,
         PROVIDER_CLASSES[provider],
-        kind === "suggested" ? styles.suggested : "",
         STATE_CLASSES[state],
         state === "active" && activityState === "working" ? styles.activityWorking : "",
       ]
         .filter(Boolean)
         .join(" ")}
       title={title}
-      aria-label={`${providerName} ${kindLabel} ${stateLabel}`}
+      aria-label={`${providerName} session ${stateLabel}`}
     />
   );
 }

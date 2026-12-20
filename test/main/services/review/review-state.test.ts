@@ -536,3 +536,15 @@ test("toFileReviewState は、開いた scope の Changes の行から行数と 
   // base branch が不明なら、Reviewed 済みかは分からない。
   assert.equal(toFileReviewState(gitState, null, "both.ts", "staged").reviewed, null);
 });
+
+test("repo の下に作った worktree (未追跡の入れ子のリポジトリ) があってもレビューの状態を出せる", async () => {
+  const dir = makeRepo("nested-worktree");
+  git(["worktree", "add", "-b", "nested", path.join(dir, ".yuru", "worktrees", "nested")], dir);
+
+  const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
+  assert.deepEqual(
+    state.workingChecks.map((check) => check.path),
+    [".yuru/worktrees/nested"],
+  );
+});

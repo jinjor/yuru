@@ -27,7 +27,7 @@ This prints `pong` when the current terminal can reach the running Yuru app.
 node "$YURU_CLI" worktree create <branch-name>
 ```
 
-This creates the worktree in the current session's repository. It works from both the main worktree and a task worktree.
+This creates the worktree in the current session's repository. When run from a session that belongs to a Yuru topic, Yuru links the new worktree to that topic, so prefer this command over `git worktree add`.
 
 To create it in another repository registered in Yuru, add its absolute repository root:
 
@@ -45,11 +45,13 @@ node "$YURU_CLI" session create \
   --provider <claude|codex|devin>
 ```
 
-This starts the session in the current worktree. To start it in another existing worktree, including one in another repository, add:
+When run from a session that belongs to a Yuru topic, this adds the new session to the same topic. The session starts in the repository root. To have it work in an existing worktree, including one in another repository, add:
 
 ```sh
 --worktree <absolute-worktree-path>
 ```
+
+Yuru links that worktree to the topic and tells the new session to work there.
 
 To select a model, add:
 

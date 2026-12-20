@@ -13,8 +13,9 @@ import {
   launchWindow,
   openMainTerminal,
   registerRepo,
+  seedTopics,
+  selectTopicWorktree,
   visibleWorktreeView,
-  worktreeCard,
   writeFiles,
 } from "./helpers";
 
@@ -371,7 +372,10 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
     });
     const taskWorktreePath = await createGitWorktree(context, repoDir, "task-files-only");
     await writeFiles(taskWorktreePath, { "task-dir/task-only.txt": "task\n" });
-    await registerRepo(context, repoDir);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "task-files-only", worktrees: [{ worktreePath: taskWorktreePath }] },
+    ]);
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
@@ -387,7 +391,7 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
       0,
     );
 
-    await worktreeCard(window, "task-files-only").click();
+    await selectTopicWorktree(window, "task-files-only", "task-files-only");
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(
       sessionView.getByRole("treeitem", { name: "task-dir", exact: true }),
@@ -400,7 +404,7 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
       sessionView.getByRole("treeitem", { name: "task-only.txt", exact: true }),
     ).toBeVisible();
 
-    await worktreeCard(window, "main").click();
+    await openMainTerminal(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(
       sessionView.getByRole("treeitem", { name: "main-dir", exact: true }),
@@ -681,12 +685,15 @@ test("default branch が master でも Committed の Reviewed は commit 後と�
     });
     git(["add", "src/app.ts"], taskWorktreePath);
     git(["commit", "-m", "feature"], taskWorktreePath);
-    await registerRepo(context, repoDir, [{ worktreePath: taskWorktreePath }]);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "feature-review", worktrees: [{ worktreePath: taskWorktreePath }] },
+    ]);
 
     let launched = await launchWindow(context);
     app = launched.app;
     let window = launched.window;
-    await worktreeCard(window, "feature-review").click();
+    await selectTopicWorktree(window, "feature-review", "feature-review");
 
     let committedSection = window.getByRole("group", { name: "Committed", exact: true });
     let committedHeader = committedSection.getByRole("button", { name: /^Committed\s*master/ });
@@ -714,7 +721,7 @@ test("default branch が master でも Committed の Reviewed は commit 後と�
     launched = await launchWindow(context);
     app = launched.app;
     window = launched.window;
-    await worktreeCard(window, "feature-review").click();
+    await selectTopicWorktree(window, "feature-review", "feature-review");
     committedSection = window.getByRole("group", { name: "Committed", exact: true });
     committedHeader = committedSection.getByRole("button", { name: /^Committed\s*master/ });
     await committedHeader.click();

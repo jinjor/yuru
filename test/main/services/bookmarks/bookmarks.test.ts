@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,21 +19,26 @@ vi.mock("../../../../src/main/services/github/api.ts", async (importOriginal) =>
 
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-bookmarks-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
+process.env.YURU_METADATA_PATH = path.join(testRoot, "metadata.json");
+
+const repoPath = path.join(testRoot, "repo");
+fs.mkdirSync(repoPath, { recursive: true });
+execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repoPath });
+fs.writeFileSync(
+  process.env.YURU_METADATA_PATH,
+  JSON.stringify({ repos: [{ id: "repo", repoPath }] }),
+);
 
 const { Bookmarks } = await import("../../../../src/main/services/bookmarks/bookmarks.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
-const { addBookmarks, updateBookmarkTitle } =
+const { addBookmarks, loadBookmarks, updateBookmarkTitle } =
   await import("../../../../src/main/services/bookmarks/store.ts");
-const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
-
-const worktreePath = path.join(testRoot, "worktree");
-fs.mkdirSync(path.join(worktreePath, ".git"), { recursive: true });
-const worktreeId = toWorktreeId("repo", worktreePath);
-
+const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { ExternalUrl } = await import("../../../../src/main/services/external-url/external-url.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
+const { Workspace } = await import("../../../../src/main/services/workspace/workspace.ts");
 
 const pullRequest75: FetchedGitHubItem = {
   status: {
@@ -53,12 +59,42 @@ async function waitFor(condition: () => boolean): Promise<void> {
   assert.ok(condition());
 }
 
+function createServices() {
+  const errors = new Errors({ noticesChanged: () => {} });
+  const repos = new Repos({ repoListChanged: async () => {} });
+  const gitHub = new GitHub({ errors });
+  const worktrees = new Worktrees(
+    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { repos, gitHub, errors },
+  );
+  const workspace = new Workspace(
+    { workspaceChanged: async () => {} },
+    { repos, worktrees, agents: new Agents({ errors }), errors },
+  );
+  const bookmarks = new Bookmarks(
+    { notifyChanged: () => {}, notifyAllChanged: () => {} },
+    { gitHub, errors, externalUrl: new ExternalUrl(), workspace },
+  );
+  return { gitHub, workspace, bookmarks };
+}
+
+async function createTopic(workspace: InstanceType<typeof Workspace>): Promise<string> {
+  const result = await workspace.createTopic("repo", "Topic");
+  assert.ok(result.ok);
+  return result.data.topicId;
+}
+
 test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れていなければ保存した値でなく URL を出す", async (t) => {
+  const { gitHub, workspace, bookmarks } = createServices();
+  const topicId = await createTopic(workspace);
   const fetchedUrl = "https://github.com/jinjor/yuru/pull/75";
   const pendingUrl = "https://github.com/jinjor/yuru/issues/76";
-  addBookmarks(worktreePath, [fetchedUrl, pendingUrl, "https://example.com/page"]);
-  updateBookmarkTitle(worktreePath, pendingUrl, "Old title");
-  updateBookmarkTitle(worktreePath, "https://example.com/page", "Example page");
+  addBookmarks(
+    topicId,
+    [fetchedUrl, pendingUrl, "https://example.com/page"].map((url) => ({ url, title: url })),
+  );
+  updateBookmarkTitle(topicId, pendingUrl, "Old title");
+  updateBookmarkTitle(topicId, "https://example.com/page", "Example page");
   // GitHub に問い合わせると、番号 75 の PR だけが取れる。
   vi.mocked(fetchGitHubItems).mockImplementation(async (targetsByRepoSlug) => ({
     items: new Map(
@@ -69,37 +105,67 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
     ),
     partialGitHubApiError: null,
   }));
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
-  const gitHub = new GitHub({ errors });
   const gitHubStatus = gitHub.getGitHubStatus();
   gitHubStatus.start();
   t.onTestFinished(() => gitHubStatus.stop());
-  const worktrees = new Worktrees(
-    {
-      notifyRepoListChanged: async () => {},
-      pullRequestChanged: () => {},
-    },
-    { repos, gitHub, errors },
-  );
-  const bookmarks = new Bookmarks(
-    { notifyChanged: () => {}, notifyAllChanged: () => {} },
-    { gitHub, errors, externalUrl: new ExternalUrl(), worktrees },
-  );
 
   // 一覧を出すと、GitHub の対象を取りに行く。取れるまでは URL を出す。
-  await bookmarks.listWorktreeBookmarks(worktreeId);
+  bookmarks.listTopicBookmarks(topicId);
+  await bookmarks.addBookmark(topicId, "https://example.com/other");
   await waitFor(
     () => gitHubStatus.get({ kind: "number", repoSlug: "jinjor/yuru", number: 75 }) !== undefined,
   );
-  const listed = await bookmarks.listWorktreeBookmarks(worktreeId);
+  const listed = bookmarks.listTopicBookmarks(topicId);
 
   assert.deepEqual(
-    listed.map(({ url, title }) => [url, title]),
+    listed.slice(0, 3).map(({ url, title }) => [url, title]),
     [
       [fetchedUrl, "Current title"],
       [pendingUrl, pendingUrl],
       ["https://example.com/page", "Example page"],
     ],
+  );
+});
+
+test("絶対パスは file のブックマークとしてファイル名を title にする", async () => {
+  const { workspace, bookmarks } = createServices();
+  const topicId = await createTopic(workspace);
+
+  assert.deepEqual(await bookmarks.addBookmark(topicId, "/tmp/../tmp/e2e-ci-notes.md"), {
+    ok: true,
+    data: undefined,
+  });
+  assert.deepEqual(loadBookmarks(topicId), [
+    { url: "/tmp/e2e-ci-notes.md", title: "e2e-ci-notes.md", kind: "file" },
+  ]);
+});
+
+test("開けない URL や無くなった topic には登録しない", async () => {
+  const { workspace, bookmarks } = createServices();
+  const topicId = await createTopic(workspace);
+
+  assert.deepEqual(await bookmarks.addBookmark(topicId, "javascript:alert(1)"), {
+    ok: false,
+    error: { kind: "invalid-url", url: "javascript:alert(1)" },
+  });
+  assert.deepEqual(await bookmarks.addBookmark("missing-topic", "https://example.com"), {
+    ok: false,
+    error: { kind: "topic-unavailable" },
+  });
+});
+
+test("topic を閉じると、その topic のブックマークだけを消す", async () => {
+  const { workspace, bookmarks } = createServices();
+  const closingTopicId = await createTopic(workspace);
+  const keptTopicId = await createTopic(workspace);
+  addBookmarks(closingTopicId, [{ url: "https://example.com/a", title: "a" }]);
+  addBookmarks(keptTopicId, [{ url: "https://example.com/b", title: "b" }]);
+
+  await workspace.closeTopic(closingTopicId);
+
+  assert.deepEqual(bookmarks.listTopicBookmarks(closingTopicId), []);
+  assert.deepEqual(
+    bookmarks.listTopicBookmarks(keptTopicId).map(({ url }) => url),
+    ["https://example.com/b"],
   );
 });

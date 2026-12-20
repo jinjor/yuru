@@ -1,8 +1,9 @@
+import path from "path";
 import type { Bookmark, BookmarkError } from "../../../shared/bookmarks.js";
 import type { Result } from "../../../shared/result.js";
 import type { ExternalUrl } from "../external-url/index.js";
 import type { GitHub, GitHubStatus, GitHubSubscription } from "../github/index.js";
-import type { Worktrees } from "../worktrees/index.js";
+import type { Workspace } from "../workspace/index.js";
 import {
   bookmarkImagePath,
   deleteBookmarkImage,
@@ -23,20 +24,20 @@ import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
-  // その worktree のブックマークが変わったことを画面に知らせる。
-  notifyChanged(worktreePath: string): void;
-  // どの worktree のブックマークも変わったかもしれないことを画面に知らせる。
+  // その topic のブックマークが変わったことを画面に知らせる。
+  notifyChanged(topicId: string): void;
+  // どの topic のブックマークも変わったかもしれないことを画面に知らせる。
   notifyAllChanged(): void;
 }
 
-// worktree ごとのブックマーク。
+// topic ごとのブックマーク。
 export class Bookmarks {
   private readonly dependencies: BookmarksDependencies;
   private readonly gitHub: GitHub;
   private readonly gitHubStatus: GitHubStatus;
   private readonly errors: Errors;
   private readonly externalUrl: ExternalUrl;
-  private readonly worktrees: Worktrees;
+  private readonly workspace: Workspace;
   private readonly gitHubItems: GitHubSubscription;
 
   constructor(
@@ -45,7 +46,7 @@ export class Bookmarks {
       gitHub: GitHub;
       errors: Errors;
       externalUrl: ExternalUrl;
-      worktrees: Worktrees;
+      workspace: Workspace;
     },
   ) {
     this.dependencies = dependencies;
@@ -53,81 +54,84 @@ export class Bookmarks {
     this.gitHub = services.gitHub;
     this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.externalUrl = services.externalUrl;
-    this.worktrees = services.worktrees;
+    this.workspace = services.workspace;
     // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
     this.gitHubItems = this.gitHubStatus.subscribe(() => {
       this.dependencies.notifyAllChanged();
     });
     this.watchGitHubItems();
-    this.worktrees.addRemovalListener({
-      onRemoved: (_worktreeId, worktreePath) => {
-        this.removeWorktree(worktreePath);
+    this.workspace.addTopicCloseListener({
+      onClosed: (topicId) => {
+        this.removeTopic(topicId);
       },
     });
   }
 
-  async listWorktreeBookmarks(worktreeId: string): Promise<Bookmark[]> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return [];
-    }
-    return loadBookmarks(worktreePath).map((bookmark) => this.toView(bookmark));
+  listTopicBookmarks(topicId: string): Bookmark[] {
+    return loadBookmarks(topicId).map((bookmark) => this.toView(bookmark));
   }
 
-  // ターミナルやメッセージ表示でクリックされた URL をブックマークに登録する。
-  async addBookmark(worktreeId: string, url: string): Promise<Result<void, BookmarkError>> {
-    const parsedUrl = URL.canParse(url) ? new URL(url) : null;
-    if (!parsedUrl || !this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)) {
+  // ターミナルでクリックされた URL や、入力欄に入れた URL・worktree の外のファイルの絶対パスを
+  // ブックマークに登録する。
+  async addBookmark(topicId: string, url: string): Promise<Result<void, BookmarkError>> {
+    const bookmark = this.toNewBookmark(url);
+    if (!bookmark) {
       return fail({ kind: "invalid-url", url });
     }
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return fail({ kind: "worktree-unavailable" });
+    if (!this.workspace.findTopic(topicId)) {
+      return fail({ kind: "topic-unavailable" });
     }
-    const added = addBookmarks(worktreePath, [url]);
+    const added = addBookmarks(topicId, [bookmark]);
     if (added.length === 0) {
       return ok(undefined);
     }
-    this.dependencies.notifyChanged(worktreePath);
+    this.dependencies.notifyChanged(topicId);
     this.watchGitHubItems();
-    this.resolveTitles(worktreePath, added);
+    this.resolveTitles(topicId, added);
     return ok(undefined);
   }
 
+  // 絶対パスはファイル、それ以外は外部ブラウザで開ける URL。どちらでもなければ null。
+  private toNewBookmark(url: string): Bookmark | null {
+    if (path.isAbsolute(url)) {
+      const filePath = path.resolve(url);
+      return { url: filePath, title: path.basename(filePath), kind: "file" };
+    }
+    const parsedUrl = URL.canParse(url) ? new URL(url) : null;
+    return parsedUrl && this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)
+      ? { url, title: url }
+      : null;
+  }
+
   // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
-  async addImage(worktreeId: string, dataUrl: string): Promise<Result<void, BookmarkError>> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return fail({ kind: "worktree-unavailable" });
+  async addImage(topicId: string, dataUrl: string): Promise<Result<void, BookmarkError>> {
+    if (!this.workspace.findTopic(topicId)) {
+      return fail({ kind: "topic-unavailable" });
     }
     const url = saveBookmarkImage(dataUrl);
     if (!url) {
       return fail({ kind: "unsupported-image", supportedFormats: supportedImageFormatLabels });
     }
     try {
-      addImageBookmark(worktreePath, url, "Pasted image");
+      addImageBookmark(topicId, url, "Pasted image");
     } catch (error) {
       // 一覧に載らなかった画像をファイルだけ残さない。
       deleteImageFile(url, this.errors);
       throw error;
     }
-    this.dependencies.notifyChanged(worktreePath);
+    this.dependencies.notifyChanged(topicId);
     return ok(undefined);
   }
 
-  async removeBookmark(worktreeId: string, url: string): Promise<void> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      throw new Error("Selected worktree is no longer available.");
-    }
-    const removed = removeBookmark(worktreePath, url);
+  removeBookmark(topicId: string, url: string): void {
+    const removed = removeBookmark(topicId, url);
     deleteImages(removed ? [removed] : [], this.errors);
-    this.dependencies.notifyChanged(worktreePath);
+    this.dependencies.notifyChanged(topicId);
     this.watchGitHubItems();
   }
 
   async renameBookmark(
-    worktreeId: string,
+    topicId: string,
     url: string,
     title: string,
   ): Promise<Result<void, BookmarkError>> {
@@ -138,34 +142,31 @@ export class Bookmarks {
     if (this.gitHub.parseItemUrl(url)) {
       return fail({ kind: "github-title-managed", url });
     }
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return fail({ kind: "worktree-unavailable" });
-    }
-    const changed = updateBookmarkTitle(worktreePath, url, trimmedTitle);
+    const changed = updateBookmarkTitle(topicId, url, trimmedTitle);
     if (changed) {
-      this.dependencies.notifyChanged(worktreePath);
+      this.dependencies.notifyChanged(topicId);
     }
     return ok(undefined);
   }
 
-  // 削除した worktree のブックマークを、画像の実体ごと消す。
-  private removeWorktree(worktreePath: string): void {
-    deleteImages(removeBookmarks(worktreePath), this.errors);
+  // 閉じた topic のブックマークを、画像の実体ごと消す。
+  private removeTopic(topicId: string): void {
+    deleteImages(removeBookmarks(topicId), this.errors);
+    this.dependencies.notifyChanged(topicId);
     this.watchGitHubItems();
   }
 
-  // 全 worktree のブックマークのうち GitHub の Issue / PR を、巡回してもらう対象にそろえる。
+  // 全 topic のブックマークのうち GitHub の Issue / PR を、巡回してもらう対象にそろえる。
   private watchGitHubItems(): void {
-    let bookmarksByWorktreePath: Map<string, Bookmark[]>;
+    let bookmarksByTopic: Map<string, Bookmark[]>;
     try {
-      bookmarksByWorktreePath = loadAllBookmarks();
+      bookmarksByTopic = loadAllBookmarks();
     } catch (error) {
       this.errors.recordAppWarning(this.errors.toAppError(error));
       return;
     }
     this.gitHubItems.setTargets(
-      [...bookmarksByWorktreePath.values()]
+      [...bookmarksByTopic.values()]
         .flat()
         .flatMap((bookmark) => this.gitHub.parseItemUrl(bookmark.url) ?? []),
     );
@@ -187,19 +188,20 @@ export class Bookmarks {
     };
   }
 
-  private resolveTitles(worktreePath: string, added: Bookmark[]): void {
+  private resolveTitles(topicId: string, added: Bookmark[]): void {
     void Promise.all(
       added
         // GitHub の Issue / PR のタイトルは保存しない。一覧を出すときに GitHub の値を載せる。
-        .filter((bookmark) => !this.gitHub.parseItemUrl(bookmark.url))
+        // ファイルの名前はファイル名のまま。
+        .filter((bookmark) => bookmark.kind !== "file" && !this.gitHub.parseItemUrl(bookmark.url))
         .map(async (bookmark) => {
           const title = await resolveUrlTitle(bookmark.url);
           if (!title) {
             return;
           }
           try {
-            if (updateBookmarkTitle(worktreePath, bookmark.url, title)) {
-              this.dependencies.notifyChanged(worktreePath);
+            if (updateBookmarkTitle(topicId, bookmark.url, title)) {
+              this.dependencies.notifyChanged(topicId);
             }
           } catch (error) {
             this.errors.recordAppWarning(this.errors.toAppError(error));

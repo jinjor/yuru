@@ -3,23 +3,14 @@ import type { TopicSource } from "../../infra/live.js";
 import type { Sessions } from "./sessions.js";
 
 export function sessionsTopics(sessions: Sessions): {
-  "sessions:worktreeSessions": TopicSource<TopicTypes["sessions:worktreeSessions"]>;
-  "sessions:suggested": TopicSource<TopicTypes["sessions:suggested"]>;
+  "sessions:topicSessions": TopicSource<TopicTypes["sessions:topicSessions"]>;
+  "sessions:mainTerminals": TopicSource<TopicTypes["sessions:mainTerminals"]>;
 } {
   return {
-    "sessions:worktreeSessions": {
-      load: (worktreeId) => sessions.getWorktreeSessions(worktreeId),
+    "sessions:topicSessions": {
+      load: (topicId) => sessions.getTopicSessions(topicId),
       warnOnChangeFailure: true,
     },
-    "sessions:suggested": {
-      load: (worktreeId) => (worktreeId === null ? [] : sessions.getSuggestedSessions(worktreeId)),
-      attach:
-        ([worktreeId]) =>
-        () => {
-          if (worktreeId !== null) {
-            sessions.forgetSuggestedSessions(worktreeId);
-          }
-        },
-    },
+    "sessions:mainTerminals": { load: (repoId) => sessions.listMainTerminals(repoId) },
   };
 }

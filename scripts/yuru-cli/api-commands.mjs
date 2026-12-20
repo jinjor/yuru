@@ -60,6 +60,8 @@ async function createTaskWorktree(args) {
     response = await requestApi("worktree.create", {
       repoPath,
       branchName,
+      // topic の session の端末から作った worktree は、その topic に紐づく。
+      ...(process.env.YURU_TOPIC_ID ? { topicId: process.env.YURU_TOPIC_ID } : {}),
     });
   } catch (error) {
     fail(`Could not connect to Yuru: ${errorMessage(error)}`);
@@ -121,15 +123,20 @@ async function createSession(args) {
     prompt,
   } = parseSessionCreateArgs(args);
   apiSocketPath();
-  const worktreePath = explicitWorktreePath ?? process.env.YURU_WORKTREE_PATH;
-  if (!worktreePath) {
-    fail("No worktree target is available. Pass --worktree <absolute-worktree-path>.");
+  // topic の session の端末からなら、その topic に session を加える。そうでなければ、--worktree か
+  // 端末の repo に新しい topic を作る。
+  const topicId = process.env.YURU_TOPIC_ID || undefined;
+  const repoPath = process.env.YURU_REPO_PATH || undefined;
+  if (!topicId && !explicitWorktreePath && !repoPath) {
+    fail("No session target is available. Pass --worktree <absolute-worktree-path>.");
   }
 
   let response;
   try {
     response = await requestApi("session.create", {
-      worktreePath,
+      topicId,
+      repoPath,
+      worktreePath: explicitWorktreePath,
       provider,
       model,
       prompt,
@@ -145,13 +152,12 @@ async function createSession(args) {
     !response.data ||
     typeof response.data !== "object" ||
     Array.isArray(response.data) ||
-    typeof response.data.worktreePath !== "string" ||
-    response.data.provider !== provider ||
-    (response.data.agentSessionId !== null && typeof response.data.agentSessionId !== "string")
+    typeof response.data.topicId !== "string" ||
+    response.data.provider !== provider
   ) {
     fail("Yuru returned an invalid session create response.");
   }
-  console.log(`Created ${response.data.provider} session for ${response.data.worktreePath}`);
+  console.log(`Created ${response.data.provider} session in topic ${response.data.topicId}`);
 }
 
 export async function sessionCommand(args) {

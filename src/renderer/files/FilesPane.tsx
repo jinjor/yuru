@@ -19,6 +19,8 @@ interface FilesPaneProps {
   height: number;
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
+  // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
+  pastePathBase: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FilesPaneHandle>;
   worktreeId: string;
@@ -33,6 +35,7 @@ export function FilesPane({
   height,
   narrow,
   onPreviewSelectionChange,
+  pastePathBase,
   previewSelection,
   ref,
   worktreeId,
@@ -90,6 +93,7 @@ export function FilesPane({
           height={height}
           narrow={narrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
+          pastePathBase={pastePathBase}
           previewSelection={previewSelection}
           ref={worktreeTreeRef}
           worktreeId={worktreeId}

@@ -1,103 +1,72 @@
 import Type from "typebox";
-import { WorktreeId } from "./arg-names.js";
+import { RepoId, TopicId } from "./arg-names.js";
 import { AgentId } from "./agents.js";
 import type { AgentActivityState, TerminalRuntimeId } from "./terminal-runtimes.js";
 
 export type SessionStartError = { kind: "already-starting" };
 
-export interface SuggestedWorktreeSession {
+// active は runtime が動いている session。inactive は止まっていて、resume できる。
+export type TopicSessionState = "active" | "inactive";
+
+export interface TopicSessionItem {
+  sessionId: string;
   provider: AgentId;
-  agentSessionId: string;
-  // Directory the session was created in (where the agent stores it). Carried
-  // so promoting the session can record where to resume it.
-  cwd: string;
-  timestamp: number;
-}
-
-export type WorktreeSessionState = "active" | "inactive";
-
-type PrimarySessionState = WorktreeSessionState;
-
-export interface PrimarySessionListItem {
-  provider: AgentId;
-  agentSessionKey: string | null;
-  activeTerminalRuntimeId: string | null;
-  state: PrimarySessionState;
+  state: TopicSessionState;
   activityState: AgentActivityState;
+  // 最新のメッセージ。まだ無ければ空文字。
   preview: string;
+  terminalRuntimeId: TerminalRuntimeId | null;
 }
 
-export interface SuggestedSessionListItem {
-  provider: AgentId;
-  agentSessionKey: string;
-  activeTerminalRuntimeId: string | null;
-  state: WorktreeSessionState;
-  activityState: AgentActivityState;
-  preview: string;
-  timestamp: number;
+// topic 1 件ぶんの session の表示状態。並びは topic の session の並び。
+export interface TopicSessions {
+  topicId: string;
+  sessions: TopicSessionItem[];
 }
 
-// worktree 1 件ぶんの session の表示状態。カードと WorktreeView がそれぞれ worktreeId で
-// 取得・購読する。worktree の一覧と違い、session の開始・終了や最新メッセージの更新で頻繁に変わる。
-export interface WorktreeSessions {
-  worktreeId: string;
-  primarySessions: PrimarySessionListItem[];
-  // この worktree に現在結びつく全 terminal runtime。provider session は primary link、
-  // ID 未確定 runtime と standalone terminal は launch target から導出する。renderer 側で
-  // 「表示中の runtime がまだ生きているか」を判定するために使う。
-  activeTerminalRuntimeIds: string[];
-}
-
-export interface WorktreeSessionSelection {
-  worktreeId: string;
+export interface StartedTerminalRuntime {
   terminalRuntimeId: TerminalRuntimeId;
 }
 
-const AgentSessionKey = Type.String();
+const SessionId = Type.String();
 
 export const sessionsContract = {
   invokes: {
-    // 並び替え後の、その worktree の全 primary session の key。今ある session と食い違えば
-    // 保存しない。
-    "sessions:reorderPrimary": {
-      args: Type.Tuple([WorktreeId, Type.Array(AgentSessionKey)]),
-      result: Type.Unsafe<void>({}),
-    },
-    "sessions:resumePrimary": {
-      args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<WorktreeSessionSelection>({}),
-      error: Type.Unsafe<SessionStartError>({}),
-    },
-    "sessions:resumeSuggested": {
-      args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<WorktreeSessionSelection>({}),
-      error: Type.Unsafe<SessionStartError>({}),
-    },
-    "sessions:detachPrimary": {
-      args: Type.Tuple([WorktreeId, AgentSessionKey]),
-      result: Type.Unsafe<void>({}),
-    },
     "sessions:create": {
-      args: Type.Tuple([WorktreeId, AgentId]),
-      result: Type.Unsafe<WorktreeSessionSelection>({}),
+      args: Type.Tuple([TopicId, AgentId]),
+      result: Type.Unsafe<StartedTerminalRuntime>({}),
     },
-    "sessions:openTerminal": {
-      args: Type.Tuple([WorktreeId]),
-      result: Type.Unsafe<WorktreeSessionSelection>({}),
+    // inactive な session を resume する。active なら動いている runtime を返す。
+    "sessions:resume": {
+      args: Type.Tuple([TopicId, SessionId]),
+      result: Type.Unsafe<StartedTerminalRuntime>({}),
+      error: Type.Unsafe<SessionStartError>({}),
+    },
+    // inactive な session を topic から外す。agent の session 履歴は残る。
+    "sessions:detach": {
+      args: Type.Tuple([TopicId, SessionId]),
+      result: Type.Unsafe<void>({}),
+    },
+    // 並び替え後の、その topic の全 session の ID。今ある session と食い違えば保存しない。
+    "sessions:reorder": {
+      args: Type.Tuple([TopicId, Type.Array(SessionId)]),
+      result: Type.Unsafe<void>({}),
+    },
+    // repo のルートで素のターミナルを開く。
+    "sessions:openMainTerminal": {
+      args: Type.Tuple([RepoId]),
+      result: Type.Unsafe<StartedTerminalRuntime>({}),
     },
   },
   topics: {
-    // worktree 1 件ぶんの session の表示状態 (primary session、生きている runtime)。
-    "sessions:worktreeSessions": {
-      params: Type.Tuple([WorktreeId]),
-      value: Type.Unsafe<WorktreeSessions>({}),
+    "sessions:topicSessions": {
+      params: Type.Tuple([TopicId]),
+      value: Type.Unsafe<TopicSessions>({}),
     },
-    // Yuru の外で作られ、この worktree に紐づいていると推測される session。agent store 全体の
-    // 走査が必要なので、一覧にも worktree の表示状態にも含めない。worktree が null なら
-    // 何も提案しない。
-    "sessions:suggested": {
-      params: Type.Tuple([Type.Union([WorktreeId, Type.Null()])]),
-      value: Type.Unsafe<SuggestedSessionListItem[]>({}),
+    // repo の main で動いている素のターミナル。開いた順。
+    "sessions:mainTerminals": {
+      params: Type.Tuple([RepoId]),
+      value: Type.Unsafe<TerminalRuntimeId[]>({}),
     },
   },
 };

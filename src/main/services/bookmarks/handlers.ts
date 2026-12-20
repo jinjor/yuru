@@ -11,10 +11,11 @@ export function bookmarkHandlers(bookmarks: Bookmarks): {
   [K in BookmarkChannel]: IpcHandler<K>;
 } {
   return {
-    "bookmarks:add": (worktreeId, url) => bookmarks.addBookmark(worktreeId, url),
-    "bookmarks:addImage": (worktreeId, dataUrl) => bookmarks.addImage(worktreeId, dataUrl),
-    "bookmarks:remove": (worktreeId, url) => bookmarks.removeBookmark(worktreeId, url),
-    "bookmarks:rename": (worktreeId, url, title) =>
-      bookmarks.renameBookmark(worktreeId, url, title),
+    "bookmarks:add": (topicId, url) => bookmarks.addBookmark(topicId, url),
+    "bookmarks:addImage": (topicId, dataUrl) => bookmarks.addImage(topicId, dataUrl),
+    "bookmarks:remove": (topicId, url) => {
+      bookmarks.removeBookmark(topicId, url);
+    },
+    "bookmarks:rename": (topicId, url, title) => bookmarks.renameBookmark(topicId, url, title),
   };
 }
