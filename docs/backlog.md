@@ -1,6 +1,6 @@
 # Backlog
 
-Last updated: 2026-12-15
+Last updated: 2026-12-20
 
 Yuru の backlog。
 UI 改善も機能追加も同じ土俵で扱う。
@@ -37,6 +37,8 @@ UI 改善も機能追加も同じ土俵で扱う。
 | F87 | feature | Search | 文字列検索で大文字と小文字を区別 | |
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
+| F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
+| I23 | investigate | Sessions / UI | Session first なビューのデザイン検討 | |
 | P40 | polish | Code / Review | 各ファイルに、使う側から何を隠しているかの定義を置き、エージェントが勝手に動かせないようにする | エージェントがモジュールの責務を考えず、lint を避けるためだけに隠すべき詳細を外に出してしまう (例: 1e96eae の前の版で、端末の終了コードの意味と生の出力を Sessions に渡した)。差分を見るレビューでは before と after のどちらが正しいか区別できず、「責務を直した」で通ってしまう。定義を動かすときはエスカレーションして、人か上位の存在が判断する。仕組みは未定 (案: 定義を先頭のコメントに書き、そのハッシュをロックファイルに記録して lint で照らし、ロックファイルへの書き込みを Claude Code と Codex の権限で禁じる) |
 | P41 | investigate | Code / Types | brand type の導入を検討する | 対象はコード全域。一番解決したいのは worktree の path: Worktrees が返す正規化済みの path と、外から来た正規化前の path が、どちらも `string` で見分けにくい。sessions は Worktrees が返した path を文字列のまま比べる (4571b92) ので、正規化前の path を渡すと一致しない。案: 外部入力を確かめたら `WorktreePath` 型になる |
 | I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | 気持ちとしては「待たないほう」だが、並び替え問題に類する問題の一般解が見つかってから。詳細: docs/backlog-details/I24-live-update-wait-policy.md |
@@ -45,6 +47,8 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| F91 | feature | Sessions / Rate Limits | Antigravity の session も、rate limit で止まったら解除時に続けられるようにする | 利用状況は読める。agy が断られたことを記録に残すかの確認から |
+| B20 | bug | API / Sessions | `yuru session create` が、session ができる前に「作成しました」と返す | agent を起動しただけで返すので、session ができないまま agent が終わっても、頼んだ側の agent に伝わらない。作業を渡せたかどうかを返したい。Claude 以外は今もこの動きで、Claude も仮登録方式に揃えると同じになる |
 | P37 | polish | Code / Lint | 名詞で始まる関数・メソッドの名前を lint で禁止する | `commitPullRequests` (commit を含む PR の一覧。c592fed で改名済み) のように、名詞の名前は何をするか分からず、動詞にも読めてしまう。最初の語が動詞の一覧に入っていることを lint で求める。動詞にも名詞にも読める語 (commit など) は一覧に入れない。2026-11-23 時点で 1216 個中 129 個が当たる (P39 の出来事を受け取る関数を含む): 値やパスを返す関数 (`claudeHistoryPath` → `get…`)、真偽を返す関数 (`sameDiffSource` → `is…`)、handlers を作る関数 (`filesHandlers` → `create…`)、その他 (`statExisting`, `withDevinStore` など) |
 | P39 | polish | Code / Naming | 出来事を受け取る関数の名前を `on…` に揃える | main の service に出来事を知らせるコールバックは、出来事の名前そのまま (`noticesChanged`, `repoListChanged` など)。renderer の props は `onWorktreeRemoved` のように `on…`。`on` は動詞ではないので、P37 の lint を入れるときは `on…` を通すか、これらを対象から外す |
 | F84 | feature | Bookmarks | ターミナルでクリックした worktree 外のディレクトリをブックマークする | ディレクトリとファイル名が別々に表示されるとファイルのパスはクリックできないので、ディレクトリから辿りたい。F76 と F83 が前提 |
@@ -61,7 +65,6 @@ UI 改善も機能追加も同じ土俵で扱う。
 | F54 | feature | Changes | ショートカットキーでレビュー済みにできるようにする | ファイルレビューを素早く進めたい |
 | F50 | feature | Files | 変更ファイルだけをツリー表示できるようにする | 変更箇所に絞ってファイルを確認したい |
 | F46 | feature | Repos | リポジトリを管理対象から削除できるようにする | `yuru add` と対になる機能として欲しい |
-| P16 | polish | Worktrees / Changes | 左ペインで worktree の Git 変更状態を分かるようにする | いま選択していない worktree に unstaged/staged/untracked 変更があることに気づけない |
 | F9 | feature | Terminal | ウィンドウを広げた時に 1 行の文字数を増やす | xterm fit を調整 |
 | F25 | feature | Updates | Yuru の更新通知を出す | ローカル build 運用だと更新に気づきにくい |
 | I15 | investigate | IPC | `electronAPI` と IPC channel の対応を追いやすくする | renderer / preload / main で名前がズレていて読みにくいため、channel 名を露出するか shared RPC wrapper に寄せるか決めたい |
@@ -77,6 +80,7 @@ UI 改善も機能追加も同じ土俵で扱う。
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| F92 | feature | Sessions / Rate Limits | Devin の session も、rate limit で止まったら解除時に続けられるようにする | Devin は利用状況を読む手段がないので、「100% になったら記録を調べる」今の流れに乗らない。リセット時刻も分からない |
 | P36 | polish | Lint | 未使用の公開メソッドを検出するルールで、呼び出し側を名前ではなく型で判定する | 呼び出し側の名前がクラス名で終わるかで判定しているので、インターフェイス経由の呼び出しを見落とす。今は `PtyTerminal.hasExited` を例外にしている（agent が `AgentTerminal` として呼ぶ）。TypeScript 7 の型を問い合わせる API は unstable で、オブジェクトの中やジェネリクスを経由する受け渡しまで拾うには、型の中身まで降りて比べる必要がある |
 | F10 | feature | Terminal | ターミナル内文字列検索 | 独立機能として実装したい |
 | F13 | feature | Files / Code | 選択範囲をターミナルに貼り付ける | editor と terminal の連携が必要 |
