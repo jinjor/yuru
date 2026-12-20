@@ -558,6 +558,60 @@ test("関数とコンポーネントそれぞれでコールバック引数・pr
   assert.deepEqual(summary.componentCallbacks, { max: 4, p90: 4, overThreshold: 1 });
 });
 
+test("同じ引数・prop（1 段エイリアス含む）による分岐回数を数え、重複やシャドーイングを避ける", (t) => {
+  const root = createSourceTree(t, {
+    "Dialog.tsx": [
+      'import { useState } from "react";',
+      'type Action = { kind: "create" | "rename" | "close" };',
+      "export function Dialog({ action }: { action: Action }) {",
+      "  const [busy] = useState(false);",
+      "  const { kind } = action;",
+      '  const isClose = kind === "close";',
+      '  const label = kind === "create" || kind === "rename" ? "Edit" : "Close";',
+      '  const run = () => { if (isClose && !busy) { return "close"; } return label; };',
+      "  const shadowed = (action: { kind: string }) => (action.kind ? 1 : 0);",
+      "  return (",
+      "    <div>",
+      "      {isClose && <span>warn</span>}",
+      "      {busy && <span>busy</span>}",
+      '      {busy ? "a" : "b"}',
+      '      {busy ? "c" : "d"}',
+      '      {busy ? "e" : "f"}',
+      "      <button onClick={() => { void run(); void shadowed({ kind: 'x' }); }}>",
+      '        {action.kind === "create" ? "Create" : "Save"}',
+      "      </button>",
+      "    </div>",
+      "  );",
+      "}",
+      "",
+    ].join("\n"),
+    "helper.ts": [
+      'export function format(mode: "a" | "b" | "c") {',
+      "  let out = '';",
+      '  if (mode === "a" || mode === "b") { out += "ab"; }',
+      '  if (mode === "c") { out += "c"; }',
+      "  return out;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const measured = measure(root);
+  const dialogFn = measured.files.find((f) => f.path === "Dialog.tsx")?.functions[0];
+  const helperFn = measured.files.find((f) => f.path === "helper.ts")?.functions[0];
+
+  assert.equal(dialogFn?.paramBranches, 4);
+  assert.equal(dialogFn?.paramBranchName, "action.kind");
+  assert.equal(helperFn?.paramBranches, 2);
+  assert.equal(helperFn?.paramBranchName, "mode");
+
+  const summary = summarize(measured);
+  assert.deepEqual(summary.paramBranches, { max: 4, p90: 2, overThreshold: 1 });
+  const snapshot = toSnapshot(summary);
+  assert.equal(snapshot.paramBranchesMax, 4);
+  assert.equal(snapshot.paramBranchesOver, 1);
+});
+
 test("スナップショットの差分は、変化した指標だけ意図つきで整形する", () => {
   const before = { lines: 100, cognitiveOver: 2, reactLintDisables: 3 };
   const after = { lines: 100, cognitiveOver: 3, reactLintDisables: 1 };
@@ -571,7 +625,10 @@ test("スナップショットの差分は、変化した指標だけ意図つ�
     ],
   );
   const formatted = formatSnapshotDiff(diffs);
-  assert.match(formatted, /認知的複雑度が 15 を超える関数（React コンポーネント以外）: 2 -> 3 \(\+1\)/);
+  assert.match(
+    formatted,
+    /認知的複雑度が 15 を超える関数（React コンポーネント以外）: 2 -> 3 \(\+1\)/,
+  );
   assert.match(formatted, /React のルールを止めるコメント: 3 -> 1 \(-2\)/);
   assert.match(formatted, /意図:/);
   assert.doesNotMatch(formatted, /src の行数/);

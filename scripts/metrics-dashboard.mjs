@@ -37,6 +37,7 @@ function zeroSummary() {
     componentLines: zeroDist,
     functionCallbacks: zeroDist,
     componentCallbacks: zeroDist,
+    paramBranches: zeroDist,
     cognitive: zeroDist,
     componentCognitive: zeroDist,
     cyclomatic: zeroDist,
@@ -638,9 +639,7 @@ async function runCoordinator() {
   const commits = listFirstParentCommits();
   const missing = commits.filter((c) => !fs.existsSync(path.join(cacheDir, `${c.hash}.json`)));
   if (missing.length > 0) {
-    console.log(
-      `Measuring ${missing.length}/${commits.length} commits (cache key: ${version})...`,
-    );
+    console.log(`Measuring ${missing.length}/${commits.length} commits (cache key: ${version})...`);
     await measureMissingCommits(missing, cacheDir);
   }
 

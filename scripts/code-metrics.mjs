@@ -51,6 +51,7 @@ const FUNCTION_LINES_THRESHOLD = 50;
 const COMPONENT_LINES_THRESHOLD = 150;
 const FUNCTION_CALLBACKS_THRESHOLD = 3;
 const COMPONENT_CALLBACKS_THRESHOLD = 3;
+const PARAM_BRANCHES_THRESHOLD = 3;
 const TS_SUPPRESSION_PATTERN = /@ts-(ignore|expect-error|nocheck)\b/;
 // lint を止めるコメント。続く部分が止めるルールの一覧 (カンマ区切り、"--" の後は理由)。
 const LINT_DISABLE_PATTERN = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s+(.*))?$/s;
@@ -502,6 +503,257 @@ function countCallbackParams(params, typeDefs) {
   return count;
 }
 
+function collectPatternBindings(pattern, names) {
+  if (!pattern) {
+    return;
+  }
+  if (pattern.type === "Identifier") {
+    names.add(pattern.name);
+    return;
+  }
+  if (pattern.type === "AssignmentPattern") {
+    collectPatternBindings(pattern.left, names);
+    return;
+  }
+  if (pattern.type === "RestElement") {
+    collectPatternBindings(pattern.argument, names);
+    return;
+  }
+  if (pattern.type === "TSParameterProperty") {
+    collectPatternBindings(pattern.parameter, names);
+    return;
+  }
+  if (pattern.type === "ObjectPattern") {
+    for (const prop of pattern.properties ?? []) {
+      collectPatternBindings(prop.type === "Property" ? prop.value : prop.argument, names);
+    }
+    return;
+  }
+  if (pattern.type === "ArrayPattern") {
+    for (const element of pattern.elements ?? []) {
+      collectPatternBindings(element, names);
+    }
+  }
+}
+
+function resolveParamKey(expr, paramNames, aliases, shadowed) {
+  if (!expr) {
+    return null;
+  }
+  if (expr.type === "ChainExpression") {
+    return resolveParamKey(expr.expression, paramNames, aliases, shadowed);
+  }
+  if (expr.type === "Identifier") {
+    if (shadowed.has(expr.name)) {
+      return null;
+    }
+    if (paramNames.has(expr.name)) {
+      return expr.name;
+    }
+    return aliases.get(expr.name) ?? null;
+  }
+  if (expr.type === "MemberExpression" && !expr.computed && expr.property?.type === "Identifier") {
+    const base = resolveParamKey(expr.object, paramNames, aliases, shadowed);
+    return base ? `${base}.${expr.property.name}` : null;
+  }
+  return null;
+}
+
+// 1 つの引数・prop だけに依存する単純な判定・別名式なら、その引数キーを返す。
+function singleParamKeyOf(expr, paramNames, aliases) {
+  const keys = new Set();
+  const emptyShadow = new Set();
+  let impure = false;
+
+  function scan(node) {
+    if (!node || impure) {
+      return;
+    }
+    if (
+      node.type === "Literal" ||
+      (node.type === "TemplateLiteral" && (node.expressions?.length ?? 0) === 0)
+    ) {
+      return;
+    }
+    if (node.type === "ChainExpression") {
+      scan(node.expression);
+      return;
+    }
+    if (node.type === "UnaryExpression" && ["!", "typeof"].includes(node.operator)) {
+      scan(node.argument);
+      return;
+    }
+    if (node.type === "BinaryExpression" && ["===", "!==", "==", "!="].includes(node.operator)) {
+      scan(node.left);
+      scan(node.right);
+      return;
+    }
+    if (node.type === "LogicalExpression" && ["&&", "||"].includes(node.operator)) {
+      scan(node.left);
+      scan(node.right);
+      return;
+    }
+    if (node.type === "Identifier" && node.name === "undefined") {
+      return;
+    }
+    const key = resolveParamKey(node, paramNames, aliases, emptyShadow);
+    if (key) {
+      keys.add(key);
+      return;
+    }
+    impure = true;
+  }
+
+  scan(expr);
+  return !impure && keys.size === 1 ? [...keys][0] : null;
+}
+
+// 関数・コンポーネント本体のトップレベル const で作った 1 段エイリアス（分割代入や
+// `const isClose = action.kind === "close"` 等）を元の引数・prop キーへ対応付ける。
+function collectParamAliases(body, paramNames) {
+  const aliases = new Map();
+  if (body?.type !== "BlockStatement") {
+    return aliases;
+  }
+  const emptyShadow = new Set();
+  for (const stmt of body.body) {
+    if (stmt.type !== "VariableDeclaration" || stmt.kind !== "const") {
+      continue;
+    }
+    for (const decl of stmt.declarations) {
+      if (!decl.init) {
+        continue;
+      }
+      if (decl.id?.type === "ObjectPattern") {
+        const base = resolveParamKey(decl.init, paramNames, aliases, emptyShadow);
+        if (!base) {
+          continue;
+        }
+        for (const prop of decl.id.properties ?? []) {
+          if (
+            prop.type === "Property" &&
+            !prop.computed &&
+            prop.key?.type === "Identifier" &&
+            prop.value?.type === "Identifier"
+          ) {
+            aliases.set(prop.value.name, `${base}.${prop.key.name}`);
+          }
+        }
+      } else if (decl.id?.type === "Identifier") {
+        const key = singleParamKeyOf(decl.init, paramNames, aliases);
+        if (key) {
+          aliases.set(decl.id.name, key);
+        }
+      }
+    }
+  }
+  return aliases;
+}
+
+function collectConditionParamKeys(expr, paramNames, aliases, shadowed, out) {
+  if (!expr) {
+    return;
+  }
+  if (expr.type === "ChainExpression") {
+    collectConditionParamKeys(expr.expression, paramNames, aliases, shadowed, out);
+    return;
+  }
+  if (expr.type === "UnaryExpression" && ["!", "typeof"].includes(expr.operator)) {
+    collectConditionParamKeys(expr.argument, paramNames, aliases, shadowed, out);
+    return;
+  }
+  if (expr.type === "BinaryExpression" && ["===", "!==", "==", "!="].includes(expr.operator)) {
+    collectConditionParamKeys(expr.left, paramNames, aliases, shadowed, out);
+    collectConditionParamKeys(expr.right, paramNames, aliases, shadowed, out);
+    return;
+  }
+  if (expr.type === "LogicalExpression" && ["&&", "||"].includes(expr.operator)) {
+    collectConditionParamKeys(expr.left, paramNames, aliases, shadowed, out);
+    collectConditionParamKeys(expr.right, paramNames, aliases, shadowed, out);
+    return;
+  }
+  const key = resolveParamKey(expr, paramNames, aliases, shadowed);
+  if (key) {
+    out.add(key);
+  }
+}
+
+// 1 つの関数・コンポーネントの中で、同じ引数・prop（とその 1 段エイリアス）が条件分岐に
+// 使われる最大回数と、その引数キーを返す。責務の異なる処理をフラグ引数やモード prop で
+// 無理に 1 箇所へ押し込む臭い（制御結合）を捉える。
+function measureParamBranches(fnNode) {
+  const paramNames = new Set();
+  for (const param of fnNode.params ?? []) {
+    collectPatternBindings(param, paramNames);
+  }
+  if (paramNames.size === 0 || !fnNode.body) {
+    return { count: 0, param: null };
+  }
+
+  const aliases = collectParamAliases(fnNode.body, paramNames);
+  const counts = new Map();
+
+  function recordCondition(expr, shadowed) {
+    const keys = new Set();
+    collectConditionParamKeys(expr, paramNames, aliases, shadowed, keys);
+    for (const key of keys) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+
+  function walk(node, shadowed, inCondition) {
+    if (!node || typeof node !== "object") {
+      return;
+    }
+    if (FUNCTION_TYPES.has(node.type)) {
+      const nextShadowed = new Set(shadowed);
+      for (const param of node.params ?? []) {
+        collectPatternBindings(param, nextShadowed);
+      }
+      walk(node.body, nextShadowed, false);
+      return;
+    }
+    if (node.type === "IfStatement" || node.type === "ConditionalExpression") {
+      recordCondition(node.test, shadowed);
+      walk(node.test, shadowed, true);
+      walk(node.consequent, shadowed, false);
+      walk(node.alternate, shadowed, false);
+      return;
+    }
+    if (node.type === "SwitchStatement") {
+      recordCondition(node.discriminant, shadowed);
+      walk(node.discriminant, shadowed, true);
+      for (const switchCase of node.cases ?? []) {
+        walk(switchCase, shadowed, false);
+      }
+      return;
+    }
+    if (node.type === "LogicalExpression" && node.operator === "&&") {
+      if (!inCondition) {
+        recordCondition(node.left, shadowed);
+      }
+      walk(node.left, shadowed, true);
+      walk(node.right, shadowed, false);
+      return;
+    }
+    for (const [, child] of childEntries(node)) {
+      walk(child, shadowed, inCondition);
+    }
+  }
+
+  walk(fnNode.body, new Set(), false);
+
+  let maxCount = 0;
+  let maxParam = null;
+  for (const [param, count] of counts) {
+    if (count > maxCount || (count === maxCount && maxParam !== null && param < maxParam)) {
+      maxCount = count;
+      maxParam = param;
+    }
+  }
+  return { count: maxCount, param: maxParam };
+}
+
 // 認知的複雑度（SonarSource の定義を簡略化したもの）と循環的複雑度を、関数を単位に数える。
 // 関数の中で定義された関数（コールバックなど）は、外側の関数の一部として深さを 1 つ増やして数える。
 function measureFunctions(program, starts) {
@@ -541,6 +793,7 @@ function measureFunctions(program, starts) {
     if (FUNCTION_TYPES.has(node.type)) {
       if (!context.unit) {
         const name = node.id?.name ?? context.nameHint ?? "(anonymous)";
+        const paramBranch = measureParamBranches(node);
         const unit = {
           name: context.className ? `${context.className}.${name}` : name,
           // React は大文字で始まる名前をコンポーネントとして扱う (小文字は DOM の要素になる)。
@@ -551,6 +804,8 @@ function measureFunctions(program, starts) {
           cyclomatic: 1,
           maxNesting: 0,
           callbacks: countCallbackParams(node.params, typeDefs),
+          paramBranches: paramBranch.count,
+          paramBranchName: paramBranch.param,
         };
         unit.lines = unit.endLine - unit.startLine + 1;
         functions.push(unit);
@@ -1360,6 +1615,10 @@ export function summarize(metrics) {
       functions.filter((fn) => fn.component).map((fn) => fn.callbacks),
       COMPONENT_CALLBACKS_THRESHOLD,
     ),
+    paramBranches: distribution(
+      functions.map((fn) => fn.paramBranches),
+      PARAM_BRANCHES_THRESHOLD,
+    ),
     cognitive: distribution(
       functions.filter((fn) => !fn.component).map((fn) => fn.cognitive),
       COGNITIVE_THRESHOLD,
@@ -1444,6 +1703,7 @@ function printReport(metrics) {
     `コンポーネントの行数（基準 ${COMPONENT_LINES_THRESHOLD}）: ${dist(summary.componentLines)}`,
     `関数のコールバック引数の数（コンポーネント以外、基準 ${FUNCTION_CALLBACKS_THRESHOLD}）: ${dist(summary.functionCallbacks)}`,
     `コンポーネントのコールバック props の数（基準 ${COMPONENT_CALLBACKS_THRESHOLD}）: ${dist(summary.componentCallbacks)}`,
+    `同一引数・prop の分岐回数（基準 ${PARAM_BRANCHES_THRESHOLD}）: ${dist(summary.paramBranches)}`,
     `認知的複雑度（コンポーネント以外、基準 ${COGNITIVE_THRESHOLD}）: ${dist(summary.cognitive)}`,
     `コンポーネントの認知的複雑度（基準 ${COMPONENT_COGNITIVE_THRESHOLD}）: ${dist(summary.componentCognitive)}`,
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,
@@ -1494,6 +1754,13 @@ function printReport(metrics) {
       functions.filter((fn) => fn.component && fn.callbacks > 0),
       (fn) => fn.callbacks,
     ).map((fn) => `${fn.callbacks}\t${where(fn)}`),
+  );
+  section(
+    "同じ引数・prop で分岐が多い関数・コンポーネント",
+    top(
+      functions.filter((fn) => fn.paramBranches > PARAM_BRANCHES_THRESHOLD),
+      (fn) => fn.paramBranches,
+    ).map((fn) => `${fn.paramBranches}\t${fn.paramBranchName}\t${where(fn)}`),
   );
   section(
     "認知的複雑度の高い関数（循環的複雑度・ネスト）",
@@ -1714,6 +1981,19 @@ export const METRIC_DEFINITIONS = [
     read: (s) => s.componentCallbacks.overThreshold,
   },
   {
+    key: "paramBranchesMax",
+    label: "同じ引数・prop で分岐がいちばん多い関数・コンポーネントの分岐数",
+    intent: "1 つの引数・prop によるモード分岐が最も集中している箇所の分岐数。",
+    read: (s) => s.paramBranches.max,
+  },
+  {
+    key: "paramBranchesOver",
+    label: "同じ引数・prop での分岐が 3 を超える関数・コンポーネント",
+    intent:
+      "責務の異なる処理をフラグ引数やモード prop で無理に 1 箇所へまとめている箇所（制御結合）を見つける。",
+    read: (s) => s.paramBranches.overThreshold,
+  },
+  {
     key: "fanOutMax",
     label: "import 先がいちばん多いファイルの import 数",
     intent: "依存が集中したファイルを見つける。",
@@ -1746,13 +2026,15 @@ export const METRIC_DEFINITIONS = [
   {
     key: "exportedFunctionsUsedInFile",
     label: "同じファイルでも使われている export された関数",
-    intent: "複数レイヤーの関数を同時に公開していることを示す。責務の曖昧なモジュールで増えやすい。",
+    intent:
+      "複数レイヤーの関数を同時に公開していることを示す。責務の曖昧なモジュールで増えやすい。",
     read: (s) => s.exportedFunctionsUsedInFile,
   },
   {
     key: "publicMethodsUsedInClass",
     label: "自分のクラスでも使われている公開メソッド",
-    intent: "複数レイヤーのメソッドを同時に公開していることを示す。責務の曖昧なクラスで増えやすい。",
+    intent:
+      "複数レイヤーのメソッドを同時に公開していることを示す。責務の曖昧なクラスで増えやすい。",
     read: (s) => s.publicMethodsUsedInClass,
   },
   {

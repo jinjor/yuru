@@ -19,6 +19,8 @@
   "functionCallbacksOver": 2,
   "componentCallbacksMax": 7,
   "componentCallbacksOver": 3,
+  "paramBranchesMax": 6,
+  "paramBranchesOver": 5,
   "fanOutMax": 27,
   "fanOutOver": 3,
   "classFieldsMax": 10,
