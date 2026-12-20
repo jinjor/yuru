@@ -167,6 +167,48 @@ test("session の最新メッセージと活動状態がカードとタブに同
   }
 });
 
+test("同じ inactive session を同時に resume しても runtime は 1 つだけ起動する", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let fixture: SessionsFixture | null = null;
+  try {
+    fixture = await launchWithTopic(context);
+    const { window, topicId } = fixture;
+    await startSession(window, "Codex");
+    await waitForResolvedSessions(context, 1);
+    await window.getByRole("main").getByRole("button", { name: /^Kill runtime: / }).click();
+    await expect(terminalRuntimeTabs(window)).toHaveCount(0);
+    const [{ sessionId }] = (await readTopics(context)).topics[0].sessions;
+
+    const results = await window.evaluate(
+      ({ targetTopicId, targetSessionId }) =>
+        Promise.all([
+          window.yuru.invoke("sessions:resume", targetTopicId, targetSessionId),
+          window.yuru.invoke("sessions:resume", targetTopicId, targetSessionId),
+        ]),
+      { targetTopicId: topicId, targetSessionId: sessionId },
+    );
+
+    const started = results.flatMap((result) => (result.ok ? [result.data] : []));
+    const rejected = results.flatMap((result) => (result.ok ? [] : [result.error]));
+    expect(started.length).toBeGreaterThan(0);
+    expect(new Set(started.map((data) => data.terminalRuntimeId)).size).toBe(1);
+    for (const error of rejected) {
+      expect(error).toEqual({ kind: "already-starting" });
+    }
+    await expect(terminalRuntimeTabs(window)).toHaveCount(1);
+    const sessions = await readLiveValue<TopicSessions>(window, "sessions:topicSessions", [topicId]);
+    expect(sessions.sessions.map((session) => session.terminalRuntimeId)).toEqual([
+      started[0].terminalRuntimeId,
+    ]);
+    const launches = await waitForLaunches(context.tmpHome, 2);
+    expect(launches.map((entry) => entry.kind)).toEqual(["start", "resume"]);
+  } finally {
+    await closeYuru(fixture?.app ?? null);
+    await context.cleanup();
+  }
+});
+
 test("session のプロセスが自分で終わると inactive になり、全部止まると Home が選ばれる", async () => {
   const context = await createE2eContext();
   let fixture: SessionsFixture | null = null;

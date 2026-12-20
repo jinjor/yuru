@@ -1667,6 +1667,21 @@
       "git worktree list": 1,
       "zsh": 1
     },
+    "topic-sessions.test.ts › 同じ inactive session を同時に resume しても runtime は 1 つだけ起動する": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 4,
+      "git merge-base": 1,
+      "git remote": 1,
+      "git rev-parse": 10,
+      "git show": 1,
+      "git status": 1,
+      "git symbolic-ref": 2,
+      "git worktree list": 1,
+      "zsh": 1
+    },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
       "agy": 1,
       "claude": 2,

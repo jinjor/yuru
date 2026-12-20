@@ -452,6 +452,10 @@
       "commits": 40,
       "renders": 693
     },
+    "topic-sessions.test.ts › 同じ inactive session を同時に resume しても runtime は 1 つだけ起動する": {
+      "commits": 27,
+      "renders": 528
+    },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
       "commits": 28,
       "renders": 609
