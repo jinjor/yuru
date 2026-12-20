@@ -8,6 +8,7 @@ import type {
   TopicSessions,
 } from "../../../shared/sessions.js";
 import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
+import { watchWorktreeAdds, type WorktreeAddWatcher } from "../../infra/git/trace2.js";
 import { fail, ok } from "../../result.js";
 import type { Agent, Agents, Launch, SessionLaunch, StartedAgent } from "../agents/index.js";
 import type { Errors } from "../errors/index.js";
@@ -53,6 +54,8 @@ interface ApiSessionRequest {
 export class Sessions {
   // resume を始めてから端末が動き出すまでの session。同じ session を二重に起動しない。
   private readonly activatingSessionIds = new Set<string>();
+  // topic の session の端末ごとの、git が直接作る worktree の見張り。端末が終わったら止める。
+  private readonly worktreeAddWatchers = new Map<string, WorktreeAddWatcher>();
   private readonly events: SessionsEvents;
   private readonly terminalEnv: { apiSocketPath: string; yuruCliPath: string };
   private readonly services: SessionsServices;
@@ -69,7 +72,8 @@ export class Sessions {
       onActivityOrPreviewChanged: (info) => {
         this.emitOwnerChanged(info.owner);
       },
-      onExited: (_terminalRuntimeId, info) => {
+      onExited: (terminalRuntimeId, info) => {
+        this.stopWatchingWorktreeAdds(terminalRuntimeId);
         this.handleRuntimeExited(info);
       },
     });
@@ -204,7 +208,7 @@ export class Sessions {
     }
     const { terminalRuntimeId } = this.services.terminalRuntimes.startTerminal({
       cwd: repo.repoPath,
-      env: this.createEnv(repo.repoPath, null),
+      env: this.createEnv(repo.repoPath, null, null),
       info: {
         owner: { kind: "main", repoId },
         provider: null,
@@ -271,7 +275,13 @@ export class Sessions {
     };
     let started;
     try {
-      started = this.startProviderTerminal(agent, launch, "Failed to start session", repo, info);
+      started = await this.startProviderTerminal(
+        agent,
+        launch,
+        "Failed to start session",
+        repo,
+        info,
+      );
     } catch (error) {
       this.forgetSession(topic.id, sessionId);
       throw error;
@@ -318,7 +328,7 @@ export class Sessions {
         agentSessionId: session.agentSessionId,
         cwd: session.cwd,
       });
-      const { terminalRuntimeId } = this.startProviderTerminal(
+      const { terminalRuntimeId } = await this.startProviderTerminal(
         agent,
         launch,
         "Failed to resume session",
@@ -336,16 +346,21 @@ export class Sessions {
     }
   }
 
-  private createEnv(repoPath: string, topicId: string | null): Record<string, string> {
+  private createEnv(
+    repoPath: string,
+    topicId: string | null,
+    gitTraceEndpoint: string | null,
+  ): Record<string, string> {
     return createTerminalEnv(process.env, this.services.agents.listAgents(), {
       ...this.terminalEnv,
       repoPath,
       topicId,
+      gitTraceEndpoint,
     });
   }
 
   // agent の端末を repo のルートで起動し、runtime として登録する。
-  private startProviderTerminal(
+  private async startProviderTerminal(
     agent: Agent,
     launch: Launch,
     launchLabel: string,
@@ -353,12 +368,75 @@ export class Sessions {
     info: TerminalRuntimeInfo,
   ) {
     const topicId = info.owner.kind === "session" ? info.owner.topicId : null;
-    return this.services.terminalRuntimes.startTerminal({
-      cwd: launch.cwd,
-      env: this.createEnv(repo.repoPath, topicId),
-      startupCommand: { command: agent.command, args: launch.args, launchLabel },
-      info,
-    });
+    const watcher = topicId === null ? null : await this.watchWorktreeAdds(topicId);
+    let started;
+    try {
+      started = this.services.terminalRuntimes.startTerminal({
+        cwd: launch.cwd,
+        env: this.createEnv(repo.repoPath, topicId, watcher?.endpoint ?? null),
+        startupCommand: { command: agent.command, args: launch.args, launchLabel },
+        info,
+      });
+    } catch (error) {
+      watcher?.stop();
+      throw error;
+    }
+    if (watcher !== null) {
+      this.worktreeAddWatchers.set(started.terminalRuntimeId, watcher);
+    }
+    return started;
+  }
+
+  // topic の session の端末で git が直接作る worktree を見張る。作り始めたら、その topic の session
+  // が作った worktree として紐づけ、作りかけのまま消えたら外す。見張りを用意できなくても session は
+  // 始める (git で直接作った worktree が紐づかないだけ)。
+  private async watchWorktreeAdds(topicId: string): Promise<WorktreeAddWatcher | null> {
+    const recordWarning = (error: unknown): void => {
+      this.services.errors.recordAppWarning(this.services.errors.toAppError(error));
+    };
+    // Git が報告したパスごとの、紐づけた worktree のパス (紐づけなければ null)。
+    const linking = new Map<string, Promise<string | null>>();
+    try {
+      return await watchWorktreeAdds({
+        onCheckoutStarted: (reportedPath) => {
+          const linked = this.services.topics
+            .linkCreatedWorktree(topicId, reportedPath)
+            .catch((error: unknown) => {
+              recordWarning(error);
+              return null;
+            });
+          linking.set(reportedPath, linked);
+        },
+        onAddFinished: (reportedPath) => {
+          const linked = linking.get(reportedPath);
+          linking.delete(reportedPath);
+          void linked
+            ?.then((worktreePath) =>
+              worktreePath === null
+                ? undefined
+                : this.services.topics.unlinkMissingWorktree(worktreePath),
+            )
+            .catch(recordWarning);
+        },
+        onError: recordWarning,
+      });
+    } catch (error) {
+      recordWarning(error);
+      return null;
+    }
+  }
+
+  private stopWatchingWorktreeAdds(terminalRuntimeId: string): void {
+    this.worktreeAddWatchers.get(terminalRuntimeId)?.stop();
+    this.worktreeAddWatchers.delete(terminalRuntimeId);
+  }
+
+  // 終了するときに、すべての見張りを止める (止めた runtime の終了は知らされない)。
+  stopAllWorktreeAddWatchers(): void {
+    for (const watcher of this.worktreeAddWatchers.values()) {
+      watcher.stop();
+    }
+    this.worktreeAddWatchers.clear();
   }
 
   private async resolveSessionId(

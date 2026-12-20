@@ -1,63 +1,63 @@
 {
   "tests": {
     "blame.test.ts › クリックした場所に注記が出ても、マウスを動かすまでカードは開かない": {
-      "commits": 28,
-      "renders": 527
+      "commits": 30,
+      "renders": 543
     },
     "blame.test.ts › ファイルの中身を変えずに commit を作り直すと、blame を取り直す": {
-      "commits": 28,
-      "renders": 527
+      "commits": 29,
+      "renders": 529
     },
     "blame.test.ts › 注記が行に入りきらなくても、行は折り返さず右端で切れる": {
-      "commits": 24,
-      "renders": 500
+      "commits": 27,
+      "renders": 521
     },
     "blame.test.ts › 行指定で開くとその行の blame が出て、別の行をクリックしても強調表示は動かない": {
-      "commits": 21,
-      "renders": 446
+      "commits": 23,
+      "renders": 436
     },
     "blame.test.ts › 閲覧モードで行をクリックすると行末に blame が出て、ホバーでコミットの詳細が開く": {
-      "commits": 36,
-      "renders": 614
+      "commits": 34,
+      "renders": 601
     },
     "bookmarks.test.ts › Bookmarks ボタンは件数を出し、0 件では出さない": {
-      "commits": 24,
-      "renders": 443
+      "commits": 25,
+      "renders": 457
     },
     "bookmarks.test.ts › worktree の外のファイルを絶対パスでブックマークでき、開くと External としてコードパネルに出る": {
-      "commits": 29,
-      "renders": 535
+      "commits": 27,
+      "renders": 533
     },
     "bookmarks.test.ts › ブックマークは topic ごとに分かれ、同じ topic の worktree を切り替えても変わらない": {
-      "commits": 41,
-      "renders": 909
+      "commits": 40,
+      "renders": 906
     },
     "bookmarks.test.ts › 入力欄に URL を入れて Enter でブックマークが増える": {
-      "commits": 22,
-      "renders": 413
+      "commits": 25,
+      "renders": 433
     },
     "bookmarks.test.ts › 入力欄に画像を貼り付けて Enter で画像のブックマークが増える": {
       "commits": 30,
       "renders": 543
     },
     "bookmarks.test.ts › 貼り付けた画像は × で破棄でき、打ちかけの URL は消えない": {
-      "commits": 22,
-      "renders": 397
+      "commits": 24,
+      "renders": 413
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
-      "commits": 28,
-      "renders": 579
+      "commits": 27,
+      "renders": 572
     },
     "edit-mode.test.ts › 削除済みファイルは編集に入れず、保存でも復活しない": {
-      "commits": 21,
-      "renders": 446
+      "commits": 23,
+      "renders": 462
     },
     "edit-mode.test.ts › 種類が不明なバイナリファイルは編集時に拒否する": {
-      "commits": 26,
-      "renders": 534
+      "commits": 27,
+      "renders": 537
     },
     "edit-mode.test.ts › 編集モードでも Cmd+F で文字列を検索できる": {
-      "commits": 32,
+      "commits": 30,
       "renders": 617
     },
     "edit-mode.test.ts › 編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る": {
@@ -65,184 +65,184 @@
       "renders": 529
     },
     "edit-mode.test.ts › 編集モードは worktree の再表示時に非表示中のファイル更新を読み直す": {
-      "commits": 47,
-      "renders": 1217
+      "commits": 49,
+      "renders": 1244
     },
     "error-log.test.ts › エラーログ: 導線から一覧を開け、報告されたエラーが連続まとめ付きで表示される": {
-      "commits": 9,
-      "renders": 71
+      "commits": 10,
+      "renders": 74
     },
     "explorer-panels.test.ts › Changed dirs で変更ファイルのディレクトリだけを展開し Collapse all で閉じる": {
       "commits": 23,
       "renders": 464
     },
     "explorer-panels.test.ts › Changes タブで変更ファイルと未追跡ファイルを表示し diff を開く": {
-      "commits": 28,
-      "renders": 543
+      "commits": 29,
+      "renders": 556
     },
     "explorer-panels.test.ts › Changes タブは staged と unstaged を別セクションで表示し、それぞれの diff と行数を出す": {
-      "commits": 28,
-      "renders": 583
+      "commits": 30,
+      "renders": 601
     },
     "explorer-panels.test.ts › Changes タブは削除ファイルを D として表示し diff を開く": {
-      "commits": 18,
-      "renders": 427
+      "commits": 21,
+      "renders": 447
     },
     "explorer-panels.test.ts › Changes タブは変更が無いと No changes を表示する": {
-      "commits": 13,
-      "renders": 286
+      "commits": 15,
+      "renders": 302
     },
     "explorer-panels.test.ts › Files / Search から開いた合算 diff でも Reviewed を切り替えられる": {
-      "commits": 35,
-      "renders": 844
+      "commits": 34,
+      "renders": 831
     },
     "explorer-panels.test.ts › Files が hidden の間に追加されたファイルを古い directory cache から reveal できる": {
-      "commits": 37,
-      "renders": 787
+      "commits": 39,
+      "renders": 803
     },
     "explorer-panels.test.ts › Files タブで追跡ファイルを表示しクリックしたファイルをプレビューする": {
       "commits": 28,
       "renders": 551
     },
     "explorer-panels.test.ts › Files タブには選択中 worktree のファイルだけが出る": {
-      "commits": 51,
-      "renders": 1339
+      "commits": 54,
+      "renders": 1364
     },
     "explorer-panels.test.ts › HTML プレビューは相対 CSS / JavaScript を読み込み Yuru 本体から隔離する": {
-      "commits": 23,
-      "renders": 504
+      "commits": 24,
+      "renders": 517
     },
     "explorer-panels.test.ts › Markdown プレビューの内容が変わらない定期更新では選択中の文字列を維持する": {
-      "commits": 22,
-      "renders": 441
+      "commits": 24,
+      "renders": 457
     },
     "explorer-panels.test.ts › Markdown プレビューは frontmatter を変更表示付きのメタ情報として表示する": {
-      "commits": 21,
-      "renders": 436
+      "commits": 23,
+      "renders": 450
     },
     "explorer-panels.test.ts › default branch が master でも Committed の Reviewed は commit 後と再起動後に残る": {
       "commits": 74,
-      "renders": 1528
+      "renders": 1517
     },
     "explorer-panels.test.ts › gitignore されたファイルのプレビューも書き換えに追従する": {
-      "commits": 27,
-      "renders": 526
+      "commits": 28,
+      "renders": 528
     },
     "explorer-panels.test.ts › local main が無ければ Committed に明示する": {
-      "commits": 13,
-      "renders": 284
+      "commits": 15,
+      "renders": 300
     },
     "explorer-panels.test.ts › 開いたファイルを Files ツリーで展開して表示し、手動の展開と collapse を尊重する": {
-      "commits": 49,
-      "renders": 2720
+      "commits": 47,
+      "renders": 2707
     },
     "file-drag.test.ts › Files のファイルとディレクトリ、Changes のファイルを Terminal にドロップすると相対パスを貼り付ける": {
-      "commits": 28,
-      "renders": 448
+      "commits": 29,
+      "renders": 461
     },
     "html-preview.test.ts › Changes の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
       "commits": 21,
       "renders": 448
     },
     "html-preview.test.ts › Files の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 23,
-      "renders": 520
+      "commits": 21,
+      "renders": 514
     },
     "html-preview.test.ts › HTML の自動処理・偽クリック・通常のボタンから外部ブラウザを起動させない": {
-      "commits": 21,
-      "renders": 471
+      "commits": 22,
+      "renders": 476
     },
     "html-preview.test.ts › Search の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 24,
-      "renders": 503
+      "commits": 26,
+      "renders": 519
     },
     "html-preview.test.ts › 相対リンクで移動した HTML でもリンク操作を確認し、非表示後の自動起動を止める": {
       "commits": 35,
-      "renders": 831
+      "renders": 835
     },
     "image-preview.test.ts › 変更した画像は前後を同じ倍率で並べてプレビューする": {
-      "commits": 22,
-      "renders": 446
+      "commits": 21,
+      "renders": 444
     },
     "image-preview.test.ts › 追加された画像と worktree の画像は 1 枚で表示する": {
-      "commits": 29,
-      "renders": 636
+      "commits": 28,
+      "renders": 633
     },
     "image-preview.test.ts › 開いている間に画像が書き換わったら表示も追従する": {
-      "commits": 25,
-      "renders": 461
+      "commits": 24,
+      "renders": 459
     },
     "layout.test.ts › Changes パネルのリサイズで幅が変わる": {
       "commits": 22,
       "renders": 527
     },
     "layout.test.ts › HTML プレビューの上までドラッグしても分割を動かせ、離せば止まる": {
-      "commits": 27,
-      "renders": 602
+      "commits": 28,
+      "renders": 615
     },
     "layout.test.ts › topic が多い時も左ペインの repo 一覧をスクロールできる": {
-      "commits": 8,
-      "renders": 684
+      "commits": 9,
+      "renders": 697
     },
     "layout.test.ts › サイドバーのリサイズで幅が clamp 範囲内で変わる": {
-      "commits": 14,
-      "renders": 220
+      "commits": 15,
+      "renders": 233
     },
     "layout.test.ts › プレビュー分割のリサイズで preview の高さが変わる": {
-      "commits": 26,
-      "renders": 544
+      "commits": 29,
+      "renders": 559
     },
     "layout.test.ts › ラベルは本当に入らなくなるまで残る": {
       "commits": 20,
       "renders": 511
     },
     "layout.test.ts › ラベルを落としても件数は残り、入らなくなって初めて件数も落ちる": {
-      "commits": 23,
-      "renders": 581
+      "commits": 22,
+      "renders": 578
     },
     "layout.test.ts › 初期表示ではターミナルの幅を保ったまま右ペインが広い": {
-      "commits": 13,
-      "renders": 286
+      "commits": 15,
+      "renders": 302
     },
     "layout.test.ts › 右ペインを最小まで縮めても 3 つのタブがはみ出さない": {
       "commits": 22,
       "renders": 527
     },
     "media-preview.test.ts › 変更した音声は前後を並べ、長さとサイズで比べられる": {
-      "commits": 22,
-      "renders": 448
+      "commits": 19,
+      "renders": 430
     },
     "media-preview.test.ts › 追加された音声と worktree の音声は 1 面で表示する": {
-      "commits": 27,
-      "renders": 620
+      "commits": 29,
+      "renders": 636
     },
     "media-preview.test.ts › 開いている間に音声が書き換わったら表示も追従する": {
-      "commits": 25,
-      "renders": 447
+      "commits": 22,
+      "renders": 442
     },
     "pdf-preview.test.ts › Changes から PDF を内蔵ビューアで開く": {
       "commits": 18,
       "renders": 427
     },
     "pdf-preview.test.ts › Files から PDF を内蔵ビューアで開く": {
-      "commits": 23,
-      "renders": 518
+      "commits": 25,
+      "renders": 534
     },
     "pdf-preview.test.ts › PDF のスクリプト・通信・画面遷移を拒否し、表示終了後は読み取り許可を解放する": {
-      "commits": 20,
-      "renders": 481
+      "commits": 22,
+      "renders": 497
     },
     "pdf-preview.test.ts › PDF の更新に追従し、削除された PDF は元の版を表示する": {
-      "commits": 28,
-      "renders": 577
+      "commits": 29,
+      "renders": 589
     },
     "pdf-preview.test.ts › Search から PDF を内蔵ビューアで開く": {
-      "commits": 25,
-      "renders": 463
+      "commits": 23,
+      "renders": 450
     },
     "pdf-preview.test.ts › 大きすぎる PDF は読み込む前に理由を表示する": {
-      "commits": 20,
-      "renders": 439
+      "commits": 21,
+      "renders": 441
     },
     "plan-usage-shutdown.test.ts › SIGTERM waits for the plan usage process to exit": {
       "commits": 0,
@@ -253,24 +253,24 @@
       "renders": 0
     },
     "preview-find.test.ts › Markdown プレビューを Cmd+F で検索できる": {
-      "commits": 34,
-      "renders": 581
+      "commits": 33,
+      "renders": 579
     },
     "preview-find.test.ts › 一致が数万件ある Markdown でも検索できる": {
-      "commits": 26,
-      "renders": 502
+      "commits": 28,
+      "renders": 536
     },
     "preview-find.test.ts › 閲覧モードのファイル内検索も Cmd+F で使える": {
-      "commits": 25,
-      "renders": 512
+      "commits": 26,
+      "renders": 517
     },
     "preview-routing.test.ts › SVG は画像プレビューとテキストの閲覧・編集を切り替えられる": {
-      "commits": 29,
-      "renders": 503
+      "commits": 28,
+      "renders": 506
     },
     "preview-routing.test.ts › 画像・音声・PDF はテキスト差分 API を呼ばずに表示する": {
-      "commits": 44,
-      "renders": 832
+      "commits": 45,
+      "renders": 854
     },
     "repo-list.test.ts › repo を掴んで動かしている間は配下のカードの操作が発火しない": {
       "commits": 15,
@@ -278,31 +278,31 @@
     },
     "repo-list.test.ts › repo 未登録なら空状態とセッション未選択メッセージが出る": {
       "commits": 4,
-      "renders": 45
+      "renders": 35
     },
     "repo-list.test.ts › repo 行を HTML プレビューの上までドラッグして離しても並び替わる": {
-      "commits": 32,
-      "renders": 611
+      "commits": 33,
+      "renders": 616
     },
     "repo-list.test.ts › repo 行をドラッグすると並びが変わり metadata にも保存される": {
       "commits": 16,
       "renders": 255
     },
     "repo-list.test.ts › topic カードは main より上にも、別の repo にも動かせない": {
-      "commits": 20,
-      "renders": 433
+      "commits": 22,
+      "renders": 438
     },
     "repo-list.test.ts › topic カードをドラッグすると同じ repo の中で並びが変わり、topics.json にも保存される": {
-      "commits": 17,
-      "renders": 289
+      "commits": 18,
+      "renders": 291
     },
     "repo-list.test.ts › カードはキーボードの Enter と Space で選べる": {
-      "commits": 16,
-      "renders": 429
+      "commits": 17,
+      "renders": 436
     },
     "repo-list.test.ts › コミット無し repo は main worktree を no commits 表示にする": {
-      "commits": 5,
-      "renders": 115
+      "commits": 7,
+      "renders": 131
     },
     "repo-list.test.ts › 最後の移動と同じフレームで離しても離した位置に並び替わる": {
       "commits": 8,
@@ -317,160 +317,160 @@
       "renders": 205
     },
     "repo-list.test.ts › 長い repo のパスや topic 名は省略され、サイドバーを横にはみ出さない": {
-      "commits": 8,
-      "renders": 167
+      "commits": 7,
+      "renders": 154
     },
     "restart-persistence.test.ts › topics.json の worktree がディスクから消えていたら、一覧から外して残りを出す": {
-      "commits": 15,
-      "renders": 344
+      "commits": 17,
+      "renders": 360
     },
     "restart-persistence.test.ts › 再起動しても topic・session・worktree・選択・ブックマークが戻り、session は止まった状態から resume できる": {
-      "commits": 59,
-      "renders": 1186
+      "commits": 61,
+      "renders": 1199
     },
     "search.test.ts › Cmd+P でファイル検索パレットを開き選択したファイルをプレビューする": {
-      "commits": 23,
-      "renders": 413
+      "commits": 21,
+      "renders": 393
     },
     "search.test.ts › Cmd+Shift+F で code search を開き結果をプレビューする": {
-      "commits": 23,
-      "renders": 428
+      "commits": 22,
+      "renders": 456
     },
     "search.test.ts › code search は入力を続けた時に直前の大量の結果を残さない": {
-      "commits": 19,
-      "renders": 836
+      "commits": 22,
+      "renders": 876
     },
     "search.test.ts › code search は空クエリと no results を表示する": {
-      "commits": 17,
-      "renders": 353
+      "commits": 18,
+      "renders": 360
     },
     "search.test.ts › code search は複数結果から別の一致行を開ける": {
-      "commits": 21,
-      "renders": 453
+      "commits": 23,
+      "renders": 460
     },
     "search.test.ts › ファイル検索パレットは Enter で先頭候補を開ける": {
-      "commits": 21,
-      "renders": 392
+      "commits": 23,
+      "renders": 409
     },
     "search.test.ts › ファイル検索パレットは空入力のとき最近開いたファイルを repo 共通で出し、再起動後も残す": {
-      "commits": 74,
-      "renders": 1512
+      "commits": 73,
+      "renders": 1504
     },
     "shell-terminal.test.ts › main の素のターミナルから作った worktree はどの topic にも紐づかず、Errors に知らせる": {
       "commits": 28,
-      "renders": 612
+      "renders": 616
     },
     "shell-terminal.test.ts › main の素のターミナルを開いて入力と exit を扱い、Home から開き直せる": {
-      "commits": 22,
-      "renders": 413
+      "commits": 24,
+      "renders": 416
     },
     "shell-terminal.test.ts › repo の main を切り替えると、その repo の素のターミナルに切り替わる": {
-      "commits": 30,
-      "renders": 849
+      "commits": 31,
+      "renders": 858
     },
     "smoke.test.ts › e2e 実行中は BrowserWindow が hidden のままになる": {
-      "commits": 3,
-      "renders": 32
+      "commits": 4,
+      "renders": 45
     },
     "smoke.test.ts › アプリを起動するとタイトルが Yuru になる": {
-      "commits": 3,
-      "renders": 32
+      "commits": 4,
+      "renders": 35
     },
     "smoke.test.ts › 通常の BrowserWindow 設定では background throttling が有効になる": {
       "commits": 4,
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 13,
-      "renders": 286
+      "commits": 15,
+      "renders": 302
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
-      "commits": 18,
-      "renders": 380
+      "commits": 20,
+      "renders": 396
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
-      "commits": 13,
-      "renders": 286
+      "commits": 15,
+      "renders": 302
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 5,
-      "renders": 117
+      "commits": 7,
+      "renders": 133
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
-      "commits": 23,
-      "renders": 424
+      "commits": 25,
+      "renders": 442
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
-      "commits": 23,
-      "renders": 429
+      "commits": 25,
+      "renders": 445
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
-      "commits": 60,
-      "renders": 1246
+      "commits": 62,
+      "renders": 1262
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
-      "commits": 49,
-      "renders": 1220
+      "commits": 47,
+      "renders": 1206
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
       "commits": 46,
       "renders": 760
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 34,
-      "renders": 672
+      "commits": 37,
+      "renders": 693
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
-      "commits": 46,
+      "commits": 47,
       "renders": 1320
     },
     "terminal-mouse.test.ts › sgr マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
-      "commits": 45,
-      "renders": 1316
+      "commits": 46,
+      "renders": 1320
     },
     "topic-sessions.test.ts › Home から別々の provider の session を作って並べて動かせ、repo のルートで topic の案内付きで起動する": {
-      "commits": 26,
-      "renders": 528
+      "commits": 27,
+      "renders": 541
     },
     "topic-sessions.test.ts › rate limit で止まった session にはバーを出し、解除されると消える": {
-      "commits": 27,
-      "renders": 583
+      "commits": 31,
+      "renders": 611
     },
     "topic-sessions.test.ts › session のプロセスが自分で終わると inactive になり、全部止まると Home が選ばれる": {
-      "commits": 22,
-      "renders": 458
+      "commits": 24,
+      "renders": 474
     },
     "topic-sessions.test.ts › session の最新メッセージと活動状態がカードとタブに同期し、× で inactive になり Home から resume できる": {
-      "commits": 29,
-      "renders": 549
+      "commits": 31,
+      "renders": 577
     },
     "topic-sessions.test.ts › yuru CLI で始めた子 session は同じ topic に加わり、yuru を通さない起動は session にならない": {
-      "commits": 35,
-      "renders": 947
+      "commits": 36,
+      "renders": 936
     },
     "topic-sessions.test.ts › タブをドラッグすると Home とカードの session の並びも変わり、topics.json に残る": {
-      "commits": 40,
-      "renders": 693
+      "commits": 41,
+      "renders": 706
     },
     "topic-sessions.test.ts › 同じ inactive session を同時に resume しても runtime は 1 つだけ起動する": {
       "commits": 27,
       "renders": 528
     },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
-      "commits": 28,
-      "renders": 609
+      "commits": 31,
+      "renders": 625
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
-      "commits": 44,
-      "renders": 1163
+      "commits": 45,
+      "renders": 1185
     },
     "topic-view-keep-alive.test.ts › topic の表示状態は切り替えても保たれ、hidden 中の更新と session の終了に追従する": {
-      "commits": 121,
-      "renders": 3311
+      "commits": 120,
+      "renders": 3185
     },
     "topic-view-keep-alive.test.ts › 同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展開・検索語が残る": {
-      "commits": 35,
-      "renders": 811
+      "commits": 38,
+      "renders": 832
     },
     "topic-view-keep-alive.test.ts › 訪問済みの topic に外から始めた session は、表示中のタブを変えずにタブへ加わる": {
       "commits": 34,
@@ -482,23 +482,27 @@
     },
     "topic-worktrees.test.ts › External のファイルを開いたまま worktree を切り替えても、外のファイルの表示は残る": {
       "commits": 38,
-      "renders": 933
+      "renders": 947
     },
     "topic-worktrees.test.ts › topic ごとに最後に選んだ worktree と session のタブを覚え、ブックマークは topic ごとに切り替わる": {
       "commits": 56,
       "renders": 1349
     },
+    "topic-worktrees.test.ts › topic の session が yuru を通さず git で直接作った worktree も、その topic に紐づく": {
+      "commits": 37,
+      "renders": 839
+    },
     "topic-worktrees.test.ts › topic の session が作った worktree は、続けて作っても別の session や別の repo でも、その topic に紐づく": {
       "commits": 61,
-      "renders": 1674
+      "renders": 1690
     },
     "topic-worktrees.test.ts › worktree の PR の状態を右ペインのバッジと topic カードの集計に出し、バッジを押すと開いてブックマークする": {
-      "commits": 35,
+      "commits": 36,
       "renders": 538
     },
     "topic-worktrees.test.ts › worktree を切り替えると Explorer とコードだけが変わり、session のタブとブックマークは変わらない": {
-      "commits": 57,
-      "renders": 1251
+      "commits": 55,
+      "renders": 1243
     },
     "topic-worktrees.test.ts › どの topic にも紐づかない worktree は、起動時からあっても後から増えても Errors に知らせる": {
       "commits": 11,
@@ -506,79 +510,79 @@
     },
     "topic-worktrees.test.ts › 右ペインから worktree を消すと、選んでいた worktree なら main へ戻り、選んでいなければ選択と表示を保つ": {
       "commits": 70,
-      "renders": 1648
+      "renders": 1642
     },
     "topics.test.ts › + で開く Create Topic で topic を作ると repo に加わって選ばれ、main だけの空の topic になる": {
       "commits": 18,
       "renders": 378
     },
     "topics.test.ts › Close topic… は topic が作った worktree だけを並べ、閉じると未コミットの変更ごと消して、外の worktree と main は残す": {
-      "commits": 47,
-      "renders": 1168
+      "commits": 44,
+      "renders": 1160
     },
     "topics.test.ts › Create Topic は空白だけの名前では作れず、Cancel・Esc・背景で閉じると何も作らない": {
-      "commits": 17,
-      "renders": 252
+      "commits": 16,
+      "renders": 239
     },
     "topics.test.ts › Rename topic… は今の名前を選んだ状態で開き、保存するとカードと見出しに反映され、空白とキャンセルでは変わらない": {
-      "commits": 32,
-      "renders": 691
+      "commits": 35,
+      "renders": 716
     },
     "topics.test.ts › main は他の選択を外して選ばれ、Open Terminal だけの Home と Explorer だけの右ペインを出す": {
-      "commits": 45,
-      "renders": 1238
+      "commits": 46,
+      "renders": 1243
     },
     "topics.test.ts › repo ごとに別々の topic を作れる": {
-      "commits": 35,
+      "commits": 36,
       "renders": 888
     },
     "topics.test.ts › topic を閉じると session の runtime を止め、ブックマークを消すが、agent の会話履歴は残す": {
-      "commits": 36,
-      "renders": 735
+      "commits": 34,
+      "renders": 663
     },
     "topics.test.ts › 作った worktree が無い topic は削除の一覧なしで閉じられ、選んでいない topic を閉じても画面は変わらない": {
-      "commits": 24,
-      "renders": 553
+      "commits": 25,
+      "renders": 566
     },
     "worktree-removal.test.ts › SIGTERM 後も残るプロセスがあればモーダルを維持して再操作できる": {
-      "commits": 28,
-      "renders": 458
+      "commits": 26,
+      "renders": 442
     },
     "worktree-removal.test.ts › clean な worktree を削除すると一覧・topic の紐づけ・review record・git から消える": {
-      "commits": 30,
-      "renders": 570
+      "commits": 32,
+      "renders": 590
     },
     "worktree-removal.test.ts › dirty な worktree は事前確認で force 確認へ切り替わり削除できる": {
-      "commits": 29,
-      "renders": 560
+      "commits": 32,
+      "renders": 590
     },
     "worktree-removal.test.ts › worktree を cwd にしたプロセスの詳細を確認して停止・削除できる": {
-      "commits": 30,
-      "renders": 581
+      "commits": 32,
+      "renders": 594
     },
     "worktree-removal.test.ts › worktree1 の実削除中に開いた worktree2 のモーダルは完了後も残る": {
       "commits": 34,
       "renders": 682
     },
     "worktree-removal.test.ts › 予期しない実削除エラーを記録してカードを再操作可能に戻す": {
-      "commits": 40,
-      "renders": 674
-    },
-    "worktree-removal.test.ts › 初期化済み submodule がある clean な worktree は force 確認後に削除できる": {
-      "commits": 32,
-      "renders": 590
-    },
-    "worktree-removal.test.ts › 実削除中に dirty になったら warning を記録してカードを再操作可能に戻す": {
-      "commits": 38,
-      "renders": 624
-    },
-    "worktree-removal.test.ts › 残留ロックのある worktree は unlock を挟んで削除できる": {
-      "commits": 31,
+      "commits": 35,
       "renders": 581
     },
+    "worktree-removal.test.ts › 初期化済み submodule がある clean な worktree は force 確認後に削除できる": {
+      "commits": 31,
+      "renders": 577
+    },
+    "worktree-removal.test.ts › 実削除中に dirty になったら warning を記録してカードを再操作可能に戻す": {
+      "commits": 42,
+      "renders": 677
+    },
+    "worktree-removal.test.ts › 残留ロックのある worktree は unlock を挟んで削除できる": {
+      "commits": 28,
+      "renders": 537
+    },
     "worktree-removal.test.ts › 複数の残存プロセスを一覧で確認してすべて停止・削除できる": {
-      "commits": 32,
-      "renders": 594
+      "commits": 34,
+      "renders": 610
     },
     "yuru-update.test.ts › 開発版では Update Yuru を押せない": {
       "commits": 3,

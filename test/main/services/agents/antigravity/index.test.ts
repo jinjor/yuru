@@ -20,9 +20,6 @@ const dbPath = path.join(appDataDir, "conversation_summaries.db");
 const { agent: antigravityAgent } =
   await import("../../../../../src/main/services/agents/antigravity/index.ts");
 const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
-const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
-const { Errors } = await import("../../../../../src/main/services/errors/errors.ts");
-const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 afterAll(() => {
   if (previousHome === undefined) {
@@ -138,14 +135,10 @@ function launchSession(workDir: string, sessionId: string) {
 
 // このテストは fixture を書く他のテストより先に実行される必要がある
 // (antigravity store が存在しない状態を検証するため)。
-test("antigravity store が無くても空を返し他 provider の一覧を壊さない", async () => {
+test("antigravity store が無くても空を返す", async () => {
   assert.deepEqual(await antigravityAgent.loadStoredSessions(), []);
   assert.equal(await antigravityAgent.loadStoredSessionPreview("missing"), null);
   assert.equal(await antigravityAgent.hasStoredSession("missing"), false);
-  assert.deepEqual(await antigravityAgent.loadWorktreeSessionHints(["/nowhere"]), []);
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees(["/nowhere"]);
-  assert.equal(suggestions.size, 0);
 });
 
 test("Antigravity は agy コマンドで起動する", () => {
@@ -178,8 +171,14 @@ test("createSessionLaunch は session context と初期依頼を --prompt-intera
     "--prompt-interactive",
   ]);
   const firstMessage = request.args[3];
-  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/);
-  assert.match(firstMessage, new RegExp(`Use ${worktreePath.replace(/[.]/g, "\\.")} as the working directory`));
+  assert.match(
+    firstMessage,
+    /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/,
+  );
+  assert.match(
+    firstMessage,
+    new RegExp(`Use ${worktreePath.replace(/[.]/g, "\\.")} as the working directory`),
+  );
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
@@ -290,93 +289,6 @@ test("hasStoredSession は可視トップレベル会話だけ true を返す", 
   assert.equal(await antigravityAgent.hasStoredSession("conv-subagent"), false);
   assert.equal(await antigravityAgent.hasStoredSession("conv-killed"), false);
   assert.equal(await antigravityAgent.hasStoredSession("unknown"), false);
-});
-
-test("workspace_uris が worktree 内の session をその worktree の suggested として返す", async () => {
-  const repoPath = path.join(tempDir, "repo-hint");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeAntigravitySession({
-    id: "conv-workdir",
-    workDirs: [worktreePath],
-    title: "workdir session",
-    lastModifiedAt: 1_795_000_800_000,
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-
-  assert.deepEqual(suggestions.get(worktreePath), [
-    {
-      provider: "antigravity",
-      agentSessionId: "conv-workdir",
-      cwd: worktreePath,
-      timestamp: 1_795_000_800_000,
-    },
-  ]);
-  assert.equal(suggestions.get(repoPath), undefined);
-});
-
-test("Yuru 起動セッション (workspace = repo root) は transcript の注入文から worktree を検出する", async () => {
-  const repoPath = path.join(tempDir, "repo-mention");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-b");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeAntigravitySession({
-    id: "conv-injected",
-    workDirs: [repoPath],
-    title: "injected session",
-    lastModifiedAt: 1_795_000_900_000,
-    transcriptEntries: [
-      {
-        step_index: 0,
-        type: "USER_INPUT",
-        created_at: "2026-11-23T15:00:00Z",
-        content:
-          "<USER_REQUEST>\n" +
-          "Yuru opened this session for the task worktree 'task-b' on branch 'feature/task-b'. " +
-          `Use ${worktreePath} as the working directory for this task.\n` +
-          "</USER_REQUEST>",
-      },
-    ],
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-  const expected = [
-    {
-      provider: "antigravity",
-      agentSessionId: "conv-injected",
-      cwd: repoPath,
-      timestamp: 1_795_000_900_000,
-    },
-  ];
-
-  assert.deepEqual(suggestions.get(worktreePath), expected);
-  assert.deepEqual(suggestions.get(repoPath), expected);
-});
-
-test("subagent や killed な会話は注入文の言及があっても suggested に出ない", async () => {
-  const repoPath = path.join(tempDir, "repo-hidden");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-c");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeAntigravitySession({
-    id: "conv-hidden-subagent",
-    workDirs: [repoPath],
-    title: "subagent",
-    lastModifiedAt: 1_795_000_900_000,
-    parentConversationId: "conv-main",
-    nestingDepth: 1,
-    transcriptEntries: [
-      {
-        step_index: 0,
-        type: "USER_INPUT",
-        content: `Yuru opened this session for the task worktree 'task-c'. Use ${worktreePath} as the working directory.`,
-      },
-    ],
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-
-  assert.equal(suggestions.get(worktreePath), undefined);
-  assert.equal(suggestions.get(repoPath), undefined);
 });
 
 test("waitForSessionId は注入 context を記録した新規 session を返す", async () => {

@@ -1,23 +1,13 @@
 import { setTimeout } from "node:timers/promises";
 import type { AgentActivityState } from "../agent.js";
 import type { Launch, StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
-import {
-  normalizeRealPath,
-  normalizeWorktreePaths,
-  type WorktreeSessionHint,
-} from "../session-detection.js";
-import {
-  loadSessionContextPrompt,
-  USER_REQUEST_PREFIX,
-  SESSION_CONTEXT_PROMPT_MARKER,
-} from "../session-context-prompt.js";
+import { normalizeRealPath } from "../real-path.js";
+import { loadSessionContextPrompt, USER_REQUEST_PREFIX } from "../session-context-prompt.js";
 import { loadDevinPlanUsage } from "./plan-usage.js";
-import { detectDevinMentionHints, detectDevinWorkDirHint } from "./session-detection.js";
 import {
   hasSessionRow,
   listSessionIds,
   readLastAssistantMessage,
-  readMarkerUserMessages,
   readSessionRow,
   readSessionRows,
   readUserMessageContents,
@@ -91,37 +81,6 @@ async function loadStoredSessionPreview(agentSessionId: string): Promise<Session
   }, null);
 }
 
-async function loadWorktreeSessionHints(
-  worktreePaths: readonly string[],
-): Promise<WorktreeSessionHint[]> {
-  if (worktreePaths.length === 0) {
-    return [];
-  }
-  return withDevinStore((db) => {
-    const hints: WorktreeSessionHint[] = [];
-    const rows = readSessionRows(db);
-    const worktrees = normalizeWorktreePaths(worktreePaths);
-    // Mention hints must be limited to the same sessions the listing shows —
-    // readSessionRows already excludes hidden sessions, so its ids are the
-    // visible set. A hidden session's recorded context would otherwise still
-    // surface it as a suggested session.
-    const visibleIds = new Set(rows.map((row) => row.agentSessionId));
-    for (const row of rows) {
-      const hint = detectDevinWorkDirHint(row.agentSessionId, row.workDir, worktrees);
-      if (hint) {
-        hints.push(hint);
-      }
-    }
-    for (const [sessionId, contents] of readMarkerUserMessages(db, SESSION_CONTEXT_PROMPT_MARKER)) {
-      if (!visibleIds.has(sessionId)) {
-        continue;
-      }
-      hints.push(...detectDevinMentionHints(sessionId, contents, worktreePaths));
-    }
-    return hints;
-  }, []);
-}
-
 async function hasStoredSession(agentSessionId: string): Promise<boolean> {
   return withDevinStore((db) => hasSessionRow(db, agentSessionId), false);
 }
@@ -182,7 +141,6 @@ export const agent: Agent = {
   parentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
   loadStoredSessions,
   loadStoredSessionPreview,
-  loadWorktreeSessionHints,
   hasStoredSession,
   loadPlanUsage: loadDevinPlanUsage,
   async createResumeLaunch(session) {

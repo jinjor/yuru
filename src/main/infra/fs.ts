@@ -27,3 +27,15 @@ export async function statExisting(targetPath: string): Promise<fs.Stats | null>
     throw error;
   }
 }
+
+// シンボリックリンクをたどった実体のパス。不在は null。
+export async function realpathExisting(targetPath: string): Promise<string | null> {
+  try {
+    return await fs.promises.realpath(targetPath);
+  } catch (error) {
+    if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+      return null;
+    }
+    throw error;
+  }
+}

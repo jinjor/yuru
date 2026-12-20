@@ -8,7 +8,7 @@ const previousYuruHome = process.env.YURU_HOME;
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-session-context-test-"));
 process.env.YURU_HOME = tempDir;
 
-const { loadSessionContextPrompt, SESSION_CONTEXT_PROMPT_MARKER } =
+const { loadSessionContextPrompt } =
   await import("../../../../src/main/services/agents/session-context-prompt.ts");
 
 const context = {
@@ -42,7 +42,10 @@ test("default session context は専用の worktree を切るよう促し、topi
   assert.match(prompt, /topic 'Fix CI'/);
   assert.match(prompt, /create a dedicated worktree with the yuru skill/);
   assert.match(prompt, /node "\$YURU_CLI" worktree create <branch-name>/);
-  assert.match(prompt, /main \(\/repo, branch main\), ci-perms \(\/repo\/\.yuru\/worktrees\/ci-perms/);
+  assert.match(
+    prompt,
+    /main \(\/repo, branch main\), ci-perms \(\/repo\/\.yuru\/worktrees\/ci-perms/,
+  );
   assert.doesNotMatch(prompt, /as the working directory for this task/);
 });
 
@@ -63,12 +66,11 @@ test("default session context は GitHub Issue / PR の表記を指示する", a
 });
 
 // プロンプトを user message として記録する provider (devin, antigravity) は、
-// マーカーと Yuru の session ID で、起動した session を見つけている。
-// テンプレートの変更でどちらかが欠けると、その検出経路が静かに壊れる。
-test("default session context は検出に使うマーカーと Yuru の session ID を含む", async () => {
+// Yuru の session ID で、起動した session を見つけている。
+// テンプレートの変更で欠けると、その検出経路が静かに壊れる。
+test("default session context は Yuru の session ID を含む", async () => {
   const prompt = await loadSessionContextPrompt(context);
 
-  assert.ok(prompt.includes(SESSION_CONTEXT_PROMPT_MARKER));
   assert.ok(prompt.includes("session-1"));
 });
 

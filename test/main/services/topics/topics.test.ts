@@ -17,7 +17,6 @@ const metadataPath = path.join(tempDir, "metadata.json");
 process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = yuruHome;
 
-const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
@@ -54,7 +53,7 @@ function createHarness() {
         changes += 1;
       },
     },
-    { repos, worktrees, agents: new Agents({ errors }), errors },
+    { repos, worktrees, errors },
   );
   return { topics, worktrees, errors, getChanges: () => changes };
 }
@@ -152,6 +151,50 @@ test("linkWorktree は repo の main を紐づけない", async () => {
   topics.linkWorktree(topicId, repoPath, false);
 
   assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
+});
+
+test("session の git が作った worktree は、登録された repo の worktree に読み替えて、その topic が作ったものとして紐づける", async () => {
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Direct");
+  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "direct");
+  runGit(["worktree", "add", "-q", "-b", "direct", worktreePath], repoPath);
+  // Git はシンボリックリンクをたどったパスを報告しうる。
+  const linkDir = path.join(tempDir, `link-${repoSequence}`);
+  fs.symlinkSync(repoPath, linkDir);
+
+  const linked = await topics.linkCreatedWorktree(
+    topicId,
+    path.join(linkDir, ".yuru", "worktrees", "direct"),
+  );
+
+  assert.equal(linked, worktreePath);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [{ worktreePath, createdByTopic: true }]);
+});
+
+test("登録された repo の worktree でないパスは紐づけない", async () => {
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Direct");
+  const plainDir = path.join(tempDir, `plain-${repoSequence}`);
+  fs.mkdirSync(plainDir);
+
+  assert.equal(await topics.linkCreatedWorktree(topicId, plainDir), null);
+  assert.equal(await topics.linkCreatedWorktree(topicId, repoPath), null);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
+});
+
+test("unlinkMissingWorktree は、消えた worktree の紐づけだけを外す", async () => {
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Direct");
+  const kept = await createWorktree(topics, topicId, "kept");
+  const gone = await createWorktree(topics, topicId, "gone");
+  runGit(["worktree", "remove", gone], repoPath);
+
+  await topics.unlinkMissingWorktree(kept);
+  await topics.unlinkMissingWorktree(gone);
+
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [
+    { worktreePath: kept, createdByTopic: true },
+  ]);
 });
 
 test("listTopicCloseTargets は topic が作り、ほかの topic が使っていない worktree を、未コミットの変更と一緒に返す", async () => {

@@ -2,14 +2,11 @@ import { setTimeout } from "node:timers/promises";
 import fs from "fs";
 import path from "path";
 import readline from "readline";
-import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
 import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { listFilesRecursive, parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
-import type { WorktreeSessionHint } from "../session-detection.js";
 import { codexSessionDateDirFromId, getCodexHistoryPath, getCodexSessionsDir } from "./paths.js";
 import { loadSessionContextPrompt } from "../session-context-prompt.js";
-import { detectCodexWorktreeSessionLines } from "./session-detection.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyCodexRolloutLine } from "./rate-limit-stop.js";
 import { loadCodexPlanUsage } from "./plan-usage.js";
@@ -254,47 +251,6 @@ async function findCodexSessionFile(agentSessionId: string): Promise<string | nu
   return filePath;
 }
 
-async function loadWorktreeSessionHints(
-  worktreePaths: readonly string[],
-): Promise<WorktreeSessionHint[]> {
-  if (worktreePaths.length === 0) {
-    return [];
-  }
-
-  const sessionsDir = getCodexSessionsDir();
-  if (!fs.existsSync(sessionsDir)) {
-    return [];
-  }
-
-  const worktreePathKeys = new Set(worktreePaths.map((worktreePath) => path.resolve(worktreePath)));
-  const hints: WorktreeSessionHint[] = [];
-  await streamRipgrepLineMatches(
-    [
-      "--fixed-strings",
-      "--hidden",
-      ...Array.from(worktreePathKeys).flatMap((worktreePath) => ["--regexp", worktreePath]),
-      "--",
-      sessionsDir,
-    ],
-    sessionsDir,
-    async (filePath, lines) => {
-      const meta = await readCodexSessionMeta(filePath);
-      if (!meta) {
-        return;
-      }
-      hints.push(
-        ...detectCodexWorktreeSessionLines(
-          { agentSessionId: meta.agentSessionId, cwd: meta.project },
-          lines,
-          worktreePaths,
-        ).filter((hint) => worktreePathKeys.has(path.resolve(hint.worktreePath))),
-      );
-    },
-  );
-
-  return hints;
-}
-
 async function readCodexSessionMeta(filePath: string): Promise<CodexSessionMeta | null> {
   if (!fs.existsSync(filePath)) {
     return null;
@@ -368,7 +324,6 @@ export const agent: Agent = {
   parentSessionEnvNames: () => [/^CODEX_.*(THREAD|SESSION|CONVERSATION)/],
   loadStoredSessions,
   loadStoredSessionPreview,
-  loadWorktreeSessionHints,
   hasStoredSession,
   loadPlanUsage: loadCodexPlanUsage,
   async createResumeLaunch(session) {

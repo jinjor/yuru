@@ -11,9 +11,9 @@ import type {
 } from "../../../shared/topics.js";
 import type { RepoListItem } from "../../../shared/worktrees.js";
 import type { Result } from "../../../shared/result.js";
+import { realpathExisting, statExisting } from "../../infra/fs.js";
 import { isWorktreeDirty } from "../../infra/git/worktree.js";
 import { fail, ok } from "../../result.js";
-import type { Agents } from "../agents/index.js";
 import type { Errors } from "../errors/index.js";
 import type { Repos } from "../repos/index.js";
 import type { Worktrees } from "../worktrees/index.js";
@@ -51,7 +51,6 @@ interface TopicCloseListener {
 interface TopicsServices {
   repos: Repos;
   worktrees: Worktrees;
-  agents: Agents;
   errors: Errors;
 }
 
@@ -68,20 +67,12 @@ export class Topics {
     this.services = services;
     this.unlinkedWorktreeMonitor = new UnlinkedWorktreeMonitor({
       loadTopics: () => loadTopicsFile().topics,
-      linkCreatedWorktree: (topicId, worktreePath) => {
-        this.linkWorktree(topicId, worktreePath, true);
-      },
-      findRelatedSessions: (worktreePaths) =>
-        services.agents.findSessionsRelatedToWorktrees(worktreePaths),
       recordUnlinked: (worktree) => {
         services.errors.recordAppWarning({
           code: "unknown",
           message: `Worktree "${worktree.name}" is not linked to any topic.`,
           detail: worktree.worktreePath,
         });
-      },
-      recordFailure: (error) => {
-        services.errors.recordAppWarning(services.errors.toAppError(error));
       },
     });
     services.worktrees.addRepoListListener((repoList) => {
@@ -276,6 +267,34 @@ export class Topics {
     }
     await this.services.worktrees.refreshRepoList();
     return result;
+  }
+
+  // topic の session の端末の git が作り始めた worktree を、その topic の session が作った worktree
+  // として紐づける。reportedPath は Git が報告したパスで、登録された repo の worktree のうち実体が
+  // 同じものに読み替える。どの repo の worktree でもなければ紐づけない。紐づけたパスを返す。
+  async linkCreatedWorktree(topicId: string, reportedPath: string): Promise<string | null> {
+    const realPath = await realpathExisting(reportedPath);
+    if (realPath === null) {
+      return null;
+    }
+    const repoList = await this.services.worktrees.listRepos();
+    for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
+      if ((await realpathExisting(worktree.worktreePath)) === realPath) {
+        this.linkWorktree(topicId, worktree.worktreePath, true);
+        return worktree.worktreePath;
+      }
+    }
+    return null;
+  }
+
+  // 作りかけのまま Git が消した worktree の紐づけを外す。
+  async unlinkMissingWorktree(worktreePath: string): Promise<void> {
+    if ((await statExisting(worktreePath)) !== null) {
+      return;
+    }
+    if (updateTopicsFile((stored) => unlinkStoredWorktree(stored, path.resolve(worktreePath)))) {
+      await this.dependencies.topicsChanged();
+    }
   }
 
   // worktree を topic に紐づける。topic の repo の main は最初から紐づいている。

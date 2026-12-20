@@ -18,9 +18,6 @@ process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(tempDir, ".gemini", "antigravit
 const { agent: devinAgent } =
   await import("../../../../../src/main/services/agents/devin/index.ts");
 const { fakeStartedAgent, fakeAgentTerminal } = await import("../fake-started-agent.ts");
-const { Agents } = await import("../../../../../src/main/services/agents/agents.ts");
-const { Errors } = await import("../../../../../src/main/services/errors/errors.ts");
-const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
 
 afterAll(() => {
   if (previousHome === undefined) {
@@ -148,14 +145,10 @@ function launchSession(workDir: string, sessionId: string) {
 
 // このテストは fixture を書く他のテストより先に実行される必要がある
 // (devin store が存在しない状態を検証するため)。
-test("devin store が無くても空を返し他 provider の一覧を壊さない", async () => {
+test("devin store が無くても空を返す", async () => {
   assert.deepEqual(await devinAgent.loadStoredSessions(), []);
   assert.equal(await devinAgent.loadStoredSessionPreview("missing"), null);
   assert.equal(await devinAgent.hasStoredSession("missing"), false);
-  assert.deepEqual(await devinAgent.loadWorktreeSessionHints(["/nowhere"]), []);
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees(["/nowhere"]);
-  assert.equal(suggestions.size, 0);
 });
 
 test("Devin の選択肢は出力が続いても回答待ちとして扱う", () => {
@@ -231,7 +224,10 @@ test("createSessionLaunch は session context と初期依頼を最初の user m
   assert.deepEqual(request.args.slice(0, 2), ["--model", "swe-2-high"]);
   assert.equal(request.args[2], "--");
   const firstMessage = request.args[3];
-  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/);
+  assert.match(
+    firstMessage,
+    /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/,
+  );
   assert.match(firstMessage, new RegExp(worktreePath.replace(/[.]/g, "\\.")));
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
@@ -314,92 +310,6 @@ test("hasStoredSession は session 行の存在を見る (hidden は存在しな
   assert.equal(await devinAgent.hasStoredSession("quiet-river"), true);
   assert.equal(await devinAgent.hasStoredSession("hidden-fox"), false);
   assert.equal(await devinAgent.hasStoredSession("unknown"), false);
-});
-
-test("working_directory が worktree 内の session をその worktree の suggested として返す", async () => {
-  const repoPath = path.join(tempDir, "repo-hint");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeDevinSession({
-    id: "workdir-deer",
-    workDir: worktreePath,
-    title: "workdir session",
-    createdAt: 1_790_000_000_000,
-    lastActivityAt: 1_790_000_800_000,
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-
-  assert.deepEqual(suggestions.get(worktreePath), [
-    {
-      provider: "devin",
-      agentSessionId: "workdir-deer",
-      cwd: worktreePath,
-      timestamp: 1_790_000_800_000,
-    },
-  ]);
-  assert.equal(suggestions.get(repoPath), undefined);
-});
-
-test("Yuru 起動セッション (working_directory = repo root) は注入文の言及から worktree を検出する", async () => {
-  const repoPath = path.join(tempDir, "repo-mention");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-b");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeDevinSession({
-    id: "injected-seal",
-    workDir: repoPath,
-    title: "injected session",
-    createdAt: 1_790_000_000_000,
-    lastActivityAt: 1_790_000_900_000,
-    messages: [
-      { role: "system", content: "system prompt" },
-      {
-        role: "user",
-        content:
-          "Yuru opened this session for the task worktree 'task-b' on branch 'feature/task-b'. " +
-          `Use ${worktreePath} as the working directory for this task.`,
-      },
-    ],
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-  const expected = [
-    {
-      provider: "devin",
-      agentSessionId: "injected-seal",
-      cwd: repoPath,
-      timestamp: 1_790_000_900_000,
-    },
-  ];
-
-  // 注入プロンプトの言及から task worktree に紐づく
-  assert.deepEqual(suggestions.get(worktreePath), expected);
-  // working_directory = repo root なので main worktree にも紐づく (worktree 削除後の救済経路)
-  assert.deepEqual(suggestions.get(repoPath), expected);
-});
-
-test("hidden session は注入文の言及があっても suggested に出ない", async () => {
-  const repoPath = path.join(tempDir, "repo-hidden");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-c");
-  fs.mkdirSync(worktreePath, { recursive: true });
-  writeDevinSession({
-    id: "hidden-mole",
-    workDir: repoPath,
-    title: "hidden injected session",
-    createdAt: 1_790_000_000_000,
-    hidden: 1,
-    messages: [
-      {
-        role: "user",
-        content: `Yuru opened this session ... Use ${worktreePath} as the working directory.`,
-      },
-    ],
-  });
-
-  const suggestions = await agents.findSessionsRelatedToWorktrees([repoPath, worktreePath]);
-
-  assert.equal(suggestions.get(worktreePath), undefined);
-  assert.equal(suggestions.get(repoPath), undefined);
 });
 
 test("waitForSessionId は注入 context を記録した新規 session を返す", async () => {

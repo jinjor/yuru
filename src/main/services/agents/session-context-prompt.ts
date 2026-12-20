@@ -18,12 +18,6 @@ const GITHUB_REFERENCE_PROMPT =
 
 const TEMPLATE_PATH = "session-context-prompt.txt";
 
-// First words of the default template. Providers without launch-flag
-// injection record the prompt as a regular user message, so this marker is
-// used to find Yuru-injected prompts in session logs. A custom template that
-// drops these words loses that detection path.
-export const SESSION_CONTEXT_PROMPT_MARKER = "Yuru opened this session";
-
 // Providers that record the prompt as a user message find the session a launch
 // created by the Yuru session ID in it ({sessionId}). A custom template without
 // {sessionId} cannot tell concurrent launches in the same repository apart.

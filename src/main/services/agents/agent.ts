@@ -1,5 +1,4 @@
 import type { ResolvedCommand } from "../../infra/command-paths.js";
-import type { WorktreeSessionHint } from "./session-detection.js";
 import type { AgentId } from "../../../shared/agents.js";
 
 // 端末の様子から見た、agent が作業中か、入力を待っているか。
@@ -97,7 +96,6 @@ export interface Agent {
   parentSessionEnvNames(): readonly (string | RegExp)[];
   loadStoredSessions(): Promise<SessionSnapshot[]>;
   loadStoredSessionPreview(agentSessionId: string): Promise<SessionPreview | null>;
-  loadWorktreeSessionHints(worktreePaths: readonly string[]): Promise<WorktreeSessionHint[]>;
   hasStoredSession(agentSessionId: string): Promise<boolean>;
   // command はログインシェルで解決した CLI の絶対パスと PATH。Yuru は認証情報を
   // 自分では扱わず、CLI に自分のログインを使わせる。agent の CLI は cwd を見て挙動を

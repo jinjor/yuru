@@ -12,10 +12,6 @@ export function antigravitySummariesDbPath(): string {
   return summariesDbPath;
 }
 
-export function antigravityBrainDir(): string {
-  return brainDir;
-}
-
 export function antigravityTranscriptPath(conversationId: string): string {
   return path.join(brainDir, conversationId, ".system_generated", "logs", "transcript.jsonl");
 }

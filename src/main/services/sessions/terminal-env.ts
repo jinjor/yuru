@@ -8,6 +8,9 @@ interface TerminalEnvOptions {
   // topic の session の端末なら topic の ID。yuru CLI が始める session と作る worktree は、
   // この topic に紐づく。main の素のターミナルなら null。
   topicId: string | null;
+  // topic の session の端末なら、git の Trace2 のイベントを送る先 (GIT_TRACE2_EVENT)。Yuru は
+  // これで、session が git で直接作った worktree を知る。それ以外なら null。
+  gitTraceEndpoint: string | null;
 }
 
 export function createTerminalEnv(
@@ -51,6 +54,10 @@ export function createTerminalEnv(
   delete env.YURU_TOPIC_ID;
   if (options.topicId !== null) {
     env.YURU_TOPIC_ID = options.topicId;
+  }
+  delete env.GIT_TRACE2_EVENT;
+  if (options.gitTraceEndpoint !== null) {
+    env.GIT_TRACE2_EVENT = options.gitTraceEndpoint;
   }
 
   return env;

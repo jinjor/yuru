@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import type { AgentId } from "../../../../src/shared/agents.ts";
 import type { RepoListItem } from "../../../../src/shared/worktrees.ts";
 import type { StoredTopic } from "../../../../src/main/services/topics/index.ts";
 import { UnlinkedWorktreeMonitor } from "../../../../src/main/services/topics/unlinked-worktree-monitor.ts";
@@ -29,32 +28,28 @@ function repoList(taskNames: string[]): RepoListItem[] {
   ];
 }
 
-const topic: StoredTopic = {
-  id: "topic",
-  repoId: "repo",
-  name: "Topic",
-  sessions: [{ sessionId: "s", provider: "codex", agentSessionId: "codex-1", cwd: "/repo" }],
-  worktrees: [],
-  selectedWorktreeId: null,
-};
-
-function createMonitor(related: Map<string, { provider: AgentId; agentSessionId: string }[]>) {
-  const linked: [string, string][] = [];
+// topic は 1 つ。linkedNames に入れた worktree が、その topic に紐づいている。
+function createMonitor() {
+  const linkedNames: string[] = [];
   const unlinked: string[] = [];
+  const topic = (): StoredTopic => ({
+    id: "topic",
+    repoId: "repo",
+    name: "Topic",
+    sessions: [],
+    worktrees: linkedNames.map((name) => ({
+      worktreePath: `/repo/.yuru/worktrees/${name}`,
+      createdByTopic: true,
+    })),
+    selectedWorktreeId: null,
+  });
   const monitor = new UnlinkedWorktreeMonitor({
-    loadTopics: () => [topic],
-    linkCreatedWorktree: (topicId, worktreePath) => {
-      linked.push([topicId, worktreePath]);
-    },
-    findRelatedSessions: async () => related,
+    loadTopics: () => [topic()],
     recordUnlinked: (worktree) => {
       unlinked.push(worktree.name);
     },
-    recordFailure: (error) => {
-      throw error;
-    },
   });
-  return { monitor, linked, unlinked };
+  return { monitor, linkedNames, unlinked };
 }
 
 beforeEach(() => {
@@ -65,25 +60,36 @@ afterEach(() => {
 });
 
 test("起動時からある紐づかない worktree は、すぐに一度だけ知らせる", () => {
-  const { monitor, unlinked, linked } = createMonitor(new Map());
+  const { monitor, unlinked } = createMonitor();
 
   monitor.observeRepoList(repoList(["old"]));
   monitor.observeRepoList(repoList(["old"]));
 
   assert.deepEqual(unlinked, ["old"]);
-  assert.deepEqual(linked, []);
 });
 
-test("動いている間に増えた worktree は、作った session の topic に紐づけ、見つからなければ知らせる", async () => {
-  const { monitor, unlinked, linked } = createMonitor(
-    new Map([["/repo/.yuru/worktrees/made", [{ provider: "codex", agentSessionId: "codex-1" }]]]),
-  );
+test("動いている間に増えた worktree は、猶予の間に紐づかなかったものだけを知らせる", async () => {
+  const { monitor, linkedNames, unlinked } = createMonitor();
   monitor.observeRepoList(repoList([]));
 
   monitor.observeRepoList(repoList(["made", "stray"]));
+  linkedNames.push("made");
   assert.deepEqual(unlinked, []);
   await vi.advanceTimersByTimeAsync(3_000);
 
-  assert.deepEqual(linked, [["topic", "/repo/.yuru/worktrees/made"]]);
   assert.deepEqual(unlinked, ["stray"]);
+});
+
+test("知らせた worktree は、紐づくか消えるまで知らせ直さない", async () => {
+  const { monitor, linkedNames, unlinked } = createMonitor();
+  monitor.observeRepoList(repoList(["old"]));
+  monitor.observeRepoList(repoList(["old"]));
+
+  linkedNames.push("old");
+  monitor.observeRepoList(repoList(["old"]));
+  linkedNames.pop();
+  monitor.observeRepoList(repoList(["old"]));
+  await vi.advanceTimersByTimeAsync(3_000);
+
+  assert.deepEqual(unlinked, ["old", "old"]);
 });

@@ -8,6 +8,7 @@ import path from "node:path";
 // 端末の入力 1 行を命令として受ける:
 //   say <text>                  最新メッセージとして <text> を記録し、作業中 → 待機に戻る
 //   wt <branch> [--repo <path>] yuru CLI で worktree を作る
+//   git <args>                  git を直接動かす (yuru を通さずに worktree を作るなど)
 //   child <provider> <prompt>   yuru CLI で子 session を始める
 //   print <base64>              デコードした文字列を出力する (入力の echo と同じ文字列にしない)
 //   exit                        終わる
@@ -178,6 +179,9 @@ process.stdin.on("data", (chunk) => {
       setTimeout(() => setTitle("Ready"), 1500);
     } else if (command === "wt") {
       runYuru(["worktree", "create", ...rest]);
+    } else if (command === "git") {
+      const result = spawnSync("git", rest, { cwd, encoding: "utf8" });
+      process.stdout.write((result.stdout + result.stderr).replace(/\n/g, "\r\n"));
     } else if (command === "child") {
       runYuru(["session", "create", "--provider", rest[0], "--prompt", rest.slice(1).join(" ")]);
     } else if (command === "print") {

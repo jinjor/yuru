@@ -1,27 +1,13 @@
 import { setTimeout } from "node:timers/promises";
 import fs from "fs";
-import path from "path";
-import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
 import type { Agent, Launch, StartedAgent, SessionPreview, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
-import {
-  normalizeRealPath,
-  normalizeWorktreePaths,
-  type WorktreeSessionHint,
-} from "../session-detection.js";
+import { normalizeRealPath } from "../real-path.js";
 import { readTextFileIfExists } from "../store-utils.js";
-import {
-  loadSessionContextPrompt,
-  USER_REQUEST_PREFIX,
-  SESSION_CONTEXT_PROMPT_MARKER,
-} from "../session-context-prompt.js";
-import { antigravityBrainDir, antigravityTranscriptPath } from "./paths.js";
+import { loadSessionContextPrompt, USER_REQUEST_PREFIX } from "../session-context-prompt.js";
+import { antigravityTranscriptPath } from "./paths.js";
 import { loadAntigravityPlanUsage } from "./plan-usage.js";
-import {
-  detectAntigravityMentionHints,
-  detectAntigravityWorkDirHint,
-  extractUserInputContent,
-} from "./session-detection.js";
+import { extractUserInputContent } from "./transcript.js";
 import {
   hasSessionRow,
   listSessionIds,
@@ -107,77 +93,6 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
   return withAntigravityStore((db) => hasSessionRow(db, agentSessionId), false);
 }
 
-async function loadWorktreeSessionHints(
-  worktreePaths: readonly string[],
-): Promise<WorktreeSessionHint[]> {
-  if (worktreePaths.length === 0) {
-    return [];
-  }
-  const rows = withAntigravityStore((db) => readSessionRows(db), []);
-  const hints: WorktreeSessionHint[] = [];
-  const worktrees = normalizeWorktreePaths(worktreePaths);
-  const visibleIds = new Set(rows.map((row) => row.agentSessionId));
-
-  for (const row of rows) {
-    const hint = detectAntigravityWorkDirHint(row.agentSessionId, row.workspaceDirs, worktrees);
-    if (hint) {
-      hints.push(hint);
-    }
-  }
-
-  const brainDir = antigravityBrainDir();
-  if (!fs.existsSync(brainDir) || visibleIds.size === 0) {
-    return hints;
-  }
-
-  await streamRipgrepLineMatches(
-    [
-      "--fixed-strings",
-      "--hidden",
-      "--glob",
-      "transcript.jsonl",
-      "--regexp",
-      SESSION_CONTEXT_PROMPT_MARKER,
-      "--",
-      brainDir,
-    ],
-    brainDir,
-    (filePath, lines) => {
-      // transcript.jsonl lives at <brainDir>/<conversationId>/.system_generated/logs/transcript.jsonl.
-      const conversationId = extractConversationIdFromTranscriptPath(brainDir, filePath);
-      if (conversationId === null || !visibleIds.has(conversationId)) {
-        return;
-      }
-      hints.push(
-        ...detectAntigravityMentionHints(
-          conversationId,
-          lines.map((line) => line.text),
-          worktreePaths,
-        ),
-      );
-    },
-  );
-
-  return hints;
-}
-
-function extractConversationIdFromTranscriptPath(
-  brainDir: string,
-  filePath: string,
-): string | null {
-  const relative = path.relative(brainDir, filePath);
-  const parts = relative.split(path.sep);
-  if (
-    parts.length !== 4 ||
-    parts[1] !== ".system_generated" ||
-    parts[2] !== "logs" ||
-    parts[3] !== "transcript.jsonl"
-  ) {
-    return null;
-  }
-  return parts[0] || null;
-}
-
 async function hasSessionMarkerInTranscript(
   agentSessionId: string,
   sessionMarker: string,
@@ -256,7 +171,6 @@ export const agent: Agent = {
   parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   loadStoredSessions,
   loadStoredSessionPreview,
-  loadWorktreeSessionHints,
   hasStoredSession,
   loadPlanUsage: loadAntigravityPlanUsage,
   async createResumeLaunch(session) {

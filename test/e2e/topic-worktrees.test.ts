@@ -60,7 +60,9 @@ async function startSession(window: Page, provider: "Codex" | "Claude"): Promise
 }
 
 function worktreeCount(window: Page): Locator {
-  return worktreeList(window).locator("xpath=..").getByLabel(/^\d+ worktrees$/);
+  return worktreeList(window)
+    .locator("xpath=..")
+    .getByLabel(/^\d+ worktrees$/);
 }
 
 async function openFile(window: Page, name: string): Promise<void> {
@@ -140,6 +142,44 @@ test("topic の session が作った worktree は、続けて作っても別の 
   }
 });
 
+test("topic の session が yuru を通さず git で直接作った worktree も、その topic に紐づく", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "Direct" }]);
+    const binDir = await createFakeAgentBin(context.tmpHome);
+    const launched = await launchWindow(context, { env: fakeAgentEnv(binDir) });
+    app = launched.app;
+    const window = launched.window;
+    await topicCard(window, "Direct").click();
+    await startSession(window, "Codex");
+
+    // session は repo のルートで動く。session の cwd からの相対パスでも、-C で別の場所から repo
+    // の外に作っても、作った worktree が紐づく。
+    await typeLine(window, "git worktree add -q -b direct-a .yuru/worktrees/direct-a");
+    const outside = path.join(context.tmpHome, "direct-b");
+    await typeLine(window, `git -C ${repoDir} worktree add -q -b direct-b ${outside}`);
+    await expect(worktreeList(window).getByRole("option")).toHaveText(
+      ["main", "direct-a", "direct-b"],
+      { timeout: 15_000 },
+    );
+    const stored = await readTopics(context);
+    expect(stored.topics[0].worktrees.map((worktree) => worktree.createdByTopic)).toEqual([
+      true,
+      true,
+    ]);
+    // 紐づいた worktree は、どの topic にも紐づかない worktree として通知されない。
+    await window.waitForTimeout(3_500);
+    expect(await readLiveValue(window, "errors", [])).toEqual([]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
 test("どの topic にも紐づかない worktree は、起動時からあっても後から増えても Errors に知らせる", async () => {
   test.setTimeout(60_000);
   const context = await createE2eContext();
@@ -157,8 +197,12 @@ test("どの topic にも紐づかない worktree は、起動時からあって
     await expect(errorsRow(window).getByLabel(/ warnings$/)).toHaveText("2", { timeout: 15_000 });
 
     await errorsRow(window).click();
-    await expect(errorLog(window)).toContainText('Worktree "orphan-at-start" is not linked to any topic.');
-    await expect(errorLog(window)).toContainText('Worktree "orphan-later" is not linked to any topic.');
+    await expect(errorLog(window)).toContainText(
+      'Worktree "orphan-at-start" is not linked to any topic.',
+    );
+    await expect(errorLog(window)).toContainText(
+      'Worktree "orphan-later" is not linked to any topic.',
+    );
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -192,7 +236,9 @@ test("右ペインから worktree を消すと、選んでいた worktree なら
     await topicCard(window, "Removing").click();
 
     // main の行には削除のメニューを出さない。
-    await expect(worktreeRow(window, "main").getByRole("button", { name: "More actions" })).toHaveCount(0);
+    await expect(
+      worktreeRow(window, "main").getByRole("button", { name: "More actions" }),
+    ).toHaveCount(0);
 
     await worktreeRow(window, "first").click();
     await openFile(window, "shared.txt");
@@ -335,7 +381,9 @@ test("worktree を切り替えると Explorer とコードだけが変わり、s
 
     // worktree を切り替えると Explorer とコードが変わり、タブとブックマークは変わらない。
     await worktreeRow(window, "feature").click();
-    await expect(explorerPanel(window).getByRole("treeitem", { name: "feature-only.txt" })).toBeVisible();
+    await expect(
+      explorerPanel(window).getByRole("treeitem", { name: "feature-only.txt" }),
+    ).toBeVisible();
     await expect(worktreeBadge(window)).toHaveText("feature");
     await expect(tabs).toHaveCount(2);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");

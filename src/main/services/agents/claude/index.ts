@@ -1,18 +1,9 @@
 import { setTimeout } from "node:timers/promises";
 import fs from "fs";
-import path from "path";
-import { streamRipgrepLineMatches } from "../../../infra/ripgrep.js";
 import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
-import { type WorktreeSessionHint } from "../session-detection.js";
-import { detectClaudeWorktreeSessionLines } from "./session-detection.js";
-import {
-  claudeHistoryPath,
-  claudeProjectsPath,
-  claudeSessionFilePath,
-  pidFilePath,
-} from "./paths.js";
+import { claudeHistoryPath, claudeSessionFilePath, pidFilePath } from "./paths.js";
 import { loadSessionContextPrompt } from "../session-context-prompt.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyClaudeTranscriptLine } from "./rate-limit-stop.js";
@@ -174,51 +165,6 @@ async function findClaudeSessionFile(agentSessionId: string): Promise<string | n
   return null;
 }
 
-async function loadWorktreeSessionHints(
-  worktreePaths: readonly string[],
-): Promise<WorktreeSessionHint[]> {
-  if (worktreePaths.length === 0) {
-    return [];
-  }
-
-  const projectsDir = claudeProjectsPath();
-  if (!fs.existsSync(projectsDir)) {
-    return [];
-  }
-
-  const worktreePathKeys = new Set(worktreePaths.map((worktreePath) => path.resolve(worktreePath)));
-  const hints: WorktreeSessionHint[] = [];
-  await streamRipgrepLineMatches(
-    [
-      "--hidden",
-      ...buildClaudeEvidencePatterns(worktreePaths).flatMap((pattern) => ["--regexp", pattern]),
-      "--",
-      projectsDir,
-    ],
-    projectsDir,
-    (_filePath, lines) => {
-      hints.push(
-        ...detectClaudeWorktreeSessionLines(lines, worktreePaths).filter((hint) =>
-          worktreePathKeys.has(path.resolve(hint.worktreePath)),
-        ),
-      );
-    },
-  );
-
-  return hints;
-}
-
-function buildClaudeEvidencePatterns(worktreePaths: readonly string[]): string[] {
-  return worktreePaths.flatMap((worktreePath) => {
-    const escapedPath = escapeRegex(path.resolve(worktreePath));
-    return [`"cwd".*${escapedPath}`, `"file_path".*${escapedPath}`];
-  });
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-}
-
 async function isStoppedByRateLimit(agentSessionId: string): Promise<boolean> {
   const sessionFilePath = await findClaudeSessionFile(agentSessionId);
   return sessionFilePath === null
@@ -272,7 +218,6 @@ export const agent: Agent = {
   loadStoredSessions,
   loadStoredSessionPreview,
   isStoppedByRateLimit,
-  loadWorktreeSessionHints,
   hasStoredSession,
   loadPlanUsage: loadClaudePlanUsage,
   installYuruSkill: installYuruPlugin,

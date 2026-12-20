@@ -33,7 +33,6 @@ const { Bookmarks } = await import("../../../../src/main/services/bookmarks/book
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { addBookmarks, loadBookmarks, updateBookmarkTitle } =
   await import("../../../../src/main/services/bookmarks/store.ts");
-const { Agents } = await import("../../../../src/main/services/agents/agents.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { ExternalUrl } = await import("../../../../src/main/services/external-url/external-url.ts");
@@ -67,10 +66,7 @@ function createServices() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const topics = new Topics(
-    { topicsChanged: async () => {} },
-    { repos, worktrees, agents: new Agents({ errors }), errors },
-  );
+  const topics = new Topics({ topicsChanged: async () => {} }, { repos, worktrees, errors });
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },
     { gitHub, errors, externalUrl: new ExternalUrl(), topics },

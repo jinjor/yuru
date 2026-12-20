@@ -11,6 +11,7 @@ const terminalEnvOptions = {
   repoPath: "/repo",
   yuruCliPath: "/app/scripts/yuru-cli/index.mjs",
   topicId: null,
+  gitTraceEndpoint: null,
 };
 
 test("createTerminalEnv は親プロセスの NO_COLOR を引き継がない", () => {
@@ -162,4 +163,18 @@ test("createTerminalEnv は親の Yuru の端末から受け継いだ repo・wor
   assert.equal(env.YURU_REPO_PATH, "/repo");
   assert.equal(env.YURU_WORKTREE_PATH, undefined);
   assert.equal(env.YURU_TOPIC_ID, undefined);
+});
+
+test("createTerminalEnv は topic の session の端末にだけ Trace2 の送り先を渡し、受け継いだ値は残さない", () => {
+  const inherited = { GIT_TRACE2_EVENT: "af_unix:stream:/tmp/parent.sock" };
+
+  const session = createTerminalEnv(inherited, agents, {
+    ...terminalEnvOptions,
+    topicId: "topic-1",
+    gitTraceEndpoint: "af_unix:stream:/tmp/session.sock",
+  });
+  const shell = createTerminalEnv(inherited, agents, terminalEnvOptions);
+
+  assert.equal(session.GIT_TRACE2_EVENT, "af_unix:stream:/tmp/session.sock");
+  assert.equal(shell.GIT_TRACE2_EVENT, undefined);
 });

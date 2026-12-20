@@ -98,6 +98,9 @@ class FakeTerminalRuntimes {
   }
 }
 
+// 各テストが作った Sessions。テストの後に、端末ごとの Trace2 の見張り (Unix ソケット) を止める。
+const createdSessions: InstanceType<typeof Sessions>[] = [];
+
 function createHarness() {
   const errors = new Errors({ noticesChanged: () => {} });
   const agents = new Agents({ errors });
@@ -107,10 +110,7 @@ function createHarness() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const topics = new Topics(
-    { topicsChanged: async () => {} },
-    { repos, worktrees, agents, errors },
-  );
+  const topics = new Topics({ topicsChanged: async () => {} }, { repos, worktrees, errors });
   const terminalRuntimes = new FakeTerminalRuntimes();
   const changedTopics: string[] = [];
   const changedMainRepos: string[] = [];
@@ -133,6 +133,7 @@ function createHarness() {
       errors,
     },
   );
+  createdSessions.push(sessions);
 
   // 起動した CLI が作る session の ID は、テストが resolveSessionId で渡すまで分からない。
   const pendingSessionIds: ((agentSessionId: string) => void)[] = [];
@@ -173,10 +174,7 @@ function createHarness() {
   };
 }
 
-async function createTopic(
-  topics: InstanceType<typeof Topics>,
-  name = "Topic",
-): Promise<string> {
+async function createTopic(topics: InstanceType<typeof Topics>, name = "Topic"): Promise<string> {
   const result = await topics.createTopic("repo", name);
   assert.ok(result.ok);
   return result.data.topicId;
@@ -196,6 +194,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const sessions of createdSessions.splice(0)) {
+    sessions.stopAllWorktreeAddWatchers();
+  }
 });
 
 afterAll(() => {
@@ -224,7 +225,10 @@ test("createTopicSession は repo のルートで agent を起動し、session I
   await resolveSessionId("claude-session-1");
 
   assert.equal(storedSessions(topics, topicId)[0].agentSessionId, "claude-session-1");
-  assert.equal(terminalRuntimes.getInfos().get(runtime.terminalRuntimeId)?.agentSessionId, "claude-session-1");
+  assert.equal(
+    terminalRuntimes.getInfos().get(runtime.terminalRuntimeId)?.agentSessionId,
+    "claude-session-1",
+  );
 });
 
 test("session を作る前に終わった session は記録から消し、作った後に終わった session は残す", async () => {
@@ -379,9 +383,7 @@ test("createSessionFromApi は topic の端末からなら同じ topic に sessi
   });
 
   assert.deepEqual(result, { ok: true, data: { topicId, provider: "claude" } });
-  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [
-    { worktreePath, createdByTopic: false },
-  ]);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [{ worktreePath, createdByTopic: false }]);
   assert.equal(storedSessions(topics, topicId).length, 1);
 });
 

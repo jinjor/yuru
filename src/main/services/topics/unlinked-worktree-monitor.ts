@@ -1,52 +1,22 @@
 import path from "path";
-import type { AgentId } from "../../../shared/agents.js";
 import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.js";
 import type { StoredTopic } from "./store.js";
 import { listUnlinkedWorktrees } from "./topic-worktrees.js";
 
-// 新しく見つけた worktree を、どの topic にも紐づいていないと判断するまでの猶予。yuru CLI で
-// 作った worktree は作成の直後に紐づくが、その前に一覧の読み直しが走ることがある。
+// 新しく見つけた worktree を、どの topic にも紐づいていないと知らせるまでの猶予。topic の session
+// が作った worktree は作成を知った時点で紐づくが、その前に一覧の読み直しが走ることがある。
 const UNLINKED_WORKTREE_GRACE_MS = 3_000;
-
-interface RelatedSession {
-  provider: AgentId;
-  agentSessionId: string;
-}
 
 interface UnlinkedWorktreeSources {
   loadTopics(): StoredTopic[];
-  // topic の session が作った worktree として紐づける。
-  linkCreatedWorktree(topicId: string, worktreePath: string): void;
-  // worktree ごとの、それに触れた agent の session。関係が強い順。
-  findRelatedSessions(worktreePaths: string[]): Promise<Map<string, RelatedSession[]>>;
   recordUnlinked(worktree: WorktreeListItem): void;
-  recordFailure(error: unknown): void;
 }
 
-function findTopicIdForSessions(
-  topics: readonly StoredTopic[],
-  sessions: readonly RelatedSession[],
-): string | null {
-  for (const session of sessions) {
-    const topic = topics.find((entry) =>
-      entry.sessions.some(
-        (stored) =>
-          stored.provider === session.provider && stored.agentSessionId === session.agentSessionId,
-      ),
-    );
-    if (topic) {
-      return topic.id;
-    }
-  }
-  return null;
-}
-
-// どの topic にも紐づかない main 以外の worktree を見張る。Yuru が動いている間に増えた worktree は、
-// topic の session が git で直接作ったものかもしれないので、agent の記録から作った session を探して
-// その topic に紐づける。見つからなければ、起動時からあったものと同じく Errors に知らせる。
+// どの topic にも紐づかない main 以外の worktree を知らせる。起動時からあった worktree はすぐに、
+// Yuru が動いている間に増えた worktree は、猶予の間に紐づかなければ知らせる。
 export class UnlinkedWorktreeMonitor {
   private readonly sources: UnlinkedWorktreeSources;
-  // 最初の一覧を見たか。起動時からあった worktree は、session が作ったかを推し量らずに知らせる。
+  // 最初の一覧を見たか。
   private baselineTaken = false;
   // 知らせた worktree。紐づくか消えるまで、同じ worktree を知らせ直さない。
   private readonly notifiedPaths = new Set<string>();
@@ -83,39 +53,20 @@ export class UnlinkedWorktreeMonitor {
       this.pendingPaths.add(path.resolve(worktree.worktreePath));
     }
     setTimeout(() => {
-      void this.attribute(fresh);
+      this.notifyStillUnlinked(fresh);
     }, UNLINKED_WORKTREE_GRACE_MS);
   }
 
-  private async attribute(worktrees: readonly WorktreeListItem[]): Promise<void> {
+  private notifyStillUnlinked(worktrees: readonly WorktreeListItem[]): void {
     const linkedPaths = new Set(
       this.sources
         .loadTopics()
         .flatMap((topic) => topic.worktrees.map((worktree) => worktree.worktreePath)),
     );
-    const stillUnlinked = worktrees.filter(
-      (worktree) => !linkedPaths.has(path.resolve(worktree.worktreePath)),
-    );
-    let related = new Map<string, RelatedSession[]>();
-    if (stillUnlinked.length > 0) {
-      try {
-        related = await this.sources.findRelatedSessions(
-          stillUnlinked.map((worktree) => path.resolve(worktree.worktreePath)),
-        );
-      } catch (error) {
-        this.sources.recordFailure(error);
-      }
-    }
-    const topics = this.sources.loadTopics();
     for (const worktree of worktrees) {
-      this.pendingPaths.delete(path.resolve(worktree.worktreePath));
-    }
-    for (const worktree of stillUnlinked) {
-      const worktreePath = path.resolve(worktree.worktreePath);
-      const topicId = findTopicIdForSessions(topics, related.get(worktreePath) ?? []);
-      if (topicId) {
-        this.sources.linkCreatedWorktree(topicId, worktreePath);
-      } else {
+      const key = path.resolve(worktree.worktreePath);
+      this.pendingPaths.delete(key);
+      if (!linkedPaths.has(key)) {
         this.notify(worktree);
       }
     }

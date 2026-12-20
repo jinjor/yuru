@@ -58,6 +58,10 @@ import {
   type ApiServer,
 } from "./api/server.js";
 
+// Yuru を topic の session の端末から起動すると、起動した側の Yuru に向けた Trace2 の送り先を
+// 受け継ぐ。Yuru 自身が動かす git のイベントは、そちらへ送らない。
+delete process.env.GIT_TRACE2_EVENT;
+
 let mainWindow: BrowserWindow | null = null;
 let apiServer: ApiServer | null = null;
 let servicesStopped = false;
@@ -126,7 +130,7 @@ const topics = new Topics(
       ]);
     },
   },
-  { repos, worktrees, agents, errors },
+  { repos, worktrees, errors },
 );
 
 const layout = new Layout();
@@ -348,6 +352,7 @@ async function stopApplicationServices(): Promise<void> {
     apiServer = null;
     rateLimit.stopWatchingRateLimits();
     await terminalRuntimes.stopAllTerminalRuntimes();
+    sessions.stopAllWorktreeAddWatchers();
   }
 }
 
