@@ -489,8 +489,12 @@ function render() {
   grid.innerHTML = "";
   const W = 280, H = 96, PAD_T = 6, PAD_B = 6;
 
-  function formatAxisNum(v, isFloat) {
-    if (isFloat) return v.toFixed(2);
+  // 小数は、目盛りの間隔 (step) が見分けられる桁まで出す。幅の狭い指標でも目盛りが同じ値に並ばない。
+  function formatAxisNum(v, isFloat, step) {
+    if (isFloat) {
+      const digits = step > 0 ? Math.min(6, Math.max(2, Math.ceil(-Math.log10(step)))) : 2;
+      return v.toFixed(digits);
+    }
     if (Math.abs(v) >= 10000) return (v / 1000).toFixed(1) + "k";
     return Math.round(v).toLocaleString("en-US");
   }
@@ -537,7 +541,7 @@ function render() {
       ' (' + formatDelta(vals[0], latestVal) + ')</span></div>' +
       (def.intent ? '<p class="intent">' + def.intent + '</p>' : "") +
       '<div class="chart-wrap">' +
-      '<div class="y-axis"><span>' + formatAxisNum(max, isFloat) + '</span><span>' + formatAxisNum(mid, isFloat) + '</span><span>' + formatAxisNum(min, isFloat) + '</span></div>' +
+      '<div class="y-axis"><span>' + formatAxisNum(max, isFloat, max - mid) + '</span><span>' + formatAxisNum(mid, isFloat, max - mid) + '</span><span>' + formatAxisNum(min, isFloat, max - mid) + '</span></div>' +
       '<div class="chart"><svg viewBox="0 0 ' + chartW + ' ' + chartH + '" preserveAspectRatio="none">' +
       gridLines +
       '<polygon points="' + area + '" fill="var(--accent-fill)"></polygon>' +
