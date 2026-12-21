@@ -39,7 +39,14 @@ export function TextInput({
       aria-label={label}
       onBlur={onBlur}
       onChange={(event) => onChange(event.target.value)}
-      onKeyDown={onKeyDown}
+      // 日本語入力の変換中のキー (変換を確定する Enter、変換を取り消す Escape、候補を選ぶ矢印など) は、
+      // 入力欄の操作として渡さない。
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) {
+          return;
+        }
+        onKeyDown?.(event);
+      }}
       placeholder={placeholder}
       value={value}
     />
