@@ -12,7 +12,7 @@
 
 | ID | Type | Area | Item | Why now |
 |---|---|---|---|---|
-| P31 | polish | Changes / Files | Changes からファイルを開くときは preview を開かないようにする | 変更内容を確認したい |
+| P31 | polish | Changes / Files | Changes から Markdown の差分を見ようとすると、プレビュー上で差分が見にくい | 変更内容を確認したい |
 | F76 | feature | Bookmarks | ターミナルでクリックした worktree 外のファイルをブックマークする | 個人用のタスクなど worktree 外のファイルを後から見返したいが、会話が流れたり Yuru を再起動したりすると見失う |
 | B12 | bug | Sessions / Worktree Context | Claude の resume で worktree の作業指示が引き継がれない | `--append-system-prompt` の指示が保存されないため、resume すると Claude が repo root で作業してしまう。詳細: docs/backlog-details/B12-resume-worktree-context.md |
 | B16 | bug | Changes / Diff | Committed の diff を正確にする | commit 済みの変更を正しい差分でレビューしたい |
