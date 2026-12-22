@@ -24,6 +24,7 @@ export class CodeSearch {
   async searchWorktreeCode(
     worktreeId: string,
     query: string,
+    caseSensitive: boolean,
   ): Promise<Result<CodeSearchResult, CodeSearchError>> {
     this.cancelCodeSearch(worktreeId);
 
@@ -39,6 +40,7 @@ export class CodeSearch {
         await searchCode(worktreePath, query, {
           signal: controller.signal,
           limit: CODE_SEARCH_RESULT_LIMIT,
+          caseSensitive,
         }),
       );
     } catch (error) {

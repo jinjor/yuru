@@ -31,6 +31,18 @@
       border-color: var(--border);
     }
 
+    &.pressed {
+      color: var(--accent);
+      background: rgba(123, 193, 255, 0.16);
+      border-color: rgba(123, 193, 255, 0.4);
+
+      &:hover:not(:disabled) {
+        color: #a6d5ff;
+        background: rgba(123, 193, 255, 0.22);
+        border-color: rgba(123, 193, 255, 0.55);
+      }
+    }
+
     &:focus-visible {
       outline: 2px solid rgba(123, 193, 255, 0.42);
       outline-offset: 1px;

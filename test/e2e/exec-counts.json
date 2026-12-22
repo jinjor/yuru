@@ -988,6 +988,21 @@
       "git worktree list": 1,
       "zsh": 1
     },
+    "preview-find.test.ts › ファイル内検索は Preview・View・Edit のすべてで大文字と小文字の区別を切り替えられる": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 4,
+      "git merge-base": 1,
+      "git remote": 1,
+      "git rev-parse": 10,
+      "git show": 2,
+      "git status": 3,
+      "git symbolic-ref": 2,
+      "git worktree list": 1,
+      "zsh": 1
+    },
     "preview-find.test.ts › 一致が数万件ある Markdown でも検索できる": {
       "agy": 1,
       "claude": 2,
@@ -1273,6 +1288,22 @@
       "git symbolic-ref": 2,
       "git worktree list": 1,
       "rg": 2,
+      "zsh": 1
+    },
+    "search.test.ts › code search は大文字と小文字の区別を切り替えられる": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 4,
+      "git merge-base": 1,
+      "git remote": 1,
+      "git rev-parse": 10,
+      "git show": 1,
+      "git status": 1,
+      "git symbolic-ref": 2,
+      "git worktree list": 1,
+      "rg": 3,
       "zsh": 1
     },
     "search.test.ts › code search は空クエリと no results を表示する": {

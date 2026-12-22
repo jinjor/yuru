@@ -112,21 +112,33 @@ test("searchCode は PATH に rg が無くても同梱バイナリで検索す�
   }
 });
 
-test("searchCode は ripgrep config によらず case-sensitive で検索する", async () => {
+test("searchCode は ripgrep config によらず caseSensitive 指定に従って検索する", async () => {
   const previousConfigPath = process.env.RIPGREP_CONFIG_PATH;
   const configPath = path.join(tempDir, "ripgrep-config");
-  fs.writeFileSync(configPath, "--ignore-case\n");
-  fs.writeFileSync(path.join(tempDir, "case-sensitive.txt"), "caseonlytoken\n");
+  fs.writeFileSync(path.join(tempDir, "case-sensitive.txt"), "caseonlytoken\nCaseOnlyToken\n");
 
-  process.env.RIPGREP_CONFIG_PATH = configPath;
   try {
-    const result = await searchCode(tempDir, "CaseOnlyToken", {
+    // 既定 (caseSensitive: false) は設定に --case-sensitive があっても大文字・小文字を区別しない。
+    fs.writeFileSync(configPath, "--case-sensitive\n");
+    process.env.RIPGREP_CONFIG_PATH = configPath;
+    const insensitive = await searchCode(tempDir, "CaseOnlyToken", {
       signal: new AbortController().signal,
       limit: 10,
     });
+    assert.equal(insensitive.matchCount, 2);
 
-    assert.deepEqual(result.files, []);
-    assert.equal(result.matchCount, 0);
+    // caseSensitive: true は設定に --ignore-case があっても大文字・小文字を区別する。
+    fs.writeFileSync(configPath, "--ignore-case\n");
+    const sensitive = await searchCode(tempDir, "CaseOnlyToken", {
+      signal: new AbortController().signal,
+      limit: 10,
+      caseSensitive: true,
+    });
+    assert.equal(sensitive.matchCount, 1);
+    assert.equal(
+      sensitive.files.find((file) => file.path === "case-sensitive.txt")?.matches[0]?.line,
+      "CaseOnlyToken",
+    );
   } finally {
     if (previousConfigPath === undefined) {
       delete process.env.RIPGREP_CONFIG_PATH;
@@ -137,19 +149,24 @@ test("searchCode は ripgrep config によらず case-sensitive で検索する"
 });
 
 test("searchCode は非 UTF-8 の検索結果を明示エラーにする", async () => {
-  fs.writeFileSync(
-    path.join(tempDir, "non-utf8.txt"),
-    Buffer.concat([Buffer.from([0xff]), Buffer.from("nonUtfNeedle\n")]),
-  );
+  const nonUtf8Dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-code-search-non-utf8-"));
+  try {
+    fs.writeFileSync(
+      path.join(nonUtf8Dir, "non-utf8.txt"),
+      Buffer.concat([Buffer.from([0xff]), Buffer.from("nonUtfNeedle\n")]),
+    );
 
-  await assert.rejects(
-    () =>
-      searchCode(tempDir, "nonUtfNeedle", {
-        signal: new AbortController().signal,
-        limit: 10,
-      }),
-    /non-UTF-8/,
-  );
+    await assert.rejects(
+      () =>
+        searchCode(nonUtf8Dir, "nonUtfNeedle", {
+          signal: new AbortController().signal,
+          limit: 10,
+        }),
+      /non-UTF-8/,
+    );
+  } finally {
+    fs.rmSync(nonUtf8Dir, { recursive: true, force: true });
+  }
 });
 
 test("searchCode は query の前後の空白を検索文字として扱う", async () => {

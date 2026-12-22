@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, Ref } from "react";
+import { CaseSensitive } from "lucide-react";
 import type {
   CodeSearchError,
   CodeSearchFileResult,
@@ -7,6 +9,7 @@ import type {
 } from "../../shared/code-search";
 import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
+import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
 import styles from "./CodeSearchPane.module.css";
@@ -58,6 +61,7 @@ export function CodeSearchPane({
   worktreeId,
 }: CodeSearchPaneProps) {
   const [query, setQuery] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
   const [result, setResult] = useState<{
     files: CodeSearchFileResult[];
     matchCount: number;
@@ -68,12 +72,12 @@ export function CodeSearchPane({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const requestIdRef = useRef(0);
-  // 直近に検索が完了した (成功・失敗を問わない) query。タブを離れて戻ると Activity の
-  // 再 mount でこの effect も再実行されるが、query 自体が変わっていなければ検索結果は
+  // 直近に検索が完了した (成功・失敗を問わない) 条件。タブを離れて戻ると Activity の
+  // 再 mount でこの effect も再実行されるが、条件自体が変わっていなければ検索結果は
   // VSCode などと同じ「取得した時点のスナップショット」として扱い、取り直さない。
   // debounce 中に離脱してキャンセルされた場合は完了扱いにしないので、戻った時に
   // 未完了だった検索がちゃんと走る。
-  const lastCompletedQueryRef = useRef<string | null>(null);
+  const lastCompletedSearchRef = useRef<{ query: string; caseSensitive: boolean } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -102,21 +106,24 @@ export function CodeSearchPane({
 
   useEffect(() => {
     if (query.trim().length === 0) {
-      lastCompletedQueryRef.current = null;
+      lastCompletedSearchRef.current = null;
       return;
     }
 
-    if (lastCompletedQueryRef.current === query) {
+    if (
+      lastCompletedSearchRef.current?.query === query &&
+      lastCompletedSearchRef.current.caseSensitive === caseSensitive
+    ) {
       return;
     }
 
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => {
-      void invoke("codeSearch:search", worktreeId, query).then((searchResult) => {
+      void invoke("codeSearch:search", worktreeId, query, caseSensitive).then((searchResult) => {
         if (requestIdRef.current !== requestId) {
           return;
         }
-        lastCompletedQueryRef.current = query;
+        lastCompletedSearchRef.current = { query, caseSensitive };
         setIsSearching(false);
         setSelectedIndex(0);
         if (searchResult.ok) {
@@ -132,7 +139,7 @@ export function CodeSearchPane({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [query, worktreeId]);
+  }, [query, caseSensitive, worktreeId]);
 
   useEffect(() => {
     return () => {
@@ -163,22 +170,33 @@ export function CodeSearchPane({
     });
   };
 
-  const handleQueryChange = (nextQuery: string): void => {
+  const resetPendingSearch = (hasQuery: boolean): void => {
     // effect cleanup は描画後なので、大量の直前結果を再描画してからではキャンセルが遅い。
-    // 入力イベントの時点で古い検索リクエストと結果を無効にして、rg もすぐ停止する。
+    // 操作イベントの時点で古い検索リクエストと結果を無効にして、rg もすぐ停止する。
     requestIdRef.current += 1;
     void invoke("codeSearch:cancel", worktreeId);
-    // ここで result/error を空にするので、後段の effect が「この query は完了済み」と
-    // 誤判定しないよう完了記録も一緒に捨てる (打ち直して同じ文字列に戻るケースの対策)。
-    lastCompletedQueryRef.current = null;
-    setQuery(nextQuery);
+    // ここで result/error を空にするので、後段の effect が「この条件は完了済み」と
+    // 誤判定しないよう完了記録も一緒に捨てる (打ち直して同じ条件に戻るケースの対策)。
+    lastCompletedSearchRef.current = null;
     setSelectedIndex(0);
     setResult(null);
     setError(null);
-    setIsSearching(nextQuery.trim().length > 0);
+    setIsSearching(hasQuery);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+  const handleQueryChange = (nextQuery: string): void => {
+    resetPendingSearch(nextQuery.trim().length > 0);
+    setQuery(nextQuery);
+  };
+
+  const handleToggleCaseSensitive = (): void => {
+    const nextCaseSensitive = !caseSensitive;
+    resetPendingSearch(query.trim().length > 0);
+    setCaseSensitive(nextCaseSensitive);
+    inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setSelectedIndex((prev) => Math.min(prev + 1, Math.max(flatMatches.length - 1, 0)));
@@ -201,16 +219,14 @@ export function CodeSearchPane({
       role="search"
       aria-label="Code search"
     >
-      <div className={styles.codeSearchInputWrap}>
-        <TextInput
-          ref={inputRef}
-          autoFocus
-          onChange={handleQueryChange}
-          onKeyDown={handleKeyDown}
-          placeholder="Search code"
-          value={query}
-        />
-      </div>
+      <CodeSearchInput
+        caseSensitive={caseSensitive}
+        inputRef={inputRef}
+        onKeyDown={handleKeyDown}
+        onQueryChange={handleQueryChange}
+        onToggleCaseSensitive={handleToggleCaseSensitive}
+        query={query}
+      />
       <CodeSearchStatus
         error={error}
         isSearching={isSearching}
@@ -234,6 +250,47 @@ export function CodeSearchPane({
             worktreeId={worktreeId}
           />
         ))}
+      </div>
+    </div>
+  );
+}
+
+function CodeSearchInput({
+  caseSensitive,
+  inputRef,
+  onKeyDown,
+  onQueryChange,
+  onToggleCaseSensitive,
+  query,
+}: {
+  caseSensitive: boolean;
+  inputRef: Ref<HTMLInputElement>;
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onQueryChange: (value: string) => void;
+  onToggleCaseSensitive: () => void;
+  query: string;
+}) {
+  return (
+    <div className={styles.codeSearchInput}>
+      <div className={styles.codeSearchInputBox}>
+        <TextInput
+          ref={inputRef}
+          autoFocus
+          className={styles.codeSearchInputField}
+          onChange={onQueryChange}
+          onKeyDown={onKeyDown}
+          placeholder="Search code"
+          value={query}
+        />
+        <IconButton
+          size="sm"
+          className={styles.caseSensitiveToggle}
+          pressed={caseSensitive}
+          onClick={onToggleCaseSensitive}
+          label="Match case"
+        >
+          <CaseSensitive size={15} />
+        </IconButton>
       </div>
     </div>
   );

@@ -35,9 +35,10 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
   const [find, setFind] = useState<FindState | null>(null);
   const [findMatchCount, setFindMatchCount] = useState(0);
   const query = find?.query ?? "";
+  const caseSensitive = find?.caseSensitive ?? false;
   const requestedActiveIndex = find?.activeIndex ?? 0;
   const hasFindQueryRef = useRef(query.length > 0);
-  const previousFindTargetRef = useRef({ query: "", activeIndex: 0 });
+  const previousFindTargetRef = useRef({ query: "", caseSensitive: false, activeIndex: 0 });
   // seed 値とコールバックは「最新を読むが再マウントの引き金にはしない」ので ref に逃がす。
   const latestRef = useRef({ initialContent, originalContent, onSave });
   useLayoutEffect(() => {
@@ -147,14 +148,16 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
       return;
     }
 
-    const matches = findEditorMatches(view.state.doc, query);
+    const matches = findEditorMatches(view.state.doc, query, caseSensitive);
     setFindMatchCount(matches.length);
     const activeIndex = Math.min(requestedActiveIndex, Math.max(matches.length - 1, 0));
 
     const previousTarget = previousFindTargetRef.current;
     const targetChanged =
-      previousTarget.query !== query || previousTarget.activeIndex !== activeIndex;
-    previousFindTargetRef.current = { query, activeIndex };
+      previousTarget.query !== query ||
+      previousTarget.caseSensitive !== caseSensitive ||
+      previousTarget.activeIndex !== activeIndex;
+    previousFindTargetRef.current = { query, caseSensitive, activeIndex };
 
     const activeMatch = matches[activeIndex];
     const findEffect = setEditorFindEffect.of({ matches, activeIndex });
@@ -164,7 +167,7 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
           ? [findEffect, EditorView.scrollIntoView(activeMatch.from, { y: "center" })]
           : findEffect,
     });
-  }, [requestedActiveIndex, documentVersion, query]);
+  }, [requestedActiveIndex, documentVersion, query, caseSensitive]);
 
   return (
     <div className={styles.codeEditor}>

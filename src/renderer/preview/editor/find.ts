@@ -45,23 +45,28 @@ export function editorFind(): Extension {
   });
 }
 
-/** 閲覧モードのファイル内検索と同じ、大文字小文字を無視した重複なしの部分一致。 */
-export function findEditorMatches(doc: Text, query: string): EditorFindMatch[] {
+/** 閲覧モードのファイル内検索と同じ、重複なしの部分一致。 */
+export function findEditorMatches(
+  doc: Text,
+  query: string,
+  caseSensitive = false,
+): EditorFindMatch[] {
   if (query.length === 0) {
     return [];
   }
 
-  const text = doc.toString().toLowerCase();
-  const loweredQuery = query.toLowerCase();
+  const rawText = doc.toString();
+  const text = caseSensitive ? rawText : rawText.toLowerCase();
+  const needle = caseSensitive ? query : query.toLowerCase();
   const matches: EditorFindMatch[] = [];
   let from = 0;
-  while (from <= text.length - loweredQuery.length) {
-    const found = text.indexOf(loweredQuery, from);
+  while (from <= text.length - needle.length) {
+    const found = text.indexOf(needle, from);
     if (found < 0) {
       break;
     }
-    matches.push({ from: found, to: found + loweredQuery.length });
-    from = found + loweredQuery.length;
+    matches.push({ from: found, to: found + needle.length });
+    from = found + needle.length;
   }
   return matches;
 }

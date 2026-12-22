@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { CaseSensitive, ChevronDown, ChevronUp, X } from "lucide-react";
 import { IconButton } from "../lib/IconButton";
 import styles from "./preview.module.css";
 
 export interface FindState {
   query: string;
+  caseSensitive: boolean;
   // 前後移動で選んでいるマッチの番号 (0-based)。件数が縮んで範囲外になりうるので、使う側でも丸める。
   activeIndex: number;
 }
@@ -18,12 +19,13 @@ interface FindBarProps {
 }
 
 /**
- * Cmd+F で開くファイル内検索のバー。検索文字列の入力、件数表示、前後移動と開閉を受け持つ。
+ * Cmd+F で開くファイル内検索のバー。検索文字列の入力、大文字小文字の区別、件数表示、前後移動と開閉を受け持つ。
  * 何をマッチとするかは表示の作りで違うため、検索とハイライトは使う側が行う。
  */
 export function FindBar({ value, matchCount, onChange }: FindBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const lastQueryRef = useRef("");
+  const lastCaseSensitiveRef = useRef(false);
   // Cmd+F を押すたびに増やす。開いたままでも入力を選び直せるようにするため。
   const [focusRequest, setFocusRequest] = useState(0);
   const isOpen = value !== null;
@@ -41,7 +43,11 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
       event.preventDefault();
       event.stopPropagation();
       if (!isOpen) {
-        onChange({ query: lastQueryRef.current, activeIndex: 0 });
+        onChange({
+          query: lastQueryRef.current,
+          caseSensitive: lastCaseSensitiveRef.current,
+          activeIndex: 0,
+        });
       }
       setFocusRequest((prev) => prev + 1);
     };
@@ -71,11 +77,26 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
     }
     onChange({
       query: value.query,
+      caseSensitive: value.caseSensitive,
       activeIndex: (activeIndex + delta + matchCount) % matchCount,
     });
   };
 
+  const toggleCaseSensitive = (): void => {
+    const nextCaseSensitive = !value.caseSensitive;
+    lastCaseSensitiveRef.current = nextCaseSensitive;
+    onChange({
+      query: value.query,
+      caseSensitive: nextCaseSensitive,
+      activeIndex: 0,
+    });
+    inputRef.current?.focus();
+  };
+
   const handleFindKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       goToMatch(event.shiftKey ? -1 : 1);
@@ -95,12 +116,24 @@ export function FindBar({ value, matchCount, onChange }: FindBarProps) {
         className={styles.findInput}
         onChange={(event) => {
           lastQueryRef.current = event.target.value;
-          onChange({ query: event.target.value, activeIndex: 0 });
+          onChange({
+            query: event.target.value,
+            caseSensitive: value.caseSensitive,
+            activeIndex: 0,
+          });
         }}
         onKeyDown={handleFindKeyDown}
         placeholder="Find"
         value={value.query}
       />
+      <IconButton
+        size="sm"
+        pressed={value.caseSensitive}
+        onClick={toggleCaseSensitive}
+        label="Match case"
+      >
+        <CaseSensitive size={14} />
+      </IconButton>
       <span className={styles.findCount} role="status" aria-label="Find status">
         {value.query.length === 0 ? "" : `${matchCount === 0 ? 0 : activeIndex + 1}/${matchCount}`}
       </span>

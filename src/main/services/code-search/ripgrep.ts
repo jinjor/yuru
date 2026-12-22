@@ -46,7 +46,7 @@ export function isCodeSearchCancelledError(error: unknown): error is CodeSearchC
 export async function searchCode(
   workingRoot: string,
   query: string,
-  options: { signal: AbortSignal; limit?: number },
+  options: { signal: AbortSignal; limit?: number; caseSensitive?: boolean },
 ): Promise<CodeSearchResult> {
   const limit = options.limit ?? CODE_SEARCH_RESULT_LIMIT;
   if (query.trim().length === 0) {
@@ -57,7 +57,14 @@ export async function searchCode(
   return new Promise((resolve, reject) => {
     const child = spawnChildProcess(
       rgPath,
-      ["--json", "--no-config", "--case-sensitive", "--fixed-strings", "--", query],
+      [
+        "--json",
+        "--no-config",
+        options.caseSensitive ? "--case-sensitive" : "--ignore-case",
+        "--fixed-strings",
+        "--",
+        query,
+      ],
       {
         cwd: workingRoot,
         stdio: ["ignore", "pipe", "pipe"],

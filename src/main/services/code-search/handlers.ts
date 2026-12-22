@@ -5,7 +5,8 @@ export function searchHandlers(codeSearch: CodeSearch): {
   [K in "codeSearch:search" | "codeSearch:cancel"]: IpcHandler<K>;
 } {
   return {
-    "codeSearch:search": (worktreeId, query) => codeSearch.searchWorktreeCode(worktreeId, query),
+    "codeSearch:search": (worktreeId, query, caseSensitive) =>
+      codeSearch.searchWorktreeCode(worktreeId, query, caseSensitive),
     "codeSearch:cancel": (worktreeId) => codeSearch.cancelCodeSearch(worktreeId),
   };
 }

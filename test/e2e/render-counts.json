@@ -45,28 +45,28 @@
       "renders": 413
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
-      "commits": 27,
-      "renders": 572
+      "commits": 26,
+      "renders": 593
     },
     "edit-mode.test.ts › 削除済みファイルは編集に入れず、保存でも復活しない": {
-      "commits": 23,
-      "renders": 462
+      "commits": 20,
+      "renders": 467
     },
     "edit-mode.test.ts › 種類が不明なバイナリファイルは編集時に拒否する": {
-      "commits": 27,
-      "renders": 537
+      "commits": 28,
+      "renders": 567
     },
     "edit-mode.test.ts › 編集モードでも Cmd+F で文字列を検索できる": {
-      "commits": 30,
-      "renders": 617
+      "commits": 27,
+      "renders": 640
     },
     "edit-mode.test.ts › 編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る": {
-      "commits": 27,
-      "renders": 529
+      "commits": 29,
+      "renders": 556
     },
     "edit-mode.test.ts › 編集モードは worktree の再表示時に非表示中のファイル更新を読み直す": {
-      "commits": 49,
-      "renders": 1244
+      "commits": 47,
+      "renders": 1291
     },
     "error-log.test.ts › エラーログ: 導線から一覧を開け、報告されたエラーが連続まとめ付きで表示される": {
       "commits": 10,
@@ -253,16 +253,20 @@
       "renders": 0
     },
     "preview-find.test.ts › Markdown プレビューを Cmd+F で検索できる": {
-      "commits": 33,
-      "renders": 579
+      "commits": 35,
+      "renders": 631
+    },
+    "preview-find.test.ts › ファイル内検索は Preview・View・Edit のすべてで大文字と小文字の区別を切り替えられる": {
+      "commits": 50,
+      "renders": 890
     },
     "preview-find.test.ts › 一致が数万件ある Markdown でも検索できる": {
-      "commits": 28,
-      "renders": 536
+      "commits": 26,
+      "renders": 555
     },
     "preview-find.test.ts › 閲覧モードのファイル内検索も Cmd+F で使える": {
-      "commits": 26,
-      "renders": 517
+      "commits": 25,
+      "renders": 543
     },
     "preview-routing.test.ts › SVG は画像プレビューとテキストの閲覧・編集を切り替えられる": {
       "commits": 28,
@@ -329,32 +333,36 @@
       "renders": 1186
     },
     "search.test.ts › Cmd+P でファイル検索パレットを開き選択したファイルをプレビューする": {
-      "commits": 21,
-      "renders": 393
+      "commits": 24,
+      "renders": 427
     },
     "search.test.ts › Cmd+Shift+F で code search を開き結果をプレビューする": {
-      "commits": 22,
-      "renders": 456
+      "commits": 20,
+      "renders": 436
     },
     "search.test.ts › code search は入力を続けた時に直前の大量の結果を残さない": {
-      "commits": 22,
-      "renders": 876
+      "commits": 17,
+      "renders": 879
+    },
+    "search.test.ts › code search は大文字と小文字の区別を切り替えられる": {
+      "commits": 19,
+      "renders": 364
     },
     "search.test.ts › code search は空クエリと no results を表示する": {
-      "commits": 18,
-      "renders": 360
+      "commits": 16,
+      "renders": 372
     },
     "search.test.ts › code search は複数結果から別の一致行を開ける": {
-      "commits": 23,
-      "renders": 460
+      "commits": 22,
+      "renders": 481
     },
     "search.test.ts › ファイル検索パレットは Enter で先頭候補を開ける": {
-      "commits": 23,
-      "renders": 409
+      "commits": 15,
+      "renders": 370
     },
     "search.test.ts › ファイル検索パレットは空入力のとき最近開いたファイルを repo 共通で出し、再起動後も残す": {
-      "commits": 73,
-      "renders": 1504
+      "commits": 72,
+      "renders": 1571
     },
     "shell-terminal.test.ts › main の素のターミナルから作った worktree はどの topic にも紐づかず、Errors に知らせる": {
       "commits": 28,

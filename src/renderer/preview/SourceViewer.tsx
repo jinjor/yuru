@@ -38,7 +38,11 @@ export function SourceViewer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState<FindState | null>(null);
   const query = find?.query ?? "";
-  const matches = useMemo(() => computeFindMatches(lines, query), [lines, query]);
+  const caseSensitive = find?.caseSensitive ?? false;
+  const matches = useMemo(
+    () => computeFindMatches(lines, query, caseSensitive),
+    [lines, query, caseSensitive],
+  );
   const matchesByLine = useMemo(() => groupMatchesByLine(matches), [matches]);
   const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
   // アクティブな一致箇所の span に付ける。参照が安定しているため、アクティブな強調が
@@ -154,25 +158,27 @@ const SourceLineRow = memo(function SourceLineRow({
   );
 });
 
-function computeFindMatches(lines: readonly SourceLine[], query: string): FindMatch[] {
+function computeFindMatches(
+  lines: readonly SourceLine[],
+  query: string,
+  caseSensitive: boolean,
+): FindMatch[] {
   if (query.length === 0) {
     return [];
   }
-  const loweredQuery = query.toLowerCase();
+  const needle = caseSensitive ? query : query.toLowerCase();
   const matches: FindMatch[] = [];
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    const text = lines[lineIndex].tokens
-      .map((token) => token.content)
-      .join("")
-      .toLowerCase();
+    const rawText = lines[lineIndex].tokens.map((token) => token.content).join("");
+    const text = caseSensitive ? rawText : rawText.toLowerCase();
     let from = 0;
-    while (from <= text.length - loweredQuery.length) {
-      const found = text.indexOf(loweredQuery, from);
+    while (from <= text.length - needle.length) {
+      const found = text.indexOf(needle, from);
       if (found < 0) {
         break;
       }
-      matches.push({ lineIndex, start: found, end: found + loweredQuery.length });
-      from = found + loweredQuery.length;
+      matches.push({ lineIndex, start: found, end: found + needle.length });
+      from = found + needle.length;
     }
   }
   return matches;

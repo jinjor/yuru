@@ -31,6 +31,7 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
   const [find, setFind] = useState<FindState | null>(null);
   const [matches, setMatches] = useState<Range[]>([]);
   const query = find?.query ?? "";
+  const caseSensitive = find?.caseSensitive ?? false;
   const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
 
   // 描画後の DOM から Range を作るので、innerHTML が差し替わったら (= renderedHtml が
@@ -40,8 +41,8 @@ export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
     if (!body) {
       return;
     }
-    setMatches(findTextRanges(body, query));
-  }, [renderedHtml, query]);
+    setMatches(findTextRanges(body, query, caseSensitive));
+  }, [renderedHtml, query, caseSensitive]);
 
   useEffect(() => {
     if (matches.length === 0) {

@@ -35,29 +35,27 @@ const inlineTagNames = new Set([
   "WBR",
 ]);
 
-// 大文字小文字を無視した部分一致。閲覧モードの検索と同じ扱いにする。
+// 部分一致。閲覧モードの検索と同じ扱いにする。
 // 改行や連続する空白は DOM にある通りに扱う (表示上は空白 1 個に見えるので、そこをまたぐ
 // 語句は探せない)。
-export function findTextRanges(root: HTMLElement, query: string): Range[] {
+export function findTextRanges(root: HTMLElement, query: string, caseSensitive = false): Range[] {
   if (query.length === 0) {
     return [];
   }
-  const loweredQuery = query.toLowerCase();
+  const needle = caseSensitive ? query : query.toLowerCase();
   const ranges: Range[] = [];
 
   for (const block of collectTextBlocks(root)) {
-    const text = block
-      .map((node) => node.data)
-      .join("")
-      .toLowerCase();
+    const rawText = block.map((node) => node.data).join("");
+    const text = caseSensitive ? rawText : rawText.toLowerCase();
     let from = 0;
-    while (from <= text.length - loweredQuery.length) {
-      const found = text.indexOf(loweredQuery, from);
+    while (from <= text.length - needle.length) {
+      const found = text.indexOf(needle, from);
       if (found < 0) {
         break;
       }
-      ranges.push(createRange(block, found, found + loweredQuery.length));
-      from = found + loweredQuery.length;
+      ranges.push(createRange(block, found, found + needle.length));
+      from = found + needle.length;
     }
   }
 

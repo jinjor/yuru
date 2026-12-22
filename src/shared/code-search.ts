@@ -32,7 +32,7 @@ export interface CodeSearchResult {
 export const codeSearchContract = {
   invokes: {
     "codeSearch:search": {
-      args: Type.Tuple([WorktreeId, Type.String() /* query */]),
+      args: Type.Tuple([WorktreeId, Type.String() /* query */, Type.Boolean() /* caseSensitive */]),
       result: Type.Unsafe<CodeSearchResult>({}),
       error: Type.Unsafe<CodeSearchError>({}),
     },

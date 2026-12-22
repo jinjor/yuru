@@ -292,3 +292,53 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     await context.cleanup();
   }
 });
+
+test("code search は大文字と小文字の区別を切り替えられる", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, {
+      "src/cases.ts": [
+        "export const lower = 'caseNeedle';",
+        "export const upper = 'CASENEEDLE';",
+        "export const mixed = 'CaseNeedle';",
+        "",
+      ].join("\n"),
+    });
+    await registerRepo(context, repoDir);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    await openMainTerminal(window);
+
+    await window.keyboard.press("Meta+Shift+F");
+    const input = window.getByPlaceholder("Search code");
+    const matchCaseButton = codeSearch(window).getByRole("button", { name: "Match case" });
+    await expect(matchCaseButton).toHaveAttribute("aria-pressed", "false");
+
+    await input.fill("caseNeedle");
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "3 matches",
+      { timeout: 10_000 },
+    );
+
+    await matchCaseButton.click();
+    await expect(matchCaseButton).toHaveAttribute("aria-pressed", "true");
+    await expect(input).toBeFocused();
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "1 matches",
+      { timeout: 10_000 },
+    );
+    await expect(codeSearch(window).getByRole("option")).toHaveCount(1);
+
+    await matchCaseButton.click();
+    await expect(matchCaseButton).toHaveAttribute("aria-pressed", "false");
+    await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
+      "3 matches",
+      { timeout: 10_000 },
+    );
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
