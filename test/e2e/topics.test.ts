@@ -212,9 +212,9 @@ test("repo ごとに別々の topic を作れる", async () => {
         (await readTopics(context)).topics.map((topic) => [topic.repoId, topic.name]),
       )
       .toEqual([
-        // 新しい topic は先頭に入る。並びは repo ごとにしか意味を持たない。
-        ["repo-2", "second-repo topic"],
+        // 新しい topic は末尾に入る。並びは repo ごとにしか意味を持たない。
         ["repo-1", "first-repo topic"],
+        ["repo-2", "second-repo topic"],
       ]);
   } finally {
     await closeYuru(app);

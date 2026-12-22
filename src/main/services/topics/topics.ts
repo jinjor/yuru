@@ -115,7 +115,7 @@ export class Topics {
     return findStoredTopic(loadTopicsFile(), topicId);
   }
 
-  // 新しい topic を repo の先頭に作る。選ぶかは画面が決める。
+  // 新しい topic を repo の末尾に作る。選ぶかは画面が決める。
   async createTopic(
     repoId: string,
     name: string,
@@ -129,7 +129,7 @@ export class Topics {
     }
     const topicId = randomUUID();
     updateTopicsFile((stored) => {
-      stored.topics.unshift({
+      stored.topics.push({
         id: topicId,
         repoId,
         name: trimmed,

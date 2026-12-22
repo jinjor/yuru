@@ -278,7 +278,7 @@
     },
     "repo-list.test.ts › repo を掴んで動かしている間は配下のカードの操作が発火しない": {
       "commits": 15,
-      "renders": 226
+      "renders": 234
     },
     "repo-list.test.ts › repo 未登録なら空状態とセッション未選択メッセージが出る": {
       "commits": 4,
@@ -286,43 +286,43 @@
     },
     "repo-list.test.ts › repo 行を HTML プレビューの上までドラッグして離しても並び替わる": {
       "commits": 33,
-      "renders": 616
+      "renders": 640
     },
     "repo-list.test.ts › repo 行をドラッグすると並びが変わり metadata にも保存される": {
       "commits": 16,
-      "renders": 255
+      "renders": 263
     },
     "repo-list.test.ts › topic カードは main より上にも、別の repo にも動かせない": {
-      "commits": 22,
-      "renders": 438
+      "commits": 20,
+      "renders": 441
     },
     "repo-list.test.ts › topic カードをドラッグすると同じ repo の中で並びが変わり、topics.json にも保存される": {
-      "commits": 18,
-      "renders": 291
+      "commits": 17,
+      "renders": 293
     },
     "repo-list.test.ts › カードはキーボードの Enter と Space で選べる": {
-      "commits": 17,
-      "renders": 436
+      "commits": 12,
+      "renders": 298
     },
     "repo-list.test.ts › コミット無し repo は main worktree を no commits 表示にする": {
       "commits": 7,
-      "renders": 131
+      "renders": 135
     },
     "repo-list.test.ts › 最後の移動と同じフレームで離しても離した位置に並び替わる": {
       "commits": 8,
-      "renders": 231
+      "renders": 239
     },
     "repo-list.test.ts › 登録済み repo は名前と path と main terminal カードを表示する": {
-      "commits": 7,
-      "renders": 133
+      "commits": 6,
+      "renders": 124
     },
     "repo-list.test.ts › 複数 repo を登録するとそれぞれの repo 行を表示する": {
       "commits": 7,
-      "renders": 205
+      "renders": 213
     },
     "repo-list.test.ts › 長い repo のパスや topic 名は省略され、サイドバーを横にはみ出さない": {
       "commits": 7,
-      "renders": 154
+      "renders": 158
     },
     "restart-persistence.test.ts › topics.json の worktree がディスクから消えていたら、一覧から外して残りを出す": {
       "commits": 17,
@@ -438,35 +438,35 @@
     },
     "topic-sessions.test.ts › Home から別々の provider の session を作って並べて動かせ、repo のルートで topic の案内付きで起動する": {
       "commits": 26,
-      "renders": 536
+      "renders": 554
     },
     "topic-sessions.test.ts › rate limit で止まった session にはバーを出し、解除されると消える": {
-      "commits": 30,
-      "renders": 599
+      "commits": 28,
+      "renders": 591
     },
     "topic-sessions.test.ts › session のプロセスが自分で終わると inactive になり、全部止まると Home が選ばれる": {
-      "commits": 22,
-      "renders": 458
+      "commits": 23,
+      "renders": 477
     },
     "topic-sessions.test.ts › session の最新メッセージと活動状態がカードとタブに同期し、× で inactive になり Home から resume できる": {
-      "commits": 28,
-      "renders": 546
+      "commits": 30,
+      "renders": 580
     },
     "topic-sessions.test.ts › yuru CLI で始めた子 session は同じ topic に加わり、yuru を通さない起動は session にならない": {
-      "commits": 39,
-      "renders": 1030
+      "commits": 41,
+      "renders": 1082
     },
     "topic-sessions.test.ts › タブをドラッグすると Home とカードの session の並びも変わり、topics.json に残る": {
-      "commits": 41,
-      "renders": 706
+      "commits": 39,
+      "renders": 720
     },
     "topic-sessions.test.ts › 同じ inactive session を同時に resume しても runtime は 1 つだけ起動する": {
-      "commits": 26,
-      "renders": 528
+      "commits": 27,
+      "renders": 544
     },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
-      "commits": 29,
-      "renders": 609
+      "commits": 30,
+      "renders": 641
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
       "commits": 44,
@@ -521,36 +521,36 @@
       "renders": 1648
     },
     "topics.test.ts › + で開く Create Topic で topic を作ると repo に加わって選ばれ、main だけの空の topic になる": {
-      "commits": 20,
-      "renders": 405
+      "commits": 23,
+      "renders": 455
     },
     "topics.test.ts › Close topic… は topic が作った worktree だけを並べ、閉じると未コミットの変更ごと消して、外の worktree と main は残す": {
-      "commits": 47,
-      "renders": 1164
+      "commits": 44,
+      "renders": 1192
     },
     "topics.test.ts › Create Topic は空白だけの名前では作れず、Cancel・Esc・背景で閉じると何も作らない": {
       "commits": 15,
-      "renders": 236
+      "renders": 240
     },
     "topics.test.ts › Rename topic… は今の名前を選んだ状態で開き、保存するとカードと見出しに反映され、空白とキャンセルでは変わらない": {
-      "commits": 34,
-      "renders": 707
+      "commits": 32,
+      "renders": 715
     },
     "topics.test.ts › main は他の選択を外して選ばれ、Open Terminal だけの Home と Explorer だけの右ペインを出す": {
-      "commits": 45,
-      "renders": 1238
+      "commits": 46,
+      "renders": 1299
     },
     "topics.test.ts › repo ごとに別々の topic を作れる": {
-      "commits": 36,
-      "renders": 888
+      "commits": 35,
+      "renders": 936
     },
     "topics.test.ts › topic を閉じると session の runtime を止め、ブックマークを消すが、agent の会話履歴は残す": {
-      "commits": 38,
-      "renders": 751
+      "commits": 41,
+      "renders": 748
     },
     "topics.test.ts › 作った worktree が無い topic は削除の一覧なしで閉じられ、選んでいない topic を閉じても画面は変わらない": {
-      "commits": 23,
-      "renders": 550
+      "commits": 25,
+      "renders": 582
     },
     "worktree-removal.test.ts › SIGTERM 後も残るプロセスがあればモーダルを維持して再操作できる": {
       "commits": 26,

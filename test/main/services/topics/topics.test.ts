@@ -90,7 +90,7 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-test("createTopic は repo の先頭に topic を作り、空の名前を拒否する", async () => {
+test("createTopic は repo の末尾に topic を作り、空の名前を拒否する", async () => {
   const { topics } = createHarness();
   const first = await createTopic(topics, "First");
   const second = await createTopic(topics, "  Second  ");
@@ -102,8 +102,8 @@ test("createTopic は repo の先頭に topic を作り、空の名前を拒否�
   assert.deepEqual(
     topics.getState().topics.map(({ topicId, name }) => ({ topicId, name })),
     [
-      { topicId: second, name: "Second" },
       { topicId: first, name: "First" },
+      { topicId: second, name: "Second" },
     ],
   );
 });

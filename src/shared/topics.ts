@@ -76,7 +76,7 @@ const Selection = Type.Union([
 
 export const topicsContract = {
   invokes: {
-    // 新しい topic を repo の先頭に作る。作った topic には main だけが紐づく。
+    // 新しい topic を repo の末尾に作る。作った topic には main だけが紐づく。
     "topics:create": {
       args: Type.Tuple([RepoId, TopicName]),
       result: Type.Unsafe<{ topicId: string }>({}),
