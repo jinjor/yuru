@@ -6,10 +6,6 @@ export function loadRepos(): RepoMetadata[] {
   return loadRepoMetadata();
 }
 
-export function findRepoByPath(repoPath: string): RepoMetadata | null {
-  return loadRepos().find((repo) => repo.repoPath === repoPath) ?? null;
-}
-
 // 送られた ID の順をそのまま repo の並びとして書く。送られなかった repo (一覧を取ってから
 // 並び替えるまでの間に壊れた・追加されたもの) は末尾にそのまま残す。壊れた repo の掃除は
 // 起動時の Repos.cleanupBroken の仕事で、並び替えは何も消さない。

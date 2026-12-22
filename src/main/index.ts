@@ -420,8 +420,6 @@ app.whenReady().then(async () => {
     apiServer = await startApiServer({
       socketPath: apiSocketPath,
       handleRequest: createApiRequestHandler({
-        createTaskWorktree: (topicId, repoPath, branchName) =>
-          topics.createWorktreeFromApi(topicId, repoPath, branchName),
         createSession: (request) => sessions.createSessionFromApi(request),
       }),
       onError: (error) => errors.recordAppError(errors.toAppError(error)),

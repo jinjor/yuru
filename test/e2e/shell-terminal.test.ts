@@ -151,29 +151,25 @@ test("main の素のターミナルから作った worktree はどの topic に�
     const sessionView = visibleWorktreeView(window);
     await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 10_000 });
     await sessionView.locator(".xterm").click();
-    await window.keyboard.type('node "$YURU_CLI" worktree create current-repo-api');
+    const currentWorktreePath = path.join(firstRepo, ".yuru", "worktrees", "current-repo-wt");
+    await window.keyboard.type(
+      `git worktree add -q -b current-repo-wt .yuru/worktrees/current-repo-wt && printf 'WT1_%s\\n' DONE`,
+    );
     await window.keyboard.press("Enter");
 
-    const currentWorktreePath = path.join(firstRepo, ".yuru", "worktrees", "current-repo-api");
-    await expect(sessionView.locator(".xterm")).toContainText(
-      `Created worktree ${currentWorktreePath}`,
-      { timeout: 10_000 },
-    );
+    await expect(sessionView.locator(".xterm")).toContainText("WT1_DONE", { timeout: 10_000 });
     expect(existsSync(currentWorktreePath)).toBe(true);
 
+    const crossRepoWorktreePath = path.join(secondRepo, ".yuru", "worktrees", "cross-repo-wt");
     await sessionView.locator(".xterm").click();
     await window.keyboard.type(
-      `node "$YURU_CLI" worktree create cross-repo-api --repo ${JSON.stringify(secondRepo)}`,
+      `git -C ${JSON.stringify(secondRepo)} worktree add -q -b cross-repo-wt ${JSON.stringify(crossRepoWorktreePath)} && printf 'WT2_%s\\n' DONE`,
     );
     await window.keyboard.press("Enter");
 
-    const crossRepoWorktreePath = path.join(secondRepo, ".yuru", "worktrees", "cross-repo-api");
-    await expect(sessionView.locator(".xterm")).toContainText(
-      `Created worktree ${crossRepoWorktreePath}`,
-      { timeout: 10_000 },
-    );
+    await expect(sessionView.locator(".xterm")).toContainText("WT2_DONE", { timeout: 10_000 });
     expect(existsSync(crossRepoWorktreePath)).toBe(true);
-    expect(existsSync(path.join(firstRepo, ".yuru", "worktrees", "cross-repo-api"))).toBe(false);
+    expect(existsSync(path.join(firstRepo, ".yuru", "worktrees", "cross-repo-wt"))).toBe(false);
 
     // topic の外で作ったので、どの topic にも入らず、紐づかない worktree として知らせる。
     const topics = existsSync(topicsPath(context)) ? (await readTopics(context)).topics : [];
@@ -181,10 +177,10 @@ test("main の素のターミナルから作った worktree はどの topic に�
     await expect(errorsRow(window).getByLabel(/ warnings$/)).toHaveText("2", { timeout: 15_000 });
     await errorsRow(window).click();
     await expect(errorLog(window)).toContainText(
-      'Worktree "current-repo-api" is not linked to any topic.',
+      'Worktree "current-repo-wt" is not linked to any topic.',
     );
     await expect(errorLog(window)).toContainText(
-      'Worktree "cross-repo-api" is not linked to any topic.',
+      'Worktree "cross-repo-wt" is not linked to any topic.',
     );
   } finally {
     await closeYuru(app);

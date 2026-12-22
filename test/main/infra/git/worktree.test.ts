@@ -6,7 +6,6 @@ import path from "node:path";
 import { test } from "vitest";
 
 import {
-  branchExists,
   hasInitializedSubmodules,
   isWorktreeDirty,
   listWorktrees,
@@ -104,23 +103,6 @@ test("listWorktrees は path の辞書順ではなく作成順で返す", async 
       worktrees.map((worktree) => worktree.branch),
       ["z-created-first", "a-created-second", "m-created-third"],
     );
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("branchExists は local branch だけを見て同名の tag に反応しない", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-branch-exists-test-"));
-  const repoPath = path.join(root, "repo");
-
-  try {
-    createCommittedRepo(repoPath, { "README.md": "# test\n" });
-    runGit(["tag", "release-note"], repoPath);
-
-    assert.equal(await branchExists(repoPath, "release-note"), false);
-
-    runGit(["branch", "release-note"], repoPath);
-    assert.equal(await branchExists(repoPath, "release-note"), true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

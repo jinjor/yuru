@@ -3,10 +3,10 @@ import type { Agent } from "../agents/index.js";
 interface TerminalEnvOptions {
   apiSocketPath: string;
   yuruCliPath: string;
-  // 端末を開いた repo のルート。yuru CLI が worktree を作る repo の既定になる。
+  // 端末を開いた repo のルート。yuru CLI が新しい topic を作る repo の既定になる。
   repoPath: string;
-  // topic の session の端末なら topic の ID。yuru CLI が始める session と作る worktree は、
-  // この topic に紐づく。main の素のターミナルなら null。
+  // topic の session の端末なら topic の ID。yuru CLI が始める session は既定でこの topic に
+  // 紐づく。main の素のターミナルなら null。
   topicId: string | null;
   // topic の session の端末なら、git の Trace2 のイベントを送る先 (GIT_TRACE2_EVENT)。Yuru は
   // これで、session が git で直接作った worktree を知る。それ以外なら null。

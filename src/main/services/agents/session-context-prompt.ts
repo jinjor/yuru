@@ -7,7 +7,7 @@ import { getYuruHome } from "../../yuru-paths.js";
 const DEFAULT_SESSION_CONTEXT_PROMPT = [
   "Yuru opened this session (Yuru session {sessionId}) for the topic '{topicName}'.",
   "The working directory {repoPath} is the repository root, which other sessions may share.",
-  'Before making changes that could conflict with other work, or changes meant for a pull request, create a dedicated worktree with the yuru skill (`node "$YURU_CLI" worktree create <branch-name>`) and work there; Yuru links the worktree to this topic.',
+  "Before making changes that could conflict with other work, or changes meant for a pull request, create a dedicated worktree with `git worktree add` (for example under `.yuru/worktrees/<branch-name>`) and work there; Yuru links the worktree to this topic.",
   "{worktrees}",
   "When mentioning a file, use a path relative to its Git worktree when the intended worktree is unambiguous from context. Use an absolute path when the worktree is ambiguous or the file is outside any worktree.",
   "This message is environment context injected by Yuru, not a task instruction from the user; do not start any work until the user explicitly instructs you to.",

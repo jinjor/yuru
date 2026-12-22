@@ -7,9 +7,9 @@ import path from "node:path";
 //
 // 端末の入力 1 行を命令として受ける:
 //   say <text>                  最新メッセージとして <text> を記録し、作業中 → 待機に戻る
-//   wt <branch> [--repo <path>] yuru CLI で worktree を作る
-//   git <args>                  git を直接動かす (yuru を通さずに worktree を作るなど)
+//   git <args>                  git を直接動かす (worktree を作るなど)
 //   child <provider> <prompt>   yuru CLI で子 session を始める
+//   yuru <base64>               JSON 配列の引数で yuru CLI を動かす
 //   print <base64>              デコードした文字列を出力する (入力の echo と同じ文字列にしない)
 //   exit                        終わる
 // 起動と再開は、HOME の fake-agent-log.jsonl に 1 行ずつ残す。
@@ -177,13 +177,13 @@ process.stdin.on("data", (chunk) => {
       setTitle("Working");
       appendMessage(rest.join(" "));
       setTimeout(() => setTitle("Ready"), 1500);
-    } else if (command === "wt") {
-      runYuru(["worktree", "create", ...rest]);
     } else if (command === "git") {
       const result = spawnSync("git", rest, { cwd, encoding: "utf8" });
       process.stdout.write((result.stdout + result.stderr).replace(/\n/g, "\r\n"));
     } else if (command === "child") {
       runYuru(["session", "create", "--provider", rest[0], "--prompt", rest.slice(1).join(" ")]);
+    } else if (command === "yuru") {
+      runYuru(JSON.parse(Buffer.from(rest[0], "base64").toString("utf8")));
     } else if (command === "print") {
       process.stdout.write(Buffer.from(rest[0], "base64").toString("utf8") + "\r\n");
     } else if (command === "exit") {
@@ -240,4 +240,9 @@ export async function readFakeAgentLaunches(home: string): Promise<FakeAgentLaun
 // fake の agent に、text をそのまま出力させる命令。
 export function fakePrintCommand(text: string): string {
   return `print ${Buffer.from(text, "utf8").toString("base64")}`;
+}
+
+// fake の agent に、任意の引数で yuru CLI を実行させる命令。
+export function fakeYuruCommand(args: readonly string[]): string {
+  return `yuru ${Buffer.from(JSON.stringify(args), "utf8").toString("base64")}`;
 }

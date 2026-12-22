@@ -42,6 +42,7 @@ interface SessionsServices {
 // yuru CLI から始める session。topicId が無ければ、新しい topic を作って始める。
 interface ApiSessionRequest {
   topicId: string | null;
+  topicName?: string;
   repoPath: string | null;
   worktreePath: string | null;
   provider: AgentId;
@@ -236,7 +237,8 @@ export class Sessions {
       });
     }
     const name =
-      toTopicNameFromPrompt(request.initialPrompt) ??
+      request.topicName?.trim() ||
+      toTopicNameFromPrompt(request.initialPrompt) ||
       (request.worktreePath ? path.basename(request.worktreePath) : "New topic");
     const created = await this.services.topics.createTopic(repo.id, name);
     const topic = created.ok ? this.services.topics.findTopic(created.data.topicId) : null;

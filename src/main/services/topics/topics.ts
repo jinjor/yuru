@@ -253,22 +253,6 @@ export class Topics {
     await this.dependencies.topicsChanged();
   }
 
-  // yuru CLI から作る worktree。topic の session の端末から作ったなら、その topic の session が
-  // 作った worktree として紐づける。一覧を読み直すのは紐づけた後にし、紐づいていない worktree と
-  // して見えないようにする。
-  async createWorktreeFromApi(
-    topicId: string | null,
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>> {
-    const result = await this.services.worktrees.createForRepoPath(repoPath, branchName);
-    if (result.ok && topicId !== null) {
-      this.linkWorktree(topicId, result.data.worktreePath, true);
-    }
-    await this.services.worktrees.refreshRepoList();
-    return result;
-  }
-
   // topic の session の端末の git が作り始めた worktree を、その topic の session が作った worktree
   // として紐づける。reportedPath は Git が報告したパスで、登録された repo の worktree のうち実体が
   // 同じものに読み替える。どの repo の worktree でもなければ紐づけない。紐づけたパスを返す。

@@ -25,7 +25,7 @@ process.env.YURU_METADATA_PATH = metadataPath;
 process.env.YURU_HOME = tempDir;
 
 const { loadRepoMetadata, saveRepoMetadata } = await import("../../src/main/metadata.ts");
-const { findRepoByPath, loadRepos, saveRepoOrder } =
+const { loadRepos, saveRepoOrder } =
   await import("../../src/main/services/repos/repo-metadata.ts");
 const { loadRepoList } = await import("../../src/main/services/worktrees/repo-list.ts");
 const { Repos } = await import("../../src/main/services/repos/repos.ts");
@@ -128,18 +128,6 @@ test("saveRepoMetadata は知らない top-level の値と repo の値を残す"
     ],
     taskWorktrees: [{ repoId: "repo-1", worktreePath: "/tmp/repo-a/wt" }],
   });
-});
-
-test("findRepoByPath は登録済みの repo を返す", () => {
-  seed({
-    repos: [{ id: "repo-1", repoPath: "/tmp/repo" }],
-    taskWorktrees: [],
-  });
-  assert.deepEqual(findRepoByPath("/tmp/repo"), {
-    id: "repo-1",
-    repoPath: "/tmp/repo",
-  });
-  assert.equal(findRepoByPath("/tmp/missing"), null);
 });
 
 test("loadRepoList は metadata の repo と Git worktree を一覧にして返す", async () => {

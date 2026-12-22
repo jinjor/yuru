@@ -2,6 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import {
   createFakeAgentBin,
   fakeAgentEnv,
+  fakeYuruCommand,
   readFakeAgentLaunches,
   type FakeAgentLaunch,
 } from "./fake-agents";
@@ -117,7 +118,7 @@ test("Home から別々の provider の session を作って並べて動かせ�
       expect(entry.cwd).toBe(repoDir);
       expect(entry.topicId).toBe(topicId);
       // 競合しうる変更や PR では専用の worktree を切るように案内する。
-      expect(entry.args.join(" ")).toContain("create a dedicated worktree with the yuru skill");
+      expect(entry.args.join(" ")).toContain("create a dedicated worktree with `git worktree add`");
     }
   } finally {
     await closeYuru(fixture?.app ?? null);
@@ -326,15 +327,44 @@ test("yuru CLI で始めた子 session は同じ topic に加わり、yuru を�
     expect(launches[1]).toMatchObject({ kind: "start", topicId });
     expect(launches[1].args).toContain("Write the release notes");
 
+    // --new-topic を付けると、同じ topic には加えず、指定した名前で新しい topic を作って始める。
+    await typeLine(
+      window,
+      fakeYuruCommand([
+        "session",
+        "create",
+        "--provider",
+        "claude",
+        "--new-topic",
+        "Follow-up task",
+        "--prompt",
+        "Investigate the failure",
+      ]),
+    );
+    await expect(topicCard(window, "Follow-up task")).toBeVisible({ timeout: 10_000 });
+    await expect(cardSessionRows(window, "Follow-up task")).toHaveCount(1);
+    await expect(cardSessionRows(window, "Sessions")).toHaveCount(2);
+    const afterNewTopicLaunches = await waitForLaunches(context.tmpHome, 3);
+    const createdTopic = (await readTopics(context)).topics.find(
+      (topic) => topic.name === "Follow-up task",
+    );
+    expect(createdTopic).toBeDefined();
+    expect(afterNewTopicLaunches[2]).toMatchObject({
+      kind: "start",
+      provider: "claude",
+      topicId: createdTopic!.id,
+    });
+    expect(afterNewTopicLaunches[2].args.at(-1)?.trim()).toBe("Investigate the failure");
+
     // main の素のターミナルで agent の CLI を直接起動しても、どの topic の session にもならない。
     await mainCard(window).click();
     await expect(terminal(window)).toBeVisible({ timeout: 10_000 });
     await typeLine(window, "codex");
-    await waitForLaunches(context.tmpHome, 3);
+    await waitForLaunches(context.tmpHome, 4);
     await topicCard(window, "Sessions").click();
     await expect(cardSessionRows(window, "Sessions")).toHaveCount(2);
     await expect(terminalRuntimeTabs(window)).toHaveCount(2);
-    expect((await readTopics(context)).topics).toHaveLength(1);
+    expect((await readTopics(context)).topics).toHaveLength(2);
   } finally {
     await closeYuru(fixture?.app ?? null);
     await context.cleanup();

@@ -1,6 +1,6 @@
 ---
 name: yuru
-description: Operate Yuru from an agent session to create task worktrees and start Claude, Codex, or Devin sessions. Use when the user asks to use Yuru, branch or fork work into a new worktree, create a separate task worktree, or delegate work to another Yuru session.
+description: Operate Yuru from an agent session to start Claude, Codex, Devin, or Antigravity sessions in the current or a new topic. Use when the user asks to use Yuru, open a new topic, or delegate work to another Yuru session.
 ---
 
 # Yuru
@@ -11,7 +11,7 @@ Use the CLI path injected into the Yuru terminal. Run it through Node:
 node "$YURU_CLI" <command>
 ```
 
-Do not modify Yuru metadata or create Yuru task worktrees directly with Git. Use these commands so the running Yuru app can own the operation and update its UI.
+Do not modify Yuru metadata directly. Use these commands so the running Yuru app can own the operation and update its UI. (To create a Git worktree for your task, run `git worktree add` directly; Yuru automatically links worktrees created inside a topic session to that topic.)
 
 ## Check the connection
 
@@ -21,31 +21,22 @@ node "$YURU_CLI" ping
 
 This prints `pong` when the current terminal can reach the running Yuru app.
 
-## Create a task worktree
-
-```sh
-node "$YURU_CLI" worktree create <branch-name>
-```
-
-This creates the worktree in the current session's repository. When run from a session that belongs to a Yuru topic, Yuru links the new worktree to that topic, so prefer this command over `git worktree add`.
-
-To create it in another repository registered in Yuru, add its absolute repository root:
-
-```sh
-node "$YURU_CLI" worktree create <branch-name> \
-  --repo <absolute-repo-path>
-```
-
-The result prints the new worktree's absolute path and branch name. Keep the returned path if a session will be created for that worktree.
-
 ## Create a session
 
 ```sh
 node "$YURU_CLI" session create \
-  --provider <claude|codex|devin>
+  --provider <claude|codex|devin|antigravity>
 ```
 
-When run from a session that belongs to a Yuru topic, this adds the new session to the same topic. The session starts in the repository root. To have it work in an existing worktree, including one in another repository, add:
+When run from a session that belongs to a Yuru topic, this adds the new session to the same topic. To create a new topic and start the session in it instead, add:
+
+```sh
+--new-topic <name>
+```
+
+When run outside a topic (for example from a repository's `main` terminal), Yuru creates a new topic automatically; `--new-topic <name>` sets its name explicitly instead of deriving one from `--prompt` or `--worktree`.
+
+The session starts in the repository root. To have it work in an existing worktree, including one in another repository, add:
 
 ```sh
 --worktree <absolute-worktree-path>
@@ -87,7 +78,7 @@ You may share or append to the same file across sessions when the use case calls
 
 - If the CLI says the Yuru API is unavailable, run it inside a terminal created by the running Yuru app.
 - If no repository or worktree target is available, pass the absolute path requested by the error. The repository must already be registered in Yuru, and the worktree must already exist.
-- Treat other CLI errors as operation failures and report them. Do not bypass the API by changing Git worktrees or Yuru metadata directly.
+- Treat other CLI errors as operation failures and report them. Do not bypass the API by changing Yuru metadata directly.
 - In Codex, its sandbox may deny the Unix socket connection. If that happens, rerun the same CLI command with escalated execution and request the user's approval. Do not change the user's Codex configuration or enable broader network access.
 
 The `yuru` directory name under `~/.agents/skills/` is reserved; place custom user skills there under a different directory name.

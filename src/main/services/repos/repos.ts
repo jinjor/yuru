@@ -1,6 +1,6 @@
 import { isSupportedGitRepo } from "../../infra/git/repo.js";
 import type { RepoMetadata } from "../../metadata.js";
-import { findRepoByPath, loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
+import { loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
 
 interface ReposDependencies {
   // repo の並びが変わったことを、repo の一覧を表示している側に知らせる。
@@ -21,10 +21,6 @@ export class Repos {
 
   findById(repoId: string): RepoMetadata | null {
     return loadRepos().find((repo) => repo.id === repoId) ?? null;
-  }
-
-  findByPath(repoPath: string): RepoMetadata | null {
-    return findRepoByPath(repoPath);
   }
 
   // 並び替えは renderer が持っている一覧の全 repo を順に送る。metadata 側の検証はせず、

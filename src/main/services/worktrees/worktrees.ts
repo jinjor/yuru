@@ -1,4 +1,3 @@
-import fs from "fs";
 import path from "path";
 import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
@@ -7,8 +6,6 @@ import { WorktreeWatcher } from "./watcher.js";
 import { toRepoId, toWorktreeId, toWorktreePathKey } from "./worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
-  branchExists,
-  createWorktree,
   isWorktreeDirty,
   hasInitializedSubmodules,
   listWorktrees,
@@ -34,10 +31,6 @@ import type { Errors } from "../errors/index.js";
 
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
-
-function resolveTaskWorktreePath(repoPath: string, branchName: string): string {
-  return path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
-}
 
 // task worktree の branch の PR。repo 直下 (main worktree) の PR は扱わないので頼まない。
 function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTarget | null {
@@ -231,39 +224,6 @@ export class Worktrees {
         }
       }
     }
-  }
-
-  // 新しい task worktree を、repo の .yuru/worktrees の下に、HEAD から切った branch で作る。
-  async createForRepoPath(
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>> {
-    const worktreeName = branchName.replace(/\//g, "-");
-    const worktreePath = resolveTaskWorktreePath(repoPath, branchName);
-    if (!this.repos.findByPath(repoPath)) {
-      return fail({
-        message: `Repository "${repoPath}" is not registered in Yuru. Run \`yuru add <directory>\` first.`,
-      });
-    }
-    if (fs.existsSync(worktreePath)) {
-      return fail({ message: `Worktree "${worktreeName}" already exists` });
-    }
-    if (await branchExists(repoPath, branchName)) {
-      return fail({ message: `Branch "${branchName}" already exists` });
-    }
-    try {
-      await createWorktree(repoPath, worktreePath, branchName);
-    } catch (error) {
-      const appError = this.errors.toAppError(error, { command: "git" });
-      return fail({ message: appError.detail ?? appError.message });
-    }
-    this.watchRepos();
-    return ok({ worktreePath: toWorktreePathKey(worktreePath), branchName });
-  }
-
-  // worktree の一覧が変わったことを画面に知らせ、読み直し終わるまで待つ。
-  async refreshRepoList(): Promise<void> {
-    await this.dependencies.notifyRepoListChanged();
   }
 
   // 確認ダイアログを閉じる前の削除準備。通常削除の初回だけ force が必要か先に確認し、

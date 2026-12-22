@@ -69,9 +69,12 @@ async function createWorktree(
   topicId: string | null,
   branchName: string,
 ) {
-  const result = await topics.createWorktreeFromApi(topicId, repoPath, branchName);
-  assert.ok(result.ok);
-  return result.data.worktreePath;
+  const worktreePath = path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
+  runGit(["worktree", "add", "-q", "-b", branchName, worktreePath], repoPath);
+  if (topicId !== null) {
+    topics.linkWorktree(topicId, worktreePath, true);
+  }
+  return worktreePath;
 }
 
 beforeEach(() => {

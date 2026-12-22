@@ -106,9 +106,9 @@ test("topic の session が作った worktree は、続けて作っても別の 
     await expect(worktreeList(window).getByRole("option")).toHaveText(["main"]);
 
     await startSession(window, "Codex");
-    await typeLine(window, "wt burst-a");
-    await typeLine(window, "wt burst-b");
-    await typeLine(window, "wt burst-c");
+    await typeLine(window, "git worktree add -q -b burst-a .yuru/worktrees/burst-a");
+    await typeLine(window, "git worktree add -q -b burst-b .yuru/worktrees/burst-b");
+    await typeLine(window, "git worktree add -q -b burst-c .yuru/worktrees/burst-c");
     await expect(worktreeList(window).getByRole("option")).toHaveText(
       ["main", "burst-a", "burst-b", "burst-c"],
       { timeout: 15_000 },
@@ -116,9 +116,10 @@ test("topic の session が作った worktree は、続けて作っても別の 
 
     // 同じ topic の 2 つ目の session (別の provider) が作った worktree も紐づく。
     await startSession(window, "Claude");
-    await typeLine(window, "wt from-claude");
+    await typeLine(window, "git worktree add -q -b from-claude .yuru/worktrees/from-claude");
     // 別の登録済み repo に作った worktree は {repo}/{worktree} で出る。
-    await typeLine(window, `wt cross-repo --repo ${otherRepo}`);
+    const crossRepoWorktree = path.join(otherRepo, ".yuru", "worktrees", "cross-repo");
+    await typeLine(window, `git -C ${otherRepo} worktree add -q -b cross-repo ${crossRepoWorktree}`);
     await expect(worktreeList(window).getByRole("option")).toHaveText(
       [
         "main",

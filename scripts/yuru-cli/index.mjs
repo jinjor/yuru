@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { ping, sessionCommand, worktree } from "./api-commands.mjs";
+import { ping, sessionCommand } from "./api-commands.mjs";
 import { addRepo, latest, openApp } from "./local-commands.mjs";
 import { fail } from "./utils.mjs";
 
@@ -13,11 +13,9 @@ Commands:
               Register the directory's Git repository in Yuru
   yuru latest Update the managed checkout, rebuild, and replace Yuru.app
   yuru ping   Check the connection to the running Yuru app
-  yuru worktree create <branch-name> [--repo <path>]
-              Create a task worktree in the current or specified repository
-  yuru session create --provider <claude|codex|devin|antigravity> [--worktree <path>]
-              [--model <model>] [--prompt <text>]
-              Create a provider session for a task worktree
+  yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>]
+              [--worktree <path>] [--model <model>] [--prompt <text>]
+              Create a provider session in the current or a new topic
   yuru help   Show this message
 `);
 }
@@ -36,9 +34,6 @@ switch (command) {
     break;
   case "ping":
     await ping();
-    break;
-  case "worktree":
-    await worktree(process.argv.slice(3));
     break;
   case "session":
     await sessionCommand(process.argv.slice(3));

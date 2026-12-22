@@ -22,8 +22,10 @@ export interface ApiServer {
 
 // yuru CLI から始める session。topicId は CLI を動かした topic の session の端末から届く
 // (YURU_TOPIC_ID)。届かなければ、repoPath か worktreePath の repo に新しい topic を作る。
+// topicName は新しい topic を作るときに使う名前。
 interface ApiSessionRequest {
   topicId: string | null;
+  topicName?: string;
   repoPath: string | null;
   worktreePath: string | null;
   provider: AgentId;
@@ -32,12 +34,6 @@ interface ApiSessionRequest {
 }
 
 interface ApiService {
-  // topicId は CLI を動かした topic の session の端末から届く。作った worktree はその topic に紐づく。
-  createTaskWorktree(
-    topicId: string | null,
-    repoPath: string,
-    branchName: string,
-  ): Promise<Result<{ worktreePath: string; branchName: string }, { message: string }>>;
   createSession(
     request: ApiSessionRequest,
   ): Promise<Result<{ topicId: string; provider: AgentId }, { message: string }>>;
@@ -64,6 +60,10 @@ function isAgentId(value: unknown): value is AgentId {
 
 function isOptionalNonEmptyString(value: unknown): value is string | undefined {
   return value === undefined || (typeof value === "string" && value.length > 0);
+}
+
+function isOptionalNonBlankString(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === "string" && value.trim().length > 0);
 }
 
 function isOptionalAbsolutePath(value: unknown): value is string | undefined {
@@ -149,25 +149,12 @@ function handleApiRequest(request: ApiRequest): Result<unknown, { message: strin
 
 export function createApiRequestHandler(service: ApiService): ApiRequestHandler {
   return (request) => {
-    if (request.command === "worktree.create") {
-      const { repoPath, branchName, topicId } = request.args;
-      if (
-        typeof repoPath !== "string" ||
-        !path.isAbsolute(repoPath) ||
-        typeof branchName !== "string" ||
-        !isOptionalNonEmptyString(topicId)
-      ) {
-        return fail(
-          "worktree.create requires an absolute string repoPath, a string branchName, and an optional non-empty string topicId argument.",
-        );
-      }
-      return service.createTaskWorktree(topicId ?? null, repoPath, branchName);
-    }
-
     if (request.command === "session.create") {
-      const { topicId, repoPath, worktreePath, provider, prompt, model } = request.args;
+      const { topicId, topicName, repoPath, worktreePath, provider, prompt, model } = request.args;
       if (
         !isOptionalNonEmptyString(topicId) ||
+        !isOptionalNonBlankString(topicName) ||
+        (topicId !== undefined && topicName !== undefined) ||
         !isOptionalAbsolutePath(repoPath) ||
         !isOptionalAbsolutePath(worktreePath) ||
         (topicId === undefined && repoPath === undefined && worktreePath === undefined) ||
@@ -176,11 +163,12 @@ export function createApiRequestHandler(service: ApiService): ApiRequestHandler 
         !isOptionalNonEmptyString(model)
       ) {
         return fail(
-          "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional string prompt, and an optional non-empty string model.",
+          "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional non-empty string topicName (only without topicId), an optional string prompt, and an optional non-empty string model.",
         );
       }
       return service.createSession({
         topicId: topicId ?? null,
+        topicName,
         repoPath: repoPath ?? null,
         worktreePath: worktreePath ?? null,
         provider,

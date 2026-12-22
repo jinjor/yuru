@@ -370,6 +370,25 @@ test("createSessionFromApi は topic の外からなら、prompt の 1 行目を
   assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
 });
 
+test("createSessionFromApi は topicName があれば、prompt より優先してその名前で新しい topic を作る", async () => {
+  const { sessions, topics, terminalRuntimes } = createHarness();
+
+  const result = await sessions.createSessionFromApi({
+    topicId: null,
+    topicName: "  Release prep  ",
+    repoPath,
+    worktreePath: null,
+    provider: "codex",
+    initialPrompt: "This prompt should not become the topic name.",
+  });
+
+  assert.ok(result.ok);
+  const topic = topics.findTopic(result.data.topicId);
+  assert.equal(topic?.name, "Release prep");
+  assert.equal(topic?.sessions.length, 1);
+  assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
+});
+
 test("createSessionFromApi は topic の端末からなら同じ topic に session を加え、worktree を紐づける", async () => {
   const { sessions, topics } = createHarness();
   const topicId = await createTopic(topics);

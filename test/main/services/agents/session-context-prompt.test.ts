@@ -40,8 +40,8 @@ test("default session context は専用の worktree を切るよう促し、topi
   const prompt = await loadSessionContextPrompt(context);
 
   assert.match(prompt, /topic 'Fix CI'/);
-  assert.match(prompt, /create a dedicated worktree with the yuru skill/);
-  assert.match(prompt, /node "\$YURU_CLI" worktree create <branch-name>/);
+  assert.match(prompt, /create a dedicated worktree with `git worktree add`/);
+  assert.match(prompt, /\.yuru\/worktrees\/<branch-name>/);
   assert.match(
     prompt,
     /main \(\/repo, branch main\), ci-perms \(\/repo\/\.yuru\/worktrees\/ci-perms/,

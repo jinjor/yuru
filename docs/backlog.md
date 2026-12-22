@@ -27,7 +27,6 @@
 | B21 | bug | Changes | Changes のリスト表示がなかなか反映されない | |
 | I27 | investigate | Code / Verification | TLA+ の導入を検討する | |
 | P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
-| F96 | feature | API / Topics | `worktree.create` の代わりに `topic.create` を用意する | v2 は Topic が起点なのに、API は worktree を作る形のままで今の設計に合わない。Topic は、Topic の外から `session.create` を呼んだときについでに作られるだけ |
 
 ## Next
 

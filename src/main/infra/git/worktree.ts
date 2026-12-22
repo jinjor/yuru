@@ -100,25 +100,6 @@ function parseWorktreeBranch(ref: string): string {
   return ref.startsWith(headsPrefix) ? ref.substring(headsPrefix.length) : ref;
 }
 
-export async function branchExists(cwd: string, branchName: string): Promise<boolean> {
-  try {
-    // 裸の名前だと同名の tag などにもマッチするため、local branch の ref だけを確認する
-    await exec("git", ["rev-parse", "--verify", `refs/heads/${branchName}`], cwd);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function createWorktree(
-  repoPath: string,
-  worktreePath: string,
-  branchName: string,
-): Promise<void> {
-  await fs.promises.mkdir(path.dirname(worktreePath), { recursive: true });
-  await exec("git", ["worktree", "add", "-b", branchName, worktreePath], repoPath);
-}
-
 export async function removeWorktree(repoPath: string, worktreePath: string): Promise<void> {
   await exec("git", ["worktree", "remove", worktreePath], repoPath);
 }

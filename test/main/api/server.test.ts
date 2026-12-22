@@ -18,9 +18,6 @@ type ApiService = Parameters<typeof createApiRequestHandler>[0];
 // テストで使うメソッドだけを差し替えた service。ほかは呼ばれたら落ちる。
 function apiService(overrides: Partial<ApiService>): ApiService {
   return {
-    createTaskWorktree: async () => {
-      throw new Error("must not be called");
-    },
     createSession: async () => {
       throw new Error("must not be called");
     },
@@ -91,67 +88,6 @@ test("API server は起動時に、終わったプロセスの socket だけを�
   );
 });
 
-test("createApiRequestHandler は worktree.create を service に渡す", async () => {
-  const calls: unknown[] = [];
-  const handler = createApiRequestHandler(
-    apiService({
-      async createTaskWorktree(topicId, repoPath, branchName) {
-        calls.push({ topicId, repoPath, branchName });
-        return {
-          ok: true,
-          data: { worktreePath: "/repo/.yuru/worktrees/child-task", branchName },
-        };
-      },
-    }),
-  );
-
-  assert.deepEqual(
-    await handler({
-      command: "worktree.create",
-      args: { repoPath: "/repo", branchName: "child-task", topicId: "topic-1" },
-    }),
-    {
-      ok: true,
-      data: { worktreePath: "/repo/.yuru/worktrees/child-task", branchName: "child-task" },
-    },
-  );
-  await handler({ command: "worktree.create", args: { repoPath: "/repo", branchName: "other" } });
-  assert.deepEqual(calls, [
-    { topicId: "topic-1", repoPath: "/repo", branchName: "child-task" },
-    { topicId: null, repoPath: "/repo", branchName: "other" },
-  ]);
-});
-
-test("createApiRequestHandler は worktree.create の不正な引数を拒否する", async () => {
-  const handler = createApiRequestHandler(apiService({}));
-  const expected = {
-    ok: false,
-    error: {
-      message:
-        "worktree.create requires an absolute string repoPath, a string branchName, and an optional non-empty string topicId argument.",
-    },
-  };
-
-  assert.deepEqual(
-    await handler({ command: "worktree.create", args: { branchName: 42 } }),
-    expected,
-  );
-  assert.deepEqual(
-    await handler({
-      command: "worktree.create",
-      args: { repoPath: "relative/repo", branchName: "child-task" },
-    }),
-    expected,
-  );
-  assert.deepEqual(
-    await handler({
-      command: "worktree.create",
-      args: { repoPath: "/repo", branchName: "child-task", topicId: "" },
-    }),
-    expected,
-  );
-});
-
 test("createApiRequestHandler は session.create を service に渡す", async () => {
   const calls: unknown[] = [];
   const handler = createApiRequestHandler(
@@ -177,10 +113,14 @@ test("createApiRequestHandler は session.create を service に渡す", async (
     }),
     { ok: true, data: { topicId: "topic-1", provider: "devin" } },
   );
-  await handler({ command: "session.create", args: { repoPath: "/repo", provider: "claude" } });
+  await handler({
+    command: "session.create",
+    args: { repoPath: "/repo", topicName: "New feature", provider: "claude" },
+  });
   assert.deepEqual(calls, [
     {
       topicId: "topic-1",
+      topicName: undefined,
       repoPath: "/repo",
       worktreePath: "/repo/.yuru/worktrees/child-task",
       provider: "devin",
@@ -189,6 +129,7 @@ test("createApiRequestHandler は session.create を service に渡す", async (
     },
     {
       topicId: null,
+      topicName: "New feature",
       repoPath: "/repo",
       worktreePath: null,
       provider: "claude",
@@ -204,7 +145,7 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
     ok: false,
     error: {
       message:
-        "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional string prompt, and an optional non-empty string model.",
+        "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional non-empty string topicName (only without topicId), an optional string prompt, and an optional non-empty string model.",
     },
   };
 
@@ -215,6 +156,9 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
     { worktreePath: "relative/worktree", provider: "claude" },
     { provider: "claude" },
     { topicId: "", provider: "claude" },
+    { repoPath: "/repo", topicName: "", provider: "claude" },
+    { repoPath: "/repo", topicName: "   ", provider: "claude" },
+    { topicId: "topic-1", topicName: "New feature", provider: "claude" },
   ]) {
     assert.deepEqual(await handler({ command: "session.create", args }), expected);
   }
