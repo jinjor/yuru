@@ -1,5 +1,5 @@
 @layer features {
-  /* Explorer panel */
+  /* エクスプローラーパネル */
   .explorerPanel {
     flex: 1;
     min-height: 0;

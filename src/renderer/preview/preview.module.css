@@ -148,7 +148,7 @@
       display: flex;
     }
 
-    /* Source Viewer (shared base for code + diff) */
+    /* ソースビューア（コード・差分の共通ベース） */
     .sourceViewer {
       flex: 1;
       min-width: 0;
@@ -182,7 +182,7 @@
       font-family: var(--font-mono);
       font-size: 12px;
 
-      /* Diff line backgrounds */
+      /* 差分行の背景色 */
       &.highlight {
         background: var(--bg-selected);
 
@@ -232,7 +232,7 @@
       word-break: break-all;
     }
 
-    /* HTML / PDF preview (sandboxed iframe) */
+    /* HTML / PDF プレビュー（サンドボックス化された iframe） */
     .htmlPreview,
     .pdfPreview {
       flex: 1;
@@ -274,7 +274,7 @@
       font-family: var(--font-mono);
     }
 
-    /* Image preview */
+    /* 画像プレビュー */
     .imagePreview {
       flex: 1;
       min-width: 0;
@@ -322,7 +322,7 @@
       display: block;
     }
 
-    /* Media preview (音声・動画。再生はブラウザのコントロールに任せる) */
+    /* メディアプレビュー（音声・動画。再生はブラウザのコントロールに任せる） */
     .mediaPreview {
       flex: 1;
       min-width: 0;
@@ -367,7 +367,7 @@
       text-align: center;
     }
 
-    /* In-file find */
+    /* ファイル内検索 */
     .findBar {
       position: absolute;
       top: 8px;

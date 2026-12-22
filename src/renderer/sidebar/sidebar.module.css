@@ -1,5 +1,5 @@
 @layer features {
-  /* Repo list */
+  /* リポジトリ一覧 */
   .repoList {
     flex: 1;
     min-height: 0;

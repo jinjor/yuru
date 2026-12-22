@@ -41,8 +41,8 @@ export function SourceViewer({
   const matches = useMemo(() => computeFindMatches(lines, query), [lines, query]);
   const matchesByLine = useMemo(() => groupMatchesByLine(matches), [matches]);
   const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
-  // Attached to the active match span. Stable identity, so it fires only when
-  // the active highlight moves to a different element, scrolling it into view.
+  // アクティブな一致箇所の span に付ける。参照が安定しているため、アクティブな強調が
+  // 別の要素へ移ったときだけ発火して表示領域内へスクロールする。
   const activeMatchRef = useCallback((element: HTMLElement | null) => {
     element?.scrollIntoView({ block: "center" });
   }, []);
@@ -52,9 +52,8 @@ export function SourceViewer({
     if (!container) {
       return;
     }
-    // When a specific line is requested, scroll to it. Otherwise scroll to the
-    // first changed line so a diff is visible without manual scrolling. With no
-    // target (e.g. an unchanged file), reset to the top.
+    // 指定行があればそこへスクロールする。無ければ手動スクロールなしで差分が見えるよう
+    // 最初の変更行へ移動し、対象が無い場合（変更なしファイル等）は先頭へ戻す。
     const target = scrollToLine
       ? container.querySelector(`[data-line="${scrollToLine}"]`)
       : container.querySelector('[role="insertion"], [role="deletion"]');
@@ -246,8 +245,8 @@ function renderTokenWithMatches(
       segments.push(token.content.slice(cursor - tokenStart, start - tokenStart));
     }
     const isActive = match === activeMatch;
-    // A match spanning token boundaries renders as multiple segments; attach
-    // the scroll ref only to the first one so scrollIntoView fires once.
+    // トークン境界をまたぐ一致は複数セグメントに分けて描画されるため、scrollIntoView が
+    // 1 回だけ発火するよう先頭セグメントにだけスクロール用 ref を付ける。
     const isActiveHead = isActive && start === match.start;
     segments.push(
       <mark

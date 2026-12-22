@@ -1,5 +1,5 @@
 @layer features {
-  /* Blame annotation on the focused line, and its hover card */
+  /* フォーカス行の blame 注記とホバーカード */
   /* 注記は折り返しの計算に入れない。コードの最後の文字の後ろから右へ伸ばし、入りきらない分は
      行の右端で切る。 */
   .blameAnnotation {

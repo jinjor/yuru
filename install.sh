@@ -19,9 +19,9 @@ ALLOWED_REMOTES=(
   "ssh://git@github.com/jinjor/yuru.git"
 )
 
-# This is a safety rail for install/update mistakes, not a real security boundary.
-# It helps catch cases like installing from a forgotten fork or a misconfigured origin.
-# Anyone who can edit this script or the managed checkout can also bypass this check.
+# インストール・更新時の操作ミスを防ぐための安全策であり、セキュリティ境界ではない。
+# 忘れた fork からのインストールや origin の設定ミスなどに気づけるようにする。
+# このスクリプトや管理下の checkout を編集できるなら、この検査も回避できる。
 
 require_macos() {
   if [[ "$(uname -s)" != "Darwin" ]]; then

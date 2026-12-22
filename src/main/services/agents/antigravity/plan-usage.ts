@@ -9,13 +9,12 @@ const AUTH_REQUIRED_PATTERN = /authentication required/i;
 const GEMINI_BUCKET_IDS = new Set(["gemini-5h", "gemini-weekly"]);
 const GEMINI_GROUP_NAME = "Gemini Models";
 
-// agy exposes account quota via `agy --print /usage --output-format json`.
-// It queries the backend without invoking a model, consuming tokens, or
-// creating a conversation.
+// agy は `agy --print /usage --output-format json` でアカウントのクォータを返す。
+// モデルを呼び出さず、トークン消費も会話作成もせずにバックエンドへ問い合わせる。
 //
-// Antigravity reports separate quota groups (Gemini Models, Claude and GPT
-// models, Gemini 4 Argon). Yuru currently displays one 5h/7d pair per
-// provider, so we pick the primary Gemini Models group here.
+// Antigravity は複数のクォータグループ（Gemini Models、Claude and GPT models、
+// Gemini 4 Argon）を返すが、Yuru は現状 provider ごとに 5h/7d の 1 組だけを表示するため、
+// 主となる Gemini Models グループを選ぶ。
 export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const { stdout: raw, error } = await execAllowingFailure(
     command.path,
@@ -83,8 +82,8 @@ function findGeminiGroup(groups: readonly unknown[]): QuotaGroup | null {
     return [{ name: group.name, buckets: group.buckets }];
   });
 
-  // Prefer matching by known Gemini bucket IDs so minor display-name changes do
-  // not break parsing; fall back to the group display name.
+  // 表示名の細かな変更で壊れないよう既知の Gemini バケット ID での一致を優先し、
+  // 見つからなければグループ表示名にフォールバックする。
   return (
     parsedGroups.find((group) =>
       group.buckets.some(

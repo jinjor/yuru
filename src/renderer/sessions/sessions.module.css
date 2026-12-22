@@ -1,5 +1,5 @@
 @layer features {
-  /* Terminal */
+  /* ターミナル */
   .terminalPanel {
     flex: 1;
     overflow: hidden;

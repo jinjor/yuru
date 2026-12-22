@@ -88,7 +88,7 @@ function findGitHubIssueOrPrLinks(
       kind: "url",
       text,
       startIndex,
-      // GitHub redirects this route to /issues/NNNN when the number belongs to an Issue.
+      // Issue の番号であっても GitHub が /issues/NNNN へリダイレクトしてくれる。
       url: `https://github.com/${repoSlug}/pull/${issueOrPrNumber}`,
     });
   }

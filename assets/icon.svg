@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!--
-    Yuru app icon: two open rings (large repo ring, small session ring)
-    interlocked like a loose chain, tilted 40°. Each ring opens at one of
-    the two circle intersections so the strokes never overlap.
-    Colors come from the editor theme (src/renderer/style.css):
-    bg #262f3f -> #11151d, rings #d8e1ef (text) and #7bc1ff (accent).
+    Yuru アプリアイコン: 2 つの開いたリング（大きい repo リング、小さい session リング）が
+    ゆるい鎖のように絡み、40° 傾いている。ストロークが重ならないよう、各リングは
+    2 つの円の交点の片側で開いている。
+    色はエディタのテーマ（src/renderer/style.css）に合わせている:
+    背景 #262f3f -> #11151d、リング #d8e1ef（テキスト）と #7bc1ff（アクセント）。
   -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">

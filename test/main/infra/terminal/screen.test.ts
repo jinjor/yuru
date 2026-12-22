@@ -102,7 +102,7 @@ test("serialize preserves mouse tracking and encoding after mode changes and res
       "\x1b[?1006h",
       "\x1bc",
     ]) {
-      // Split escape sequences across writes, as real PTY chunks can be split.
+      // 実 PTY のチャンク分割を模擬して、エスケープシーケンスを複数回の書き込みに分けて渡す。
       for (const char of modes) terminalScreen.write(char);
       await writeAll(source, modes);
       const restored = new Terminal({ cols: COLS, rows: ROWS });

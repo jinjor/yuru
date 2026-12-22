@@ -13,7 +13,7 @@ require_macos() {
     exit 1
   fi
 
-  # Electron's package entry point downloads the binary on demand when needed.
+  # Electron パッケージのエントリポイントが必要に応じてバイナリを取得する。
   (cd "$ROOT_DIR" && node -e 'require("electron")')
 
   if [[ ! -d "$APP_BUNDLE" ]]; then
@@ -61,8 +61,8 @@ restart_app() {
 
   node "$ROOT_DIR/scripts/prune-renderer-build.mjs"
 
-  # npm run exports its effective config, including project .npmrc values, as
-  # lowercase variables. Do not leak that launch context into interactive terminals.
+  # npm run はプロジェクトの .npmrc を含む有効な設定を小文字の環境変数として書き出す。
+  # その起動コンテキストが対話ターミナルへ漏れないように消す。
   for config_name in "${!npm_config_@}"; do
     unset "$config_name"
   done

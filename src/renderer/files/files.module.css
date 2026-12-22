@@ -104,7 +104,7 @@
     }
   }
 
-  /* File tree */
+  /* ファイルツリー */
   .fileTree {
     flex: 1;
     min-height: 0;
@@ -179,7 +179,7 @@
     }
   }
 
-  /* File Search */
+  /* ファイル検索 */
   .fileSearch {
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);

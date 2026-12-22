@@ -1,5 +1,5 @@
 @layer features {
-  /* Code editor (CodeMirror, edit mode) */
+  /* コードエディタ（CodeMirror、編集モード） */
   .codeEditor {
     flex: 1;
     min-width: 0;

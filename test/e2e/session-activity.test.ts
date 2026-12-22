@@ -188,8 +188,8 @@ async function runPermissionPrompt(window: Page, provider: ProviderActivityE2e):
     "Would you like to run the following command?",
     { timeout: 60_000 },
   );
-  // Codex keeps repainting the Action Required title and spinner while the
-  // permission menu is open. That output must not make the session look busy.
+  // Codex は権限確認メニューを開いている間も Action Required タイトルとスピナーを再描画し続ける。
+  // その出力で session が作業中と誤判定されてはならない。
   await expectActivity(window, provider, "waiting", 10_000);
   await window.keyboard.press("Escape");
   await expect(visibleWorktreeView(window).locator(".xterm")).toContainText("canceled", {

@@ -23,7 +23,7 @@ interface ReactDevToolsHook {
 }
 
 const PERFORMED_WORK_FLAG = 1;
-// FunctionComponent (0), ClassComponent (1), ForwardRef (11), SimpleMemoComponent (15).
+// FunctionComponent (0)、ClassComponent (1)、ForwardRef (11)、SimpleMemoComponent (15)。
 // MemoComponent (14) は内側の FunctionComponent (0) を包むため二重計上を避けて除外する。
 const RENDERED_COMPONENT_TAGS = new Set([0, 1, 11, 15]);
 

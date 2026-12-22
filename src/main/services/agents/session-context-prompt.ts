@@ -18,13 +18,12 @@ const GITHUB_REFERENCE_PROMPT =
 
 const TEMPLATE_PATH = "session-context-prompt.txt";
 
-// Providers that record the prompt as a user message find the session a launch
-// created by the Yuru session ID in it ({sessionId}). A custom template without
-// {sessionId} cannot tell concurrent launches in the same repository apart.
+// プロンプトをユーザーメッセージとして記録する provider は、そこに含まれる Yuru session ID
+//（{sessionId}）で起動した session を特定する。{sessionId} の無いカスタムテンプレートでは
+// 同じリポジトリ内の並行起動を見分けられない。
 
-// Providers without a context-injection channel (devin and antigravity take a
-// launch prompt) put the user's request in a user message alongside the
-// session context; this prefix separates the two.
+// コンテキスト注入用の経路を持たない provider（起動プロンプトを受け取る devin と antigravity）は
+// session コンテキストとユーザーのリクエストを同じユーザーメッセージに並べる。この接頭辞で両者を区切る。
 export const USER_REQUEST_PREFIX = "User request:\n\n";
 
 function sessionContextPromptPath(): string {

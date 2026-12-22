@@ -26,8 +26,8 @@ for (const shutdown of ["SIGTERM", "repeated quit"] as const) {
     let parent: ChildProcess | undefined;
     let childPid: number | undefined;
     try {
-      // A usage server that requires the SIGKILL fallback. Install its handler
-      // before publishing the PID so shutdown cannot race its initialization.
+      // SIGKILL フォールバックが必要になる偽の usage サーバー。終了処理が初期化と競合しないよう、
+      // PID を書き出す前にハンドラを登録しておく。
       await writeFile(
         codex,
         `#!${process.execPath}\n` +
@@ -36,7 +36,7 @@ for (const shutdown of ["SIGTERM", "repeated quit"] as const) {
           `setInterval(() => {}, 60000);\n`,
         { mode: 0o755 },
       );
-      // Resolve only this fake provider, without starting installed CLIs.
+      // インストール済みの CLI は起動せず、この偽 provider だけを解決させる。
       await writeFile(
         shell,
         `#!/bin/sh\nprintf 'env\\tPATH\\t/usr/bin:/bin\\ncmd\\tcodex\\t%s\\nyuru-resolved\\n' '${codex}'\n`,
@@ -61,11 +61,11 @@ for (const shutdown of ["SIGTERM", "repeated quit"] as const) {
           }, 0);
         });
       }
-      // Observing the child at parent exit detects quitting before cleanup.
+      // 親の終了時点で子の生存を確認することで、後始末より先に終了してしまう不具合を検出する。
       await expect.poll(() => isAlive(parentPid)).toBe(false);
       expect(isAlive(childPid!)).toBe(false);
     } finally {
-      // Also clean up after the pre-fix failure, where the child is orphaned.
+      // 修正前の失敗時に子が孤児になったケースも後片付けする。
       if (childPid && isAlive(childPid)) {
         process.kill(childPid, "SIGKILL");
       }

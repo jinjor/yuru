@@ -385,8 +385,8 @@ function ipcHandlers(): IpcHandlers {
 
 app.whenReady().then(async () => {
   if (!app.isPackaged) {
-    // Dev runs launch the stock Electron.app bundle, so the packaged .icns
-    // never applies; set the Dock icon at runtime instead.
+    // 開発実行では素の Electron.app バンドルを起動するためパッケージの .icns が効かない。
+    // 代わりに実行時に Dock アイコンを設定する。
     app.dock?.setIcon(path.join(app.getAppPath(), "assets", "icon.png"));
   }
   app.setAboutPanelOptions({

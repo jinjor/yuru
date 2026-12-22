@@ -98,9 +98,9 @@ test("repo の main を切り替えると、その repo の素のターミナル
 
     await mainTerminalCardForRepo(window, secondRepo).click();
     await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 10_000 });
-    // Wait until the second runtime has rendered its own shell prompt (which shows
-    // that repo's directory) before typing. Otherwise the first terminal is still
-    // mounted/focused during the switch and the keystrokes land in it.
+    // 入力する前に 2 つ目のランタイム自身のシェルプロンプト（その repo のディレクトリ名が出る）が
+    // 描画されるのを待つ。待たないと切り替え途中で 1 つ目の端末がまだフォーカスを持っており、
+    // キー入力がそちらに飛んでしまう。
     await expect(sessionView.locator(".xterm")).toContainText(path.basename(secondRepo), {
       timeout: 10_000,
     });
@@ -115,10 +115,9 @@ test("repo の main を切り替えると、その repo の素のターミナル
     await expect(sessionView.locator(".xterm")).toContainText("FIRST_RUNTIME", {
       timeout: 10_000,
     });
-    // Run a fresh command on the re-selected runtime and wait for its echo. This
-    // anchors the negative assertion below: by the time the new output appears,
-    // any (buggy) leaked output from the other runtime would already have surfaced,
-    // so checking absence here is not racing against late-arriving data.
+    // 再選択したランタイムで新しいコマンドを実行し、その出力を待つ。これが下の不在検証の基準点になり、
+    // 新出力が出るころには他ランタイムからの漏洩出力があれば既に届いているため、
+    // 遅延データとの競合にならず不在を確認できる。
     await sessionView.locator(".xterm").click();
     await window.keyboard.type("printf 'BACK_ON_FIRST\\n'");
     await window.keyboard.press("Enter");

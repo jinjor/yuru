@@ -68,7 +68,7 @@ export interface SessionContext {
 interface ResumeSessionTarget {
   provider: AgentId;
   agentSessionId: string;
-  // Directory to launch the resume in (where the agent stored the session).
+  // resume を起動するディレクトリ（agent が session を記録した場所）。
   cwd: string;
 }
 
@@ -107,15 +107,13 @@ export interface Agent {
   installYuruSkill?(sourceSkillPath: string): Promise<void>;
   createResumeLaunch(session: ResumeSessionTarget): Promise<Launch>;
   createSessionLaunch(context: SessionContext): Promise<SessionLaunch>;
-  // Prefer explicit titles or visible input prompts over output, which can
-  // include idle animations. Read the screen only when the provider needs it.
-  // null means the provider does not expose a recognized state.
+  // アイドルアニメーションを含みうる出力より、明示的なタイトルや画面上の入力プロンプトを優先する。
+  // 画面読み取りは provider が必要なときだけ行う。null は判定できる状態を持たないことを表す。
   detectActivityState?(
     terminalTitle: string,
     readVisibleText: () => string,
   ): AgentActivityState | null;
-  // Whether the session is stopped where the provider refused a request for
-  // rate limiting. Reads the agent's own record of the refusal; agents that do
-  // not record one leave this out and never auto-continue.
+  // レート制限による拒否で session が止まっているかを返す。agent 自身の拒否記録を読む。
+  // 記録を持たない agent は実装せず、自動再開しない。
   isStoppedByRateLimit?(agentSessionId: string): Promise<boolean>;
 }

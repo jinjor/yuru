@@ -24,16 +24,15 @@ export function createTerminalEnv(
     ),
   );
 
-  // The embedded terminal is color-capable even if the parent shell opted out.
+  // 親シェルがカラー出力を無効にしていても、組み込みターミナルはカラー表示に対応している。
   delete env.NO_COLOR;
   env.TERM = "xterm-256color";
   env.COLORTERM ??= "truecolor";
 
-  // Yuru always launches a fresh top-level agent session, and every terminal it
-  // opens is a fresh top-level place. When Yuru itself runs inside an agent
-  // session, that session's markers leak in through the inherited environment.
-  // Each agent knows its own. Values the user sets in their shell profile come
-  // back, because every terminal starts the user's login shell.
+  // Yuru は常に新しいトップレベルの agent session を起動し、開く端末もすべて新しいトップレベルの
+  // 場所になる。agent session の中で Yuru を動かすと親 session の目印が環境変数から漏れるため、
+  // 各 agent が知る変数を消す。どの端末もユーザーのログインシェルを起動するので、シェル設定に
+  // 書かれた値は復元される。
   const names = agents.flatMap((agent) => agent.parentSessionEnvNames());
   for (const key of Object.keys(env)) {
     if (names.some((name) => (typeof name === "string" ? name === key : name.test(key)))) {
@@ -41,9 +40,8 @@ export function createTerminalEnv(
     }
   }
 
-  // AI_AGENT is a generic marker any hosting agent CLI sets for its child
-  // processes (devin_3000-11-1_agent, claude-code_...). A fresh top-level
-  // session must not inherit the parent agent's marker.
+  // AI_AGENT は親 agent CLI が子プロセスに付ける汎用マーカー（devin_3000-11-1_agent、
+  // claude-code_... 等）。新しいトップレベル session に親 agent のマーカーを引き継がない。
   delete env.AI_AGENT;
 
   env.YURU_API_SOCKET = options.apiSocketPath;

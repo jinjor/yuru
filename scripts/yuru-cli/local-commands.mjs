@@ -26,9 +26,9 @@ const allowedRemotes = new Set([
   "ssh://git@github.com/jinjor/yuru",
   "ssh://git@github.com/jinjor/yuru.git",
 ]);
-// This is a safety rail for local operator mistakes, not a real security boundary.
-// It helps catch accidental remote drift, such as a forgotten fork origin.
-// Anyone who can edit this file or the managed checkout can also bypass this check.
+// ローカル運用時の操作ミスを防ぐための安全策であり、セキュリティ境界ではない。
+// 忘れた fork の origin など、意図しないリモートのずれに気づけるようにする。
+// このファイルや管理下の checkout を編集できるなら、この検査も回避できる。
 
 export function run(command, args, options = {}) {
   const { env = process.env, ...rest } = options;

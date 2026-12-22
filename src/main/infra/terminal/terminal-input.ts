@@ -1,6 +1,5 @@
-// The TUI treats input arriving in one chunk as a paste and swallows an Enter
-// included in it (observed suppression window ~120ms), so the message and the
-// Enter must be separate writes with a gap.
+// TUI は 1 チャンクで届いた入力をペーストとみなして含まれる Enter を飲み込むため
+// （抑止時間は約 120ms と観測）、本文と Enter は間を空けて別々に書き込む。
 const ENTER_DELAY_MS = 500;
 const BRACKETED_PASTE_START = "\u001b[200~";
 const BRACKETED_PASTE_END = "\u001b[201~";

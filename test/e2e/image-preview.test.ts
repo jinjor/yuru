@@ -136,8 +136,8 @@ function makePng(width: number, height: number, [r, g, b]: [number, number, numb
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // color type: truecolor
+  ihdr[8] = 8; // ビット深度
+  ihdr[9] = 2; // カラータイプ: truecolor
   // 10-12: compression / filter / interlace はいずれも 0 (規格上の唯一の値)
 
   return Buffer.concat([

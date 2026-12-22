@@ -73,7 +73,7 @@ export class WorktreeWatcher {
       });
       this.watchers.set(repoPath, watcher);
     } catch {
-      // Ignore repos whose worktree metadata directories cannot be watched.
+      // worktree メタデータディレクトリを監視できない repo は無視する。
     }
   }
 }

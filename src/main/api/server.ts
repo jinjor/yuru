@@ -216,8 +216,8 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
 
   await fs.promises.mkdir(runDir, { recursive: true });
   await cleanupStaleApiSockets(runDir);
-  // PID reuse can leave this process with the same path as an older crashed
-  // instance. Live instances use other PID-based paths and were preserved above.
+  // PID の再利用により、過去にクラッシュしたインスタンスと同じパスになることがある。
+  // 稼働中インスタンスは別 PID のパスを使っており、上の掃除で残している。
   await fs.promises.rm(socketPath, { force: true });
 
   const server = net.createServer((socket) => {

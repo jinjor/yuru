@@ -5,10 +5,9 @@ interface ShellLaunchCommand {
   args: string[];
 }
 
-// The startup command is handed to the shell as an argument rather than typed
-// into the terminal. Until the shell's line editor takes over the terminal,
-// everything past 1024 bytes of a single input line is silently dropped, and a
-// launch flag carrying the worktree context prompt easily exceeds that.
+// 起動コマンドは端末にタイプするのではなくシェル引数として渡す。シェルの行エディタが
+// 端末を引き継ぐ前は 1 入力行の 1024 バイト超が黙って切り捨てられ、worktree コンテキストの
+// プロンプトを含む起動フラグは容易にそれを超えるため。
 export function createInteractiveShellLaunchCommand(
   baseEnv: Record<string, string | undefined> = process.env,
   startupCommand?: { command: string; args: readonly string[] },
@@ -23,9 +22,8 @@ export function createInteractiveShellLaunchCommand(
   };
 }
 
-// `exec` replaces the shell so the agent owns the terminal directly. A shell
-// started with -c exits on its own when exec fails, carrying the failure's exit
-// code out to the caller.
+// `exec` でシェルを置き換え、agent が端末を直接所有するようにする。`-c` で起動したシェルは
+// exec に失敗するとその終了コードを呼び出し元へ返して自ら終了する。
 function buildShellExecCommand(command: string, args: readonly string[]): string {
   return `exec ${[command, ...args].map(shellQuote).join(" ")}`;
 }

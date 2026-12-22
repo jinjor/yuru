@@ -23,30 +23,26 @@ import {
   type E2eContext,
 } from "./helpers";
 
-// Real-provider e2e, parametrized over both providers so each one is exercised
-// through the exact same scenarios (create / resume / reuse). Each test
-// launches Yuru with an isolated HOME so the spawned CLI writes its session store
-// under a throwaway directory, then borrows the real login so the provider is
-// genuinely authenticated. Everything created lives under tmpHome / tmpYuru and is
-// removed afterward.
+// 実 provider を使う E2E。両 provider をパラメータ化し、まったく同じシナリオ
+//（作成 / 再開 / 再利用）で検証する。各テストは隔離した HOME で Yuru を起動して
+// 使い捨てディレクトリへ session ストアを書かせ、実ログインを借りて本物の認証で動かす。
+// 生成物はすべて tmpHome / tmpYuru 配下に置き、終了後に削除する。
 //
-// A freshly created session has no resumable conversation until its first turn, so
-// every scenario drives one real turn and waits until an assistant reply is
-// persisted (which proves the borrowed credentials authenticate a real turn).
-// Note: the on-screen marker also appears in the typed prompt, so asserting it
-// after a restart confirms the conversation was restored, not that the assistant
-// produced that exact text.
+// 新規作成した session は最初のターンが終わるまで再開可能な会話を持たないため、
+// 各シナリオで実ターンを 1 回進め、アシスタントの応答が永続化されるまで待つ
+//（借りた認証情報で実ターンが通る証明にもなる）。
+// 注: 画面上のマーカーは入力したプロンプトにも出るため、再起動後の検証はアシスタントが
+// その文字列を返したことではなく、会話が復元されたことの確認になる。
 
 interface ProviderE2e {
   label: string;
   seedHome(home: string, trustedRepoPath: string): Promise<void>;
   conversationCount(home: string, cwd: string): number;
-  // True once an authenticated turn has persisted an assistant message. The CLIs
-  // write a session file at boot before any turn, so this — not file existence —
-  // is the signal that the turn actually completed.
+  // 認証済みのターンでアシスタントメッセージが永続化されると true。CLI はターン前の起動時点で
+  // session ファイルを作るため、ファイル存在ではなくこの判定がターン完了の合図になる。
   hasAssistantReply(home: string, cwd: string): boolean;
-  // Waits until the provider's TUI has finished booting and is ready to accept
-  // typed input. Sending keystrokes earlier gets them dropped.
+  // provider の TUI が起動を終えてキー入力を受け付けられる状態になるまで待つ。
+  // これより早く打鍵すると入力が落ちる。
   waitForReady(window: Page): Promise<void>;
 }
 
@@ -88,8 +84,8 @@ async function seedProviderTopic(context: E2eContext, repoDir: string): Promise<
   await seedTopics(context, [{ repoId, name: TOPIC_NAME }]);
 }
 
-// Selects the topic, starts a provider session from its Home, and drives one real
-// turn so the provider persists a resumable conversation containing the marker.
+// topic を選んで Home から provider session を起動し、マーカー入りの再開可能な会話が
+// 永続化されるまで実ターンを 1 回進める。
 async function createSessionWithTurn(
   provider: ProviderE2e,
   context: E2eContext,
@@ -105,22 +101,20 @@ async function createSessionWithTurn(
   await provider.waitForReady(window);
   await sessionView.locator(".xterm").click();
   await window.keyboard.type(`Reply with exactly: ${marker}`, { delay: PROMPT_TYPE_DELAY_MS });
-  // Give the TUI a moment to ingest the line before submitting, otherwise Enter
-  // races the input and the turn is never sent.
+  // 送信前に TUI が行を取り込む余裕を置く。無いと Enter が入力と競合してターンが送られない。
   await window.waitForTimeout(1500);
   await window.keyboard.press("Enter");
 
-  // Wait for the turn to actually complete and persist an assistant message. This
-  // proves the borrowed credentials authenticate, gives resume a real conversation
-  // to restore, and outlasts the async session ID detection.
+  // ターンが実際に完了してアシスタントメッセージが永続化されるまで待つ。
+  // これで借りた認証情報の有効性が確かめられ、resume で復元する実会話ができ、
+  // 非同期の session ID 検出も完了する。
   try {
     await expect(() => {
       expect(provider.hasAssistantReply(context.tmpHome, repoDir)).toBe(true);
     }).toPass({ timeout: 60_000 });
   } catch (error) {
-    // A turn that never lands looks identical from the outside whether the CLI
-    // hit a usage limit, never received the prompt, or is still thinking. The
-    // terminal says which, so print it before failing.
+    // ターンが返らない理由は利用上限・プロンプト未達・思考中のいずれも外からは同じに見える。
+    // 原因は端末に出ているため、失敗前に内容を表示する。
     const rows = await sessionView.locator(".xterm-rows > div").allInnerTexts();
     console.log(`### TERMINAL AT FAILURE (${provider.label} / ${marker}) ###`);
     console.log(rows.filter((row) => row.trim() !== "").join("\n"));
@@ -173,8 +167,7 @@ for (const provider of providers) {
         app = launched.app;
         await createSessionWithTurn(provider, context, launched.window, repoDir, "RESUME_OK");
 
-        // Restart: terminal runtimes are not restored, so the session turns
-        // inactive while its record persists.
+        // 再起動すると端末ランタイムは復元されないため、記録を残したまま session は inactive になる。
         await closeYuru(app);
         app = null;
         launched = await launchWindow(context);
@@ -221,25 +214,23 @@ for (const provider of providers) {
           timeout: 30_000,
         });
 
-        // Type a draft into the TUI input box without submitting it. This unsent
-        // input lives only in the running PTY's in-memory state; a newly launched
-        // (or resumed) PTY would start with an empty input box. It is the one
-        // signal that distinguishes "re-attached to the same live PTY" from
-        // "spawned a new PTY and resumed the same session".
+        // TUI の入力欄に送信せず下書きを打つ。この未送信入力は稼働中 PTY のメモリ上にしか無く、
+        // 新規起動（または resume）した PTY なら入力欄は空になる。「同じ稼働中 PTY への再接続」と
+        // 「新しい PTY を起動して同じ session を resume した」を見分ける唯一の合図になる。
         await sessionView.locator(".xterm").click();
         await window.keyboard.type("UNSENT_DRAFT_PROBE");
         await expect(sessionView.locator(".xterm")).toContainText("UNSENT_DRAFT_PROBE", {
           timeout: 10_000,
         });
 
-        // Switch away to the repo's main terminal, then back to the topic. Re-selecting
-        // the topic must attach to the existing PTY rather than launch a new one.
+        // repo の main ターミナルへ切り替えてから topic へ戻る。再選択では新規起動せず
+        // 既存の PTY に接続し直す必要がある。
         await openMainTerminal(window);
         await topicCard(window, TOPIC_NAME).click();
 
         await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });
-        // The unsent draft survived, proving the same live PTY was re-attached
-        // rather than a fresh one launched, and no second conversation was created.
+        // 未送信の下書きが残っていれば、新規起動ではなく同じ稼働中 PTY に再接続され、
+        // 2 つ目の会話も作られていないことの証明になる。
         await expect(sessionView.locator(".xterm")).toContainText("UNSENT_DRAFT_PROBE", {
           timeout: 30_000,
         });

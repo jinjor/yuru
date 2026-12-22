@@ -1,5 +1,5 @@
 @layer features {
-  /* Markdown preview */
+  /* Markdown プレビュー */
   .markdownPreview {
     flex: 1;
     min-width: 0;

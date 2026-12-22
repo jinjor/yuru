@@ -113,11 +113,10 @@ async function hasSessionMarkerInTranscript(
   return false;
 }
 
-// The session a launch created is the new top-level conversation under its
-// launch working directory whose transcript recorded the injected context.
-// Because the context names the Yuru session, concurrent launches in the same
-// repo never match each other's session. The wait has no
-// deadline of its own so login/trust screens remain answerable until exit.
+// 起動した session は、起動時の作業ディレクトリ配下に新しく作られ、注入したコンテキストが
+// transcript に記録されたトップレベルの会話。コンテキストに Yuru session ID を含むため、
+// 同じ repo で並行起動しても互いの session を誤認しない。ログイン画面や trust 確認に
+// 応答できるよう独自のタイムアウトは設けず、プロセス終了まで待つ。
 async function waitForSessionId(
   launch: Launch,
   sessionMarker: string,
@@ -149,10 +148,9 @@ async function waitForSessionId(
   }
 }
 
-// When Yuru itself is started inside an Antigravity CLI session, the parent
-// session's runtime connection and identity variables leak in.
-// ANTIGRAVITY_APP_DATA_DIR stays so the store Yuru reads matches what the child
-// writes.
+// Antigravity CLI session の中から Yuru 自身を起動すると、親 session の接続情報や
+// 識別用の環境変数が漏れてくる。ANTIGRAVITY_APP_DATA_DIR は Yuru が読むストアと
+// 子プロセスが書くストアを一致させるため残す。
 const PARENT_SESSION_ENV_NAMES = [
   "ANTIGRAVITY_AGENT",
   "ANTIGRAVITY_TRAJECTORY_ID",
@@ -180,9 +178,8 @@ export const agent: Agent = {
     };
   },
   async createSessionLaunch(context) {
-    // agy has no --append-system-prompt equivalent; the session context goes
-    // as the first user message via --prompt-interactive, with the user's
-    // initial request joined into the same message when present.
+    // agy には --append-system-prompt 相当のオプションがないため、--prompt-interactive で
+    // 最初のユーザーメッセージとして session コンテキストを渡し、初期リクエストがあれば同じメッセージに結合する。
     const prompt = await loadSessionContextPrompt(context);
     const args: string[] = [];
     if (context.model !== undefined) {

@@ -15,17 +15,17 @@ import {
 } from "./store.js";
 
 const SESSION_POLL_INTERVAL_MS = 500;
-// sessions.created_at has one-second resolution, so the launch timestamp needs
-// a margin to not exclude a session created within the same second.
+// sessions.created_at の粒度が 1 秒のため、同じ秒に作られた session を取りこぼさないよう
+// 起動時刻に余裕を持たせる。
 const SESSION_STARTED_MARGIN_MS = 2_000;
 
 function detectActivityState(
   _terminalTitle: string,
   readVisibleText: () => string,
 ): AgentActivityState | null {
-  // Devin keeps repainting both at the idle prompt and inside pickers. Its
-  // title names the session, not its activity. Read only the latest prompt and
-  // footer so earlier input prompts retained on screen do not stop working.
+  // Devin はアイドルプロンプトでもピッカー内でも再描画を続ける。タイトルは活動状態ではなく
+  // session 名を示す。画面に残った過去の入力プロンプトで誤判定しないよう、最新のプロンプトと
+  // フッターだけを読む。
   const lines = readVisibleText().trimEnd().split("\n");
   const footer = lines.at(-1)?.trim() ?? "";
   if (/^↑↓ select(?: · [^·]+)* · ↵ confirm(?: · [^·]+)* · esc cancel$/.test(footer)) {
@@ -45,8 +45,8 @@ function detectActivityState(
     : null;
 }
 
-// devin takes the whole request as its first user message: the worktree
-// context, then the user's task after USER_REQUEST_PREFIX.
+// devin は worktree コンテキストと、USER_REQUEST_PREFIX 以降のユーザー指示をまとめた
+// 全体を最初のユーザーメッセージとして受け取る。
 function toFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
   return initialPrompt === undefined
     ? contextPrompt
@@ -85,12 +85,10 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
   return withDevinStore((db) => hasSessionRow(db, agentSessionId), false);
 }
 
-// The session a launch created is the new one under its working directory that
-// recorded the injected context: the context names the Yuru session, so
-// launches never match each other's session even though they all run devin in
-// the repository root. The wait has no deadline of its own —
-// a trust or login screen can hold the launch before the session exists, and
-// only the process exiting ends it.
+// 起動した session は、作業ディレクトリ配下に新しく作られ、注入したコンテキストが記録されたもの。
+// コンテキストに Yuru session ID を含むため、すべて repo ルートで devin を動かしていても
+// 並行起動同士が互いの session を誤認しない。trust 確認やログイン画面で session 作成前に
+// 止まることがあるため独自のタイムアウトは設けず、プロセス終了でのみ待ちを打ち切る。
 async function waitForSessionId(
   launch: Launch,
   sessionMarker: string,
@@ -103,9 +101,8 @@ async function waitForSessionId(
       const candidates = readSessionRows(db).filter(
         (row) =>
           !existingSessionIds.has(row.agentSessionId) &&
-          // A row whose created_at failed to read (e.g. schema drift) reports
-          // 0; that alone can't disqualify it — the launch-time id snapshot
-          // and the recorded context still tell new sessions apart.
+          // スキーマ変更などで created_at を読めなかった行は 0 になるが、それだけでは除外しない。
+          // 起動時点の ID スナップショットと記録済みコンテキストで新規 session を判別できる。
           (row.createdAt === 0 || row.createdAt >= started.startedAt - SESSION_STARTED_MARGIN_MS) &&
           normalizeRealPath(row.workDir) === launchWorkDir,
       );
@@ -134,10 +131,9 @@ async function waitForSessionId(
 export const agent: Agent = {
   id: "devin",
   command: "devin",
-  // When Yuru itself runs inside a devin session's terminal, the parent's
-  // permission mode and sandbox settings would leak into the child — e.g. a
-  // devin that approves every action without asking. CHISEL_SESSION_DB stays so
-  // the store the child writes is the same one Yuru reads for session detection.
+  // devin session の端末の中から Yuru 自身を実行すると、親の権限モードやサンドボックス設定が
+  // 子プロセスに漏れてしまう（例: 確認なしですべて承認する devin）。CHISEL_SESSION_DB は
+  // session 検出のため子プロセスが書くストアと Yuru が読むストアを一致させるべく残す。
   parentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
   loadStoredSessions,
   loadStoredSessionPreview,
@@ -150,10 +146,9 @@ export const agent: Agent = {
     };
   },
   async createSessionLaunch(context) {
-    // devin has no --append-system-prompt equivalent; the session context goes
-    // as the first user message through the positional prompt. `--` keeps a
-    // prompt with option-looking words in the prompt operand, and the user's
-    // initial request rides in the same first message.
+    // devin には --append-system-prompt 相当のオプションがないため、位置引数のプロンプトで
+    // 最初のユーザーメッセージとして session コンテキストを渡す。`--` でオプション風の語を含む
+    // プロンプトも引数として扱い、初期リクエストがあれば同じ最初のメッセージに含める。
     const prompt = await loadSessionContextPrompt(context);
     const args: string[] = [];
     if (context.model !== undefined) {

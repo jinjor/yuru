@@ -53,7 +53,7 @@ test("Devin: 選択肢の再描画中は待機し、選択後は作業中に戻�
     await expectActivity(window, "waiting");
 
     await submitPrompt(window, "/model");
-    // The search field is present regardless of the model's reasoning controls.
+    // モデルの推論設定にかかわらず検索欄は表示される。
     await expect(terminal).toContainText(MODEL_PICKER_PLACEHOLDER, { timeout: 20_000 });
     await expectActivity(window, "waiting");
     await assertWaitingDuringRedraw(app, window);
@@ -69,8 +69,8 @@ test("Devin: 選択肢の再描画中は待機し、選択後は作業中に戻�
     await expectActivity(window, "waiting");
     await assertWaitingDuringRedraw(app, window);
 
-    // Approve only the harmless command above; its five-second wait leaves
-    // enough time to observe working after the picker disappears.
+    // 上の無害なコマンドだけ承認する。5 秒待機するので、ピッカーが閉じた後に
+    // working 状態を観測するのに十分な時間がある。
     await window.keyboard.press("Enter");
     await expect(terminal).not.toContainText(PERMISSION_FOOTER);
     await expectActivity(window, "working");

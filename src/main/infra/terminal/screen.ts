@@ -43,7 +43,7 @@ export class TerminalScreen {
     return this.title;
   }
 
-  // Only the current screen, joining soft-wrapped rows without scrollback.
+  // スクロールバックは含めず、現在画面の折り返し行をつないで返す。
   getVisibleText(): string {
     const buffer = this.terminal.buffer.active;
     const lines: string[] = [];

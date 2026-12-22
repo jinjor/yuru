@@ -12,8 +12,8 @@ import { classifyCodexRolloutLine } from "./rate-limit-stop.js";
 import { loadCodexPlanUsage } from "./plan-usage.js";
 import type { AgentActivityState } from "../agent.js";
 
-// Codex's status item reports Ready even when its idle UI keeps repainting.
-// Keep activity too: it exposes approval/input prompts as Action Required.
+// Codex の status 項目は、アイドル UI が再描画を続けていても Ready を返す。
+// 承認・入力プロンプトを Action Required として拾うため activity も残す。
 const TERMINAL_TITLE_CONFIG =
   'tui.terminal_title=["status","activity","thread-name","project-name"]';
 
@@ -118,7 +118,7 @@ function detectActivityState(terminalTitle: string): AgentActivityState | null {
     return "waiting";
   }
   const status = /^(Ready|Working|Thinking|Waiting|Starting)(?:\s|$)/.exec(terminalTitle)?.[1];
-  // Waiting is Codex waiting for a background terminal, not for user input.
+  // Waiting はユーザー入力待ちではなく、Codex がバックグラウンド端末を待っている状態。
   return status === undefined ? null : status === "Ready" ? "waiting" : "working";
 }
 
@@ -270,7 +270,7 @@ async function readCodexSessionMeta(filePath: string): Promise<CodexSessionMeta 
           return meta;
         }
       } catch {
-        // Ignore malformed JSONL rows.
+        // 壊れた JSONL 行は無視する。
       }
     }
   } finally {
@@ -320,16 +320,16 @@ async function waitForSessionId(
 export const agent: Agent = {
   id: "codex",
   command: "codex",
-  // The parent Codex session's thread, session, and conversation identity.
+  // 親の Codex session のスレッド・session・会話の識別子。
   parentSessionEnvNames: () => [/^CODEX_.*(THREAD|SESSION|CONVERSATION)/],
   loadStoredSessions,
   loadStoredSessionPreview,
   hasStoredSession,
   loadPlanUsage: loadCodexPlanUsage,
   async createResumeLaunch(session) {
-    // Resume in the directory the session was recorded under (provided by the
-    // caller), not the repo root. Codex keys each session by its cwd and, if
-    // resumed from a different directory, stops to ask which one to use.
+    // repo ルートではなく、session が記録されたディレクトリ（呼び出し側が渡す）で resume する。
+    // Codex は cwd ごとに session を管理しており、別ディレクトリから resume すると
+    // どちらを使うか尋ねて止まってしまう。
     return {
       cwd: session.cwd,
       args: ["resume", "--all", session.agentSessionId, "-c", TERMINAL_TITLE_CONFIG],

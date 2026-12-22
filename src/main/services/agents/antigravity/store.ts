@@ -3,17 +3,15 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { antigravitySummariesDbPath } from "./paths.js";
 
-// agy keeps its conversation index in a SQLite database
-// (~/.gemini/antigravity-cli/conversation_summaries.db). It is an internal
-// store rather than a documented contract, so every read is contained: a
-// missing, locked, or schema-drifted database returns the fallback instead of
-// taking down the other providers' session listing with it.
+// agy は会話インデックスを SQLite DB（~/.gemini/antigravity-cli/conversation_summaries.db）に
+// 保持している。公開された契約ではなく内部ストアなので、すべての読み取りを閉じ込め、
+// DB 不在・ロック・スキーマ変更があっても他 provider の session 一覧を巻き込まずフォールバックを返す。
 
 interface AntigravitySessionRow {
   agentSessionId: string;
-  // First workspace directory recorded for the conversation (used as resume cwd).
+  // 会話に記録された先頭のワークスペースディレクトリ（resume 時の cwd に使う）。
   workDir: string;
-  // All workspace directories attached to the conversation.
+  // 会話に紐づくすべてのワークスペースディレクトリ。
   workspaceDirs: string[];
   title: string;
   preview: string;
@@ -30,9 +28,9 @@ function warnStoreRead(error: unknown): void {
   console.warn("[Yuru] failed to read the antigravity session store", error);
 }
 
-// Opens the store read-only, runs `run`, and always closes. Missing or
-// unreadable stores yield `fallback`; sqlite-level failures (locked, schema
-// drift) are logged once per distinct message and also yield `fallback`.
+// ストアを読み取り専用で開いて `run` を実行し、必ず閉じる。ファイル不在・読み取り不能なら
+// `fallback` を返し、SQLite 起因の失敗（ロック、スキーマ変更等）はメッセージごとに 1 回だけ
+// 警告ログを出して `fallback` を返す。
 export function withAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
   const dbPath = antigravitySummariesDbPath();
   if (!fs.existsSync(dbPath)) {
@@ -54,7 +52,7 @@ export function withAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: 
     try {
       db.close();
     } catch {
-      // A close failure leaves nothing usable behind; the process GC reclaims it.
+      // close に失敗しても再利用できるものは残らず、プロセスの GC に回収される。
     }
   }
 }
@@ -71,8 +69,8 @@ function readSummaryColumns(db: DatabaseSync): Set<string> {
   return columns;
 }
 
-// Exclude subagent conversations and killed conversations when those columns
-// exist so Yuru only lists top-level resumable user sessions.
+// トップレベルの再開可能なユーザー session だけを一覧に出すため、列が存在するときは
+// サブエージェント会話と終了済み（killed）会話を除外する。
 function visibleSessionConditions(columns: ReadonlySet<string>): string[] {
   const conditions: string[] = [];
   if (columns.has("parent_conversation_id")) {
@@ -223,7 +221,7 @@ function parseAntigravityTimestamp(raw: unknown): number {
   if (typeof raw !== "string" || !raw) {
     return 0;
   }
-  // SQLite datetime strings use a space separator (e.g. "2026-11-23 15:58:07.166553+00:00").
+  // SQLite の datetime 文字列はスペース区切り（例: "2026-11-23 15:58:07.166553+00:00"）。
   const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
   const parsed = Date.parse(normalized);
   return Number.isFinite(parsed) ? parsed : 0;

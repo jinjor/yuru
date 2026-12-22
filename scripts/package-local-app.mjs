@@ -16,16 +16,15 @@ const packageVersion = JSON.parse(
 ).version;
 const arch = process.arch === "arm64" ? "arm64" : process.arch === "x64" ? "x64" : process.arch;
 
-// Without explicit checksums, @electron/get fetches SHASUMS256.txt from GitHub on
-// every run even when the Electron zip is already cached, so packaging fails on
-// networks that block direct GitHub access. Electron's own installer validates
-// against this bundled file, so packaging works offline once the zip is cached.
+// checksums を明示しないと、Electron の zip がキャッシュ済みでも毎回 @electron/get が
+// GitHub から SHASUMS256.txt を取得しようとし、GitHub へ直接つなげない環境では
+// パッケージ化に失敗する。Electron 同梱のファイルで検証すれば、zip キャッシュ後はオフラインで動く。
 const electronChecksums = JSON.parse(
   fs.readFileSync(path.join(repoDir, "node_modules", "electron", "checksums.json"), "utf8"),
 );
 
-// @electron/packager applies ignore patterns to root-relative paths such as
-// "/src/main.ts". Anchor them so we exclude only top-level project entries.
+// @electron/packager の ignore パターンは "/src/main.ts" のようなルート相対パスに当たる。
+// 先頭を固定して、プロジェクト直下のエントリだけを除外する。
 const ignorePatterns = [
   /^\/\.claude(?:$|\/)/,
   /^\/\.git(?:$|\/)/,
@@ -58,10 +57,9 @@ function ensureBuildOutput() {
 }
 
 function stageReplacement(stagedAppPath) {
-  // Electron's archive gives the app bundle root a normalized 1980 timestamp.
-  // LaunchServices uses this timestamp to decide whether cached metadata such
-  // as the app icon needs refreshing, so stamp the completed bundle before it
-  // is moved into the stable installation path.
+  // Electron のアーカイブではアプリバンドル直下のタイムスタンプが 1980 年に正規化されている。
+  // LaunchServices はこのタイムスタンプを見てアイコン等のキャッシュ更新を判断するため、
+  // 正規の配置先へ移す前に完成したバンドルへ現在時刻を刻む。
   const installedAt = new Date();
   fs.utimesSync(stagedAppPath, installedAt, installedAt);
 
@@ -106,10 +104,9 @@ async function main() {
       quiet: true,
       ignore: ignorePatterns,
       download: { checksums: electronChecksums },
-      // @electron/packager 20 enables asar by default, but its default unpack
-      // rule only extracts "*.node" files. node-pty also needs its extensionless
-      // "spawn-helper" executable on the real filesystem — with it stuck inside
-      // app.asar, every terminal launch fails with posix_spawn ENOENT.
+      // @electron/packager 20 は既定で asar を有効にするが、既定の展開ルールは "*.node" だけ。
+      // node-pty には拡張子なしの実行ファイル "spawn-helper" も実ファイルシステム上に必要で、
+      // app.asar の中に閉じ込められると端末の起動がすべて posix_spawn ENOENT で失敗する。
       asar: false,
     });
 

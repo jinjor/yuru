@@ -5,11 +5,10 @@ import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-p
 
 const TIMEOUT_MS = 10_000;
 
-// devin has no local endpoint for plan-window usage; the only account check the
-// CLI offers is `devin auth status`. It prints "Logged in ..." or
-// "Not logged in." and exits 0 either way, so the answer comes from stdout.
-// Quotas exist (daily/weekly), they are just not readable — that is
-// "unavailable", not "no-plan-limits".
+// devin にはプラン枠の利用状況を取るローカルエンドポイントがなく、CLI が持つアカウント確認は
+// `devin auth status` のみ。どちらの場合も終了コード 0 で "Logged in ..." か
+// "Not logged in." を出すため標準出力から判定する。クォータ（日次・週次）自体は存在するが
+// 読み取れないため、"no-plan-limits" ではなく "unavailable" を返す。
 export async function loadDevinPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const output = await exec(command.path, ["auth", "status"], os.tmpdir(), {
     env: createCommandEnv(command),

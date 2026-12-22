@@ -186,7 +186,7 @@ async function waitForSessionId(started: StartedAgent): Promise<string> {
           return data.sessionId;
         }
       } catch {
-        // Ignore partial writes while Claude is still initializing the session file.
+        // Claude が session ファイルを初期化している途中の不完全な書き込みは無視する。
       }
     }
     if (started.terminal.hasExited()) {
@@ -196,12 +196,10 @@ async function waitForSessionId(started: StartedAgent): Promise<string> {
   }
 }
 
-// When Yuru itself is started from inside a Claude Code session, these markers
-// leak in through the inherited environment, and a freshly launched `claude`
-// then treats itself as a nested child session and never registers its session
-// — so session detection times out. CLAUDE_CODE_SSE_PORT points at the parent's
-// IDE integration, which makes the new session open a blocking notice that
-// swallows the first typed characters.
+// Claude Code session の中から Yuru 自身を起動すると、これらの目印が親環境から漏れ、
+// 新しく起動した `claude` が自分をネストした子 session とみなして session を登録しないため
+// session 検出がタイムアウトする。また CLAUDE_CODE_SSE_PORT が親の IDE 連携を指すと、
+// 新しい session がブロッキング通知を出して最初の入力文字を飲み込んでしまう。
 const PARENT_SESSION_ENV_NAMES = [
   "CLAUDECODE",
   "CLAUDE_CODE_CHILD_SESSION",
@@ -234,9 +232,9 @@ export const agent: Agent = {
     }
     args.push("--append-system-prompt", await loadSessionContextPrompt(context));
     if (context.initialPrompt !== undefined) {
-      // Claude still recognizes command names such as `doctor` after `--`.
-      // A leading space keeps every value in the prompt operand while `--`
-      // prevents option-like prompts from changing launch configuration.
+      // Claude は `--` の後ろでも `doctor` などのコマンド名を解釈する。
+      // 先頭に空白を付けてすべてをプロンプト引数として扱わせつつ、`--` でオプション風の
+      // プロンプトによる起動設定の変更を防ぐ。
       args.push("--", ` ${context.initialPrompt}`);
     }
     return {

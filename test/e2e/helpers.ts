@@ -68,9 +68,8 @@ interface LaunchYuruOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-// Provider TUIs treat a burst of characters as a paste and swallow the Enter
-// that follows it, leaving the prompt sitting unsent in the input box. Typing at
-// a human-ish pace keeps it a real keystroke sequence.
+// provider の TUI は短時間に連打された入力をペーストとみなして直後の Enter を飲み込み、
+// プロンプトが未送信のまま入力欄に残る。人間らしい間隔で打鍵して通常のキー入力として届ける。
 export const PROMPT_TYPE_DELAY_MS = 30;
 
 export async function createE2eContext(): Promise<E2eContext> {
@@ -167,9 +166,8 @@ export async function launchYuru(
     BrowserWindow.getAllWindows()[0]?.emit("focus");
   });
 
-  // Hidden BrowserWindows are throttled by Electron by default. Keep that
-  // production behavior, and disable throttling from the test harness only so
-  // Playwright can drive the hidden renderer without long timer delays.
+  // 非表示の BrowserWindow は Electron の既定でスロットリングされる。本番の挙動は保ちつつ、
+  // Playwright が非表示 renderer を長いタイマー遅延なしで操作できるようテストハーネス側でのみ無効化する。
   if (options.disableBackgroundThrottlingForE2e !== false) {
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.webContents.setBackgroundThrottling(false);
@@ -476,11 +474,10 @@ export async function seedCodexHome(
   await seedCodexVersionCheck(codexDir);
 }
 
-// Codex shows a blocking "Update available" prompt in the TUI when a newer
-// version is known and not yet dismissed. In a fresh isolated home the first run
-// caches that result and the next run prompts, which freezes the resumed
-// transcript. Pre-seed the cache with the update already dismissed and just
-// checked so codex never prompts during a test.
+// Codex は未確認の新しいバージョンを検知すると TUI にブロッキングな "Update available"
+// プロンプトを出す。隔離 HOME では初回実行がその結果をキャッシュして次回実行でプロンプトが出てしまい、
+// resume した transcript が止まる。テスト中にプロンプトが出ないよう、確認済み・直近チェック済みの
+// キャッシュをあらかじめ仕込んでおく。
 async function seedCodexVersionCheck(codexDir: string): Promise<void> {
   const real = JSON.parse(readFileSync(path.join(homedir(), ".codex", "version.json"), "utf8")) as {
     latest_version: string;
@@ -692,10 +689,9 @@ export function claudeConversationCount(home: string, project: string): number {
   return readdirSync(dir).filter((entry) => entry.endsWith(".jsonl")).length;
 }
 
-// A completed, authenticated turn lands an assistant message in the session
-// store. The CLIs write a session_meta row at boot before any turn, so merely
-// counting session files does not prove a turn happened; checking for an
-// assistant message does. The shapes below match the app's own session parsers.
+// 認証済みの 1 ターンが完了すると session ストアにアシスタントメッセージが保存される。
+// CLI はターン前に起動時点で session_meta 行を書くため、session ファイル数だけではターン完了の
+// 証明にならず、アシスタントメッセージの有無で確かめる。下の構造はアプリ側のパーサーと揃えている。
 export function claudeHasAssistantReply(home: string, project: string): boolean {
   const dir = path.join(home, ".claude", "projects", project.replace(/[/.]/g, "-"));
   if (!existsSync(dir)) {
@@ -739,7 +735,7 @@ function jsonLines(filePath: string): unknown[] {
     try {
       rows.push(JSON.parse(line));
     } catch {
-      // Skip partial rows still being written by the CLI.
+      // CLI が書き込み途中の不完全な行は飛ばす。
     }
   }
   return rows;

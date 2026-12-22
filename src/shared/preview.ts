@@ -16,7 +16,7 @@ export interface GitDiffDocument {
 export interface GitBlameCommit {
   oid: string;
   author: string;
-  // epoch ms
+  // UNIX エポックからのミリ秒
   authorTime: number;
   summary: string;
   // shallow clone で履歴が切れている commit。ここに割り当てられた行が本当はどこで入ったかは、

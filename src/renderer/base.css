@@ -4,39 +4,39 @@
   :root {
     color-scheme: dark;
 
-    /* Base backgrounds */
+    /* 基本の背景色 */
     --bg-app: #11151d;
     --bg-panel: #181d27;
     --bg-hover: #262f3f;
     --bg-selected: #2f4058;
 
-    /* Borders */
+    /* 枠線 */
     --border: #2f394a;
     --border-strong: #445068;
 
-    /* Text */
+    /* テキスト */
     --text: #d8e1ef;
     --text-muted: #91a0b8;
     --text-subtle: #63718a;
 
-    /* Accents */
+    /* アクセント色 */
     --accent: #7bc1ff;
     --success: #7ad7a1;
     --warning: #e2c08d;
     --danger: #f08f86;
 
-    /* Controls */
+    /* コントロール */
     --tab-pill-height: 30px;
     --tab-pill-badge-height: 18px;
 
-    /* Viewer */
+    /* ビューア */
     --viewer-bg: #0f141c;
     --viewer-gutter: #131a24;
     --viewer-add: rgba(34, 94, 59, 0.34);
     --viewer-remove: rgba(113, 38, 38, 0.34);
     --viewer-selection: rgba(124, 179, 255, 0.28);
 
-    /* Mono font stack */
+    /* 等幅フォント */
     --font-mono: "SFMono-Regular", Menlo, Monaco, monospace;
   }
 
