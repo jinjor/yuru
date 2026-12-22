@@ -23,15 +23,22 @@
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
-| P40 | polish | Code / Review | 各ファイルに、使う側から何を隠しているかの定義を置き、エージェントが勝手に動かせないようにする | エージェントがモジュールの責務を考えず、lint を避けるためだけに隠すべき詳細を外に出してしまう (例: 1e96eae の前の版で、端末の終了コードの意味と生の出力を Sessions に渡した)。差分を見るレビューでは before と after のどちらが正しいか区別できず、「責務を直した」で通ってしまう。定義を動かすときはエスカレーションして、人か上位の存在が判断する。仕組みは未定 (案: 定義を先頭のコメントに書き、そのハッシュをロックファイルに記録して lint で照らし、ロックファイルへの書き込みを Claude Code と Codex の権限で禁じる) |
-| P41 | investigate | Code / Types | brand type の導入を検討する | 対象はコード全域。一番解決したいのは worktree の path: Worktrees が返す正規化済みの path と、外から来た正規化前の path が、どちらも `string` で見分けにくい。sessions は Worktrees が返した path を文字列のまま比べる (4571b92) ので、正規化前の path を渡すと一致しない。案: 外部入力を確かめたら `WorktreePath` 型になる |
-| I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | 気持ちとしては「待たないほう」だが、並び替え問題に類する問題の一般解が見つかってから。詳細: docs/backlog-details/I24-live-update-wait-policy.md |
-| I26 | investigate | Code / Metrics | renderer のディレクトリの分け方と、ディレクトリのモジュール性の測り方を考え直す | renderer は main の service と同じ単位でディレクトリを分けている。バックエンドでは凝集性が低くても画面としては凝集性が高いコードがあり、見た目がまとまっていてもコード上はディレクトリを横断する。モジュール性の指標はこれを悪化として数える。指標を見直すか、renderer の分け方を service から独立させるかを決めたい。詳細: docs/backlog-details/I26-renderer-folders-and-modularity.md |
+| F95 | feature | Bookmarks | Bookmarks に含まれる PR の数を表示する | |
+| P42 | polish | Bookmarks | Bookmarks の表示位置を再考する | |
+| B21 | bug | Changes | Changes のリスト表示がなかなか反映されない | |
+| I27 | investigate | Code / Verification | TLA+ の導入を検討する | |
+| P43 | polish | App / UI | UI 表示を英語にする | |
+| P44 | polish | Code / Comments | コードコメントを全て日本語にする | |
+| P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
 
 ## Next
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| P40 | polish | Code / Review | 各ファイルに、使う側から何を隠しているかの定義を置き、エージェントが勝手に動かせないようにする | エージェントがモジュールの責務を考えず、lint を避けるためだけに隠すべき詳細を外に出してしまう (例: 1e96eae の前の版で、端末の終了コードの意味と生の出力を Sessions に渡した)。差分を見るレビューでは before と after のどちらが正しいか区別できず、「責務を直した」で通ってしまう。定義を動かすときはエスカレーションして、人か上位の存在が判断する。仕組みは未定 (案: 定義を先頭のコメントに書き、そのハッシュをロックファイルに記録して lint で照らし、ロックファイルへの書き込みを Claude Code と Codex の権限で禁じる) |
+| P41 | investigate | Code / Types | brand type の導入を検討する | 対象はコード全域。一番解決したいのは worktree の path: Worktrees が返す正規化済みの path と、外から来た正規化前の path が、どちらも `string` で見分けにくい。sessions は Worktrees が返した path を文字列のまま比べる (4571b92) ので、正規化前の path を渡すと一致しない。案: 外部入力を確かめたら `WorktreePath` 型になる |
+| I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | 気持ちとしては「待たないほう」だが、並び替え問題に類する問題の一般解が見つかってから。詳細: docs/backlog-details/I24-live-update-wait-policy.md |
+| I26 | investigate | Code / Metrics | renderer のディレクトリの分け方と、ディレクトリのモジュール性の測り方を考え直す | renderer は main の service と同じ単位でディレクトリを分けている。バックエンドでは凝集性が低くても画面としては凝集性が高いコードがあり、見た目がまとまっていてもコード上はディレクトリを横断する。モジュール性の指標はこれを悪化として数える。指標を見直すか、renderer の分け方を service から独立させるかを決めたい。詳細: docs/backlog-details/I26-renderer-folders-and-modularity.md |
 | F91 | feature | Sessions / Rate Limits | Antigravity の session も、rate limit で止まったら解除時に続けられるようにする | 利用状況は読める。agy が断られたことを記録に残すかの確認から |
 | B20 | bug | API / Sessions | `yuru session create` が、session ができる前に「作成しました」と返す | agent を起動しただけで返すので、session ができないまま agent が終わっても、頼んだ側の agent に伝わらない。作業を渡せたかどうかを返したい。Claude 以外は今もこの動きで、Claude も仮登録方式に揃えると同じになる |
 | P37 | polish | Code / Lint | 名詞で始まる関数・メソッドの名前を lint で禁止する | `commitPullRequests` (commit を含む PR の一覧。c592fed で改名済み) のように、名詞の名前は何をするか分からず、動詞にも読めてしまう。最初の語が動詞の一覧に入っていることを lint で求める。動詞にも名詞にも読める語 (commit など) は一覧に入れない。2026-11-23 時点で 1216 個中 129 個が当たる (P39 の出来事を受け取る関数を含む): 値やパスを返す関数 (`claudeHistoryPath` → `get…`)、真偽を返す関数 (`sameDiffSource` → `is…`)、handlers を作る関数 (`filesHandlers` → `create…`)、その他 (`statExisting`, `withDevinStore` など) |
@@ -54,6 +61,7 @@
 | P26 | polish | Files / Search | Preview / View / Edit の切り替えでファイル内検索を引き継ぐ | 同じファイルをモード間で見比べる時、検索バーの開閉状態と検索語が失われないようにしたい |
 | F57 | feature | Files / Preview | HTML プレビューを手動でリロードできるようにする | CSS/JS 単独の変更は entry の content が変わらないと iframe が再読み込みされず表示に反映されない。現状は表示モードの切り替えで再マウントさせるしかない |
 | F12 | feature | Diff | Split mode | 面積と複雑さが増える |
+| I28 | investigate | Code / Test | プロパティテストの導入を検討する | |
 
 ## Later
 
