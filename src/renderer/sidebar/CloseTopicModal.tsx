@@ -33,8 +33,9 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
       cancelled = true;
     };
   }, [topic.topicId]);
-  const title = `「${topic.name}」を閉じる`;
+  const title = `Close "${topic.name}"`;
   const hasDirty = targets?.some((target) => target.dirty) ?? false;
+  const worktreeNoun = targets?.length === 1 ? "worktree" : "worktrees";
 
   return (
     <Modal label={title} onClose={onCancel} topOffset={120}>
@@ -47,13 +48,13 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
             <p className={styles.topicDialogText}>Checking worktrees…</p>
           ) : targets.length === 0 ? (
             <p className={styles.topicDialogText}>
-              この Topic を閉じます。削除する worktree はありません（セッション履歴は残ります）。
+              This closes the topic. No worktrees will be removed, and session history is kept.
             </p>
           ) : (
             <>
               <p className={styles.topicDialogText}>
-                この Topic 内のセッションが作成した以下の worktree を削除します（<code>main</code>{" "}
-                や外で作られた worktree、セッション履歴は残ります）。
+                The following {worktreeNoun} created by sessions in this topic will be removed (
+                <code>main</code>, external worktrees, and session history are kept).
               </p>
               <ul className={styles.closeTargetList} aria-label="Worktrees to remove">
                 {targets.map((target) => (
@@ -62,7 +63,7 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
                       <GitBranch size={12} strokeWidth={2} aria-hidden="true" />
                       {target.label}
                     </span>
-                    {target.dirty && <span className={styles.dirtyTag}>未コミット変更</span>}
+                    {target.dirty && <span className={styles.dirtyTag}>Uncommitted changes</span>}
                     <span className={styles.closeTargetPath} title={target.worktreePath}>
                       {target.worktreePath}
                     </span>
@@ -72,18 +73,18 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
               {hasDirty && (
                 <div className={styles.topicDialogWarning} role="alert">
                   <AlertTriangle size={13} strokeWidth={2} aria-hidden="true" />
-                  未コミットの変更がある worktree が含まれています
+                  One or more worktrees have uncommitted changes.
                 </div>
               )}
             </>
           )}
         </div>
         <div className={styles.topicDialogActions}>
-          <Button onClick={onCancel}>キャンセル</Button>
+          <Button onClick={onCancel}>Cancel</Button>
           <Button variant="danger" onClick={onConfirm} disabled={targets === null}>
             {targets && targets.length > 0
-              ? `閉じて ${targets.length} 件の worktree を削除`
-              : "閉じる"}
+              ? `Close and remove ${targets.length} ${worktreeNoun}`
+              : "Close"}
           </Button>
         </div>
       </div>

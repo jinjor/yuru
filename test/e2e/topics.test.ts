@@ -172,7 +172,7 @@ test("Rename topic… は今の名前を選んだ状態で開き、保存する�
     await expect(bookmarksPopover(window)).toHaveAccessibleName("Bookmarks · New name");
     await window.keyboard.press("Escape");
     await openTopicMenuItem(window, "New name", "Close topic…");
-    await expect(closeTopicDialog(window)).toHaveAccessibleName("「New name」を閉じる");
+    await expect(closeTopicDialog(window)).toHaveAccessibleName('Close "New name"');
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -257,20 +257,23 @@ test("Close topic… は topic が作った worktree だけを並べ、閉じる
     await openTopicMenuItem(window, "Closing", "Close topic…");
     const dialog = closeTopicDialog(window);
     const targets = dialog.getByRole("list", { name: "Worktrees to remove" }).getByRole("listitem");
-    await expect(targets).toHaveText([/^created-by-topic/, /^dirty-by-topic.*未コミット変更/]);
+    await expect(targets).toHaveText([
+      /^created-by-topic/,
+      /^dirty-by-topic.*Uncommitted changes/,
+    ]);
     await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await expect(dialog.getByRole("alert")).toHaveText(
-      "未コミットの変更がある worktree が含まれています",
+      "One or more worktrees have uncommitted changes.",
     );
 
     // キャンセルすると何も消えない。
-    await dialog.getByRole("button", { name: "キャンセル" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(topicCard(window, "Closing")).toBeVisible();
     expect(listedWorktrees(repoDir)).toHaveLength(5);
 
     await openTopicMenuItem(window, "Closing", "Close topic…");
-    await dialog.getByRole("button", { name: "閉じて 2 件の worktree を削除" }).click();
+    await dialog.getByRole("button", { name: "Close and remove 2 worktrees" }).click();
 
     await expect(topicCard(window, "Closing")).toHaveCount(0);
     // 選んでいた topic を閉じたので、同じ repo の topic へ移る。
@@ -307,7 +310,7 @@ test("作った worktree が無い topic は削除の一覧なしで閉じられ
     await openTopicMenuItem(window, "Idle", "Close topic…");
     const dialog = closeTopicDialog(window);
     await expect(dialog.getByRole("list", { name: "Worktrees to remove" })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
     await expect(topicCard(window, "Idle")).toHaveCount(0);
     await expect(topicCard(window, "Working")).toHaveAttribute("aria-selected", "true");
@@ -339,7 +342,7 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
       .toBe(started.sessionId);
 
     await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("URL または /tmp/file.md を追加...");
+    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
     await input.fill("https://example.com/closing");
     await input.press("Enter");
     await expect(
@@ -350,7 +353,7 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
     await expect.poll(async () => (await readFile(bookmarksPath, "utf8")).includes(topicId)).toBe(true);
 
     await openTopicMenuItem(window, "Running", "Close topic…");
-    await closeTopicDialog(window).getByRole("button", { name: "閉じる", exact: true }).click();
+    await closeTopicDialog(window).getByRole("button", { name: "Close", exact: true }).click();
     await expect(topicCard(window, "Running")).toHaveCount(0);
 
     await expect.poll(() => isRunning(started.pid)).toBe(false);

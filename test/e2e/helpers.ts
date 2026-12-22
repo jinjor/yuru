@@ -613,7 +613,7 @@ export function renameTopicDialog(window: Page): Locator {
 
 // topic カードの ⋮ → Close topic… で開く確認ダイアログ。
 export function closeTopicDialog(window: Page): Locator {
-  return window.getByRole("dialog", { name: /を閉じる$/ });
+  return window.getByRole("dialog", { name: /^Close "/ });
 }
 
 // worktree の削除の確認ダイアログ。force が要ると見出しが Force remove worktree に変わる。

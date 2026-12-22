@@ -28,8 +28,8 @@ export function WorktreeChoicePopover({
     ...worktrees.filter((worktree) => worktree.worktreeId !== selectedWorktreeId),
   ];
   return (
-    <Popover anchor={anchor} heading={`${path} を開く worktree`} onClose={onClose}>
-      <div role="menu" aria-label={`${path} を開く worktree`}>
+    <Popover anchor={anchor} heading={`Open ${path} in worktree`} onClose={onClose}>
+      <div role="menu" aria-label={`Open ${path} in worktree`}>
         {ordered.map((worktree) => (
           <button
             key={worktree.worktreeId}
@@ -47,7 +47,7 @@ export function WorktreeChoicePopover({
               {worktree.label}
             </span>
             {worktree.worktreeId === selectedWorktreeId && (
-              <span className={styles.choiceItemMeta}>選択中</span>
+              <span className={styles.choiceItemMeta}>Current</span>
             )}
           </button>
         ))}

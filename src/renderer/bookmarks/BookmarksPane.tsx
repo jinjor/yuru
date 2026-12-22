@@ -288,7 +288,7 @@ export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneP
               setComposeUrl("");
             }
           }}
-          placeholder="URL または /tmp/file.md を追加..."
+          placeholder="Add URL or /tmp/file.md"
         />
       </div>
     </div>

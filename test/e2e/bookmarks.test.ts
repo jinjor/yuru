@@ -22,7 +22,7 @@ import {
 const PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
-const PLACEHOLDER = "URL または /tmp/file.md を追加...";
+const PLACEHOLDER = "Add URL or /tmp/file.md";
 
 async function openBookmarks(window: Page): Promise<Locator> {
   await bookmarksButton(window).click();

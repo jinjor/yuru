@@ -14,7 +14,7 @@ function formatResetsAt(resetsAt: number): string {
   const time = reset.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return reset.toDateString() === new Date().toDateString()
     ? time
-    : `${reset.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
+    : `${reset.toLocaleDateString("en", { month: "short", day: "numeric" })} ${time}`;
 }
 
 // rate limit で断られた所で止まっている session に出す。止まっている間だけ存在し、

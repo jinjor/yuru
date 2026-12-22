@@ -236,7 +236,7 @@ test("topic のターミナルの相対パスは、1 つの worktree にしか�
     await worktreeRow(window, "feature").click();
     const sharedRow = await printInAgent(window, "src/shared.ts:2");
     await clickTerminalRowStart(sharedRow, window);
-    const choice = window.getByRole("menu", { name: "src/shared.ts を開く worktree" });
+    const choice = window.getByRole("menu", { name: "Open src/shared.ts in worktree" });
     await expect(choice.getByRole("menuitem")).toHaveText([/^feature/, /^main/]);
     await choice.getByRole("menuitem", { name: /^main/ }).click();
     await expectPreviewPath(window, "src/shared.ts");

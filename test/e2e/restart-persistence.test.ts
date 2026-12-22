@@ -55,7 +55,7 @@ test("再起動しても topic・session・worktree・選択・ブックマー�
     await window.keyboard.press("Enter");
     await expect(terminalRuntimeTabs(window)).toHaveText(["Remember me"], { timeout: 10_000 });
     await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("URL または /tmp/file.md を追加...");
+    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
     await input.fill("https://example.com/kept");
     await input.press("Enter");
     await window.keyboard.press("Escape");

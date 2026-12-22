@@ -360,7 +360,7 @@ test("worktree を切り替えると Explorer とコードだけが変わり、s
     await startSession(window, "Codex");
     await startSession(window, "Codex");
     await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("URL または /tmp/file.md を追加...");
+    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
     await input.fill("https://example.com/shared");
     await input.press("Enter");
     await window.keyboard.press("Escape");
@@ -421,7 +421,7 @@ test("topic ごとに最後に選んだ worktree と session のタブを覚え�
     await startSession(window, "Codex");
     await terminalRuntimeTabs(window).first().click();
     await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("URL または /tmp/file.md を追加...");
+    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
     await input.fill("https://example.com/alpha");
     await input.press("Enter");
     await window.keyboard.press("Escape");
@@ -461,7 +461,7 @@ test("External のファイルを開いたまま worktree を切り替えても�
     await topicCard(window, "External").click();
 
     await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("URL または /tmp/file.md を追加...");
+    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
     await input.fill(notePath);
     await input.press("Enter");
     await bookmarksPopover(window)

@@ -119,7 +119,7 @@ test("topic の表示状態は切り替えても保たれ、hidden 中の更新�
 
     // 閉じた topic と同じ名前で作り直しても、前の instance の状態は引き継がない。
     await openTopicMenuItem(window, "Active", "Close topic…");
-    await closeTopicDialog(window).getByRole("button", { name: "閉じる", exact: true }).click();
+    await closeTopicDialog(window).getByRole("button", { name: "Close", exact: true }).click();
     await expect(topicCard(window, "Active")).toHaveCount(0);
     await repoGroup(window, repoDir).getByRole("button", { name: "New topic" }).click();
     await createTopicDialog(window).getByRole("textbox", { name: "Topic name" }).fill("Active");
