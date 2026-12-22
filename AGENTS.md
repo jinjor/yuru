@@ -17,7 +17,7 @@ npm run app:restart
 
 - タスクは `docs/backlog.md` で管理し、PR を作らず `main` に直接 push する。GitHub の Issue・PR・Actions は使わない。
 - コミット前に人間のレビューを通す（指示があるまでコミットしない）。
-- コード品質指標（`npm run metrics`）とパフォーマンス指標（`test/e2e/exec-counts.json`・`test/e2e/render-counts.json`）を継続的にトラックし、変更後に差分と一言コメントを報告する。
+- コード品質指標（`npm run metrics`）とパフォーマンス指標（`test/e2e/exec-counts.json`・`test/e2e/render-counts.json`）を継続的にトラックし、変更後に `npm run metrics:report` で差分を報告する。
 - 完了の定義:
   - `npm run format`・`npm run lint`・`npm run build`・`npm test` が通っていること
   - 挙動に影響する変更は関連する `npm run test:e2e` が通っていること
@@ -36,6 +36,7 @@ npm run app:restart
 - lint（`scripts/structure-rules.mjs`）と指標（`scripts/code-metrics.mjs`）でコード品質を継続的に管理する。原則と詳細は `docs/code-quality.md` を参照する。
 - 変更後は `npm run metrics` で `scripts/code-metrics-snapshot.json` を更新し、表示される差分と意図を確認する（更新漏れは `npm test` で検出される）。全履歴の推移は `npm run metrics:dashboard` で `.yuru/metrics/dashboard.html` に出力できる。
 - E2E 実行時は外部コマンド実行数（`test/e2e/exec-counts.json`）と React の描画数（`test/e2e/render-counts.json`: `commits` はコミット回数、`renders` は実際に再実行されたコンポーネントの延べ回数）が自動で記録・更新され、`HEAD` と比較される。差分が出たら意図しない増加がないか確認してから変更と一緒にコミットする（許容幅を超える増加はテスト失敗で通知されるが、正当な増加なら更新後のファイルをそのままコミットしてよい）。
+- 変更後の指標の報告は `npm run metrics:report` を使う。出力されるテーブル（区分・指標・変化・備考、日本語、左詰め縦揃え）をそのまま使い、悪化した指標にだけ備考欄へ理由を記入して報告する。
 
 ## E2E テスト
 

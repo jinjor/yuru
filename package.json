@@ -15,6 +15,7 @@
     "metrics": "node scripts/code-metrics.mjs src --snapshot scripts/code-metrics-snapshot.json",
     "metrics:check": "node scripts/code-metrics.mjs src --check scripts/code-metrics-snapshot.json",
     "metrics:dashboard": "node scripts/metrics-dashboard.mjs",
+    "metrics:report": "node scripts/report-metrics.mjs",
     "format": "oxfmt src/",
     "format:check": "oxfmt --check src/"
   },
