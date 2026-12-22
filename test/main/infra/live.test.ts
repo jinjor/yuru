@@ -244,6 +244,41 @@ test("次の読み直しまでは、間隔と前回かかった時間の長い�
   assert.equal(calls, 2);
 });
 
+test("スリープ等で読み込みの経過時間が極端に長くなっても、待ち時間は上限で頭打ちになる", async (t) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let calls = 0;
+  let resolveLoad!: (value: string[]) => void;
+  const { live } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        return new Promise((resolve) => {
+          resolveLoad = resolve;
+        });
+      },
+      poll: { intervalMs: 3000 },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  vi.advanceTimersByTime(3_600_000);
+  resolveLoad(["1"]);
+  await flush();
+  assert.equal(calls, 1);
+
+  vi.advanceTimersByTime(29_999);
+  await flush();
+  assert.equal(calls, 1);
+
+  vi.advanceTimersByTime(1);
+  await flush();
+  live.unsubscribeAll();
+  assert.equal(calls, 2);
+});
+
 test("enabled が false を返す購読は、最初の 1 回だけ読む", async (t) => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   t.onTestFinished(() => {

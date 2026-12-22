@@ -6,6 +6,10 @@ import { invalidArguments } from "./arguments.js";
 // 起動直後の focus や visible・focused の連続通知で同じ読み込みが二重に走るのを防ぐ。
 const RETURN_REFRESH_MIN_INTERVAL_MS = 1_000;
 
+// 読み込みにかかった時間に応じて次の予約を延ばすときの上限。
+// スリープを挟むと経過時間が数時間になりうるため、通常ありうる読み込み時間で頭打ちにする。
+const MAX_POLL_BACKOFF_MS = 30_000;
+
 // channel 1 つの、購読の引数と値の型。
 interface ChannelType {
   params: unknown[];
@@ -240,7 +244,7 @@ export class Live<T extends Record<string, ChannelType>> {
   }
 
   // 最初の 1 回は必ず読み、以降は shouldPoll のときだけ読む。次の予約までは、間隔と今回
-  // かかった時間の長い方だけ待つ。読み直しが重いときも、それだけで手一杯にならない。
+  // かかった時間 (上限あり) の長い方だけ待つ。読み直しが重いときも、それだけで手一杯にならない。
   private async poll(feed: Feed, first: boolean): Promise<void> {
     const startedAt = Date.now();
     if (first || this.shouldPoll(feed)) {
@@ -249,12 +253,13 @@ export class Live<T extends Record<string, ChannelType>> {
     if (this.feeds.get(feed.key) !== feed || feed.intervalMs === null) {
       return;
     }
+    const backoffMs = Math.min(Date.now() - startedAt, MAX_POLL_BACKOFF_MS);
     feed.timer = setTimeout(
       () => {
         feed.timer = null;
         void this.poll(feed, false);
       },
-      Math.max(feed.intervalMs, Date.now() - startedAt),
+      Math.max(feed.intervalMs, backoffMs),
     );
   }
 
