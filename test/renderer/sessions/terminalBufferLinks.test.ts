@@ -248,6 +248,38 @@ test("findTerminalLinksInBufferLine は直前の単語をパスのリンクに�
   terminal.dispose();
 });
 
+test("findTerminalLinksInBufferLine は TUI が複数行に描画した ~/ のパスを結合し、別々の ~/ パスは結合しない", async () => {
+  const cases: [number, string, string][] = [
+    [32, "open ~/.claude/plans/very-long\r\n  -name.md", "~/.claude/plans/very-long-name.md"],
+    [26, "open ~/\r\n  .claude/settings.json", "~/.claude/settings.json"],
+  ];
+  for (const [cols, data, expected] of cases) {
+    const terminal = new Terminal({ cols, rows: 4 });
+    await writeAll(terminal, data);
+    for (const bufferLineNumber of [1, 2]) {
+      assert.equal(
+        linkPath(
+          findTerminalLinksInBufferLine(terminal.buffer.active, terminal.cols, bufferLineNumber)[0],
+        ),
+        expected,
+      );
+    }
+    terminal.dispose();
+  }
+
+  const separate = new Terminal({ cols: 30, rows: 4 });
+  await writeAll(separate, "  ~/.claude/plans\r\n  ~/.claude/hooks");
+  assert.equal(
+    linkPath(findTerminalLinksInBufferLine(separate.buffer.active, separate.cols, 1)[0]),
+    "~/.claude/plans",
+  );
+  assert.equal(
+    linkPath(findTerminalLinksInBufferLine(separate.buffer.active, separate.cols, 2)[0]),
+    "~/.claude/hooks",
+  );
+  separate.dispose();
+});
+
 test("findTerminalLinksInBufferLine は折り返した URL の範囲に全角括弧や後続文を含めない", async () => {
   const terminal = new Terminal({ cols: 16, rows: 4 });
   try {

@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
+import os from "node:os";
+import path from "node:path";
 import { test } from "vitest";
 
-import { isPathWithin } from "../../../src/main/infra/path.ts";
+import { expandHomePath, isPathWithin } from "../../../src/main/infra/path.ts";
+
+test("expandHomePath は先頭の ~ と ~/ をホームディレクトリへ展開する", () => {
+  const home = os.homedir();
+
+  assert.equal(expandHomePath("~"), home);
+  assert.equal(expandHomePath("~/"), home);
+  assert.equal(expandHomePath("~/.claude/settings.json"), path.join(home, ".claude/settings.json"));
+  // 別ユーザー記法や途中の ~、通常のパスは変えない。
+  assert.equal(expandHomePath("~other/file.txt"), "~other/file.txt");
+  assert.equal(expandHomePath("src/~/file.txt"), "src/~/file.txt");
+  assert.equal(expandHomePath("src/app.ts"), "src/app.ts");
+  assert.equal(expandHomePath("/tmp/file.txt"), "/tmp/file.txt");
+});
 
 test("isPathWithin は同一パスと配下のみ true にする", () => {
   const parent = "/root/dir/child-a";

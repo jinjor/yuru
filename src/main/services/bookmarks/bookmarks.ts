@@ -20,6 +20,7 @@ import {
   updateBookmarkTitle,
 } from "./store.js";
 import { resolveUrlTitle } from "./title.js";
+import { expandHomePath } from "../../infra/path.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
@@ -91,10 +92,11 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  // 絶対パスはファイル、それ以外は外部ブラウザで開ける URL。どちらでもなければ null。
+  // 絶対パス (先頭の "~/" も含む) はファイル、それ以外は外部ブラウザで開ける URL。どちらでもなければ null。
   private toNewBookmark(url: string): Bookmark | null {
-    if (path.isAbsolute(url)) {
-      const filePath = path.resolve(url);
+    const expanded = expandHomePath(url);
+    if (path.isAbsolute(expanded)) {
+      const filePath = path.resolve(expanded);
       return { url: filePath, title: path.basename(filePath), kind: "file" };
     }
     const parsedUrl = URL.canParse(url) ? new URL(url) : null;

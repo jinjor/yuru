@@ -22,27 +22,27 @@
     },
     "bookmarks.test.ts › Bookmarks ボタンは件数を出し、0 件では出さない": {
       "commits": 26,
-      "renders": 459
+      "renders": 475
     },
     "bookmarks.test.ts › worktree の外のファイルを絶対パスでブックマークでき、開くと External としてコードパネルに出る": {
-      "commits": 29,
-      "renders": 535
+      "commits": 27,
+      "renders": 539
     },
     "bookmarks.test.ts › ブックマークは topic ごとに分かれ、同じ topic の worktree を切り替えても変わらない": {
-      "commits": 40,
-      "renders": 906
+      "commits": 38,
+      "renders": 940
     },
     "bookmarks.test.ts › 入力欄に URL を入れて Enter でブックマークが増える": {
-      "commits": 23,
-      "renders": 421
+      "commits": 25,
+      "renders": 442
     },
     "bookmarks.test.ts › 入力欄に画像を貼り付けて Enter で画像のブックマークが増える": {
       "commits": 30,
-      "renders": 543
+      "renders": 563
     },
     "bookmarks.test.ts › 貼り付けた画像は × で破棄でき、打ちかけの URL は消えない": {
       "commits": 24,
-      "renders": 413
+      "renders": 429
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
       "commits": 26,
@@ -389,44 +389,48 @@
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 15,
-      "renders": 302
+      "commits": 13,
+      "renders": 298
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
       "commits": 18,
-      "renders": 380
+      "renders": 401
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
       "commits": 13,
-      "renders": 286
+      "renders": 298
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 6,
-      "renders": 130
+      "commits": 3,
+      "renders": 32
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
-      "commits": 24,
-      "renders": 437
+      "commits": 23,
+      "renders": 442
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
-      "commits": 25,
+      "commits": 23,
       "renders": 445
     },
+    "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
+      "commits": 31,
+      "renders": 688
+    },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
-      "commits": 59,
-      "renders": 1246
+      "commits": 60,
+      "renders": 1297
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
       "commits": 49,
-      "renders": 1227
+      "renders": 1270
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 45,
-      "renders": 757
+      "commits": 44,
+      "renders": 764
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 35,
-      "renders": 675
+      "commits": 36,
+      "renders": 704
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 47,

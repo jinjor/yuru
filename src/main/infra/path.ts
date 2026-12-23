@@ -1,4 +1,17 @@
+import os from "os";
 import path from "path";
+
+// シェルのチルダ展開と同じく、先頭の "~" または "~/" をホームディレクトリに置き換える。
+// 実在確認はせず、文字列の形だけで変換する。
+export function expandHomePath(inputPath: string): string {
+  if (inputPath === "~") {
+    return os.homedir();
+  }
+  if (inputPath.startsWith("~/")) {
+    return path.join(os.homedir(), inputPath.slice(2));
+  }
+  return inputPath;
+}
 
 // candidatePath が parentPath そのもの、または parentPath 配下にあるかを判定する。parentPath の
 // 外を指す相対 path は、.. そのものか .. と区切り文字で始まる。..foo のような名前の子は配下。

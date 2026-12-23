@@ -5,7 +5,7 @@ type TerminalBufferLink = TerminalLink & {
   range: IBufferRange;
 };
 
-const pathFragmentAtLineEndPattern = /[\w./-]+(?::\d+(?::\d+)?)?$/;
+const pathFragmentAtLineEndPattern = /(?<![\w.+~/-])(?:~\/[\w.+/-]*|[\w.+/-]+)(?::\d+(?::\d+)?)?$/;
 
 export function findTerminalLinksInBufferLine(
   buffer: IBuffer,

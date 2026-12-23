@@ -4,6 +4,7 @@ import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js
 import { execBuffer } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { statExisting } from "../../infra/fs.js";
+import { expandHomePath } from "../../infra/path.js";
 import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
 async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<boolean> {
@@ -29,7 +30,7 @@ export async function resolvePathTarget(
   targetPath: string,
 ): Promise<PathTarget | null> {
   const basePath = path.resolve(workingRoot);
-  const absolutePath = path.resolve(basePath, targetPath);
+  const absolutePath = path.resolve(basePath, expandHomePath(targetPath));
   const relative = path.relative(basePath, absolutePath);
   const stats = await statExisting(absolutePath);
   const kind = stats?.isFile() ? "file" : stats?.isDirectory() ? "directory" : null;

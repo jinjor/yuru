@@ -17,8 +17,8 @@ export type TerminalLink =
     };
 
 // パスに使われる文字の並びと、続く `:行` / `:行:列`。パスとして扱うかは isPathLike で形から判定する。
-// 並びの途中からは拾わない (`src/nested/dir` の `/nested/dir` を絶対パスとみなさない)。
-const pathCandidatePattern = /(?<![\w.+/-])[\w.+/-]+(?::(\d+)(?::\d+)?)?/g;
+// 並びの途中からは拾わない (`src/nested/dir` の `/nested/dir` や `~/.claude` の `/.claude` を絶対パスとみなさない)。
+const pathCandidatePattern = /(?<![\w.+~/-])(?:~\/[\w.+/-]*|[\w.+/-]+)(?::(\d+)(?::\d+)?)?/g;
 const gitHubIssueOrPrReferencePattern =
   /(^|[^\w./-])((?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#([1-9]\d*))(?![A-Za-z0-9_])/g;
 
@@ -28,6 +28,8 @@ function isPathLike(path: string): boolean {
   return (
     // 絶対パス。`/12` のような分数表記を拾わないよう、2 階層以上か末尾の `/` を要求する。
     /^\/[\w.+-]+\//.test(path) ||
+    // `~/` で始まるホーム基準のパス。`~//` は除く。
+    /^~\/(?:$|[\w.+-])/.test(path) ||
     // `./` か `../` で始まる相対パス。
     /^\.\.?\//.test(path) ||
     // 末尾の `/` でディレクトリと明示したもの。`/` や `//` だけのものは除く。

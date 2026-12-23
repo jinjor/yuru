@@ -1,6 +1,7 @@
 import path from "path";
 import type { TopicPathTarget, TopicWorktree } from "../../../shared/topics.js";
 import { statExisting } from "../../infra/fs.js";
+import { expandHomePath } from "../../infra/path.js";
 
 type PathKind = "file" | "directory";
 
@@ -63,11 +64,12 @@ export async function resolveTopicPathTarget(
   if (worktrees.length === 0) {
     return null;
   }
-  if (path.isAbsolute(rawPath)) {
-    return resolveAbsolute(worktrees, path.resolve(rawPath));
+  const expandedPath = expandHomePath(rawPath);
+  if (path.isAbsolute(expandedPath)) {
+    return resolveAbsolute(worktrees, path.resolve(expandedPath));
   }
   const main = worktrees[0];
-  const fromRoot = path.resolve(main.worktreePath, rawPath);
+  const fromRoot = path.resolve(main.worktreePath, expandedPath);
   const containing = findContainingWorktree(worktrees, fromRoot);
   if (containing && containing.worktreeId !== main.worktreeId) {
     return resolveAbsolute(worktrees, fromRoot);
@@ -75,7 +77,7 @@ export async function resolveTopicPathTarget(
   const candidates = (
     await Promise.all(
       worktrees.map(async (worktree) => {
-        const absolutePath = path.resolve(worktree.worktreePath, rawPath);
+        const absolutePath = path.resolve(worktree.worktreePath, expandedPath);
         const kind = isInside(worktree.worktreePath, absolutePath)
           ? await statKind(absolutePath)
           : null;

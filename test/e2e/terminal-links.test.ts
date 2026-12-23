@@ -292,6 +292,37 @@ test("topic のターミナルの worktree の中を指すパスはその worktr
   }
 });
 
+test("topic のターミナルで ~/ で始まるファイルとディレクトリを開ける", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, { "README.md": "main readme\n" });
+    const claudeDir = path.join(context.tmpHome, ".claude");
+    const claudeNote = path.join(claudeDir, "plans", "note.md");
+    await mkdir(path.dirname(claudeNote), { recursive: true });
+    await writeFile(claudeNote, "first line\nhome note target\n");
+    const launched = await launchTopicSession(context, repoDir);
+    app = launched.app;
+    const window = launched.window;
+
+    const dirRow = await printInAgent(window, "~/.claude/");
+    await clickTerminalRowStart(dirRow, window);
+    const sessionView = visibleWorktreeView(window);
+    await expect(sessionView.getByRole("tree", { name: claudeDir, exact: true })).toBeVisible();
+    await expect(sessionView.getByRole("treeitem", { name: "plans", exact: true })).toBeVisible();
+
+    const fileRow = await printInAgent(window, "~/.claude/plans/note.md:2");
+    await clickTerminalRowStart(fileRow, window);
+    await expectPreviewPath(window, claudeNote);
+    await expect(codePanel(window).getByLabel("Worktree: External")).toBeVisible();
+    await expect(codePanel(window)).toContainText("home note target");
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
 test("TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;

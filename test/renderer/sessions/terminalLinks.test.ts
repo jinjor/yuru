@@ -211,6 +211,62 @@ test("findTerminalLinks は末尾に / があるパスを末尾の / ごと検�
   ]);
 });
 
+test("findTerminalLinks は ~/ で始まるホーム基準のパスを検出する", () => {
+  assert.deepEqual(
+    findTerminalLinks("open ~/.claude/plans/note.md:12, ~/.claude/, ~/.claude, ~/notes and ~/."),
+    [
+      {
+        kind: "path",
+        text: "~/.claude/plans/note.md:12",
+        startIndex: 5,
+        path: "~/.claude/plans/note.md",
+        line: 12,
+      },
+      {
+        kind: "path",
+        text: "~/.claude/",
+        startIndex: 33,
+        path: "~/.claude/",
+        line: undefined,
+      },
+      {
+        kind: "path",
+        text: "~/.claude",
+        startIndex: 45,
+        path: "~/.claude",
+        line: undefined,
+      },
+      {
+        kind: "path",
+        text: "~/notes",
+        startIndex: 56,
+        path: "~/notes",
+        line: undefined,
+      },
+      {
+        kind: "path",
+        text: "~/",
+        startIndex: 68,
+        path: "~/",
+        line: undefined,
+      },
+    ],
+  );
+  assert.deepEqual(findTerminalLinks("（~/.claude/settings.json）"), [
+    {
+      kind: "path",
+      text: "~/.claude/settings.json",
+      startIndex: 1,
+      path: "~/.claude/settings.json",
+      line: undefined,
+    },
+  ]);
+});
+
+test("findTerminalLinks は裸の ~ や ~// や別ユーザー記法や語中の ~/ をリンクにしない", () => {
+  assert.deepEqual(findTerminalLinks("10 ~ 20, ~100ms, ~//, ~other/file.ts, foo~/.claude/a.md"), []);
+});
+
 test("findTerminalLinks は他のリンクと重なる部分をパスのリンクにしない", () => {
   assert.deepEqual(
     findTerminalLinks("/tmp/mock https://example.com/a/b/ src/app.ts owner/repo#1 docs/").map(

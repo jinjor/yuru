@@ -123,7 +123,7 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   );
 });
 
-test("絶対パスは file のブックマークとしてファイル名を title にする", async () => {
+test("絶対パスと ~/ で始まるパスは file のブックマークとしてファイル名を title にする", async () => {
   const { topics, bookmarks } = createServices();
   const topicId = await createTopic(topics);
 
@@ -131,8 +131,17 @@ test("絶対パスは file のブックマークとしてファイル名を titl
     ok: true,
     data: undefined,
   });
+  assert.deepEqual(await bookmarks.addBookmark(topicId, "~/.claude/settings.json"), {
+    ok: true,
+    data: undefined,
+  });
   assert.deepEqual(loadBookmarks(topicId), [
     { url: "/tmp/e2e-ci-notes.md", title: "e2e-ci-notes.md", kind: "file" },
+    {
+      url: path.join(os.homedir(), ".claude", "settings.json"),
+      title: "settings.json",
+      kind: "file",
+    },
   ]);
 });
 

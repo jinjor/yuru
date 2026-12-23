@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, test } from "vitest";
+import { afterAll, test, vi } from "vitest";
 import type { TopicWorktree } from "../../../../src/shared/topics.ts";
 import { resolveTopicPathTarget } from "../../../../src/main/services/topics/path-target.ts";
 
@@ -93,4 +93,33 @@ test("どこにも無いパスは null", async () => {
   assert.equal(await resolveTopicPathTarget(worktrees, "src/missing.ts"), null);
   assert.equal(await resolveTopicPathTarget(worktrees, path.join(root, "missing.md")), null);
   assert.equal(await resolveTopicPathTarget([], "src/shared.ts"), null);
+});
+
+test("~/ で始まるパスはホーム基準の絶対パスとして解決する", async (t) => {
+  const claudeFile = path.join(root, ".claude", "plans", "note.md");
+  write(claudeFile);
+  // worktree 内に同名の ~ ディレクトリがあっても、文字列ルールとしてホームへ展開する。
+  write(path.join(repoPath, "~", ".claude", "plans", "note.md"));
+  const homedirSpy = vi.spyOn(os, "homedir").mockReturnValue(root);
+  t.onTestFinished(() => homedirSpy.mockRestore());
+
+  assert.deepEqual(await resolveTopicPathTarget(worktrees, "~/.claude/plans/note.md"), {
+    kind: "file",
+    worktreeId: "main",
+    path: claudeFile,
+  });
+  assert.deepEqual(await resolveTopicPathTarget(worktrees, "~/.claude/"), {
+    kind: "directory",
+    worktreeId: "main",
+    path: path.join(root, ".claude"),
+  });
+  // ホーム展開の結果が worktree の中を指していれば、その worktree の相対パスにする。
+  assert.deepEqual(
+    await resolveTopicPathTarget(worktrees, "~/repo/.yuru/worktrees/fix/src/shared.ts"),
+    {
+      kind: "file",
+      worktreeId: "fix",
+      path: "src/shared.ts",
+    },
+  );
 });

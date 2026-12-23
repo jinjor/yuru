@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import {
   listDirectory,
@@ -116,6 +116,26 @@ test("resolvePathTarget は worktree 外の不在パスを null で返す", asyn
 
   assert.equal(await resolvePathTarget(dir, path.join(outside, "missing.txt")), null);
   assert.equal(await resolvePathTarget(dir, path.join(outside, "missing")), null);
+});
+
+test("resolvePathTarget は ~/ で始まるパスをホーム基準で解決する", async (t) => {
+  const dir = makeTempDir();
+  const fakeHome = makeTempDir();
+  const claudeDir = path.join(fakeHome, ".claude");
+  const claudeFile = path.join(claudeDir, "settings.json");
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(claudeFile, "{}");
+  const homedirSpy = vi.spyOn(os, "homedir").mockReturnValue(fakeHome);
+  t.onTestFinished(() => homedirSpy.mockRestore());
+
+  assert.deepEqual(await resolvePathTarget(dir, "~/.claude/settings.json"), {
+    kind: "file",
+    path: claudeFile,
+  });
+  assert.deepEqual(await resolvePathTarget(dir, "~/.claude/"), {
+    kind: "directory",
+    path: claudeDir,
+  });
 });
 
 test("listDirectory はルートの下のディレクトリ 1 段を、ルートからの相対パスで返す", async () => {
