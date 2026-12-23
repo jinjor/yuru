@@ -1,10 +1,10 @@
 {
   "directoryModularity": 0.2996,
   "files": 297,
-  "lines": 27187,
-  "functions": 1090,
+  "lines": 27183,
+  "functions": 1089,
   "cognitiveTotal": 3820,
-  "cyclomaticTotal": 4037,
+  "cyclomaticTotal": 4036,
   "fileLinesMax": 625,
   "fileLinesOver": 18,
   "functionLinesMax": 139,
@@ -26,7 +26,7 @@
   "classFieldsMax": 11,
   "classFieldsOver": 3,
   "areaEdges": 62,
-  "exportedFunctionsUsedInFile": 18,
+  "exportedFunctionsUsedInFile": 17,
   "publicMethodsUsedInClass": 8,
   "useEffect": 42,
   "useState": 84,
@@ -36,6 +36,6 @@
   "structureTodos": 1,
   "stringBuilds": 35,
   "stringSeparatorParses": 50,
-  "stringRegexParses": 50,
+  "stringRegexParses": 51,
   "stringFormatFiles": 61
 }

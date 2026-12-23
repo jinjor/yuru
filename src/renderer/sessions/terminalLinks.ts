@@ -32,13 +32,9 @@ function isPathLike(path: string): boolean {
     /^\.\.?\//.test(path) ||
     // 末尾の `/` でディレクトリと明示したもの。`/` や `//` だけのものは除く。
     /[\w.+-]\/$/.test(path) ||
-    hasFileExtension(path)
+    // 拡張子。最後の `/` より後ろに、先頭でも末尾でもない `.` があるもの (`.gitignore` 等は除く)。
+    /[^/.]\.[^/.]+$/.test(path)
   );
-}
-
-// 拡張子。`c++` のように + を含みうる。`.gitignore` のような先頭のドットは拡張子とみなさない。
-export function hasFileExtension(path: string): boolean {
-  return /.\.[\w+-]+$/.test(path);
 }
 
 export function findTerminalLinks(

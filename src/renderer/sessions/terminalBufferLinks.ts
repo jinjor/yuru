@@ -1,5 +1,5 @@
 import type { IBuffer, IBufferLine, IBufferRange } from "@xterm/xterm";
-import { findTerminalLinks, hasFileExtension, type TerminalLink } from "./terminalLinks.js";
+import { findTerminalLinks, type TerminalLink } from "./terminalLinks.js";
 
 type TerminalBufferLink = TerminalLink & {
   range: IBufferRange;
@@ -306,6 +306,6 @@ function isCompletePath(text: string): boolean {
       link.kind === "path" &&
       link.startIndex === 0 &&
       link.startIndex + link.text.length === text.length &&
-      (hasFileExtension(link.path) || (link.path.startsWith("/") && !link.path.endsWith("/"))),
+      (/[^/.]\.[^/.]+$/.test(link.path) || (link.path.startsWith("/") && !link.path.endsWith("/"))),
   );
 }
