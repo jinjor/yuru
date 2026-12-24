@@ -2,7 +2,7 @@
 
 ## 開発環境
 
-- 普段使いの Yuru（`~/Applications/Yuru.app`・`~/.yuru/bin/yuru`）と開発用の Yuru を区別する。普段使いの Yuru は、変更を `main` に push した後、アプリ上の更新機能で取り込むサイクルで運用している。
+- 普段使いの Yuru（`~/Applications/Yuru.app`・`~/.yuru/bin/yuru`）と開発用の Yuru を区別する。普段使いの Yuru は、変更を `main` に push した後、Actions のビルドが終わってからアプリ上の更新機能で取り込むサイクルで運用している。
 - エージェントはインストール済みの `yuru` コマンド（`yuru latest` 含む）・`install.sh`・`npm run package:local` を実行しない。
 - 開発中の動作確認は、リポジトリのルートではなく作業中のタスク用ワークツリーで実行する:
 
@@ -15,7 +15,7 @@ npm run app:restart
 
 ## 開発フロー
 
-- タスクは `docs/backlog.md` で管理し、PR を作らず `main` に直接 push する。GitHub の Issue・PR・Actions は使わない。
+- タスクは `docs/backlog.md` で管理し、PR を作らず `main` に直接 push する。GitHub の Issue・PR は使わない（CI を待つぶんフィードバックが遅くなるため）。チェックは手元で済ませ、Actions はリリースのビルド（`release.yml`）と指標の記録（`code-metrics.yml`）にだけ使う。
 - コミット前に人間のレビューを通す（指示があるまでコミットしない）。
 - コード品質指標（`npm run metrics`）とパフォーマンス指標（`test/e2e/exec-counts.json`・`test/e2e/render-counts.json`）を継続的にトラックし、変更後に `npm run metrics:report` で差分を報告する。
 - 完了の定義:

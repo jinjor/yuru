@@ -5,17 +5,24 @@ AI エージェントにコードを書かせるためのエディタ。
 
 ## 動作環境
 
-- macOS
+- macOS（Apple シリコン）
 - Git
 - Node.js
 
 ## インストール
 
 ```sh
-mkdir -p "$HOME/.yuru" && git clone git@github.com:jinjor/yuru.git "$HOME/.yuru/repo" && "$HOME/.yuru/repo/install.sh"
+curl -fsSL https://raw.githubusercontent.com/jinjor/yuru/main/install.sh | bash
 ```
 
-使用者の環境でビルドを行うことに注意。
+GitHub Actions でビルドした `Yuru.app` を `~/Applications` に、`yuru` コマンドを `~/.yuru/bin` に置く。
+Apple の公証を受けていないアプリであることに注意。
+
+更新するには、アプリの `Update Yuru` を押すか、Yuru を終了して次を実行する:
+
+```sh
+yuru latest
+```
 
 ## 使い方
 

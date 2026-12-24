@@ -11,7 +11,7 @@ Commands:
   yuru        Launch ~/Applications/Yuru.app
   yuru add <directory>
               Register the directory's Git repository in Yuru
-  yuru latest Update the managed checkout, rebuild, and replace Yuru.app
+  yuru latest Download the latest build of Yuru.app and replace the installed one
   yuru ping   Check the connection to the running Yuru app
   yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>]
               [--worktree <path>] [--model <model>] [--prompt <text>]

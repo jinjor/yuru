@@ -3,7 +3,7 @@
 // v1 の Yuru の記録から、v2 の topic とブックマークを作る。v2 に更新した後に 1 回だけ実行し、
 // Yuru を再起動する。
 //
-//   node ~/.yuru/repo/scripts/migrate-v1-data.mjs
+//   node scripts/migrate-v1-data.mjs
 //
 // 書くのは v2 のファイル (topics.json・topic-bookmarks.json) だけで、v1 のファイル
 // (metadata.json・bookmarks.json) は書き換えない。topic がすでにある topics.json には書かない。

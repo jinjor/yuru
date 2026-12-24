@@ -1,0 +1,83 @@
+name: Release
+
+# main に push された版の Yuru.app をビルドし、`yuru latest` が取りに来る GitHub Release に置く。
+# lint やテストは push 前に手元で済ませているので、ここでは走らせない。
+
+on:
+  push:
+    branches:
+      - main
+
+# 使われるのは main の先頭のビルドだけなので、次の push が来たら途中のビルドは捨てる。
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  # asset の名前と、下の tag の名前は、scripts/yuru-cli/release.mjs と install.sh に揃える。
+  ASSET: Yuru-darwin-arm64.zip
+
+# 依存のコードが動く build には、リポジトリに書き込めるトークンを渡さない。
+# 書き込める publish では、依存のコードも checkout したコードも動かさない。
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Package
+        run: |
+          app=$(node scripts/package-app.mjs "$RUNNER_TEMP/package")
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/$ASSET"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/${{ env.ASSET }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+
+      # 後から前の版に戻せるよう、古い Release は消さずに残す。
+      # asset を渡して作ると、アップロードが終わるまで draft のままなので、途中の状態は見えない。
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: build-${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          gh release create "$TAG" "$ASSET" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --latest \
+            --notes "${MESSAGE%%$'\n'*}
+
+          過去の版は復旧用に残しているもので、脆弱性の修正は入りません。通常は最新の版を使ってください。"

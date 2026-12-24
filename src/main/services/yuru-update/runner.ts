@@ -3,10 +3,10 @@ import path from "path";
 import type { Result } from "../../../shared/result.js";
 import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../../infra/command-paths.js";
-import { getManagedRepoDir, getYuruHome } from "../../yuru-paths.js";
+import { getYuruHome } from "../../yuru-paths.js";
 
 // scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。
-const UPDATE_CHECKOUT_FLAG = "--update-checkout";
+const DOWNLOAD_FLAG = "--download";
 const REPLACE_APP_FLAG = "--replace-app";
 
 // 更新の出力は画面に出さず、まるごとこのファイルに書く。前半は毎回書き直し、
@@ -21,21 +21,21 @@ interface UpdateCommandFailure {
 }
 
 export interface YuruUpdateRunner {
-  // 更新の前半 (fetch / pull / audit / npm ci / build)。完了まで待つ。
-  updateCheckout(): Promise<Result<void, UpdateCommandFailure>>;
+  // 更新の前半 (ビルド済みの app のダウンロードと検証)。完了まで待つ。
+  downloadApp(): Promise<Result<void, UpdateCommandFailure>>;
   // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
   // 起動できたかどうかだけを返し、完了は待たない。
   startAppReplacement(): Promise<Result<void, UpdateCommandFailure>>;
 }
 
-export function createYuruUpdateRunner(): YuruUpdateRunner {
+// cliPath は、いま動いている Yuru.app に同梱された CLI。
+export function createYuruUpdateRunner(cliPath: string): YuruUpdateRunner {
   const logPath = path.join(getYuruHome(), UPDATE_LOG_FILE);
-  const cliPath = path.join(getManagedRepoDir(), "scripts", "yuru-cli", "index.mjs");
 
   return {
-    updateCheckout: () =>
+    downloadApp: () =>
       runUpdateCommand({
-        cliArgs: [cliPath, "latest", UPDATE_CHECKOUT_FLAG],
+        cliArgs: [cliPath, "latest", DOWNLOAD_FLAG],
         logPath,
         append: false,
         detached: false,
@@ -61,7 +61,7 @@ interface UpdateCommandOptions {
 async function runUpdateCommand(
   options: UpdateCommandOptions,
 ): Promise<Result<void, UpdateCommandFailure>> {
-  // Finder から起動した Electron の PATH には node も npm も git も無い。agent の起動と
+  // Finder から起動した Electron の PATH には node も git も無い。agent の起動と
   // 同じように、ログインシェルに解決させたパスと PATH で起動する。
   const { found, error } = await resolveCommandPaths(["node"]);
   const node = found.get("node");

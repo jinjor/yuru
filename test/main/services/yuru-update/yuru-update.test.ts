@@ -10,7 +10,7 @@ import {
 import { canUpdateYuru } from "../../../../src/main/services/yuru-update/can-update.ts";
 import type { YuruUpdateState } from "../../../../src/shared/yuru-update.ts";
 
-// 更新の実行は偽物にする。本物は Yuru の checkout を更新し、Yuru.app を差し替える。
+// 更新の実行は偽物にする。本物はビルド済みの app をダウンロードし、Yuru.app を差し替える。
 vi.mock("../../../../src/main/services/yuru-update/runner.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   createYuruUpdateRunner: vi.fn(),
@@ -38,7 +38,7 @@ function createUpdater(
   const errors = new Errors({ noticesChanged: () => {} });
   const quits: boolean[] = [];
   const runner: YuruUpdateRunner = {
-    updateCheckout: async () => ({ ok: true, data: undefined }),
+    downloadApp: async () => ({ ok: true, data: undefined }),
     startAppReplacement: async () => ({ ok: true, data: undefined }),
     ...(overrides.runner ?? {}),
   };
@@ -47,6 +47,7 @@ function createUpdater(
   const yuruUpdate = new YuruUpdate(
     {
       runningApp,
+      cliPath: "/Yuru.app/Contents/Resources/app/scripts/yuru-cli/index.mjs",
       stateChanged: (state) => pushed.push(state),
       quit: () => quits.push(true),
     },
@@ -65,7 +66,7 @@ test("更新できない app では unavailable のまま何も起動しない",
   const { yuruUpdate, pushed } = createUpdater({
     canUpdate: { ok: false, reason: "development build" },
     runner: {
-      updateCheckout: async () => {
+      downloadApp: async () => {
         started = true;
         return { ok: true, data: undefined };
       },
@@ -91,7 +92,7 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
   let runs = 0;
   const { yuruUpdate, pushed } = createUpdater({
     runner: {
-      updateCheckout: async () => {
+      downloadApp: async () => {
         runs += 1;
         return { ok: true, data: undefined };
       },
@@ -113,7 +114,7 @@ test("ready から押し直すと、もう一度前半を走らせる", async ()
 test("前半が失敗したら ready にせず、失敗を記録する", async () => {
   const { yuruUpdate, pushed, recorded } = createUpdater({
     runner: {
-      updateCheckout: async () => ({ ok: false, error: { detail: "npm ci" } }),
+      downloadApp: async () => ({ ok: false, error: { detail: "curl" } }),
     },
   });
 
@@ -121,7 +122,7 @@ test("前半が失敗したら ready にせず、失敗を記録する", async (
 
   assert.deepEqual(pushed, [{ phase: "updating" }, { phase: "idle" }]);
   assert.deepEqual(recorded(), [
-    { severity: "error", message: "Updating Yuru failed.", detail: "npm ci" },
+    { severity: "error", message: "Updating Yuru failed.", detail: "curl" },
   ]);
 });
 
@@ -129,7 +130,7 @@ test("ready からの再実行が失敗した時も ready には戻さない", a
   let runs = 0;
   const { yuruUpdate } = createUpdater({
     runner: {
-      updateCheckout: async () => {
+      downloadApp: async () => {
         runs += 1;
         return runs === 1
           ? { ok: true, data: undefined }
@@ -164,7 +165,7 @@ test("ready でなければ再起動しない", async () => {
 test("再起動は後半を起動してから終了する", async () => {
   const order: string[] = [];
   vi.mocked(createYuruUpdateRunner).mockReturnValue({
-    updateCheckout: async () => ({ ok: true, data: undefined }),
+    downloadApp: async () => ({ ok: true, data: undefined }),
     startAppReplacement: async () => {
       order.push("start replacement");
       return { ok: true, data: undefined };
@@ -174,6 +175,7 @@ test("再起動は後半を起動してから終了する", async () => {
   const yuruUpdate = new YuruUpdate(
     {
       runningApp,
+      cliPath: "/Yuru.app/Contents/Resources/app/scripts/yuru-cli/index.mjs",
       stateChanged: () => {},
       quit: () => order.push("quit"),
     },

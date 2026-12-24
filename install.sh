@@ -2,30 +2,22 @@
 
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 YURU_HOME="${YURU_HOME:-$HOME/.yuru}"
-YURU_REPO_DIR="${YURU_REPO_DIR:-$YURU_HOME/repo}"
 YURU_BIN_DIR="$YURU_HOME/bin"
 YURU_APPLICATIONS_DIR="${YURU_APPLICATIONS_DIR:-$HOME/Applications}"
-WRAPPER_SOURCE="$ROOT_DIR/bin/yuru"
+APP_PATH="$YURU_APPLICATIONS_DIR/Yuru.app"
 WRAPPER_TARGET="$YURU_BIN_DIR/yuru"
+DOWNLOAD_URL="https://github.com/jinjor/yuru/releases/latest/download/Yuru-darwin-arm64.zip"
 
-ALLOWED_REMOTES=(
-  "git@github.com:jinjor/yuru"
-  "git@github.com:jinjor/yuru.git"
-  "https://github.com/jinjor/yuru"
-  "https://github.com/jinjor/yuru.git"
-  "ssh://git@github.com/jinjor/yuru"
-  "ssh://git@github.com/jinjor/yuru.git"
-)
-
-# インストール・更新時の操作ミスを防ぐための安全策であり、セキュリティ境界ではない。
-# 忘れた fork からのインストールや origin の設定ミスなどに気づけるようにする。
-# このスクリプトや管理下の checkout を編集できるなら、この検査も回避できる。
+# `curl ... | bash` で単体で動くスクリプト。他のファイルに依存させないこと。
 
 require_macos() {
   if [[ "$(uname -s)" != "Darwin" ]]; then
-    echo "Yuru local packaging is currently supported on macOS only." >&2
+    echo "Yuru is currently supported on macOS only." >&2
+    exit 1
+  fi
+  if [[ "$(uname -m)" != "arm64" ]]; then
+    echo "Yuru is built for Apple silicon only." >&2
     exit 1
   fi
 }
@@ -38,19 +30,6 @@ require_command() {
   fi
 }
 
-is_allowed_remote() {
-  local remote_url="$1"
-  local allowed
-
-  for allowed in "${ALLOWED_REMOTES[@]}"; do
-    if [[ "$remote_url" == "$allowed" ]]; then
-      return 0
-    fi
-  done
-
-  return 1
-}
-
 warn_if_bin_dir_is_world_writable() {
   local permissions
 
@@ -58,40 +37,6 @@ warn_if_bin_dir_is_world_writable() {
   if [[ "${permissions:8:1}" == "w" ]]; then
     echo "Warning: $YURU_BIN_DIR is world-writable ($permissions)." >&2
   fi
-}
-
-initialize_managed_repo() {
-  local origin_url
-
-  if [[ -d "$YURU_REPO_DIR/.git" ]]; then
-    origin_url="$(git -C "$YURU_REPO_DIR" remote get-url origin 2>/dev/null || true)"
-    if ! is_allowed_remote "$origin_url"; then
-      echo "Refusing to use existing managed repo with unexpected origin: $origin_url" >&2
-      exit 1
-    fi
-    return
-  fi
-
-  origin_url="$(git -C "$ROOT_DIR" remote get-url origin 2>/dev/null || true)"
-  if [[ -z "$origin_url" ]]; then
-    echo "Could not determine origin URL from this checkout." >&2
-    exit 1
-  fi
-  if ! is_allowed_remote "$origin_url"; then
-    echo "Refusing to install from unexpected origin: $origin_url" >&2
-    exit 1
-  fi
-
-  git clone "$ROOT_DIR" "$YURU_REPO_DIR"
-  git -C "$YURU_REPO_DIR" remote set-url origin "$origin_url"
-  if git -C "$YURU_REPO_DIR" show-ref --verify --quiet refs/heads/main; then
-    git -C "$YURU_REPO_DIR" checkout main >/dev/null 2>&1
-  fi
-}
-
-install_wrapper() {
-  cp "$WRAPPER_SOURCE" "$WRAPPER_TARGET"
-  chmod 755 "$WRAPPER_TARGET"
 }
 
 print_zsh_path_setup() {
@@ -117,14 +62,36 @@ print_shell_path_setup() {
   esac
 }
 
+# 更新は `yuru latest` の役目なので、すでにある Yuru.app は置き換えない。
 install_app() {
-  "$WRAPPER_TARGET" latest
+  local staging_dir
+
+  if [[ -d "$APP_PATH" ]]; then
+    echo "Yuru.app is already installed. Run 'yuru latest' to update it."
+    return
+  fi
+
+  staging_dir="$(mktemp -d "$YURU_APPLICATIONS_DIR/.yuru-install.XXXXXX")"
+  trap "rm -rf '$staging_dir'" EXIT
+  echo "Downloading Yuru"
+  # 転送先も HTTPS に限る。
+  curl --fail --proto '=https' --location --show-error --progress-bar \
+    --output "$staging_dir/Yuru.zip" "$DOWNLOAD_URL"
+  ditto -x -k "$staging_dir/Yuru.zip" "$staging_dir"
+  codesign --verify --deep --strict "$staging_dir/Yuru.app"
+  # app のタイムスタンプは 1980 年なので、アイコンなどのキャッシュが更新されるよう現在時刻にする。
+  touch "$staging_dir/Yuru.app"
+  mv "$staging_dir/Yuru.app" "$APP_PATH"
+}
+
+install_wrapper() {
+  cp "$APP_PATH/Contents/Resources/app/bin/yuru" "$WRAPPER_TARGET"
+  chmod 755 "$WRAPPER_TARGET"
 }
 
 print_next_steps() {
   echo "Installed yuru to $WRAPPER_TARGET"
-  echo "Managed repo: $YURU_REPO_DIR"
-  echo "App location: $YURU_APPLICATIONS_DIR/Yuru.app"
+  echo "App location: $APP_PATH"
   if [[ ":$PATH:" == *":$YURU_BIN_DIR:"* ]]; then
     echo "Yuru is ready. Run 'yuru' to open it."
     return
@@ -137,13 +104,11 @@ main() {
   require_macos
   require_command git
   require_command node
-  require_command npm
 
   mkdir -p "$YURU_HOME" "$YURU_BIN_DIR" "$YURU_APPLICATIONS_DIR"
   warn_if_bin_dir_is_world_writable
-  initialize_managed_repo
-  install_wrapper
   install_app
+  install_wrapper
   print_next_steps
 }
 

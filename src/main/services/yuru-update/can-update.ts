@@ -1,6 +1,5 @@
-import fs from "fs";
 import path from "path";
-import { getApplicationsDir, getManagedRepoDir } from "../../yuru-paths.js";
+import { getApplicationsDir } from "../../yuru-paths.js";
 
 type CanUpdateYuru = { ok: true } | { ok: false; reason: string };
 
@@ -32,9 +31,6 @@ export function canUpdateYuru(context: RunningAppContext): CanUpdateYuru {
   );
   if (path.resolve(context.appPath) !== path.resolve(installedAppPath)) {
     return { ok: false, reason: `Yuru is not running from ${installedAppPath}.` };
-  }
-  if (!fs.existsSync(path.join(getManagedRepoDir(), ".git"))) {
-    return { ok: false, reason: `${getManagedRepoDir()} is not a Git repository.` };
   }
 
   return { ok: true };

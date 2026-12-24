@@ -10,7 +10,7 @@ import styles from "./yuru-update.module.css";
 const idleState: YuruUpdateState = { phase: "idle" };
 
 // サイドバー下部の常設導線。Yuru 自身の更新はこの 1 行で完結する。
-// 押すと更新の前半 (checkout の更新と build) が走り、終わると `Restart to update` に
+// 押すと更新の前半 (ダウンロード) が走り、終わると `Restart to update` に
 // 変わって待つ。いつ再起動するかはユーザーが決める。
 export function YuruUpdateRow() {
   const state = useLive("yuruUpdate:state").value ?? idleState;
@@ -51,7 +51,7 @@ export function YuruUpdateRow() {
         <span>{rowLabel(state)}</span>
       </button>
       {isReady && (
-        // 放置している間に repository が進むことがあるので、もう一度取り直せるようにする。
+        // 放置している間に main が進むことがあるので、もう一度取り直せるようにする。
         <IconButton label="Update again" size="sm" onClick={startUpdate}>
           <RefreshCw size={12} strokeWidth={2} />
         </IconButton>

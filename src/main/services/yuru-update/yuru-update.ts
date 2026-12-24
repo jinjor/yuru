@@ -6,6 +6,8 @@ import type { Errors } from "../errors/index.js";
 interface YuruUpdateDeps {
   // いま動いている Yuru。差し替え対象の Yuru.app 自身のときだけ更新できる。
   runningApp: RunningAppContext;
+  // 更新を実行する CLI (いま動いている Yuru に同梱されたもの)。
+  cliPath: string;
   stateChanged(state: YuruUpdateState): void;
   quit(): void;
 }
@@ -23,7 +25,7 @@ export class YuruUpdate {
   constructor(deps: YuruUpdateDeps, services: { errors: Errors }) {
     this.deps = deps;
     this.errors = services.errors;
-    this.runner = createYuruUpdateRunner();
+    this.runner = createYuruUpdateRunner(deps.cliPath);
     const canUpdate = canUpdateYuru(deps.runningApp);
     this.state = canUpdate.ok
       ? { phase: "idle" }
@@ -34,17 +36,17 @@ export class YuruUpdate {
     return this.state;
   }
 
-  // `ready` からも呼べる。放置している間に repository が進んだ時に取り直すためで、
-  // 更新の有無にかかわらず build まで走らせる (build 済みの内容が壊れた時の復旧経路でもある)。
+  // `ready` からも呼べる。放置している間に main が進んだ時に取り直すためで、
+  // 新しい版の有無にかかわらずダウンロードし直す。
   async startUpdate(): Promise<void> {
     if (this.state.phase !== "idle" && this.state.phase !== "ready") {
       return;
     }
 
     this.setState({ phase: "updating" });
-    const result = await this.runner.updateCheckout();
+    const result = await this.runner.downloadApp();
     if (!result.ok) {
-      // pull だけ済んで build が失敗した checkout を差し替えさせないよう、ready には戻さない。
+      // 前にダウンロードした app は残っていないことがあるので、ready には戻さない。
       this.setState({ phase: "idle" });
       this.errors.recordAppError({
         code: "command_failed",
@@ -64,7 +66,7 @@ export class YuruUpdate {
     this.restarting = true;
     const result = await this.runner.startAppReplacement();
     if (!result.ok) {
-      // build 済みの checkout はそのままなので、ready に留めて押し直せるようにする。
+      // ダウンロードした app はそのままなので、ready に留めて押し直せるようにする。
       this.restarting = false;
       this.errors.recordAppError({
         code: "command_failed",

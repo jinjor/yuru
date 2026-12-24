@@ -5,149 +5,35 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { appPath, ensureAppNotRunning, installApp, waitForAppToExit } from "./app-install.mjs";
+import { discardDownloadedApp, downloadedAppPath, downloadLatestApp } from "./release.mjs";
 import { fail, withoutGitDir } from "./utils.mjs";
 
 const yuruHome = process.env.YURU_HOME ?? path.join(os.homedir(), ".yuru");
-const repoDir = process.env.YURU_REPO_DIR ?? path.join(yuruHome, "repo");
-const appsDir = process.env.YURU_APPLICATIONS_DIR ?? path.join(os.homedir(), "Applications");
-const appPath = path.join(appsDir, "Yuru.app");
 const metadataPath = process.env.YURU_METADATA_PATH ?? path.join(yuruHome, "metadata.json");
-const launcherPath = path.join(yuruHome, "bin", "yuru");
-const UPDATE_CHECKOUT_FLAG = "--update-checkout";
+const DOWNLOAD_FLAG = "--download";
 const REPLACE_APP_FLAG = "--replace-app";
-const APP_EXIT_TIMEOUT_MS = 60_000;
-const APP_EXIT_POLL_INTERVAL_MS = 250;
-const allowedRemotes = new Set([
-  "git@github.com:jinjor/yuru",
-  "git@github.com:jinjor/yuru.git",
-  "https://github.com/jinjor/yuru",
-  "https://github.com/jinjor/yuru.git",
-  "ssh://git@github.com/jinjor/yuru",
-  "ssh://git@github.com/jinjor/yuru.git",
-]);
-// ローカル運用時の操作ミスを防ぐための安全策であり、セキュリティ境界ではない。
-// 忘れた fork の origin など、意図しないリモートのずれに気づけるようにする。
-// このファイルや管理下の checkout を編集できるなら、この検査も回避できる。
 
-export function run(command, args, options = {}) {
-  const { env = process.env, ...rest } = options;
-  return execFileSync(command, args, {
-    cwd: repoDir,
-    stdio: "inherit",
-    ...rest,
-    env: withoutGitDir(env),
-  });
-}
-
-export function read(command, args, options = {}) {
-  const { env = process.env, ...rest } = options;
-  return execFileSync(command, args, {
-    cwd: repoDir,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    ...rest,
-    env: withoutGitDir(env),
-  }).trim();
-}
-
-export function ensureManagedRepo() {
-  if (!fs.existsSync(path.join(repoDir, ".git"))) {
-    fail("Yuru is not installed yet. Run ./install.sh from a Yuru checkout.");
-  }
-}
-
-export function ensureMacOS() {
+function ensureMacOS() {
   if (process.platform !== "darwin") {
-    fail("Yuru local packaging is currently supported on macOS only.");
+    fail("Yuru is currently supported on macOS only.");
   }
 }
 
-export function ensureAppExists() {
+function ensureAppExists() {
   if (!fs.existsSync(appPath)) {
-    fail("Yuru.app is not installed yet. Run: yuru latest");
+    fail("Yuru.app is not installed yet. See https://github.com/jinjor/yuru#readme to install it.");
   }
 }
 
-export function ensureAllowedRemote() {
-  const remoteUrl = read("git", ["remote", "get-url", "origin"]);
-  if (!allowedRemotes.has(remoteUrl)) {
-    fail(`Refusing to update from unexpected origin: ${remoteUrl}`);
-  }
-}
-
-export function ensureCleanWorktree() {
-  const status = read("git", ["status", "--short"]);
-  if (!status) {
-    return;
-  }
-  fail(`Refusing to update because the managed checkout is not clean.\n${status}`);
-}
-
-export function ensureMainBranch() {
-  const branch = read("git", ["branch", "--show-current"]);
-  if (branch !== "main") {
-    fail(
-      `Refusing to update from branch \`${branch}\`. Switch the managed checkout back to \`main\`.`,
-    );
-  }
-}
-
-export function ensureNpm() {
-  let npmVersion;
-  try {
-    npmVersion = execFileSync("npm", ["--version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    fail("npm is required to update Yuru.");
-  }
-
-  const [major, minor] = npmVersion.split(".").map(Number);
-  if (major < 11 || (major === 11 && minor < 16)) {
-    fail(`npm 11.16.0 or later is required to update Yuru. Found npm ${npmVersion}.`);
-  }
-}
-
-function findRunningApp() {
-  const processList = execFileSync("ps", ["-axo", "pid=,command="], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const executablePath = path.join(appPath, "Contents", "MacOS");
-  return (
-    processList
-      .split("\n")
-      .map((line) => line.trim())
-      .find((line) => line.includes(executablePath)) ?? null
-  );
-}
-
-export function ensureAppNotRunning() {
-  if (findRunningApp()) {
-    fail("Yuru.app is running. Quit Yuru and run `yuru latest` again.");
-  }
-}
-
-// Yuru 自身が終了してから差し替えるため、その終了を待つ。Yuru が終了要求を受けてから
-// PTY と子プロセスを片付けるまでに少しかかるので、消えるまで見に行く。
-async function waitForAppToExit() {
-  const deadline = Date.now() + APP_EXIT_TIMEOUT_MS;
-  while (findRunningApp()) {
-    if (Date.now() >= deadline) {
-      throw new Error(
-        `Yuru.app is still running after ${Math.round(APP_EXIT_TIMEOUT_MS / 1000)}s.`,
-      );
-    }
-    await delay(APP_EXIT_POLL_INTERVAL_MS);
-  }
+function launchApp() {
+  execFileSync("open", ["-na", appPath], { stdio: "inherit" });
 }
 
 export function openApp() {
   ensureMacOS();
   ensureAppExists();
-  run("open", ["-na", appPath], { cwd: process.cwd() });
+  launchApp();
 }
 
 function parseMetadata(value) {
@@ -189,7 +75,12 @@ function saveMetadata(metadata) {
 function resolveRepoRoot(directory) {
   const cwd = path.resolve(directory);
   try {
-    return read("git", ["rev-parse", "--show-toplevel"], { cwd });
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: withoutGitDir(process.env),
+    }).trim();
   } catch {
     fail(`Not a directory inside a Git repository: ${cwd}`);
   }
@@ -217,12 +108,17 @@ export function addRepo(args) {
 }
 
 export async function latest(args) {
+  ensureMacOS();
   if (args.length === 0) {
-    updateApp();
+    ensureAppNotRunning();
+    downloadLatestApp();
+    installDownloadedApp();
     return;
   }
-  if (args.length === 1 && args[0] === UPDATE_CHECKOUT_FLAG) {
-    updateCheckout();
+  // 更新の前半。Yuru.app が起動していても安全に走る (ダウンロードして確かめるだけ)。
+  // Yuru の画面からの更新は、まずこれを実行する。
+  if (args.length === 1 && args[0] === DOWNLOAD_FLAG) {
+    downloadLatestApp();
     return;
   }
   if (args.length === 1 && args[0] === REPLACE_APP_FLAG) {
@@ -232,58 +128,19 @@ export async function latest(args) {
   fail("Usage: yuru latest");
 }
 
-function updateApp() {
-  ensureUpdatable();
-  ensureAppNotRunning();
-  pullAndBuild();
-  run("npm", ["run", "package:local"]);
-}
-
-// 更新の前半。Yuru.app が起動していても安全に走る (managed checkout の中だけで完結する)。
-// Yuru の画面からの更新は、まずこれを実行する。
-function updateCheckout() {
-  ensureUpdatable();
-  pullAndBuild();
-}
-
 // 更新の後半。Yuru の終了後に、切り離されたプロセスとして走る。
 // 差し替えに失敗しても Yuru が手元に戻るよう、成否にかかわらず最後に起動し直す
-// (package:local は差し替えに失敗すると旧 app を書き戻すので、戻るのは旧版)。
+// (installApp は差し替えに失敗すると旧 app を書き戻すので、戻るのは旧版)。
 async function replaceApp() {
   try {
     await waitForAppToExit();
-    run("npm", ["run", "package:local"]);
+    installDownloadedApp();
   } finally {
-    run("open", ["-na", appPath], { cwd: process.cwd() });
+    launchApp();
   }
 }
 
-function ensureUpdatable() {
-  ensureMacOS();
-  ensureManagedRepo();
-  ensureNpm();
-  ensureAllowedRemote();
-  ensureCleanWorktree();
-  ensureMainBranch();
-}
-
-function pullAndBuild() {
-  run("git", ["fetch", "origin", "main"]);
-  run("git", ["pull", "--ff-only", "origin", "main"]);
-  updateLauncher();
-  run("npm", ["audit", "--package-lock-only", "--audit-level=high"]);
-  run("npm", ["ci"]);
-  run("npm", ["run", "build"]);
-}
-
-function updateLauncher() {
-  const nextLauncherPath = `${launcherPath}.new`;
-  fs.mkdirSync(path.dirname(launcherPath), { recursive: true });
-  try {
-    fs.copyFileSync(path.join(repoDir, "bin", "yuru"), nextLauncherPath);
-    fs.chmodSync(nextLauncherPath, 0o755);
-    fs.renameSync(nextLauncherPath, launcherPath);
-  } finally {
-    fs.rmSync(nextLauncherPath, { force: true });
-  }
+function installDownloadedApp() {
+  installApp(downloadedAppPath());
+  discardDownloadedApp();
 }

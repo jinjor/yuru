@@ -12,7 +12,7 @@ export interface YuruUpdateState {
 
 export const yuruUpdateContract = {
   invokes: {
-    // 前半を走らせる。ready から呼ぶと、もう一度最新を取り直して build し直す。
+    // 前半を走らせる。ready から呼ぶと、もう一度最新をダウンロードし直す。
     "yuruUpdate:start": {
       args: Type.Tuple([]),
       result: Type.Unsafe<void>({}),

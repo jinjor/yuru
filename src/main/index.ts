@@ -213,6 +213,7 @@ const yuruUpdate = new YuruUpdate(
       packaged: app.isPackaged,
       appPath: app.getAppPath(),
     },
+    cliPath: yuruCliPath,
     stateChanged: () => {
       void live.invalidate("yuruUpdate:state");
     },

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 import { startApiServer } from "../../src/main/api/server.ts";
+import { archiveApp, createApp, signApp } from "./yuru-app-fixture.ts";
 
 const cliPath = path.resolve("scripts/yuru-cli/index.mjs");
 
@@ -29,51 +30,60 @@ function writeExecutable(filePath: string, contents: string): void {
   fs.chmodSync(filePath, 0o755);
 }
 
+const LATEST_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
+interface LatestFixtureOptions {
+  // main の先頭の commit の Release があるか。
+  released?: boolean;
+  // Release の app の中身を、署名した後に書き換えるか。
+  tampered?: boolean;
+  psRunningCalls?: number;
+}
+
 function createLatestFixture(
   t: TestContext,
-  {
-    auditExitCode = 0,
-    npmVersion = "11.16.0",
-    psRunningCalls = 0,
-  }: { auditExitCode?: number; npmVersion?: string; psRunningCalls?: number } = {},
+  { released = true, tampered = false, psRunningCalls = 0 }: LatestFixtureOptions = {},
 ) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-latest-"));
   t.onTestFinished(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const repoDir = path.join(tempDir, "repo");
   const binDir = path.join(tempDir, "bin");
+  const appsDir = path.join(tempDir, "Applications");
   const yuruHome = path.join(tempDir, ".yuru");
-  const launcherPath = path.join(yuruHome, "bin", "yuru");
   const commandLogPath = path.join(tempDir, "commands.log");
-  fs.mkdirSync(path.join(repoDir, ".git"), { recursive: true });
-  fs.mkdirSync(path.join(repoDir, "bin"));
+  const archivePath = path.join(tempDir, "release.zip");
   fs.mkdirSync(binDir);
+  createApp(path.join(appsDir, "Yuru.app"), "old");
 
-  writeExecutable(path.join(repoDir, "bin", "yuru"), "updated yuru launcher\n");
+  const releasedAppPath = path.join(tempDir, "release", "Yuru.app");
+  createApp(releasedAppPath, "new");
+  signApp(releasedAppPath);
+  if (tampered) {
+    fs.writeFileSync(path.join(releasedAppPath, "Contents/Resources/app/version"), "tampered");
+  }
+  archiveApp(releasedAppPath, archivePath);
 
   writeExecutable(
     path.join(binDir, "git"),
     `#!/bin/sh
-printf 'git %s\\n' "$*" >> "$YURU_COMMAND_LOG"
-case "$*" in
-  "remote get-url origin") printf 'https://github.com/jinjor/yuru.git\\n' ;;
-  "branch --show-current") printf 'main\\n' ;;
-esac
+printf '${LATEST_COMMIT}\\trefs/heads/main\\n'
 `,
   );
+  // 本物と同じく --output に書き、--write-out の HTTP ステータスを標準出力に出す。
   writeExecutable(
-    path.join(binDir, "npm"),
+    path.join(binDir, "curl"),
     `#!/bin/sh
-printf 'npm %s\\n' "$*" >> "$YURU_COMMAND_LOG"
-if [ "$1" = "--version" ]; then
-  printf '%s\\n' "$YURU_NPM_VERSION"
-  exit 0
+for last; do :; done
+printf 'curl %s\\n' "$last" >> "$YURU_COMMAND_LOG"
+if [ "$YURU_RELEASED" = "false" ]; then
+  printf 404
+  exit 22
 fi
-if [ "$1" = "audit" ]; then
-  exit "$YURU_AUDIT_EXIT"
-fi
+while [ "$1" != "--output" ]; do shift; done
+cp "$YURU_RELEASE_ARCHIVE" "$2"
+printf 200
 `,
   );
   // 起動中の Yuru.app を、最初の psRunningCalls 回だけ見せる。--replace-app の
@@ -97,19 +107,29 @@ printf 'open %s\\n' "$*" >> "$YURU_COMMAND_LOG"
   );
 
   return {
-    commandLogPath,
-    launcherPath,
+    appsDir,
+    launcherPath: path.join(yuruHome, "bin", "yuru"),
+    psCountPath: path.join(tempDir, "ps-count"),
+    installedVersion: () =>
+      fs.readFileSync(path.join(appsDir, "Yuru.app/Contents/Resources/app/version"), "utf8"),
+    loggedCommands: (prefix: string) =>
+      fs.existsSync(commandLogPath)
+        ? fs
+            .readFileSync(commandLogPath, "utf8")
+            .trim()
+            .split("\n")
+            .filter((line) => line.startsWith(prefix))
+        : [],
     env: cleanGitEnv({
       ...process.env,
       PATH: `${binDir}:${process.env.PATH}`,
-      YURU_APPLICATIONS_DIR: path.join(tempDir, "Applications"),
-      YURU_AUDIT_EXIT: String(auditExitCode),
+      YURU_APPLICATIONS_DIR: appsDir,
       YURU_COMMAND_LOG: commandLogPath,
       YURU_HOME: yuruHome,
-      YURU_NPM_VERSION: npmVersion,
       YURU_PS_COUNT_FILE: path.join(tempDir, "ps-count"),
       YURU_PS_RUNNING_CALLS: String(psRunningCalls),
-      YURU_REPO_DIR: repoDir,
+      YURU_RELEASED: String(released),
+      YURU_RELEASE_ARCHIVE: archivePath,
     }),
   };
 }
@@ -338,7 +358,11 @@ test("yuru session create は端末の topic と repo、worktree、provider、mo
       "--prompt",
       "Implement step 3.\nKeep the change focused.",
     ],
-    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_TOPIC_ID: "topic-1", YURU_REPO_PATH: "/repo" }),
+    cleanYuruEnv({
+      YURU_API_SOCKET: socketPath,
+      YURU_TOPIC_ID: "topic-1",
+      YURU_REPO_PATH: "/repo",
+    }),
   );
 
   assert.deepEqual(result, {
@@ -408,7 +432,11 @@ test("yuru session create --new-topic は topic の端末からでも topicId �
       "--prompt",
       "Check the edge case.",
     ],
-    cleanYuruEnv({ YURU_API_SOCKET: socketPath, YURU_TOPIC_ID: "topic-1", YURU_REPO_PATH: "/repo" }),
+    cleanYuruEnv({
+      YURU_API_SOCKET: socketPath,
+      YURU_TOPIC_ID: "topic-1",
+      YURU_REPO_PATH: "/repo",
+    }),
   );
 
   assert.deepEqual(result, {
@@ -456,140 +484,90 @@ test("yuru session create は Yuru terminal 外では実行しない", async () 
   });
 });
 
+const macOnly = { skip: process.platform !== "darwin" || process.arch !== "arm64" };
+
 test(
-  "yuru latest audits the pulled lockfile before installing dependencies",
-  { skip: process.platform !== "darwin" },
+  "yuru latest は main の先頭のビルドを取得し、app と yuru コマンドを差し替える",
+  macOnly,
   (t) => {
-    const { commandLogPath, env, launcherPath } = createLatestFixture(t);
+    const { appsDir, env, installedVersion, launcherPath, loggedCommands } = createLatestFixture(t);
 
     runLatest(env);
 
-    assert.equal(fs.readFileSync(launcherPath, "utf8"), "updated yuru launcher\n");
+    assert.deepEqual(loggedCommands("curl "), [
+      `curl https://github.com/jinjor/yuru/releases/download/build-${LATEST_COMMIT}/Yuru-darwin-arm64.zip`,
+    ]);
+    assert.equal(installedVersion(), "new");
+    assert.equal(fs.readFileSync(launcherPath, "utf8"), "new launcher\n");
     assert.equal(fs.statSync(launcherPath).mode & 0o777, 0o755);
-    assert.equal(fs.existsSync(`${launcherPath}.new`), false);
-
-    const npmCommands = fs
-      .readFileSync(commandLogPath, "utf8")
-      .trim()
-      .split("\n")
-      .filter((line) => line.startsWith("npm "));
-    assert.deepEqual(npmCommands, [
-      "npm --version",
-      "npm audit --package-lock-only --audit-level=high",
-      "npm ci",
-      "npm run build",
-      "npm run package:local",
-    ]);
+    // ダウンロードしたものも、差し替え前の app も残さない。
+    assert.deepEqual(fs.readdirSync(appsDir), ["Yuru.app"]);
+    assert.deepEqual(loggedCommands("open "), []);
   },
 );
 
-test(
-  "yuru latest stops before npm ci when the audit fails",
-  { skip: process.platform !== "darwin" },
-  (t) => {
-    const { commandLogPath, env, launcherPath } = createLatestFixture(t, {
-      auditExitCode: 1,
-    });
+test("yuru latest は Yuru が起動していれば何もしない", macOnly, (t) => {
+  const { env, installedVersion, loggedCommands } = createLatestFixture(t, { psRunningCalls: 1 });
 
-    assert.throws(
-      () => runLatest(env),
-      (error) => execFailure(error).status === 1,
-    );
+  assert.throws(
+    () => runLatest(env),
+    (error) => /Yuru\.app is running/.test(String(execFailure(error).stderr)),
+  );
 
-    assert.equal(fs.readFileSync(launcherPath, "utf8"), "updated yuru launcher\n");
+  assert.equal(installedVersion(), "old");
+  assert.deepEqual(loggedCommands("curl "), []);
+});
 
-    const npmCommands = fs
-      .readFileSync(commandLogPath, "utf8")
-      .trim()
-      .split("\n")
-      .filter((line) => line.startsWith("npm "));
-    assert.deepEqual(npmCommands, [
-      "npm --version",
-      "npm audit --package-lock-only --audit-level=high",
-    ]);
-  },
-);
+test("yuru latest は main の先頭がまだビルドされていなければ、それを伝えて止まる", macOnly, (t) => {
+  const { appsDir, env, installedVersion } = createLatestFixture(t, { released: false });
 
-test(
-  "yuru latest requires an npm version with install-script policies",
-  { skip: process.platform !== "darwin" },
-  (t) => {
-    const { env } = createLatestFixture(t, { npmVersion: "11.15.0" });
+  assert.throws(
+    () => runLatest(env),
+    (error) => /Yuru 01234567 has not been built yet/.test(String(execFailure(error).stderr)),
+  );
 
-    assert.throws(
-      () => runLatest(env),
-      (error) =>
-        execFailure(error).status === 1 &&
-        execFailure(error).stderr ===
-          "npm 11.16.0 or later is required to update Yuru. Found npm 11.15.0.\n",
-    );
-  },
-);
+  assert.equal(installedVersion(), "old");
+  assert.deepEqual(fs.readdirSync(appsDir), ["Yuru.app"]);
+});
 
-function loggedCommands(commandLogPath: string, prefix: string): string[] {
-  return fs
-    .readFileSync(commandLogPath, "utf8")
-    .trim()
-    .split("\n")
-    .filter((line) => line.startsWith(prefix));
-}
+test("yuru latest は署名の検証に通らない app を入れない", macOnly, (t) => {
+  const { appsDir, env, installedVersion } = createLatestFixture(t, { tampered: true });
 
-test(
-  "yuru latest --update-checkout は build までで、app を差し替えない",
-  { skip: process.platform !== "darwin" },
-  (t) => {
-    const { commandLogPath, env, launcherPath } = createLatestFixture(t);
+  assert.throws(
+    () => runLatest(env),
+    (error) => execFailure(error).status === 1,
+  );
 
-    runLatest(env, "--update-checkout");
+  assert.equal(installedVersion(), "old");
+  assert.deepEqual(fs.readdirSync(appsDir), ["Yuru.app"]);
+});
 
-    assert.equal(fs.readFileSync(launcherPath, "utf8"), "updated yuru launcher\n");
-    assert.deepEqual(loggedCommands(commandLogPath, "npm "), [
-      "npm --version",
-      "npm audit --package-lock-only --audit-level=high",
-      "npm ci",
-      "npm run build",
-    ]);
-    assert.deepEqual(loggedCommands(commandLogPath, "open "), []);
-  },
-);
+test("画面からの更新は、前半でダウンロードだけ行い、後半で終了を待って差し替える", macOnly, (t) => {
+  const { appsDir, env, installedVersion, loggedCommands, psCountPath } = createLatestFixture(t, {
+    psRunningCalls: 2,
+  });
 
-test(
-  "yuru latest --replace-app は Yuru の終了を待ってから差し替えて起動し直す",
-  { skip: process.platform !== "darwin" },
-  (t) => {
-    const { commandLogPath, env } = createLatestFixture(t, { psRunningCalls: 2 });
+  runLatest(env, "--download");
+  assert.equal(installedVersion(), "old");
+  assert.deepEqual(loggedCommands("open "), []);
 
-    runLatest(env, "--replace-app");
+  runLatest(env, "--replace-app");
+  // 起動中に見えている間は待ち、消えてから差し替える。
+  assert.equal(fs.readFileSync(psCountPath, "utf8"), "3");
+  assert.equal(installedVersion(), "new");
+  assert.equal(loggedCommands("curl ").length, 1);
+  assert.deepEqual(loggedCommands("open "), [`open -na ${path.join(appsDir, "Yuru.app")}`]);
+});
 
-    // 起動中に見えている間は待ち、消えてから package:local に進む。
-    assert.deepEqual(loggedCommands(commandLogPath, "npm "), ["npm run package:local"]);
-    assert.deepEqual(loggedCommands(commandLogPath, "open "), [
-      `open -na ${path.join(env.YURU_APPLICATIONS_DIR, "Yuru.app")}`,
-    ]);
-    assert.deepEqual(loggedCommands(commandLogPath, "git "), []);
-  },
-);
+test("yuru latest --replace-app は差し替えに失敗しても Yuru を起動し直す", macOnly, (t) => {
+  // 前半を走らせていないので、差し替える app がない。
+  const { appsDir, env, installedVersion, loggedCommands } = createLatestFixture(t);
 
-test(
-  "yuru latest --replace-app は差し替えに失敗しても Yuru を起動し直す",
-  { skip: process.platform !== "darwin" },
-  (t) => {
-    const { commandLogPath, env } = createLatestFixture(t);
-    writeExecutable(
-      path.join(path.dirname(env.YURU_PS_COUNT_FILE), "bin", "npm"),
-      `#!/bin/sh
-printf 'npm %s\\n' "$*" >> "$YURU_COMMAND_LOG"
-exit 1
-`,
-    );
+  assert.throws(
+    () => runLatest(env, "--replace-app"),
+    (error) => execFailure(error).status === 1,
+  );
 
-    assert.throws(
-      () => runLatest(env, "--replace-app"),
-      (error) => execFailure(error).status === 1,
-    );
-
-    assert.deepEqual(loggedCommands(commandLogPath, "open "), [
-      `open -na ${path.join(env.YURU_APPLICATIONS_DIR, "Yuru.app")}`,
-    ]);
-  },
-);
+  assert.equal(installedVersion(), "old");
+  assert.deepEqual(loggedCommands("open "), [`open -na ${path.join(appsDir, "Yuru.app")}`]);
+});

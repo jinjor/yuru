@@ -2,16 +2,15 @@
 
 set -euo pipefail
 
-YURU_HOME="${YURU_HOME:-$HOME/.yuru}"
-YURU_REPO_DIR="${YURU_REPO_DIR:-$YURU_HOME/repo}"
 YURU_APPLICATIONS_DIR="${YURU_APPLICATIONS_DIR:-$HOME/Applications}"
-CLI_PATH="$YURU_REPO_DIR/scripts/yuru-cli/index.mjs"
 APP_PATH="$YURU_APPLICATIONS_DIR/Yuru.app"
+# CLI は app に同梱されたものを使う。app と CLI は必ず同じ版になる。
+CLI_PATH="$APP_PATH/Contents/Resources/app/scripts/yuru-cli/index.mjs"
 COMMAND="${1:-open}"
 
 open_app() {
   if [[ ! -d "$APP_PATH" ]]; then
-    echo "Yuru.app is not installed yet. Run: yuru latest" >&2
+    echo "Yuru.app is not installed yet. See https://github.com/jinjor/yuru#readme to install it." >&2
     exit 1
   fi
 
@@ -23,7 +22,7 @@ if [[ "$COMMAND" == "open" ]]; then
 fi
 
 if [[ ! -f "$CLI_PATH" ]]; then
-  echo "Yuru is not installed yet. Run ./install.sh from a Yuru checkout." >&2
+  echo "Yuru is not installed yet. See https://github.com/jinjor/yuru#readme to install it." >&2
   exit 1
 fi
 
