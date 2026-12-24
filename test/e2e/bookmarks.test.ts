@@ -3,8 +3,9 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  bookmarksButton,
-  bookmarksPopover,
+  addBookmarkDialog,
+  addBookmarkFromModal,
+  bookmarksPane,
   closeYuru,
   codePanel,
   createCommittedRepo,
@@ -24,10 +25,11 @@ const PNG_DATA_URL =
 
 const PLACEHOLDER = "Add URL or /tmp/file.md";
 
-async function openBookmarks(window: Page): Promise<Locator> {
-  await bookmarksButton(window).click();
-  await expect(bookmarksPopover(window)).toBeVisible();
-  return bookmarksPopover(window);
+async function openAddBookmarkDialog(window: Page): Promise<Locator> {
+  await bookmarksPane(window).getByRole("button", { name: "Add bookmark" }).click();
+  const dialog = addBookmarkDialog(window);
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 // ブックマークは topic ごとに持つ。空の topic を 1 つ選んだ状態で起動する。
@@ -48,8 +50,8 @@ async function launchWithTopic(
 
 // 実際のクリップボードは使えないので、画像 1 件を持つ paste イベントを入力欄へ送る。
 // 実際の貼り付けと同じく、フォーカスされた入力欄が起点になる。
-async function pasteImage(pane: Locator): Promise<void> {
-  const input = pane.getByPlaceholder(PLACEHOLDER);
+async function pasteImage(dialog: Locator): Promise<void> {
+  const input = dialog.getByPlaceholder(PLACEHOLDER);
   await input.focus();
   await input.evaluate(async (element, dataUrl) => {
     const blob = await (await fetch(dataUrl)).blob();
@@ -67,29 +69,30 @@ test("入力欄に URL を入れて Enter でブックマークが増える", as
     app = launched.app;
     const window = launched.window;
 
-    const pane = await openBookmarks(window);
-    await expect(pane.getByText("No bookmarks", { exact: true })).toBeVisible();
+    const pane = bookmarksPane(window);
+    await expect(pane).toBeVisible();
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
 
-    const input = pane.getByPlaceholder(PLACEHOLDER);
-    await input.fill("http://example.com/typed");
-    await input.press("Enter");
-
+    await addBookmarkFromModal(window, "http://example.com/typed");
     await expect(pane.getByRole("listitem")).toHaveCount(1);
     await expect(pane).toContainText("http://example.com/typed");
-    // 成功したら入力は空に戻る
-    await expect(input).toHaveValue("");
 
-    // http/https でないものは登録されず、入力は直せるように残る
+    // http/https でないものは登録されず、ダイアログが開いたままエラーが出て入力も残る
+    const dialog = await openAddBookmarkDialog(window);
+    const input = dialog.getByPlaceholder(PLACEHOLDER);
     await input.fill("ftp://example.com/file");
     await input.press("Enter");
-    await expect(pane.getByRole("listitem")).toHaveCount(1);
+    await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(input).toHaveValue("ftp://example.com/file");
+    await expect(pane.getByRole("listitem")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
   } finally {
     await closeYuru(app);
   }
 });
 
-test("Bookmarks ボタンは件数を出し、0 件では出さない", async () => {
+test("Bookmarks は件数を出し、見出しクリックでたためる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -97,25 +100,34 @@ test("Bookmarks ボタンは件数を出し、0 件では出さない", async ()
     app = launched.app;
     const window = launched.window;
 
-    const tab = bookmarksButton(window);
-    await expect(tab.getByLabel(/ bookmarks$/)).toHaveCount(0);
+    const pane = bookmarksPane(window);
+    await expect(pane.getByLabel("0 bookmarks")).toHaveText("0");
 
-    const pane = await openBookmarks(window);
-    const input = pane.getByPlaceholder(PLACEHOLDER);
-    await input.fill("http://example.com/one");
-    await input.press("Enter");
-    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("1");
+    await addBookmarkFromModal(window, "http://example.com/one");
+    await expect(pane.getByLabel("1 bookmarks")).toHaveText("1");
 
-    await input.fill("http://example.com/two");
-    await input.press("Enter");
-    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("2");
+    await addBookmarkFromModal(window, "http://example.com/two");
+    await expect(pane.getByLabel("2 bookmarks")).toHaveText("2");
 
     await pane
       .getByRole("listitem")
       .filter({ hasText: "http://example.com/one" })
       .getByLabel("Remove bookmark")
       .click();
-    await expect(tab.getByLabel(/ bookmarks$/)).toHaveText("1");
+    await expect(pane.getByLabel("1 bookmarks")).toHaveText("1");
+
+    // たたむと一覧は隠れ、件数は見出しに残る
+    const toggle = pane.getByRole("button", { name: /^Bookmarks/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
+    await expect(pane.getByLabel("1 bookmarks")).toHaveText("1");
+
+    // たたんだ状態から追加すると自動で展開する
+    await addBookmarkFromModal(window, "http://example.com/three");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(pane.getByRole("listitem")).toHaveCount(2);
   } finally {
     await closeYuru(app);
   }
@@ -129,17 +141,17 @@ test("貼り付けた画像は × で破棄でき、打ちかけの URL は消�
     app = launched.app;
     const window = launched.window;
 
-    const pane = await openBookmarks(window);
-    const input = pane.getByPlaceholder(PLACEHOLDER);
+    const dialog = await openAddBookmarkDialog(window);
+    const input = dialog.getByPlaceholder(PLACEHOLDER);
     await input.fill("http://example.com/typing");
-    await pasteImage(pane);
-    await expect(pane.getByRole("button", { name: "Discard image" })).toBeVisible();
+    await pasteImage(dialog);
+    await expect(dialog.getByRole("button", { name: "Discard image" })).toBeVisible();
 
     // チップは透明な入力欄の下にあるが、× は押せる
-    await pane.getByRole("button", { name: "Discard image" }).click();
-    await expect(pane.getByRole("button", { name: "Discard image" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Discard image" }).click();
+    await expect(dialog.getByRole("button", { name: "Discard image" })).toHaveCount(0);
     await expect(input).toHaveValue("http://example.com/typing");
-    await expect(pane.getByRole("listitem")).toHaveCount(0);
+    await expect(bookmarksPane(window).getByRole("listitem")).toHaveCount(0);
   } finally {
     await closeYuru(app);
   }
@@ -153,19 +165,21 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
     app = launched.app;
     const window = launched.window;
 
-    const pane = await openBookmarks(window);
-    await pasteImage(pane);
+    const pane = bookmarksPane(window);
+    const dialog = await openAddBookmarkDialog(window);
+    await pasteImage(dialog);
 
     // 貼り付けただけでは登録されず、添付として入力欄に留まる
     // 添付は、入力欄の中に × で破棄できるチップとして出る。
-    const attachment = pane.getByRole("button", { name: "Discard image" });
-    const input = pane.getByPlaceholder(PLACEHOLDER);
+    const attachment = dialog.getByRole("button", { name: "Discard image" });
+    const input = dialog.getByPlaceholder(PLACEHOLDER);
     await expect(attachment).toBeVisible();
     await expect(pane.getByRole("listitem")).toHaveCount(0);
     // 入力欄は外れずに残るので、貼り付けた直後もそのまま Enter を受けられる
     await expect(input).toBeFocused();
 
     await input.press("Enter");
+    await expect(dialog).toHaveCount(0);
 
     await expect(pane.getByRole("listitem")).toHaveText([/Pasted image/]);
     const row = pane.getByRole("listitem").filter({ hasText: "Pasted image" });
@@ -173,8 +187,6 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
     const images = await readdir(path.join(context.yuruHome, "bookmark-images"));
     expect(images).toHaveLength(1);
     await expect(row.locator("img")).toHaveAttribute("src", new RegExp(`^file://.*${images[0]}$`));
-    // 添付は登録後に消える
-    await expect(attachment).toHaveCount(0);
 
     // 行のクリックは、外部ブラウザではなくプレビューで開く
     await row.getByRole("button", { name: "Pasted image" }).click();
@@ -184,9 +196,7 @@ test("入力欄に画像を貼り付けて Enter で画像のブックマーク�
     // git を通さない 1 枚絵として出る (Before / After には割れない)
     await expect(codePanel(window).getByRole("figure")).toHaveText([/^1 × 1 · /]);
 
-    // 開くと浮き窓は閉じる。削除するとブックマークも実体も残らない
-    await expect(bookmarksPopover(window)).toHaveCount(0);
-    await openBookmarks(window);
+    // 削除するとブックマークも実体も残らない
     await row.getByRole("button", { name: "Remove bookmark" }).click();
     await expect(pane.getByRole("listitem")).toHaveCount(0);
     expect(await readdir(path.join(context.yuruHome, "bookmark-images"))).toHaveLength(0);
@@ -206,16 +216,18 @@ test("worktree の外のファイルを絶対パスでブックマークでき�
     app = launched.app;
     const window = launched.window;
 
-    const pane = await openBookmarks(window);
-    const input = pane.getByPlaceholder(PLACEHOLDER);
-    await input.fill(notePath);
-    await input.press("Enter");
+    const pane = bookmarksPane(window);
+    await addBookmarkFromModal(window, notePath);
     const row = pane.getByRole("listitem").filter({ hasText: "notes.md" });
     await expect(row).toHaveCount(1);
 
     // 存在しない相対パスは登録しない。
+    const dialog = await openAddBookmarkDialog(window);
+    const input = dialog.getByPlaceholder(PLACEHOLDER);
     await input.fill("relative/notes.md");
     await input.press("Enter");
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(pane.getByRole("listitem")).toHaveCount(1);
 
     await row.getByRole("button", { name: /notes\.md/ }).click();
@@ -244,22 +256,17 @@ test("ブックマークは topic ごとに分かれ、同じ topic の worktree
     const window = launched.window;
     await topicCard(window, "First").click();
 
-    const pane = await openBookmarks(window);
-    await expect(window.getByRole("dialog", { name: "Bookmarks · First" })).toBeVisible();
-    const input = pane.getByPlaceholder(PLACEHOLDER);
-    await input.fill("http://example.com/first");
-    await input.press("Enter");
+    const pane = bookmarksPane(window);
+    await addBookmarkFromModal(window, "http://example.com/first");
     await expect(pane.getByRole("listitem")).toHaveCount(1);
-    await window.keyboard.press("Escape");
 
     await worktreeRow(window, "shared-bookmarks").click();
-    await expect(bookmarksButton(window).getByLabel(/ bookmarks$/)).toHaveText("1");
+    await expect(pane.getByLabel("1 bookmarks")).toHaveText("1");
+    await expect(pane.getByRole("listitem")).toHaveCount(1);
 
     await topicCard(window, "Second").click();
-    await expect(bookmarksButton(window).getByLabel(/ bookmarks$/)).toHaveCount(0);
-    const secondPane = await openBookmarks(window);
-    await expect(window.getByRole("dialog", { name: "Bookmarks · Second" })).toBeVisible();
-    await expect(secondPane.getByText("No bookmarks", { exact: true })).toBeVisible();
+    await expect(pane.getByLabel("0 bookmarks")).toHaveText("0");
+    await expect(pane.getByRole("listitem")).toHaveCount(0);
   } finally {
     await closeYuru(app);
     await context.cleanup();

@@ -11,7 +11,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-subtle);
 
       h2 {
         font-size: 12px;
@@ -29,8 +29,7 @@
 
     .worktreeListRows {
       padding: 6px 10px 8px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(17, 21, 29, 0.28);
+      border-bottom: 1px solid var(--border-subtle);
       max-height: 224px;
       overflow-y: auto;
       display: flex;

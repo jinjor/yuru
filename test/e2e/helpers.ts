@@ -569,13 +569,24 @@ export function worktreeRow(window: Page, label: string): Locator {
   return worktreeList(window).getByRole("option", { name: label, exact: true });
 }
 
-// ターミナルバーの Bookmarks ボタン。topic を選んでいるときだけ出る。
-export function bookmarksButton(window: Page): Locator {
-  return window.getByRole("main").getByRole("button", { name: "Bookmarks", exact: true });
+// 右ペインの Bookmarks 欄。topic を選んでいるときだけ出る。
+export function bookmarksPane(window: Page): Locator {
+  return rightPane(window).getByRole("region", { name: "Bookmarks" });
 }
 
-export function bookmarksPopover(window: Page): Locator {
-  return window.getByRole("dialog", { name: /^Bookmarks · / });
+export function addBookmarkDialog(window: Page): Locator {
+  return window.getByRole("dialog", { name: "Add Bookmark" });
+}
+
+// + から Add Bookmark ダイアログを開いて 1 件登録し、閉じるまで待つ。
+export async function addBookmarkFromModal(window: Page, value: string): Promise<void> {
+  await bookmarksPane(window).getByRole("button", { name: "Add bookmark" }).click();
+  const dialog = addBookmarkDialog(window);
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByPlaceholder("Add URL or /tmp/file.md");
+  await input.fill(value);
+  await input.press("Enter");
+  await expect(dialog).toHaveCount(0);
 }
 
 // Explorer の Search タブ。

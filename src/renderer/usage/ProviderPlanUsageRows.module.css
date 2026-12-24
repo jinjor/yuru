@@ -3,7 +3,7 @@
      同じくアプリ全体の情報である Errors 行と並べて sidebar のフッタに置く */
   .providerPlanUsageRows {
     flex-shrink: 0;
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-subtle);
     padding: 4px 12px 5px;
     font-size: 12px;
     container-type: inline-size;

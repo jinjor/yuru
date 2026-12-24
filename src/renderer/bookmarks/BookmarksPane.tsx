@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { Pencil, X } from "lucide-react";
-import { type ShowErrorToast, useErrorToast } from "../lib/ErrorToast";
-import type { Bookmark, BookmarkError } from "../../shared/bookmarks";
-import type { UnexpectedError } from "../../shared/result";
-import { EmptyState } from "../lib/EmptyState";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Pencil, Plus, X } from "lucide-react";
+import { useErrorToast } from "../lib/ErrorToast";
+import type { Bookmark } from "../../shared/bookmarks";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import { useLive } from "../lib/useLive";
+import { AddBookmarkModal } from "./AddBookmarkModal";
+import { formatBookmarkError } from "./bookmarkError";
 import styles from "./BookmarksPane.module.css";
 
+const noBookmarks: Bookmark[] = [];
+
 interface BookmarksPaneProps {
-  // 一覧はボタンの件数にも要るので、取得と購読は BookmarksButton が持つ。
-  bookmarks: readonly Bookmark[];
   // 画像とファイルのブックマークを開く。path は絶対パス。
   onOpenPath: (path: string) => void;
   topicId: string;
@@ -23,35 +24,6 @@ interface BookmarkRowProps {
   onOpen: () => void;
   onRemove: () => void;
   onStartRename: () => void;
-}
-
-function notifyBookmarkError(
-  showErrorToast: ShowErrorToast,
-  error: BookmarkError | UnexpectedError,
-): void {
-  switch (error.kind) {
-    case "invalid-url":
-      showErrorToast(
-        "Only http/https/chrome URLs and absolute file paths can be bookmarked.",
-        error.url,
-      );
-      return;
-    case "unsupported-image":
-      showErrorToast(`Only ${error.supportedFormats.join(", ")} images can be bookmarked.`);
-      return;
-    case "empty-title":
-      showErrorToast("Bookmark title can't be empty.");
-      return;
-    case "github-title-managed":
-      showErrorToast("GitHub bookmarks follow the GitHub title and can't be renamed.", error.url);
-      return;
-    case "topic-unavailable":
-      showErrorToast("This topic is no longer available.");
-      return;
-    case "unexpected":
-      showErrorToast(error.message, error.detail);
-      return;
-  }
 }
 
 // 一覧の 1 行。画像はサムネイルとタイトルを横に並べ、リンクとファイルはタイトルの下に
@@ -89,30 +61,28 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
   );
 }
 
-// topic に紐づくブックマークの一覧と、その下の入力欄。入力欄には URL か絶対パスを入れるか、
-// 画像を貼り付けて Enter で登録する。ターミナルの URL クリックでも登録できる。
-// クリックすると、リンクは既定ブラウザ、画像とファイルはコードパネルで開く。
-export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneProps) {
+// 右ペインのいちばん上に置く、topic に紐づくブックマークの欄。1 件以上あるときは
+// 見出しのクリックでたためる。追加は + からダイアログを開いて行う (ターミナルの
+// URL クリックでも登録できる)。クリックすると、リンクは既定ブラウザ、画像とファイルは
+// コードパネルで開く。
+export const BookmarksPane = memo(function BookmarksPane({
+  onOpenPath,
+  topicId,
+}: BookmarksPaneProps) {
   const showErrorToast = useErrorToast();
+  const bookmarksLive = useLive("bookmarks", topicId);
+  const loadedBookmarks = bookmarksLive.failed ? noBookmarks : bookmarksLive.value;
+  const bookmarks = loadedBookmarks ?? noBookmarks;
+  const [expanded, setExpanded] = useState(true);
+  const [adding, setAdding] = useState(false);
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
-  const [composeUrl, setComposeUrl] = useState("");
-  // 貼り付けた画像。Enter で登録するまではここに留めておく。
-  const [attachedImage, setAttachedImage] = useState<string | null>(null);
   // Escape で編集を閉じると、input が外れる際に blur も発火する。その blur で
   // 保存が走ってしまわないようにするための一時的なフラグ。
   const cancellingRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   // 追加したものは末尾に入るので、一覧が届いたら末尾まで送って結果を見せる。
   const scrollToEndRef = useRef(false);
-
-  const [previousTopicId, setPreviousTopicId] = useState(topicId);
-  if (previousTopicId !== topicId) {
-    setPreviousTopicId(topicId);
-    setEditingUrl(null);
-    setComposeUrl("");
-    setAttachedImage(null);
-  }
 
   useEffect(() => {
     if (!scrollToEndRef.current) {
@@ -124,6 +94,16 @@ export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneP
       list.scrollTop = list.scrollHeight;
     }
   }, [bookmarks]);
+
+  const handleAdded = useCallback(() => {
+    setAdding(false);
+    setExpanded(true);
+    scrollToEndRef.current = true;
+  }, []);
+
+  const handleCloseAdd = useCallback(() => {
+    setAdding(false);
+  }, []);
 
   // 画像は保存した実体を、ファイルはそのパスをコードパネルで開く。リンクは既定ブラウザ。
   const openBookmark = (bookmark: Bookmark): void => {
@@ -155,63 +135,63 @@ export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneP
     }
     void invoke("bookmarks:rename", topicId, bookmark.url, title).then((result) => {
       if (!result.ok) {
-        notifyBookmarkError(showErrorToast, result.error);
+        const formatted = formatBookmarkError(result.error);
+        showErrorToast(formatted.message, formatted.detail);
       }
     });
   };
 
-  // 入力は成功したときだけ空にする。失敗しても入れ直さずに直せるようにしておく。
-  const submitCompose = (): void => {
-    if (attachedImage) {
-      void invoke("bookmarks:addImage", topicId, attachedImage).then((result) => {
-        if (!result.ok) {
-          notifyBookmarkError(showErrorToast, result.error);
-          return;
-        }
-        setAttachedImage(null);
-        scrollToEndRef.current = true;
-      });
-      return;
-    }
-    const url = composeUrl.trim();
-    if (!url) {
-      return;
-    }
-    void invoke("bookmarks:add", topicId, url).then((result) => {
-      if (!result.ok) {
-        notifyBookmarkError(showErrorToast, result.error);
-        return;
-      }
-      setComposeUrl("");
-      scrollToEndRef.current = true;
-    });
-  };
-
-  const handleComposePaste = (event: React.ClipboardEvent<HTMLDivElement>): void => {
-    const image = Array.from(event.clipboardData.items)
-      .find((item) => item.type.startsWith("image/"))
-      ?.getAsFile();
-    if (!image) {
-      // 画像以外の貼り付けは、そのまま入力欄のテキストとして入る。
-      return;
-    }
-    event.preventDefault();
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAttachedImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(image);
-  };
+  const showList = expanded && bookmarks.length > 0;
 
   return (
-    <div className={styles.bookmarksPane}>
-      <div ref={listRef} className={styles.bookmarksList} role="list" aria-label="Bookmarks">
-        {bookmarks.length === 0 ? (
-          <EmptyState>No bookmarks</EmptyState>
+    <section className={styles.bookmarksPane} aria-label="Bookmarks">
+      <div className={`${styles.bookmarksHeader}${showList ? "" : ` ${styles.collapsed}`}`}>
+        {bookmarks.length > 0 ? (
+          <button
+            type="button"
+            className={styles.bookmarksToggle}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            <h2 className={styles.bookmarksHeadingLabel}>Bookmarks</h2>
+            <span className={styles.bookmarksCount} aria-label={`${bookmarks.length} bookmarks`}>
+              {bookmarks.length}
+            </span>
+          </button>
         ) : (
-          bookmarks.map((bookmark) =>
+          <div className={styles.bookmarksTitleGroup}>
+            <h2 className={styles.bookmarksHeadingLabel}>Bookmarks</h2>
+            {loadedBookmarks && (
+              <span className={styles.bookmarksCount} aria-label="0 bookmarks">
+                0
+              </span>
+            )}
+          </div>
+        )}
+        <div className={styles.bookmarksHeaderActions}>
+          <IconButton label="Add bookmark" size="sm" onClick={() => setAdding(true)}>
+            <Plus size={13} strokeWidth={2} aria-hidden="true" />
+          </IconButton>
+          {bookmarks.length > 0 && (
+            <button
+              type="button"
+              className={styles.bookmarksChevronButton}
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={() => setExpanded((prev) => !prev)}
+            >
+              {expanded ? (
+                <ChevronDown size={14} strokeWidth={2} />
+              ) : (
+                <ChevronRight size={14} strokeWidth={2} />
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+      {showList && (
+        <div ref={listRef} className={styles.bookmarksList} role="list" aria-label="Bookmarks">
+          {bookmarks.map((bookmark) =>
             editingUrl === bookmark.url ? (
               <div
                 className={`${styles.bookmarkRow} ${styles.bookmarkRowEditing}`}
@@ -254,43 +234,12 @@ export function BookmarksPane({ bookmarks, onOpenPath, topicId }: BookmarksPaneP
                 }}
               />
             ),
-          )
-        )}
-      </div>
-      <div
-        className={`${styles.bookmarkCompose}${attachedImage ? ` ${styles.attached}` : ""}`}
-        onPaste={handleComposePaste}
-      >
-        {attachedImage && (
-          <div className={styles.bookmarkComposeAttachment}>
-            <img className={styles.bookmarkComposeThumbnail} src={attachedImage} alt="" />
-            <span className={styles.bookmarkComposeLabel}>Pasted image</span>
-            <IconButton
-              label="Discard image"
-              size="sm"
-              onClick={() => {
-                setAttachedImage(null);
-              }}
-            >
-              <X size={12} />
-            </IconButton>
-          </div>
-        )}
-        <TextInput
-          className={styles.bookmarkComposeInput}
-          value={composeUrl}
-          onChange={setComposeUrl}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              submitCompose();
-            } else if (event.key === "Escape") {
-              setAttachedImage(null);
-              setComposeUrl("");
-            }
-          }}
-          placeholder="Add URL or /tmp/file.md"
-        />
-      </div>
-    </div>
+          )}
+        </div>
+      )}
+      {adding && (
+        <AddBookmarkModal topicId={topicId} onAdded={handleAdded} onClose={handleCloseAdd} />
+      )}
+    </section>
   );
-}
+});

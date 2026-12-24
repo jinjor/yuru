@@ -18,6 +18,7 @@
       flex-direction: column;
       min-height: 0;
       overflow: hidden;
+      border-bottom: 1px solid var(--border);
     }
 
     .sidebarHeader {
@@ -26,7 +27,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-subtle);
 
       h2 {
         font-size: 12px;

@@ -1,6 +1,7 @@
 import { memo, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { TopicWorktree } from "../../shared/topics";
+import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
@@ -16,7 +17,6 @@ import { WorktreeChoicePopover } from "./WorktreeChoicePopover";
 
 interface TopicViewProps {
   topicId: string;
-  topicName: string;
   githubRepoSlug: string | null;
   // 前回選んでいた worktree。無ければ main を選ぶ。
   initialWorktreeId: string | null;
@@ -60,7 +60,6 @@ async function resolveSamePath(worktreeId: string, path: string): Promise<Opened
 // worktree を切り替えても session と Bookmarks は変えない。
 export const TopicView = memo(function TopicView({
   topicId,
-  topicName,
   githubRepoSlug,
   initialWorktreeId,
   paneResize,
@@ -171,11 +170,20 @@ export const TopicView = memo(function TopicView({
     }
   };
 
+  const selectedWorktreeId = selectedWorktree?.worktreeId ?? null;
   const openSelection = (selection: PreviewSelection | null): void => {
     setOpenedFile(
       selection && selectedWorktree ? { worktreeId: selectedWorktree.worktreeId, selection } : null,
     );
   };
+  const openBookmarkPath = useCallback(
+    (path: string): void => {
+      if (selectedWorktreeId) {
+        setOpenedFile({ worktreeId: selectedWorktreeId, selection: { path } });
+      }
+    },
+    [selectedWorktreeId],
+  );
   const closeOpenedFile = useCallback(() => setOpenedFile(null), []);
   // Explorer に渡す、選んでいる worktree で開いているファイル。
   const explorerSelection =
@@ -203,29 +211,28 @@ export const TopicView = memo(function TopicView({
         terminalPanel={
           <TopicTerminalPanel
             topicId={topicId}
-            topicName={topicName}
             githubRepoSlug={githubRepoSlug}
             onPathLinkActivate={(rawPath, line, position) => {
               void handlePathLinkActivate(rawPath, line, position);
-            }}
-            onOpenPath={(path) => {
-              openSelection({ path });
             }}
           />
         }
         rightColumn={
           selectedWorktree && (
-            <TopicExplorer
-              worktrees={worktrees ?? []}
-              selectedWorktree={selectedWorktree}
-              topicId={topicId}
-              explorerTab={explorerTab}
-              explorerSelection={explorerSelection}
-              explorerPanelRef={explorerPanelRef}
-              onExplorerTabChange={setExplorerTab}
-              onSelectWorktree={selectWorktree}
-              onOpenSelection={openSelection}
-            />
+            <>
+              <BookmarksPane topicId={topicId} onOpenPath={openBookmarkPath} />
+              <TopicExplorer
+                worktrees={worktrees ?? []}
+                selectedWorktree={selectedWorktree}
+                topicId={topicId}
+                explorerTab={explorerTab}
+                explorerSelection={explorerSelection}
+                explorerPanelRef={explorerPanelRef}
+                onExplorerTabChange={setExplorerTab}
+                onSelectWorktree={selectWorktree}
+                onOpenSelection={openSelection}
+              />
+            </>
           )
         }
       />
@@ -267,8 +274,8 @@ interface TopicExplorerProps {
   onOpenSelection: (selection: PreviewSelection | null) => void;
 }
 
-// 右の列。上に topic の worktree の一覧、下に選んだ worktree の Explorer。Explorer は worktree
-// ごとに作り直し、前の worktree の結果が混ざらないようにする。
+// 右の列の worktree の一覧と、選んだ worktree の Explorer。Explorer は worktree ごとに
+// 作り直し、前の worktree の結果が混ざらないようにする。
 function TopicExplorer({
   worktrees,
   selectedWorktree,

@@ -5,8 +5,8 @@ import path from "node:path";
 import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity";
 import { createFakeAgentBin, fakeAgentEnv } from "./fake-agents";
 import {
-  bookmarksButton,
-  bookmarksPopover,
+  addBookmarkFromModal,
+  bookmarksPane,
   closeYuru,
   codePanel,
   createCommittedRepo,
@@ -308,11 +308,9 @@ test("worktree の PR の状態を右ペインのバッジと topic カードの
 
     await worktreeRow(window, "with-pr").getByRole("button", { name: "Closed #74" }).click();
     await expect.poll(() => openedExternalUrls(app!)).toEqual([url]);
-    await bookmarksButton(window).click();
     await expect(
-      bookmarksPopover(window).getByRole("list", { name: "Bookmarks" }).getByRole("listitem"),
+      bookmarksPane(window).getByRole("list", { name: "Bookmarks" }).getByRole("listitem"),
     ).toHaveCount(1);
-    await window.keyboard.press("Escape");
 
     // カードは状態ごとの件数を出し、0 件の状態は出さない。Approved は Open に含めて main が数える。
     const summary = topicCard(window, "PRs").getByRole("list", { name: "Pull requests" });
@@ -360,12 +358,8 @@ test("worktree を切り替えると Explorer とコードだけが変わり、s
     await topicCard(window, "Panes").click();
     await startSession(window, "Codex");
     await startSession(window, "Codex");
-    await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
-    await input.fill("https://example.com/shared");
-    await input.press("Enter");
-    await window.keyboard.press("Escape");
-    await expect(bookmarksButton(window).getByLabel("1 bookmarks")).toHaveText("1");
+    await addBookmarkFromModal(window, "https://example.com/shared");
+    await expect(bookmarksPane(window).getByLabel("1 bookmarks")).toHaveText("1");
 
     // コードパネルを開いても閉じても、ターミナルの幅は変わらない。
     const terminalWidth = async () => (await terminal(window).boundingBox())!.width;
@@ -388,7 +382,7 @@ test("worktree を切り替えると Explorer とコードだけが変わり、s
     await expect(worktreeBadge(window)).toHaveText("feature");
     await expect(tabs).toHaveCount(2);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    await expect(bookmarksButton(window).getByLabel("1 bookmarks")).toHaveText("1");
+    await expect(bookmarksPane(window).getByLabel("1 bookmarks")).toHaveText("1");
 
     await codePanel(window).getByRole("button", { name: "Close" }).click();
     await expect(codePanel(window)).toHaveCount(0);
@@ -421,22 +415,18 @@ test("topic ごとに最後に選んだ worktree と session のタブを覚え�
     await startSession(window, "Codex");
     await startSession(window, "Codex");
     await terminalRuntimeTabs(window).first().click();
-    await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
-    await input.fill("https://example.com/alpha");
-    await input.press("Enter");
-    await window.keyboard.press("Escape");
+    await addBookmarkFromModal(window, "https://example.com/alpha");
 
     await topicCard(window, "Beta").click();
     await expect(worktreeList(window).getByRole("option")).toHaveText(["main"]);
     await expect(terminalRuntimeTabs(window)).toHaveCount(0);
-    await expect(bookmarksButton(window).getByLabel(/ bookmarks$/)).toHaveCount(0);
+    await expect(bookmarksPane(window).getByLabel("0 bookmarks")).toHaveText("0");
 
     await topicCard(window, "Alpha").click();
     await expect(worktreeRow(window, "alpha-wt")).toHaveAttribute("aria-selected", "true");
     await expect(terminalRuntimeTabs(window)).toHaveCount(2);
     await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
-    await expect(bookmarksButton(window).getByLabel("1 bookmarks")).toHaveText("1");
+    await expect(bookmarksPane(window).getByLabel("1 bookmarks")).toHaveText("1");
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -461,11 +451,8 @@ test("External のファイルを開いたまま worktree を切り替えても�
     const window = launched.window;
     await topicCard(window, "External").click();
 
-    await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
-    await input.fill(notePath);
-    await input.press("Enter");
-    await bookmarksPopover(window)
+    await addBookmarkFromModal(window, notePath);
+    await bookmarksPane(window)
       .getByRole("listitem")
       .getByRole("button", { name: /external-notes\.txt/ })
       .click();

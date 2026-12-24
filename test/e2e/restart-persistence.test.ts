@@ -2,8 +2,8 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import path from "node:path";
 import { createFakeAgentBin, fakeAgentEnv } from "./fake-agents";
 import {
-  bookmarksButton,
-  bookmarksPopover,
+  addBookmarkFromModal,
+  bookmarksPane,
   closeYuru,
   createCommittedRepo,
   createE2eContext,
@@ -54,11 +54,7 @@ test("再起動しても topic・session・worktree・選択・ブックマー�
     await window.keyboard.type("say Remember me");
     await window.keyboard.press("Enter");
     await expect(terminalRuntimeTabs(window)).toHaveText(["Remember me"], { timeout: 10_000 });
-    await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
-    await input.fill("https://example.com/kept");
-    await input.press("Enter");
-    await window.keyboard.press("Escape");
+    await addBookmarkFromModal(window, "https://example.com/kept");
     await expect
       .poll(async () =>
         (await readTopics(context)).topics
@@ -77,7 +73,7 @@ test("再起動しても topic・session・worktree・選択・ブックマー�
     await expect(topicCard(window, "Persisted")).toHaveAttribute("aria-selected", "true");
     await expect(worktreeList(window).getByRole("option")).toHaveText(["main", "kept-worktree"]);
     await expect(worktreeRow(window, "kept-worktree")).toHaveAttribute("aria-selected", "true");
-    await expect(bookmarksButton(window).getByLabel(/ bookmarks$/)).toHaveText("1");
+    await expect(bookmarksPane(window).getByLabel("1 bookmarks")).toHaveText("1");
 
     // session は自動では動き出さず、止まった状態で Home とカードに残る。
     await expect(terminalRuntimeTabs(window)).toHaveCount(0);

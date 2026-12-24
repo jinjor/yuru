@@ -255,7 +255,6 @@ export function App() {
             >
               <TopicView
                 topicId={topic.topicId}
-                topicName={topic.name}
                 githubRepoSlug={repo.githubRepoSlug ?? null}
                 initialWorktreeId={topic.selectedWorktreeId}
                 paneResize={paneResize}

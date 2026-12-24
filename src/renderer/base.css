@@ -11,6 +11,7 @@
     --bg-selected: #2f4058;
 
     /* 枠線 */
+    --border-subtle: rgba(255, 255, 255, 0.06);
     --border: #2f394a;
     --border-strong: #445068;
 

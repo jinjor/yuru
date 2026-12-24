@@ -4,7 +4,6 @@
     height: 32px;
     flex-shrink: 0;
     border: none;
-    border-top: 1px solid var(--border);
     background: transparent;
     color: var(--text-subtle);
     font-size: 12px;

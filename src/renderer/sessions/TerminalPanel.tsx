@@ -2,7 +2,6 @@ import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useS
 import type { StartedTerminalRuntime } from "../../shared/sessions";
 import type { Result, UnexpectedError } from "../../shared/result";
 import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
-import { BookmarksButton } from "../bookmarks/BookmarksButton";
 import { useErrorToast } from "../lib/ErrorToast";
 import { invoke, subscribe } from "../lib/ipc";
 import { PanelHeader } from "../lib/PanelHeader";
@@ -101,17 +100,13 @@ function useTerminalRuntimeSelection(liveTerminalRuntimeIds: readonly TerminalRu
 
 interface TerminalPanelProps {
   tabs: ReactNode;
-  meta?: ReactNode;
   terminal: ReactNode;
 }
 
-function TerminalPanel({ tabs, meta, terminal }: TerminalPanelProps) {
+function TerminalPanel({ tabs, terminal }: TerminalPanelProps) {
   return (
     <section className={styles.terminalPanel} aria-label="Terminal panel">
-      <PanelHeader className={styles.terminalBar}>
-        {tabs}
-        {meta && <div className={styles.terminalBarMeta}>{meta}</div>}
-      </PanelHeader>
+      <PanelHeader className={styles.terminalBar}>{tabs}</PanelHeader>
       {terminal}
     </section>
   );
@@ -119,20 +114,15 @@ function TerminalPanel({ tabs, meta, terminal }: TerminalPanelProps) {
 
 interface TopicTerminalPanelProps {
   topicId: string;
-  topicName: string;
   githubRepoSlug: string | null;
   onPathLinkActivate: PathLinkActivate;
-  // Bookmarks の画像とファイルを開く。path は絶対パス。
-  onOpenPath: (path: string) => void;
 }
 
 // topic のターミナルの欄。タブで session を切り替え、ホームから session を始める。
 export function TopicTerminalPanel({
   topicId,
-  topicName,
   githubRepoSlug,
   onPathLinkActivate,
-  onOpenPath,
 }: TopicTerminalPanelProps) {
   const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
   // 並び替えた session の並び。書き込みの返事が届くまで、タブとホームの両方で届いている
@@ -180,7 +170,6 @@ export function TopicTerminalPanel({
           }}
         />
       }
-      meta={<BookmarksButton topicId={topicId} topicName={topicName} onOpenPath={onOpenPath} />}
       terminal={
         displayedTerminalRuntimeId ? (
           <Fragment key={displayedTerminalRuntimeId}>

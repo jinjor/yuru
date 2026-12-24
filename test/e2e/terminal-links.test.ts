@@ -5,8 +5,7 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 import { createFakeAgentBin, fakeAgentEnv, fakePrintCommand } from "./fake-agents";
 import {
-  bookmarksButton,
-  bookmarksPopover,
+  bookmarksPane,
   closeYuru,
   codePanel,
   createCommittedRepo,
@@ -62,9 +61,8 @@ async function printInAgent(window: Page, text: string): Promise<Locator> {
   return row;
 }
 
-async function openBookmarkList(window: Page): Promise<Locator> {
-  await bookmarksButton(window).click();
-  return bookmarksPopover(window).getByRole("list", { name: "Bookmarks" });
+function bookmarkList(window: Page): Locator {
+  return bookmarksPane(window).getByRole("list", { name: "Bookmarks" });
 }
 
 function collectDialogs(window: Page): string[] {
@@ -156,7 +154,7 @@ test("main の素のターミナルの URL は開くだけで、どこにもブ�
     await clickTerminalRowStart(linkRow, window);
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://127.0.0.1:1/from-terminal"]);
-    await expect(bookmarksButton(window)).toHaveCount(0);
+    await expect(bookmarksPane(window)).toHaveCount(0);
     expect(existsSync(path.join(context.yuruHome, "topic-bookmarks.json"))).toBe(false);
   } finally {
     await closeYuru(app);
@@ -177,7 +175,7 @@ test("topic の session のターミナルの全角括弧内の URL をクリッ
     await clickTerminalRowStart(linkRow, window);
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://example.com/clicked"]);
-    const bookmarks = await openBookmarkList(window);
+    const bookmarks = bookmarkList(window);
     await expect(bookmarks.getByRole("listitem")).toHaveCount(1);
     await expect(bookmarks).toContainText("http://example.com/clicked");
   } finally {
@@ -201,7 +199,7 @@ test("topic の session のターミナルで #番号をクリックすると Gi
 
     const expectedUrl = "https://github.com/jinjor/yuru/pull/75";
     await expect.poll(() => openedExternalUrls(app!)).toEqual([expectedUrl]);
-    const bookmarks = await openBookmarkList(window);
+    const bookmarks = bookmarkList(window);
     await expect(bookmarks.getByRole("listitem").filter({ hasText: expectedUrl })).toHaveCount(1);
   } finally {
     await closeYuru(app);

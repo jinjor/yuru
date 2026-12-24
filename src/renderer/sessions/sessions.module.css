@@ -45,13 +45,6 @@
       margin-right: 7px;
     }
 
-    .terminalBarMeta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
     .terminalHost {
       flex: 1;
       position: relative;

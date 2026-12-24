@@ -4,8 +4,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createFakeAgentBin, fakeAgentEnv, readFakeAgentLaunches } from "./fake-agents";
 import {
-  bookmarksButton,
-  bookmarksPopover,
+  addBookmarkFromModal,
+  bookmarksPane,
   closeTopicDialog,
   closeYuru,
   createCommittedRepo,
@@ -168,9 +168,6 @@ test("Rename topic… は今の名前を選んだ状態で開き、保存する�
     await expect(topicCard(window, "New name")).toBeVisible();
     await expect(topicCard(window, "Old name")).toHaveCount(0);
 
-    await bookmarksButton(window).click();
-    await expect(bookmarksPopover(window)).toHaveAccessibleName("Bookmarks · New name");
-    await window.keyboard.press("Escape");
     await openTopicMenuItem(window, "New name", "Close topic…");
     await expect(closeTopicDialog(window)).toHaveAccessibleName('Close "New name"');
   } finally {
@@ -341,14 +338,10 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
       .poll(async () => (await readTopics(context)).topics[0]?.sessions[0]?.agentSessionId)
       .toBe(started.sessionId);
 
-    await bookmarksButton(window).click();
-    const input = bookmarksPopover(window).getByPlaceholder("Add URL or /tmp/file.md");
-    await input.fill("https://example.com/closing");
-    await input.press("Enter");
+    await addBookmarkFromModal(window, "https://example.com/closing");
     await expect(
-      bookmarksPopover(window).getByRole("list", { name: "Bookmarks" }).getByRole("listitem"),
+      bookmarksPane(window).getByRole("list", { name: "Bookmarks" }).getByRole("listitem"),
     ).toHaveCount(1);
-    await window.keyboard.press("Escape");
     const bookmarksPath = path.join(context.yuruHome, "topic-bookmarks.json");
     await expect.poll(async () => (await readFile(bookmarksPath, "utf8")).includes(topicId)).toBe(true);
 
@@ -393,7 +386,7 @@ test("main は他の選択を外して選ばれ、Open Terminal だけの Home �
     await expect(mainCard(window, firstRepo)).toHaveAttribute("aria-selected", "true");
     await expect(topicCard(window, "Topic")).toHaveAttribute("aria-selected", "false");
     await expect(worktreeList(window)).toHaveCount(0);
-    await expect(bookmarksButton(window)).toHaveCount(0);
+    await expect(bookmarksPane(window)).toHaveCount(0);
     await expect(window.getByRole("main").getByRole("tab", { name: "Home" })).toBeVisible();
     await expect(window.getByRole("main").getByRole("tab", { name: "Terminal" })).toHaveCount(1);
     await expect(

@@ -13,7 +13,7 @@ import styles from "./ErrorToast.module.css";
 
 const AUTO_DISMISS_MS = 5000;
 
-export type ShowErrorToast = (message: string, detail?: string) => void;
+type ShowErrorToast = (message: string, detail?: string) => void;
 
 interface ToastEntry {
   id: number;

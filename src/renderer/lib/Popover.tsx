@@ -1,11 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./Popover.module.css";
 
@@ -19,11 +12,7 @@ export interface PopoverAnchor {
 interface PopoverProps {
   anchor: PopoverAnchor;
   heading: string;
-  // 外側のクリックとみなさない要素。開閉を切り替えるボタンを渡すと、押したときに閉じて
-  // すぐ開き直すことがない。
-  ignoreOutsideRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
-  width?: number;
   children: ReactNode;
 }
 
@@ -31,14 +20,7 @@ const VIEWPORT_MARGIN = 8;
 
 // 見出し付きの小さな浮き窓。外側のクリックと Escape で閉じる。画面からはみ出さないよう、
 // 描いた大きさを測ってから位置を寄せる。
-export function Popover({
-  anchor,
-  heading,
-  ignoreOutsideRef,
-  onClose,
-  width,
-  children,
-}: PopoverProps) {
+export function Popover({ anchor, heading, onClose, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
@@ -64,7 +46,7 @@ export function Popover({
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent): void => {
       const target = event.target as Node;
-      if (ref.current?.contains(target) || ignoreOutsideRef?.current?.contains(target)) {
+      if (ref.current?.contains(target)) {
         return;
       }
       onClose();
@@ -80,7 +62,7 @@ export function Popover({
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [ignoreOutsideRef, onClose]);
+  }, [onClose]);
 
   return createPortal(
     <div
@@ -89,7 +71,6 @@ export function Popover({
       role="dialog"
       aria-label={heading}
       style={{
-        width,
         left: position?.left ?? anchor.x,
         top: position?.top ?? anchor.y,
         visibility: position ? "visible" : "hidden",

@@ -22,8 +22,6 @@
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
-| F95 | feature | Bookmarks | Bookmarks に含まれる PR の数を表示する | |
-| P42 | polish | Bookmarks | Bookmarks の表示位置を再考する | |
 | B21 | bug | Changes | Changes のリスト表示がなかなか反映されない | |
 | P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |

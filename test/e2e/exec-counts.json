@@ -86,7 +86,7 @@
       "git worktree list": 1,
       "zsh": 1
     },
-    "bookmarks.test.ts › Bookmarks ボタンは件数を出し、0 件では出さない": {
+    "bookmarks.test.ts › Bookmarks は件数を出し、見出しクリックでたためる": {
       "agy": 1,
       "claude": 2,
       "codex": 1,
@@ -1212,7 +1212,6 @@
       "codex": 1,
       "devin": 1,
       "git diff": 2,
-      "git merge-base": 1,
       "git remote": 1,
       "git rev-parse": 10,
       "git show": 1,
