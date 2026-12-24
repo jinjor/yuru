@@ -5,13 +5,14 @@ import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
-import type { PathLinkPosition } from "../sessions/TerminalHost";
-import { TopicTerminalPanel } from "../sessions/TerminalPanel";
+import { TopicTerminalPanel } from "../sessions/TopicTerminalPanel";
+import type { TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "./ExplorerPanel";
 import { WorktreeList } from "../worktrees/WorktreeList";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 import type { PaneResize } from "./paneResize";
+import { provideTerminalLinks, type PathLinkPosition } from "./terminalLinkProvider";
 import { ViewColumns } from "./ViewColumns";
 import { WorktreeChoicePopover } from "./WorktreeChoicePopover";
 
@@ -162,6 +163,28 @@ export const TopicView = memo(function TopicView({
     [openTarget, topicId],
   );
 
+  // URL リンクをクリックしたら開くだけでなく topic のブックマークにも登録する。
+  // 重複は main 側で除外される。
+  const handleUrlActivate = useCallback(
+    (url: string): void => {
+      void invoke("bookmarks:add", topicId, url);
+      void invoke("externalUrl:open", url);
+    },
+    [topicId],
+  );
+
+  const provideLinks = useCallback<TerminalLinkProvider>(
+    (buffer, cols, bufferLineNumber) =>
+      provideTerminalLinks(buffer, cols, bufferLineNumber, {
+        currentGitHubRepoSlug: githubRepoSlug,
+        onUrlActivate: handleUrlActivate,
+        onPathLinkActivate: (rawPath, line, position) => {
+          void handlePathLinkActivate(rawPath, line, position);
+        },
+      }),
+    [githubRepoSlug, handlePathLinkActivate, handleUrlActivate],
+  );
+
   const chooseWorktree = async (worktreeId: string, current: WorktreeChoice): Promise<void> => {
     setChoice(null);
     const result = await invoke("worktreeFiles:resolvePathTarget", worktreeId, current.path);
@@ -211,10 +234,8 @@ export const TopicView = memo(function TopicView({
         terminalPanel={
           <TopicTerminalPanel
             topicId={topicId}
-            githubRepoSlug={githubRepoSlug}
-            onPathLinkActivate={(rawPath, line, position) => {
-              void handlePathLinkActivate(rawPath, line, position);
-            }}
+            onHyperlinkActivate={handleUrlActivate}
+            provideLinks={provideLinks}
           />
         }
         rightColumn={

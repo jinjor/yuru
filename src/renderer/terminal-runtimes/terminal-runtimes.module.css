@@ -1,0 +1,71 @@
+@layer features {
+  /* ターミナルのパネル枠 */
+  .terminalPanel {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    .terminalBar {
+      flex-shrink: 0;
+    }
+  }
+
+  /* ターミナルのタブ列 */
+  .terminalTabs {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .terminalTab {
+      max-width: 180px;
+    }
+
+    /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える。
+       terminalTabDragging は、掴まれている間だけ ReorderItem がタブを包む要素に付ける。 */
+    .terminalTabDragging > .terminalTab {
+      background: var(--bg-panel);
+      border-color: var(--border-strong);
+    }
+
+    .terminalTabHome {
+      flex-shrink: 0;
+    }
+
+    .terminalTabLabel {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .terminalTabClose {
+      margin-right: 7px;
+    }
+  }
+
+  /* xterm.js のホスト領域 */
+  .terminalHost {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    padding: 4px;
+    transition: box-shadow 120ms ease;
+
+    &.fileDropTarget {
+      box-shadow: inset 0 0 0 1px rgba(123, 193, 255, 0.45);
+    }
+
+    .terminal {
+      height: 100%;
+
+      /* xterm.js が中に作る要素 (これも terminal という class を持つ) も、同じ高さにそろえる。 */
+      :global(.xterm) {
+        height: 100%;
+      }
+    }
+  }
+}

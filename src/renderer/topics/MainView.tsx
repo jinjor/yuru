@@ -2,10 +2,12 @@ import { memo, useCallback, useRef, useState } from "react";
 import { CodePanel } from "../preview/CodePanel";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
-import { MainTerminalPanel } from "../sessions/TerminalPanel";
+import type { TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "./ExplorerPanel";
+import { MainTerminalPanel } from "./MainTerminalPanel";
 import { invoke } from "../lib/ipc";
 import type { PaneResize } from "./paneResize";
+import { provideTerminalLinks } from "./terminalLinkProvider";
 import { ViewColumns } from "./ViewColumns";
 
 interface MainViewProps {
@@ -47,6 +49,22 @@ export const MainView = memo(function MainView({
     [worktreeId],
   );
 
+  const openExternalUrl = useCallback((url: string): void => {
+    void invoke("externalUrl:open", url);
+  }, []);
+
+  const provideLinks = useCallback<TerminalLinkProvider>(
+    (buffer, cols, bufferLineNumber) =>
+      provideTerminalLinks(buffer, cols, bufferLineNumber, {
+        currentGitHubRepoSlug: githubRepoSlug,
+        onUrlActivate: openExternalUrl,
+        onPathLinkActivate: (targetPath, line) => {
+          void handlePathLinkActivate(targetPath, line);
+        },
+      }),
+    [githubRepoSlug, handlePathLinkActivate, openExternalUrl],
+  );
+
   return (
     <>
       <ViewColumns
@@ -66,10 +84,8 @@ export const MainView = memo(function MainView({
         terminalPanel={
           <MainTerminalPanel
             repoId={repoId}
-            githubRepoSlug={githubRepoSlug}
-            onPathLinkActivate={(targetPath, line) => {
-              void handlePathLinkActivate(targetPath, line);
-            }}
+            onHyperlinkActivate={openExternalUrl}
+            provideLinks={provideLinks}
           />
         }
         rightColumn={

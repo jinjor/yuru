@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 const { Terminal } = (await import("@xterm/headless")).default;
 const { findTerminalLinksInBufferLine } =
-  await import("../../../src/renderer/sessions/terminalBufferLinks.ts");
+  await import("../../../src/renderer/topics/terminalBufferLinks.ts");
 
 type HeadlessTerminal = InstanceType<typeof Terminal>;
 type BufferLink = ReturnType<typeof findTerminalLinksInBufferLine>[number];

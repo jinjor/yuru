@@ -1,84 +1,15 @@
 @layer features {
-  /* ターミナル */
-  .terminalPanel {
+  .topicTerminalHome {
     flex: 1;
-    overflow: hidden;
-    position: relative;
-    display: flex;
-    flex-direction: column;
     min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px;
+    background: var(--bg-app);
 
-    .terminalBar {
-      flex-shrink: 0;
-    }
-
-    .sessionTabs {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .sessionTab {
-      max-width: 180px;
-
-      /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える。
-         sessionTabDragging は、掴まれている間だけ ReorderItem がタブを包む要素に付ける。 */
-      .sessionTabDragging > & {
-        background: var(--bg-panel);
-        border-color: var(--border-strong);
-      }
-    }
-
-    .sessionTabHome {
-      flex-shrink: 0;
-    }
-
-    .sessionTabLabel {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .sessionTabClose {
-      margin-right: 7px;
-    }
-
-    .terminalHost {
-      flex: 1;
-      position: relative;
-      min-height: 0;
-      padding: 4px;
-      transition: box-shadow 120ms ease;
-
-      &.fileDropTarget {
-        box-shadow: inset 0 0 0 1px rgba(123, 193, 255, 0.45);
-      }
-    }
-
-    .terminal {
-      height: 100%;
-
-      /* xterm.js が中に作る要素 (これも terminal という class を持つ) も、同じ高さにそろえる。 */
-      :global(.xterm) {
-        height: 100%;
-      }
-    }
-
-    /* Terminal の Home */
-    .terminalHome {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      padding: 24px;
-      background: var(--bg-app);
-    }
-
-    .terminalHomePanel {
+    .topicTerminalHomePanel {
       width: min(460px, 100%);
       /* 低いウィンドウでは上の余白を詰めて、パネルが下に押し出されないようにする */
       margin-top: min(14vh, 130px);
@@ -91,13 +22,13 @@
       background: var(--bg-panel);
     }
 
-    .terminalHomeSection {
+    .homeSection {
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    .terminalHomeLabel {
+    .homeSectionLabel {
       font-size: 10px;
       line-height: 1.2;
       font-weight: 700;
@@ -106,7 +37,7 @@
       color: var(--text-subtle);
     }
 
-    .terminalHomeList {
+    .sessionList {
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -118,7 +49,7 @@
       gap: 8px;
     }
 
-    .terminalHomeRow {
+    .newSessionAction {
       min-width: 0;
       width: 100%;
       min-height: 36px;
@@ -128,31 +59,59 @@
       padding: 7px 10px;
       border: 0;
       border-radius: 8px;
-      background: transparent;
+      background: rgba(255, 255, 255, 0.02);
       color: var(--text);
       font: inherit;
       text-align: left;
-    }
-
-    .sessionAction {
-      background: #27344d;
       cursor: pointer;
 
       &:hover {
-        background: #30405d;
+        background: rgba(255, 255, 255, 0.06);
+      }
+
+      &:focus-visible {
+        outline: 2px solid rgba(123, 193, 255, 0.42);
+        outline-offset: 2px;
       }
     }
 
-    .sessionHomeRow {
-      padding: 0;
+    .newSessionActionLabel {
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.15;
+      color: var(--text);
       overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 
-      &.inactive {
-        opacity: 0.72;
-      }
+  .sessionAction {
+    min-width: 0;
+    width: 100%;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 8px;
+    background: #27344d;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: #30405d;
     }
 
-    .sessionHomeSelect {
+    &.inactive {
+      opacity: 0.72;
+    }
+
+    .sessionActionSelect {
       min-width: 0;
       min-height: 36px;
       display: flex;
@@ -177,7 +136,31 @@
       }
     }
 
-    .sessionDetachAction {
+    .sessionActionText {
+      min-width: 0;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sessionActionMain {
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.15;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sessionActionMeta {
+      font-size: 11px;
+      line-height: 1.15;
+      color: var(--text-subtle);
+    }
+
+    .sessionActionDetach {
       align-self: stretch;
       display: inline-flex;
       align-items: center;
@@ -201,59 +184,21 @@
         outline-offset: -2px;
       }
     }
+  }
 
-    .newSessionAction {
-      background: rgba(255, 255, 255, 0.02);
-      cursor: pointer;
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.06);
-      }
-
-      &:focus-visible {
-        outline: 2px solid rgba(123, 193, 255, 0.42);
-        outline-offset: 2px;
-      }
-    }
-
-    .terminalHomeRowText {
-      min-width: 0;
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .terminalHomeRowMain {
-      min-width: 0;
-      font-size: 12px;
-      line-height: 1.15;
-      color: var(--text);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .terminalHomeRowMeta {
-      font-size: 11px;
-      line-height: 1.15;
-      color: var(--text-subtle);
-    }
-
-    /* rate limit で止まっている session の帯。止まっている間だけ出る。 */
-    .rateLimitStopBar {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 5px 10px;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-panel);
-      font-size: 12px;
-      line-height: 1.4;
-    }
+  /* rate limit で止まっている session の帯。止まっている間だけ出る。 */
+  .rateLimitStopBar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 10px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+    font-size: 12px;
+    line-height: 1.4;
 
     .rateLimitStopBarState {
       color: var(--warning);

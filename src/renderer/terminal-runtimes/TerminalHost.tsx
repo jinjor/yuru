@@ -1,5 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
+import { Terminal, type IBuffer, type ILink, type ILinkProvider } from "@xterm/xterm";
 import {
   type DragEvent,
   useCallback,
@@ -9,28 +9,23 @@ import {
   useRef,
   useState,
 } from "react";
+import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
-import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import { invoke, send, subscribe } from "../lib/ipc";
-import styles from "./sessions.module.css";
+import styles from "./terminal-runtimes.module.css";
 
-// クリックした場所 (viewport の座標)。行き先を選ばせる浮き窓をそこに出す。
-export interface PathLinkPosition {
-  x: number;
-  y: number;
-}
+export type TerminalLinkProvider = (
+  buffer: IBuffer,
+  cols: number,
+  bufferLineNumber: number,
+) => ILink[] | undefined;
 
 interface TerminalHostProps {
-  // URL のリンクを開いたときに Bookmarks へ足す topic。null なら足さない。
-  bookmarkTopicId: string | null;
-  currentGitHubRepoSlug: string | null;
-  // ファイルまたはディレクトリへのパスリンクのクリック。行き先の判定は受け取る側が行う。
-  onPathLinkActivate: (
-    targetPath: string,
-    line: number | undefined,
-    position: PathLinkPosition,
-  ) => void;
-  terminalRuntimeId: string;
+  terminalRuntimeId: TerminalRuntimeId;
+  // OSC 8 ハイパーリンクのクリック。未指定でも xterm.js 既定の window.open は抑止する。
+  onHyperlinkActivate?: (uri: string) => void;
+  // バッファ行からクリック可能なリンクを返す。
+  provideLinks?: TerminalLinkProvider;
 }
 
 interface TerminalInstance {
@@ -48,10 +43,9 @@ interface PastePathDropTarget {
 }
 
 export function TerminalHost({
-  bookmarkTopicId,
-  currentGitHubRepoSlug,
-  onPathLinkActivate,
   terminalRuntimeId,
+  onHyperlinkActivate,
+  provideLinks,
 }: TerminalHostProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<TerminalInstance | null>(null);
@@ -64,21 +58,12 @@ export function TerminalHost({
     term.paste(path);
   }, []);
   const fileDropTarget = usePastePathDrop(pasteDroppedPath);
-  const onPathLinkActivateRef = useRef(onPathLinkActivate);
-  const bookmarkTopicIdRef = useRef(bookmarkTopicId);
+  const onHyperlinkActivateRef = useRef(onHyperlinkActivate);
+  const provideLinksRef = useRef(provideLinks);
   useLayoutEffect(() => {
-    onPathLinkActivateRef.current = onPathLinkActivate;
-    bookmarkTopicIdRef.current = bookmarkTopicId;
-  }, [onPathLinkActivate, bookmarkTopicId]);
-
-  // URL リンクをクリックしたら開くだけでなく topic のブックマークにも登録する。
-  // 重複は main 側で除外される。
-  const registerUrlBookmark = useCallback((url: string): void => {
-    const topicId = bookmarkTopicIdRef.current;
-    if (topicId !== null) {
-      void invoke("bookmarks:add", topicId, url);
-    }
-  }, []);
+    onHyperlinkActivateRef.current = onHyperlinkActivate;
+    provideLinksRef.current = provideLinks;
+  }, [onHyperlinkActivate, provideLinks]);
 
   const fitTerminal = useCallback((): void => {
     if (!terminalRef.current) {
@@ -108,12 +93,11 @@ export function TerminalHost({
       fontSize: 12,
       fontFamily: "Menlo, Monaco, monospace",
       scrollback: 4000,
-      // OSC 8 ハイパーリンクも既定ブラウザで開く。未設定だと xterm.js 内蔵の
-      // confirm ダイアログ + window.open が走り、Electron の子ウインドウが開いてしまう。
+      // OSC 8 ハイパーリンクの既定挙動 (confirm + window.open) を抑止し、
+      // クリック処理は外から渡されたハンドラに委ねる。
       linkHandler: {
         activate(_event, uri): void {
-          registerUrlBookmark(uri);
-          void invoke("externalUrl:open", uri);
+          onHyperlinkActivateRef.current?.(uri);
         },
       },
       theme: {
@@ -129,38 +113,8 @@ export function TerminalHost({
 
     term.registerLinkProvider({
       provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void): void {
-        const matches = findTerminalLinksInBufferLine(
-          term.buffer.active,
-          term.cols,
-          bufferLineNumber,
-          currentGitHubRepoSlug,
-        );
-
-        if (matches.length === 0) {
-          callback(undefined);
-          return;
-        }
-
-        const links = matches.map((entry): ILink => {
-          return {
-            range: entry.range,
-            text: entry.text,
-            decorations: { pointerCursor: true, underline: true },
-            activate(event: MouseEvent): void {
-              if (entry.kind === "url") {
-                registerUrlBookmark(entry.url);
-                void invoke("externalUrl:open", entry.url);
-                return;
-              }
-
-              onPathLinkActivateRef.current(entry.path, entry.line, {
-                x: event.clientX,
-                y: event.clientY,
-              });
-            },
-          };
-        });
-        callback(links);
+        const links = provideLinksRef.current?.(term.buffer.active, term.cols, bufferLineNumber);
+        callback(links && links.length > 0 ? links : undefined);
       },
     } satisfies ILinkProvider);
 
@@ -245,7 +199,7 @@ export function TerminalHost({
       term.dispose();
       container.remove();
     };
-  }, [currentGitHubRepoSlug, fitTerminal, registerUrlBookmark, terminalRuntimeId]);
+  }, [fitTerminal, terminalRuntimeId]);
 
   // 枠の大きさが変わったら、端末を合わせ直す。
   useEffect(() => {
