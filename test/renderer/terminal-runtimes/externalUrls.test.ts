@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { findExternalUrls } from "../../../src/renderer/topics/externalUrls.ts";
+import { findExternalUrls } from "../../../src/renderer/terminal-runtimes/externalUrls.ts";
 
 test("findExternalUrls は http/https/chrome の URL を検出する", () => {
   assert.deepEqual(findExternalUrls("see https://example.com and chrome://settings/help"), [

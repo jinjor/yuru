@@ -16,11 +16,17 @@ export type TerminalLink =
       url: string;
     };
 
+export interface ExtraTerminalLink {
+  text: string;
+  startIndex: number;
+  url: string;
+}
+
+export type ExtraTerminalLinkFinder = (lineText: string) => ExtraTerminalLink[];
+
 // パスに使われる文字の並びと、続く `:行` / `:行:列`。パスとして扱うかは isPathLike で形から判定する。
 // 並びの途中からは拾わない (`src/nested/dir` の `/nested/dir` や `~/.claude` の `/.claude` を絶対パスとみなさない)。
 const pathCandidatePattern = /(?<![\w.+~/-])(?:~\/[\w.+/-]*|[\w.+/-]+)(?::(\d+)(?::\d+)?)?/g;
-const gitHubIssueOrPrReferencePattern =
-  /(^|[^\w./-])((?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#([1-9]\d*))(?![A-Za-z0-9_])/g;
 
 // 形だけでパスと言い切れるものに限る。`and/or` や `10/12` のような表記と区別できないため、
 // 拡張子も先頭の `./` も末尾の `/` もない相対パス (`src/renderer`) は拾わない。
@@ -41,12 +47,18 @@ function isPathLike(path: string): boolean {
 
 export function findTerminalLinks(
   lineText: string,
-  currentGitHubRepoSlug: string | null = null,
+  findExtraLinks?: ExtraTerminalLinkFinder,
 ): TerminalLink[] {
   const urlLinks = findUrlLinks(lineText);
-  const gitHubLinks = findGitHubIssueOrPrLinks(lineText, currentGitHubRepoSlug, urlLinks);
-  const pathLinks = findPathLinks(lineText, [...urlLinks, ...gitHubLinks]);
-  return [...urlLinks, ...gitHubLinks, ...pathLinks].sort((a, b) => a.startIndex - b.startIndex);
+  const extraLinks: TerminalLink[] = findExtraLinks
+    ? findExtraLinks(lineText)
+        .filter(
+          (link) => !overlapsAnyLink(link.startIndex, link.startIndex + link.text.length, urlLinks),
+        )
+        .map((link) => ({ kind: "url", ...link }))
+    : [];
+  const pathLinks = findPathLinks(lineText, [...urlLinks, ...extraLinks]);
+  return [...urlLinks, ...extraLinks, ...pathLinks].sort((a, b) => a.startIndex - b.startIndex);
 }
 
 function findUrlLinks(lineText: string): TerminalLink[] {
@@ -58,39 +70,6 @@ function findUrlLinks(lineText: string): TerminalLink[] {
       url: match.url,
     };
   });
-}
-
-function findGitHubIssueOrPrLinks(
-  lineText: string,
-  currentGitHubRepoSlug: string | null,
-  urlLinks: readonly TerminalLink[],
-): TerminalLink[] {
-  const links: TerminalLink[] = [];
-  let match: RegExpExecArray | null;
-
-  gitHubIssueOrPrReferencePattern.lastIndex = 0;
-  while ((match = gitHubIssueOrPrReferencePattern.exec(lineText)) !== null) {
-    const text = match[2];
-    const startIndex = match.index + match[1].length;
-    if (overlapsAnyLink(startIndex, startIndex + text.length, urlLinks)) {
-      continue;
-    }
-
-    const hashIndex = text.lastIndexOf("#");
-    const repoSlug = hashIndex === 0 ? currentGitHubRepoSlug : text.slice(0, hashIndex);
-    if (!repoSlug) {
-      continue;
-    }
-    const issueOrPrNumber = text.slice(hashIndex + 1);
-    links.push({
-      kind: "url",
-      text,
-      startIndex,
-      // Issue の番号であっても GitHub が /issues/NNNN へリダイレクトしてくれる。
-      url: `https://github.com/${repoSlug}/pull/${issueOrPrNumber}`,
-    });
-  }
-  return links;
 }
 
 function findPathLinks(lineText: string, urlLinks: readonly TerminalLink[]): TerminalLink[] {

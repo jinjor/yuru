@@ -1,35 +1,30 @@
 import type { IBuffer, ILink } from "@xterm/xterm";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
+import type { ExtraTerminalLinkFinder } from "./terminalLinks";
 
-// クリックした場所 (viewport の座標)。行き先を選ばせる浮き窓をそこに出す。
-export interface PathLinkPosition {
+// クリックした場所 (viewport の座標)。
+export interface TerminalLinkPosition {
   x: number;
   y: number;
 }
 
-interface TerminalLinkHandlers {
-  currentGitHubRepoSlug: string | null;
+export interface TerminalLinkHandlers {
   onUrlActivate: (url: string) => void;
   onPathLinkActivate: (
-    targetPath: string,
+    path: string,
     line: number | undefined,
-    position: PathLinkPosition,
+    position: TerminalLinkPosition,
   ) => void;
+  findExtraLinks?: ExtraTerminalLinkFinder;
 }
 
 export function provideTerminalLinks(
   buffer: IBuffer,
   cols: number,
   bufferLineNumber: number,
-  { currentGitHubRepoSlug, onUrlActivate, onPathLinkActivate }: TerminalLinkHandlers,
+  { onUrlActivate, onPathLinkActivate, findExtraLinks }: TerminalLinkHandlers,
 ): ILink[] | undefined {
-  const matches = findTerminalLinksInBufferLine(
-    buffer,
-    cols,
-    bufferLineNumber,
-    currentGitHubRepoSlug,
-  );
-
+  const matches = findTerminalLinksInBufferLine(buffer, cols, bufferLineNumber, findExtraLinks);
   if (matches.length === 0) {
     return undefined;
   }
@@ -43,7 +38,6 @@ export function provideTerminalLinks(
         onUrlActivate(entry.url);
         return;
       }
-
       onPathLinkActivate(entry.path, entry.line, {
         x: event.clientX,
         y: event.clientY,

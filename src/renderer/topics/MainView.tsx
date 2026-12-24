@@ -2,12 +2,11 @@ import { memo, useCallback, useRef, useState } from "react";
 import { CodePanel } from "../preview/CodePanel";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
-import type { TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "./ExplorerPanel";
+import { findGitHubIssueOrPrLinks } from "./githubLinks";
 import { MainTerminalPanel } from "./MainTerminalPanel";
 import { invoke } from "../lib/ipc";
 import type { PaneResize } from "./paneResize";
-import { provideTerminalLinks } from "./terminalLinkProvider";
 import { ViewColumns } from "./ViewColumns";
 
 interface MainViewProps {
@@ -53,16 +52,9 @@ export const MainView = memo(function MainView({
     void invoke("externalUrl:open", url);
   }, []);
 
-  const provideLinks = useCallback<TerminalLinkProvider>(
-    (buffer, cols, bufferLineNumber) =>
-      provideTerminalLinks(buffer, cols, bufferLineNumber, {
-        currentGitHubRepoSlug: githubRepoSlug,
-        onUrlActivate: openExternalUrl,
-        onPathLinkActivate: (targetPath, line) => {
-          void handlePathLinkActivate(targetPath, line);
-        },
-      }),
-    [githubRepoSlug, handlePathLinkActivate, openExternalUrl],
+  const findExtraLinks = useCallback(
+    (lineText: string) => findGitHubIssueOrPrLinks(lineText, githubRepoSlug),
+    [githubRepoSlug],
   );
 
   return (
@@ -84,8 +76,11 @@ export const MainView = memo(function MainView({
         terminalPanel={
           <MainTerminalPanel
             repoId={repoId}
-            onHyperlinkActivate={openExternalUrl}
-            provideLinks={provideLinks}
+            onUrlActivate={openExternalUrl}
+            onPathLinkActivate={(targetPath, line) => {
+              void handlePathLinkActivate(targetPath, line);
+            }}
+            findExtraLinks={findExtraLinks}
           />
         }
         rightColumn={

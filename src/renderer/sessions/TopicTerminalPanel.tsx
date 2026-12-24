@@ -5,7 +5,11 @@ import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { useErrorToast } from "../lib/ErrorToast";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import { TerminalHost, type TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
+import {
+  TerminalHost,
+  type ExtraTerminalLinkFinder,
+  type TerminalLinkPosition,
+} from "../terminal-runtimes/TerminalHost";
 import { TerminalPanel, type TerminalTab } from "../terminal-runtimes/TerminalPanel";
 import { RateLimitStopBar } from "./RateLimitStopBar";
 import { SessionProviderDot } from "./SessionProviderDot";
@@ -16,15 +20,21 @@ type StartResult = Result<StartedTerminalRuntime, { kind: "already-starting" } |
 
 interface TopicTerminalPanelProps {
   topicId: string;
-  onHyperlinkActivate: (uri: string) => void;
-  provideLinks: TerminalLinkProvider;
+  onUrlActivate: (url: string) => void;
+  onPathLinkActivate: (
+    path: string,
+    line: number | undefined,
+    position: TerminalLinkPosition,
+  ) => void;
+  findExtraLinks: ExtraTerminalLinkFinder;
 }
 
 // topic のターミナルの欄。タブで session を切り替え、ホームから session を始める。
 export function TopicTerminalPanel({
   topicId,
-  onHyperlinkActivate,
-  provideLinks,
+  onUrlActivate,
+  onPathLinkActivate,
+  findExtraLinks,
 }: TopicTerminalPanelProps) {
   const showErrorToast = useErrorToast();
   const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
@@ -110,8 +120,9 @@ export function TopicTerminalPanel({
           <RateLimitStopBar terminalRuntimeId={terminalRuntimeId} />
           <TerminalHost
             terminalRuntimeId={terminalRuntimeId}
-            onHyperlinkActivate={onHyperlinkActivate}
-            provideLinks={provideLinks}
+            onUrlActivate={onUrlActivate}
+            onPathLinkActivate={onPathLinkActivate}
+            findExtraLinks={findExtraLinks}
           />
         </>
       )}

@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 const { Terminal } = (await import("@xterm/headless")).default;
 const { findTerminalLinksInBufferLine } =
-  await import("../../../src/renderer/topics/terminalBufferLinks.ts");
+  await import("../../../src/renderer/terminal-runtimes/terminalBufferLinks.ts");
 
 type HeadlessTerminal = InstanceType<typeof Terminal>;
 type BufferLink = ReturnType<typeof findTerminalLinksInBufferLine>[number];
@@ -43,6 +43,49 @@ test("findTerminalLinksInBufferLine は自動折り返しを跨ぐパスのリ�
     );
   }
   assert.deepEqual(findTerminalLinksInBufferLine(terminal.buffer.active, terminal.cols, 4), []);
+
+  terminal.dispose();
+});
+
+test("findTerminalLinksInBufferLine は自動折り返しを跨ぐ追加リンクを検出する", async () => {
+  const terminal = new Terminal({ cols: 12, rows: 4 });
+  await writeAll(terminal, "See owner/repo#123");
+
+  const findExtraLinks = (lineText: string) => {
+    const startIndex = lineText.indexOf("owner/repo#123");
+    return startIndex === -1
+      ? []
+      : [
+          {
+            text: "owner/repo#123",
+            startIndex,
+            url: "https://github.com/owner/repo/pull/123",
+          },
+        ];
+  };
+  const expected = [
+    {
+      kind: "url",
+      text: "owner/repo#123",
+      startIndex: 4,
+      url: "https://github.com/owner/repo/pull/123",
+      range: {
+        start: { x: 5, y: 1 },
+        end: { x: 6, y: 2 },
+      },
+    },
+  ];
+  for (const bufferLineNumber of [1, 2]) {
+    assert.deepEqual(
+      findTerminalLinksInBufferLine(
+        terminal.buffer.active,
+        terminal.cols,
+        bufferLineNumber,
+        findExtraLinks,
+      ),
+      expected,
+    );
+  }
 
   terminal.dispose();
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { findTerminalLinks } from "../../../src/renderer/topics/terminalLinks.ts";
+import { findTerminalLinks } from "../../../src/renderer/terminal-runtimes/terminalLinks.ts";
 
 test("findTerminalLinks は http/https URL を検出する", () => {
   assert.deepEqual(findTerminalLinks("Docs: https://example.com/docs?q=terminal#links"), [
@@ -54,42 +54,33 @@ test("findTerminalLinks は URL の内側をパスのリンクとして重複検
   ]);
 });
 
-test("findTerminalLinks は #番号を現在の GitHub repository の Issue / PR URL にする", () => {
-  assert.deepEqual(findTerminalLinks("Fixes #75.", "jinjor/yuru"), [
+test("findTerminalLinks は追加リンクを含め、URL と重なるものは除きパスより優先する", () => {
+  const line = "https://example.com/issues#1 and ref.a/b#2";
+  const result = findTerminalLinks(line, () => [
     {
-      kind: "url",
-      text: "#75",
-      startIndex: 6,
-      url: "https://github.com/jinjor/yuru/pull/75",
+      text: "#1",
+      startIndex: line.indexOf("#1"),
+      url: "https://example.com/ignored/1",
+    },
+    {
+      text: "ref.a/b#2",
+      startIndex: line.indexOf("ref.a/b#2"),
+      url: "https://example.com/refs/2",
     },
   ]);
-});
 
-test("findTerminalLinks は owner/repository#番号を外部 GitHub repository の URL にする", () => {
-  assert.deepEqual(findTerminalLinks("See cli/cli#1000 and #76", "jinjor/yuru"), [
+  assert.deepEqual(result, [
     {
       kind: "url",
-      text: "cli/cli#1000",
-      startIndex: 4,
-      url: "https://github.com/cli/cli/pull/1000",
+      text: "https://example.com/issues#1",
+      startIndex: 0,
+      url: "https://example.com/issues#1",
     },
     {
       kind: "url",
-      text: "#76",
-      startIndex: 21,
-      url: "https://github.com/jinjor/yuru/pull/76",
-    },
-  ]);
-});
-
-test("findTerminalLinks は GitHub repository が不明なら裸の #番号をリンクにしない", () => {
-  assert.deepEqual(findTerminalLinks("See #75 and repo#76 and #77abc"), []);
-  assert.deepEqual(findTerminalLinks("See owner/repo#75"), [
-    {
-      kind: "url",
-      text: "owner/repo#75",
-      startIndex: 4,
-      url: "https://github.com/owner/repo/pull/75",
+      text: "ref.a/b#2",
+      startIndex: line.indexOf("ref.a/b#2"),
+      url: "https://example.com/refs/2",
     },
   ]);
 });
@@ -268,10 +259,16 @@ test("findTerminalLinks は裸の ~ や ~// や別ユーザー記法や語中の
 });
 
 test("findTerminalLinks は他のリンクと重なる部分をパスのリンクにしない", () => {
+  const line = "/tmp/mock https://example.com/a/b/ src/app.ts owner/repo#1 docs/";
+  const links = findTerminalLinks(line, () => [
+    {
+      text: "owner/repo#1",
+      startIndex: line.indexOf("owner/repo#1"),
+      url: "https://github.com/owner/repo/pull/1",
+    },
+  ]);
   assert.deepEqual(
-    findTerminalLinks("/tmp/mock https://example.com/a/b/ src/app.ts owner/repo#1 docs/").map(
-      (link) => [link.kind, link.text],
-    ),
+    links.map((link) => [link.kind, link.text]),
     [
       ["path", "/tmp/mock"],
       ["url", "https://example.com/a/b/"],

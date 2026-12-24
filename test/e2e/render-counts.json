@@ -21,16 +21,16 @@
       "renders": 601
     },
     "bookmarks.test.ts › Bookmarks は件数を出し、見出しクリックでたためる": {
-      "commits": 44,
-      "renders": 782
+      "commits": 42,
+      "renders": 766
     },
     "bookmarks.test.ts › worktree の外のファイルを絶対パスでブックマークでき、開くと External としてコードパネルに出る": {
-      "commits": 33,
-      "renders": 618
+      "commits": 35,
+      "renders": 634
     },
     "bookmarks.test.ts › ブックマークは topic ごとに分かれ、同じ topic の worktree を切り替えても変わらない": {
-      "commits": 41,
-      "renders": 1018
+      "commits": 38,
+      "renders": 1002
     },
     "bookmarks.test.ts › 入力欄に URL を入れて Enter でブックマークが増える": {
       "commits": 31,
@@ -41,8 +41,8 @@
       "renders": 582
     },
     "bookmarks.test.ts › 貼り付けた画像は × で破棄でき、打ちかけの URL は消えない": {
-      "commits": 23,
-      "renders": 421
+      "commits": 24,
+      "renders": 434
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
       "commits": 26,
@@ -369,12 +369,12 @@
       "renders": 602
     },
     "shell-terminal.test.ts › main の素のターミナルを開いて入力と exit を扱い、Home から開き直せる": {
-      "commits": 24,
-      "renders": 432
+      "commits": 20,
+      "renders": 395
     },
     "shell-terminal.test.ts › repo の main を切り替えると、その repo の素のターミナルに切り替わる": {
       "commits": 30,
-      "renders": 881
+      "renders": 886
     },
     "smoke.test.ts › e2e 実行中は BrowserWindow が hidden のままになる": {
       "commits": 4,
@@ -389,16 +389,16 @@
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 13,
-      "renders": 294
+      "commits": 15,
+      "renders": 310
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
-      "commits": 19,
-      "renders": 397
+      "commits": 20,
+      "renders": 413
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
-      "commits": 13,
-      "renders": 294
+      "commits": 15,
+      "renders": 310
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
       "commits": 5,
@@ -409,8 +409,8 @@
       "renders": 433
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
-      "commits": 23,
-      "renders": 447
+      "commits": 24,
+      "renders": 452
     },
     "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
       "commits": 34,
@@ -418,19 +418,19 @@
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
       "commits": 61,
-      "renders": 1296
+      "renders": 1312
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
       "commits": 49,
-      "renders": 1252
+      "renders": 1258
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 45,
-      "renders": 776
+      "commits": 44,
+      "renders": 760
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 37,
-      "renders": 713
+      "commits": 36,
+      "renders": 708
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 45,
@@ -441,24 +441,24 @@
       "renders": 1376
     },
     "topic-sessions.test.ts › Home から別々の provider の session を作って並べて動かせ、repo のルートで topic の案内付きで起動する": {
-      "commits": 26,
-      "renders": 527
+      "commits": 25,
+      "renders": 519
     },
     "topic-sessions.test.ts › rate limit で止まった session にはバーを出し、解除されると消える": {
-      "commits": 37,
-      "renders": 767
+      "commits": 30,
+      "renders": 607
     },
     "topic-sessions.test.ts › session のプロセスが自分で終わると inactive になり、全部止まると Home が選ばれる": {
       "commits": 24,
       "renders": 477
     },
     "topic-sessions.test.ts › session の最新メッセージと活動状態がカードとタブに同期し、× で inactive になり Home から resume できる": {
-      "commits": 31,
-      "renders": 558
+      "commits": 30,
+      "renders": 546
     },
     "topic-sessions.test.ts › yuru CLI で始めた子 session は同じ topic に加わり、yuru を通さない起動は session にならない": {
-      "commits": 40,
-      "renders": 1054
+      "commits": 42,
+      "renders": 1091
     },
     "topic-sessions.test.ts › タブをドラッグすると Home とカードの session の並びも変わり、topics.json に残る": {
       "commits": 42,
@@ -470,7 +470,7 @@
     },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
       "commits": 31,
-      "renders": 603
+      "renders": 616
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
       "commits": 45,
@@ -489,8 +489,8 @@
       "renders": 886
     },
     "topic-view-memo.test.ts › App の無関係な state 更新では TopicView を再描画しない": {
-      "commits": 21,
-      "renders": 416
+      "commits": 20,
+      "renders": 403
     },
     "topic-worktrees.test.ts › External のファイルを開いたまま worktree を切り替えても、外のファイルの表示は残る": {
       "commits": 41,

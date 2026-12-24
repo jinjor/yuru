@@ -6,13 +6,13 @@ import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { FileSearch } from "../files/FileSearch";
 import { TopicTerminalPanel } from "../sessions/TopicTerminalPanel";
-import type { TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
+import type { TerminalLinkPosition } from "../terminal-runtimes/TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "./ExplorerPanel";
+import { findGitHubIssueOrPrLinks } from "./githubLinks";
 import { WorktreeList } from "../worktrees/WorktreeList";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
 import type { PaneResize } from "./paneResize";
-import { provideTerminalLinks, type PathLinkPosition } from "./terminalLinkProvider";
 import { ViewColumns } from "./ViewColumns";
 import { WorktreeChoicePopover } from "./WorktreeChoicePopover";
 
@@ -34,7 +34,7 @@ interface WorktreeChoice {
   path: string;
   line: number | undefined;
   worktreeIds: string[];
-  position: PathLinkPosition;
+  position: TerminalLinkPosition;
 }
 
 // ターミナルへドロップしたときに貼るパスの頭。session は repo のルートで動くので、ルートの下の
@@ -148,7 +148,7 @@ export const TopicView = memo(function TopicView({
   );
 
   const handlePathLinkActivate = useCallback(
-    async (rawPath: string, line: number | undefined, position: PathLinkPosition) => {
+    async (rawPath: string, line: number | undefined, position: TerminalLinkPosition) => {
       const result = await invoke("topics:resolvePath", topicId, rawPath);
       const target = result.ok ? result.data : null;
       if (!target) {
@@ -173,16 +173,9 @@ export const TopicView = memo(function TopicView({
     [topicId],
   );
 
-  const provideLinks = useCallback<TerminalLinkProvider>(
-    (buffer, cols, bufferLineNumber) =>
-      provideTerminalLinks(buffer, cols, bufferLineNumber, {
-        currentGitHubRepoSlug: githubRepoSlug,
-        onUrlActivate: handleUrlActivate,
-        onPathLinkActivate: (rawPath, line, position) => {
-          void handlePathLinkActivate(rawPath, line, position);
-        },
-      }),
-    [githubRepoSlug, handlePathLinkActivate, handleUrlActivate],
+  const findExtraLinks = useCallback(
+    (lineText: string) => findGitHubIssueOrPrLinks(lineText, githubRepoSlug),
+    [githubRepoSlug],
   );
 
   const chooseWorktree = async (worktreeId: string, current: WorktreeChoice): Promise<void> => {
@@ -234,8 +227,11 @@ export const TopicView = memo(function TopicView({
         terminalPanel={
           <TopicTerminalPanel
             topicId={topicId}
-            onHyperlinkActivate={handleUrlActivate}
-            provideLinks={provideLinks}
+            onUrlActivate={handleUrlActivate}
+            onPathLinkActivate={(rawPath, line, position) => {
+              void handlePathLinkActivate(rawPath, line, position);
+            }}
+            findExtraLinks={findExtraLinks}
           />
         }
         rightColumn={

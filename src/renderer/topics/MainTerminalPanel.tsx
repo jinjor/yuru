@@ -4,14 +4,23 @@ import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { useErrorToast } from "../lib/ErrorToast";
 import { invoke } from "../lib/ipc";
 import { useLive } from "../lib/useLive";
-import { TerminalHost, type TerminalLinkProvider } from "../terminal-runtimes/TerminalHost";
+import {
+  TerminalHost,
+  type ExtraTerminalLinkFinder,
+  type TerminalLinkPosition,
+} from "../terminal-runtimes/TerminalHost";
 import { TerminalPanel } from "../terminal-runtimes/TerminalPanel";
 import styles from "./topics.module.css";
 
 interface MainTerminalPanelProps {
   repoId: string;
-  onHyperlinkActivate: (uri: string) => void;
-  provideLinks: TerminalLinkProvider;
+  onUrlActivate: (url: string) => void;
+  onPathLinkActivate: (
+    path: string,
+    line: number | undefined,
+    position: TerminalLinkPosition,
+  ) => void;
+  findExtraLinks: ExtraTerminalLinkFinder;
 }
 
 const noTerminals: TerminalRuntimeId[] = [];
@@ -19,8 +28,9 @@ const noTerminals: TerminalRuntimeId[] = [];
 // main のターミナルの欄。repo のルートで開いた素のターミナルをタブで切り替える。
 export function MainTerminalPanel({
   repoId,
-  onHyperlinkActivate,
-  provideLinks,
+  onUrlActivate,
+  onPathLinkActivate,
+  findExtraLinks,
 }: MainTerminalPanelProps) {
   const showErrorToast = useErrorToast();
   const liveTerminals = useLive("sessions:mainTerminals", repoId).value;
@@ -76,8 +86,9 @@ export function MainTerminalPanel({
       renderTerminal={(terminalRuntimeId) => (
         <TerminalHost
           terminalRuntimeId={terminalRuntimeId}
-          onHyperlinkActivate={onHyperlinkActivate}
-          provideLinks={provideLinks}
+          onUrlActivate={onUrlActivate}
+          onPathLinkActivate={onPathLinkActivate}
+          findExtraLinks={findExtraLinks}
         />
       )}
       renderHome={() => (

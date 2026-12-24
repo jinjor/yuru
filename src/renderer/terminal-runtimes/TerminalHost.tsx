@@ -1,5 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal, type IBuffer, type ILink, type ILinkProvider } from "@xterm/xterm";
+import { Terminal, type ILink, type ILinkProvider } from "@xterm/xterm";
 import {
   type DragEvent,
   useCallback,
@@ -12,20 +12,18 @@ import {
 import type { TerminalRuntimeId } from "../../shared/terminal-runtimes";
 import { hasPastePathDrag, readPastePathDrag } from "../lib/fileDrag";
 import { invoke, send, subscribe } from "../lib/ipc";
+import {
+  provideTerminalLinks,
+  type TerminalLinkHandlers,
+  type TerminalLinkPosition,
+} from "./terminalLinkProvider";
+import type { ExtraTerminalLink, ExtraTerminalLinkFinder } from "./terminalLinks";
 import styles from "./terminal-runtimes.module.css";
 
-export type TerminalLinkProvider = (
-  buffer: IBuffer,
-  cols: number,
-  bufferLineNumber: number,
-) => ILink[] | undefined;
+export type { ExtraTerminalLink, ExtraTerminalLinkFinder, TerminalLinkPosition };
 
-interface TerminalHostProps {
+interface TerminalHostProps extends TerminalLinkHandlers {
   terminalRuntimeId: TerminalRuntimeId;
-  // OSC 8 ハイパーリンクのクリック。未指定でも xterm.js 既定の window.open は抑止する。
-  onHyperlinkActivate?: (uri: string) => void;
-  // バッファ行からクリック可能なリンクを返す。
-  provideLinks?: TerminalLinkProvider;
 }
 
 interface TerminalInstance {
@@ -44,8 +42,9 @@ interface PastePathDropTarget {
 
 export function TerminalHost({
   terminalRuntimeId,
-  onHyperlinkActivate,
-  provideLinks,
+  onUrlActivate,
+  onPathLinkActivate,
+  findExtraLinks,
 }: TerminalHostProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<TerminalInstance | null>(null);
@@ -58,12 +57,10 @@ export function TerminalHost({
     term.paste(path);
   }, []);
   const fileDropTarget = usePastePathDrop(pasteDroppedPath);
-  const onHyperlinkActivateRef = useRef(onHyperlinkActivate);
-  const provideLinksRef = useRef(provideLinks);
+  const linkHandlersRef = useRef({ onUrlActivate, onPathLinkActivate, findExtraLinks });
   useLayoutEffect(() => {
-    onHyperlinkActivateRef.current = onHyperlinkActivate;
-    provideLinksRef.current = provideLinks;
-  }, [onHyperlinkActivate, provideLinks]);
+    linkHandlersRef.current = { onUrlActivate, onPathLinkActivate, findExtraLinks };
+  }, [onUrlActivate, onPathLinkActivate, findExtraLinks]);
 
   const fitTerminal = useCallback((): void => {
     if (!terminalRef.current) {
@@ -97,7 +94,7 @@ export function TerminalHost({
       // クリック処理は外から渡されたハンドラに委ねる。
       linkHandler: {
         activate(_event, uri): void {
-          onHyperlinkActivateRef.current?.(uri);
+          linkHandlersRef.current.onUrlActivate(uri);
         },
       },
       theme: {
@@ -113,8 +110,14 @@ export function TerminalHost({
 
     term.registerLinkProvider({
       provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void): void {
-        const links = provideLinksRef.current?.(term.buffer.active, term.cols, bufferLineNumber);
-        callback(links && links.length > 0 ? links : undefined);
+        callback(
+          provideTerminalLinks(
+            term.buffer.active,
+            term.cols,
+            bufferLineNumber,
+            linkHandlersRef.current,
+          ),
+        );
       },
     } satisfies ILinkProvider);
 

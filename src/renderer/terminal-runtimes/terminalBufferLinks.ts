@@ -1,5 +1,9 @@
 import type { IBuffer, IBufferLine, IBufferRange } from "@xterm/xterm";
-import { findTerminalLinks, type TerminalLink } from "./terminalLinks.js";
+import {
+  findTerminalLinks,
+  type ExtraTerminalLinkFinder,
+  type TerminalLink,
+} from "./terminalLinks.js";
 
 type TerminalBufferLink = TerminalLink & {
   range: IBufferRange;
@@ -11,7 +15,7 @@ export function findTerminalLinksInBufferLine(
   buffer: IBuffer,
   cols: number,
   bufferLineNumber: number,
-  currentGitHubRepoSlug: string | null = null,
+  findExtraLinks?: ExtraTerminalLinkFinder,
 ): TerminalBufferLink[] {
   const tuiWrappedLink = findTuiWrappedPathLink(buffer, cols, bufferLineNumber);
   if (tuiWrappedLink) {
@@ -24,7 +28,7 @@ export function findTerminalLinksInBufferLine(
   }
 
   const lineText = segments.map((segment) => segment.text).join("");
-  return findTerminalLinks(lineText, currentGitHubRepoSlug)
+  return findTerminalLinks(lineText, findExtraLinks)
     .map((link): TerminalBufferLink => {
       const range = getBufferRange(segments, link.startIndex, link.startIndex + link.text.length);
       return { ...link, range };
