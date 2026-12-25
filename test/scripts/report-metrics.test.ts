@@ -59,6 +59,32 @@ test("buildMetricsReport は変化が無ければその旨を返す", () => {
   assert.equal(report.table, "指標に変化はありません。");
 });
 
+test("buildMetricsReport は min が無くても higherIsBetter な指標の増減を正しく良悪判定する", () => {
+  const report = buildMetricsReport({
+    codeMetrics: {
+      before: { unitModularity: 0.34, featureModularity: 0.68 },
+      after: { unitModularity: 0.35, featureModularity: 0.67 },
+    },
+    execCounts: { before: null, after: null },
+    renderCounts: { before: null, after: null },
+  });
+
+  assert.deepEqual(
+    report.rows.map(({ label, worsened }) => ({ label, worsened })),
+    [
+      {
+        label: "機能・基盤単位のモジュール性（全辺、-0.5〜1、高いほど良い）",
+        worsened: false,
+      },
+      {
+        label: "機能間のモジュール性（共通基盤・入口を除く、-0.5〜1、高いほど良い）",
+        worsened: true,
+      },
+    ],
+  );
+  assert.deepEqual(report.hints, []);
+});
+
 test("buildMetricsReport は悪化した指標にだけ備考プレースホルダを付け、縦線を揃える", () => {
   const report = buildMetricsReport({
     codeMetrics: {

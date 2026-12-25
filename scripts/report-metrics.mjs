@@ -87,7 +87,7 @@ function collectCodeMetricsRows(beforeSnapshot, afterSnapshot) {
   const rows = [];
   const hints = [];
   for (const { definition, before, after, delta } of diffs) {
-    const higherIsBetter = definition.min !== undefined;
+    const higherIsBetter = definition.higherIsBetter ?? definition.min !== undefined;
     const worsened = delta !== null && (higherIsBetter ? delta < 0 : delta > 0);
     rows.push({
       category: "品質",

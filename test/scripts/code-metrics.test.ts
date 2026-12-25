@@ -295,6 +295,79 @@ test("import し合うファイルが同じディレクトリにあるほど、�
   assert.equal(summarize(measure(scattered)).directoryModularity, -0.5);
 });
 
+test("機能・基盤単位と機能間のモジュール性はサブディレクトリ統合と基盤・入口除外を反映する", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/preview/editor/a.ts": "export const a = 1;\n",
+    "renderer/preview/b.ts": [
+      'import { a } from "./editor/a.js";',
+      'import { lib } from "../lib/helper.js";',
+      "export const b = a + lib;",
+      "",
+    ].join("\n"),
+    "renderer/topics/t1.ts": "export const t1 = 1;\n",
+    "renderer/topics/t2.ts": [
+      'import { t1 } from "./t1.js";',
+      'import { lib } from "../lib/helper.js";',
+      "export const t2 = t1 + lib;",
+      "",
+    ].join("\n"),
+    "renderer/lib/helper.ts": "export const lib = 1;\n",
+    "renderer/App.tsx": [
+      'import { b } from "./preview/b.js";',
+      'import { t2 } from "./topics/t2.js";',
+      "export const app = b + t2;",
+      "",
+    ].join("\n"),
+  });
+
+  const summary = summarize(measure(root));
+
+  // preview/editor -> preview はディレクトリ単位では外部辺だが、unit 単位では同じ preview 内の内部辺。
+  assert.ok(summary.unitModularity > summary.directoryModularity);
+  // 共通基盤 (renderer/lib) と入口 (renderer/App.tsx) を除くと、残る 2 辺はすべて機能内部の辺。
+  assert.equal(summary.featureModularity, 0.5);
+});
+
+test("複数箇所に散らばった外部パッケージ数は Node 標準と基盤を除き 2 つ以上のまとまりで使われるものを数える", (t) => {
+  const root = createSourceTree(t, {
+    "main/index.ts": [
+      'import { app } from "electron";',
+      'import path from "node:path";',
+      "export const i = [app, path];",
+      "",
+    ].join("\n"),
+    "main/infra/electron/window.ts": 'import { app } from "electron";\nexport const w = app;\n',
+    "renderer/preview/a.ts": [
+      'import { useState } from "react";',
+      'import { diffLines } from "diff";',
+      'import { custom } from "custom-lib/sub";',
+      "export const a = [useState, diffLines, custom];",
+      "",
+    ].join("\n"),
+    "renderer/preview/editor/b.ts": [
+      'import { useState } from "react";',
+      'import { diffChars } from "diff";',
+      "export const b = [useState, diffChars];",
+      "",
+    ].join("\n"),
+    "renderer/topics/c.ts": [
+      'import { useState } from "react";',
+      'import { other } from "custom-lib";',
+      "export const c = [useState, other];",
+      "",
+    ].join("\n"),
+  });
+
+  const metrics = measure(root);
+
+  // diff は renderer/preview と renderer/preview/editor だが同じまとまり (renderer/preview) なので 1 箇所。
+  // custom-lib は renderer/preview と renderer/topics の 2 箇所なので検出される。
+  assert.deepEqual(metrics.scatteredExternalPackages, [
+    { name: "custom-lib", units: ["renderer/preview", "renderer/topics"] },
+  ]);
+  assert.equal(summarize(metrics).scatteredExternalPackages, 1);
+});
+
 test("自分のディレクトリより、ほかのディレクトリとの import が多いファイルを見つける", (t) => {
   const root = createSourceTree(t, {
     "a/a1.ts": "export const a1 = 1;\n",

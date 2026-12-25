@@ -4,6 +4,7 @@
 // 指標は合計ではなく分布（最大・上位 10%）で見る。ファイルを分けても合計は減らないため。
 
 import fs from "node:fs";
+import { isBuiltin } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -1353,39 +1354,98 @@ function publicMethodsUsedInClass(filePath, program, accessesInMeasured, accesse
   return names;
 }
 
+// どこからでも使うことが想定される基盤パッケージ。散らばり指標の対象外にする。
+const CORE_EXTERNAL_PACKAGES = new Set([
+  "electron",
+  "react",
+  "react-dom",
+  "lucide-react",
+  "typebox",
+]);
+
+// 共通基盤とプロセス直下の入口（機能間のモジュール性を測るときに除外するまとまり）。
+const NON_FEATURE_UNITS = new Set([
+  "main",
+  "main/infra",
+  "preload",
+  "renderer",
+  "renderer/lib",
+  "shared",
+]);
+
 // main/git/diff.ts → "main/git"、main/service.ts → "main"。
 function areaOf(rootDirectory, filePath) {
   const parts = path.relative(rootDirectory, filePath).split(path.sep);
   return parts.length > 2 ? `${parts[0]}/${parts[1]}` : parts[0];
 }
 
-// ディレクトリのモジュール性 (Newman)。import のつながりを向きを見ずに数え、同じディレクトリの
-// 中に収まる割合から、同じ数のつながりを偶然に結んだ場合に収まる割合を引いたもの。-0.5 以上 1 未満
-// で、0 は偶然と同じ程度。高いほど、import し合うファイルが同じディレクトリにまとまっている。
-function directoryModularity(links) {
+// ファイルが属する機能・基盤のまとまりを返す。
+// main/services/<service>/... → "main/services/<service>"、main/infra/... → "main/infra"、
+// renderer/<folder>/... → "renderer/<folder>"、shared/... → "shared"、preload/... → "preload"。
+function unitOf(relativePath) {
+  const parts = relativePath.split(path.sep);
+  if (parts[0] === "main" && parts[1] === "services" && parts.length >= 4) {
+    return `${parts[0]}/${parts[1]}/${parts[2]}`;
+  }
+  if (parts[0] === "main" && parts[1] === "infra") {
+    return "main/infra";
+  }
+  if (parts[0] === "shared" || parts[0] === "preload") {
+    return parts[0];
+  }
+  return parts.length > 2 ? `${parts[0]}/${parts[1]}` : parts[0];
+}
+
+function externalPackageName(specifier) {
+  if (specifier.startsWith(".") || isBuiltin(specifier)) {
+    return null;
+  }
+  const parts = specifier.split("/");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+// Newman のモジュール性。import のつながりを向きを見ずに数え、同じグループの中に収まる割合から、
+// 同じ数のつながりを偶然に結んだ場合に収まる割合を引いたもの。-0.5 以上 1 未満で、0 は偶然と同じ程度。
+function computeModularity(links, groupOf) {
   const degree = new Map();
   const inside = new Map();
   for (const [a, b] of links) {
     degree.set(a, (degree.get(a) ?? 0) + 1);
     degree.set(b, (degree.get(b) ?? 0) + 1);
-    if (path.dirname(a) === path.dirname(b)) {
-      inside.set(path.dirname(a), (inside.get(path.dirname(a)) ?? 0) + 1);
+    const groupA = groupOf(a);
+    if (groupA === groupOf(b)) {
+      inside.set(groupA, (inside.get(groupA) ?? 0) + 1);
     }
   }
-  const directoryDegree = new Map();
+  const groupDegree = new Map();
   for (const [file, count] of degree) {
-    const directory = path.dirname(file);
-    directoryDegree.set(directory, (directoryDegree.get(directory) ?? 0) + count);
+    const group = groupOf(file);
+    groupDegree.set(group, (groupDegree.get(group) ?? 0) + count);
   }
   const total = links.length;
   if (total === 0) {
     return 0;
   }
   let modularity = 0;
-  for (const [directory, count] of directoryDegree) {
-    modularity += (inside.get(directory) ?? 0) / total - (count / (2 * total)) ** 2;
+  for (const [group, count] of groupDegree) {
+    modularity += (inside.get(group) ?? 0) / total - (count / (2 * total)) ** 2;
   }
   return modularity;
+}
+
+function directoryModularity(links) {
+  return computeModularity(links, (file) => path.dirname(file));
+}
+
+function unitModularity(links) {
+  return computeModularity(links, unitOf);
+}
+
+function featureModularity(links) {
+  const featureLinks = links.filter(
+    ([a, b]) => !NON_FEATURE_UNITS.has(unitOf(a)) && !NON_FEATURE_UNITS.has(unitOf(b)),
+  );
+  return computeModularity(featureLinks, unitOf);
 }
 
 // 自分のディレクトリの中より、ほかの 1 つのディレクトリとの import のつながりが多いファイル。
@@ -1486,14 +1546,25 @@ export function measure(rootDirectory, importerDirectories = []) {
   const fanIn = new Map();
   const areaEdges = new Map();
   const links = [];
+  const externalPackagesByUnit = new Map();
   for (const { filePath, text, parseResult } of parsedFiles) {
     if (!measured.has(filePath)) {
       continue;
     }
     const relativePath = path.relative(root, filePath);
+    const unit = unitOf(relativePath);
     const starts = lineStarts(text);
+    const specifiers = moduleSpecifiers(parseResult);
+    for (const specifier of specifiers) {
+      const pkg = externalPackageName(specifier);
+      if (pkg && !CORE_EXTERNAL_PACKAGES.has(pkg)) {
+        const units = externalPackagesByUnit.get(pkg) ?? new Set();
+        units.add(unit);
+        externalPackagesByUnit.set(pkg, units);
+      }
+    }
     const imports = new Set(
-      moduleSpecifiers(parseResult)
+      specifiers
         .map((specifier) => resolveRelativeModule(filePath, specifier, sourceFiles))
         .filter((target) => target && measured.has(target)),
     );
@@ -1555,11 +1626,19 @@ export function measure(rootDirectory, importerDirectories = []) {
     file.fanIn = fanIn.get(path.join(root, file.path)) ?? 0;
   }
 
+  const scatteredExternalPackages = [...externalPackagesByUnit.entries()]
+    .filter(([, units]) => units.size >= 2)
+    .map(([name, units]) => ({ name, units: [...units].sort() }))
+    .sort((a, b) => b.units.length - a.units.length || a.name.localeCompare(b.name));
+
   return {
     files,
     areaEdges: [...areaEdges.values()],
     rendererFolderCycles: rendererFolderCycles([...areaEdges.values()]),
     directoryModularity: directoryModularity(links),
+    unitModularity: unitModularity(links),
+    featureModularity: featureModularity(links),
+    scatteredExternalPackages,
     filesPulledElsewhere: filesPulledElsewhere(links),
     structureTodos: structureTodos(root),
   };
@@ -1646,6 +1725,9 @@ export function summarize(metrics) {
     areaEdges: metrics.areaEdges.length,
     rendererFolderCycles: metrics.rendererFolderCycles.length,
     directoryModularity: Number(metrics.directoryModularity.toFixed(4)),
+    unitModularity: Number(metrics.unitModularity.toFixed(4)),
+    featureModularity: Number(metrics.featureModularity.toFixed(4)),
+    scatteredExternalPackages: metrics.scatteredExternalPackages.length,
     exports: sum(files.map((file) => file.exports)),
     unusedExports: sum(files.map((file) => file.unusedExports.length)),
     exportedFunctionsUsedInFile: sum(files.map((file) => file.exportedFunctionsUsedInFile.length)),
@@ -1713,6 +1795,9 @@ function printReport(metrics) {
     `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
     `renderer のフォルダどうしで、import をたどると互いに届く組: ${summary.rendererFolderCycles}`,
     `ディレクトリのモジュール性（-0.5〜1、高いほど import し合うファイルが同じディレクトリにある）: ${summary.directoryModularity}`,
+    `機能・基盤単位のモジュール性（全辺、-0.5〜1）: ${summary.unitModularity}`,
+    `機能間のモジュール性（共通基盤・入口を除く、-0.5〜1）: ${summary.featureModularity}`,
+    `複数箇所に散らばった外部パッケージ数: ${summary.scatteredExternalPackages}`,
     `export ${summary.exports} / 使われていない export ${summary.unusedExports} / 同じファイルでも使われている export された関数 ${summary.exportedFunctionsUsedInFile}`,
     `自分のクラスでも使われている公開メソッド ${summary.publicMethodsUsedInClass}`,
     `フック: ${Object.entries(summary.hooks)
@@ -1780,6 +1865,12 @@ function printReport(metrics) {
     "ディレクトリ間の import の多い組",
     top(metrics.areaEdges, (edge) => edge.imports).map(
       (edge) => `${edge.imports}\t${edge.from} -> ${edge.to}`,
+    ),
+  );
+  section(
+    "複数のまとまりから import されている外部パッケージ",
+    metrics.scatteredExternalPackages.map(
+      (entry) => `${entry.units.length}\t${entry.name}: ${entry.units.join(", ")}`,
     ),
   );
   section(
@@ -1863,8 +1954,25 @@ export const METRIC_DEFINITIONS = [
     label: "ディレクトリのモジュール性（-0.5〜1、高いほど良い）",
     intent: "import し合うファイルが同じディレクトリにまとまっている度合い。目安は 0.3 以上。",
     featured: true,
+    higherIsBetter: true,
     min: 0.3,
     read: (s) => s.directoryModularity,
+  },
+  {
+    key: "unitModularity",
+    label: "機能・基盤単位のモジュール性（全辺、-0.5〜1、高いほど良い）",
+    intent:
+      "サブディレクトリを service・画面フォルダ・基盤のまとまりに統合した Newman モジュール性。ディレクトリ分割による誤減点を除いて見る。",
+    higherIsBetter: true,
+    read: (s) => s.unitModularity,
+  },
+  {
+    key: "featureModularity",
+    label: "機能間のモジュール性（共通基盤・入口を除く、-0.5〜1、高いほど良い）",
+    intent:
+      "shared・main/infra・renderer/lib とプロセス直下の入口を除き、機能どうしの import のまとまり具合だけを見る。",
+    higherIsBetter: true,
+    read: (s) => s.featureModularity,
   },
   {
     key: "files",
@@ -2022,6 +2130,13 @@ export const METRIC_DEFINITIONS = [
     label: "ディレクトリ間の import の向き",
     intent: "ディレクトリをまたぐ import の向きの総数。ディレクトリ間の結合度を見る。",
     read: (s) => s.areaEdges,
+  },
+  {
+    key: "scatteredExternalPackages",
+    label: "複数箇所に散らばった外部パッケージ数",
+    intent:
+      "Node 標準・electron・汎用基盤（react・react-dom・lucide-react・typebox）を除いた npm パッケージのうち、2 つ以上のまとまりから import されている数。0 件を目指す。",
+    read: (s) => s.scatteredExternalPackages,
   },
   {
     key: "exportedFunctionsUsedInFile",
@@ -2202,6 +2317,9 @@ if (invokedUrl === import.meta.url) {
       pair.map((area) => path.join(prefix, area)),
     ),
     directoryModularity: measured.directoryModularity,
+    unitModularity: measured.unitModularity,
+    featureModularity: measured.featureModularity,
+    scatteredExternalPackages: measured.scatteredExternalPackages,
     filesPulledElsewhere: measured.filesPulledElsewhere.map((file) => ({
       ...file,
       path: path.join(prefix, file.path),

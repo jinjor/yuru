@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import "@xterm/xterm/css/xterm.css";
 import type { LayoutState } from "../shared/layout";
 import type { TopicListItem, SidebarSelection } from "../shared/topics";
 import type { RepoListItem } from "../shared/worktrees";

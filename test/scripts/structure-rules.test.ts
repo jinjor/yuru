@@ -217,31 +217,47 @@ test("agent のフォルダは、ほかの agent のフォルダを import で�
   ]);
 });
 
-test("renderer/lib から renderer のほかのディレクトリへの import を違反にする", (t) => {
+test("renderer/lib から renderer のほかのディレクトリや service 固有の shared への import を違反にし、共通 shared は許す", (t) => {
   const root = createSourceTree(t, {
-    "renderer/lib/Button.tsx":
-      'import { label } from "../worktrees/label.js";\nexport const b = label;\n',
+    "renderer/lib/Button.tsx": [
+      'import { label } from "../worktrees/label.js";',
+      'import type { Change } from "../../shared/changes.js";',
+      'import type { Ok } from "../../shared/result.js";',
+      "export const b = [label] as unknown as [Change, Ok];",
+      "",
+    ].join("\n"),
     "renderer/lib/format.ts": "export const f = 1;\n",
     "renderer/worktrees/label.ts":
       'import { f } from "../lib/format.js";\nexport const label = f;\n',
+    "shared/changes.ts": "export type Change = number;\n",
+    "shared/result.ts": "export type Ok = number;\n",
   });
 
   assert.deepEqual(violationsOf(root, "infra-isolation"), [
     "renderer/lib/Button.tsx: imports renderer/worktrees/label.ts",
+    "renderer/lib/Button.tsx: imports shared/changes.ts",
   ]);
 });
 
-test("main/infra から main のほかのディレクトリへの import を違反にする", (t) => {
+test("main/infra から main のほかのディレクトリや service 固有の shared への import を違反にし、共通 shared は許す", (t) => {
   const root = createSourceTree(t, {
     "main/infra/fs.ts": "export const read = 1;\n",
-    "main/infra/git/diff.ts":
-      'import { read } from "../fs.js";\nimport { id } from "../../worktree-identity.js";\nimport type { X } from "../../../shared/x.js";\nexport const d = [read, id];\n',
+    "main/infra/git/diff.ts": [
+      'import { read } from "../fs.js";',
+      'import { id } from "../../worktree-identity.js";',
+      'import type { X } from "../../../shared/changes.js";',
+      'import type { Ok } from "../../../shared/result.js";',
+      "export const d = [read, id] as unknown as [X, Ok];",
+      "",
+    ].join("\n"),
     "main/worktree-identity.ts": "export const id = 1;\n",
-    "shared/x.ts": "export type X = number;\n",
+    "shared/changes.ts": "export type X = number;\n",
+    "shared/result.ts": "export type Ok = number;\n",
   });
 
   assert.deepEqual(violationsOf(root, "infra-isolation"), [
     "main/infra/git/diff.ts: imports main/worktree-identity.ts",
+    "main/infra/git/diff.ts: imports shared/changes.ts",
   ]);
 });
 
@@ -292,6 +308,58 @@ test("electron・child_process・node-pty・@vscode/ripgrep を決まった場�
     "main/service.ts: imports child_process",
     "main/service.ts: imports electron",
     "main/service.ts: imports node-pty",
+  ]);
+});
+
+test("用途が限られる外部ライブラリを決まったフォルダの外で import すると違反にする", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/terminal-runtimes/TerminalHost.tsx": [
+      'import "@xterm/xterm/css/xterm.css";',
+      'import { Terminal } from "@xterm/xterm";',
+      'import { FitAddon } from "@xterm/addon-fit";',
+      "export const host = [Terminal, FitAddon];",
+      "",
+    ].join("\n"),
+    "main/infra/terminal/screen.ts": [
+      'import { Terminal } from "@xterm/headless";',
+      'import { SerializeAddon } from "@xterm/addon-serialize";',
+      "export const screen = [Terminal, SerializeAddon];",
+      "",
+    ].join("\n"),
+    "renderer/preview/editor/CodeEditor.tsx": [
+      'import { EditorView } from "@codemirror/view";',
+      'import { tags } from "@lezer/highlight";',
+      'import { hcl } from "codemirror-lang-hcl";',
+      "export const editor = [EditorView, tags, hcl];",
+      "",
+    ].join("\n"),
+    "renderer/preview/render.ts": [
+      'import { createHighlighter } from "shiki";',
+      'import { diffLines } from "diff";',
+      'import MarkdownIt from "markdown-it";',
+      'import { parse } from "yaml";',
+      "export const render = [createHighlighter, diffLines, MarkdownIt, parse];",
+      "",
+    ].join("\n"),
+    "renderer/App.tsx": 'import "@xterm/xterm/css/xterm.css";\nexport const app = 1;\n',
+    "renderer/topics/TopicView.tsx": [
+      'import type { ILink } from "@xterm/xterm";',
+      'import { diffLines } from "diff";',
+      "export const topic = diffLines as unknown as ILink;",
+      "",
+    ].join("\n"),
+    "renderer/preview/PreviewPanel.tsx":
+      'import { EditorView } from "@codemirror/view";\nexport const p = EditorView;\n',
+    "main/services/sessions/screen.ts":
+      'import { Terminal } from "@xterm/headless";\nexport const s = Terminal;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "library-boundaries"), [
+    "main/services/sessions/screen.ts: imports @xterm/headless outside main/infra/terminal",
+    "renderer/App.tsx: imports @xterm/xterm outside renderer/terminal-runtimes",
+    "renderer/preview/PreviewPanel.tsx: imports @codemirror/view outside renderer/preview/editor",
+    "renderer/topics/TopicView.tsx: imports @xterm/xterm outside renderer/terminal-runtimes",
+    "renderer/topics/TopicView.tsx: imports diff outside renderer/preview",
   ]);
 });
 

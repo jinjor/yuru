@@ -453,6 +453,35 @@ function bareModuleName(specifier) {
   return specifier.replace(/^node:/, "");
 }
 
+function packageName(specifier) {
+  const name = bareModuleName(specifier);
+  if (!name) {
+    return null;
+  }
+  const parts = name.split("/");
+  return name.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+const LIBRARY_BOUNDARIES = [
+  {
+    packages: ["@xterm/xterm", "@xterm/addon-fit"],
+    directory: "renderer/terminal-runtimes",
+  },
+  {
+    packages: ["@xterm/headless", "@xterm/addon-serialize"],
+    directory: "main/infra/terminal",
+  },
+  {
+    packages: ["codemirror-lang-hcl"],
+    scopes: ["@codemirror/", "@lezer/"],
+    directory: "renderer/preview/editor",
+  },
+  {
+    packages: ["shiki", "diff", "markdown-it", "yaml"],
+    directory: "renderer/preview",
+  },
+];
+
 export const rules = [
   {
     id: "process-boundary",
@@ -1008,10 +1037,10 @@ export const rules = [
   },
   {
     id: "infra-isolation",
-    rule: "main/infra と renderer/lib は、同じプロセスのほかのディレクトリを import しない。",
+    rule: "main/infra と renderer/lib は、同じプロセスのほかのディレクトリと、service 固有の shared ファイル（SHARED_COMMON_FILES 以外）を import しない。",
     reason:
-      "main/infra と renderer/lib は Yuru を知らない部分。Yuru の判断が紛れると、見つけられなくなる。",
-    fix: "汎用の処理だけを main/infra・renderer/lib に置く。Yuru の用語が出てくる処理は、それを呼ぶ側（services）に置く。",
+      "main/infra と renderer/lib は Yuru を知らない部分。Yuru の判断や個別 service の型が紛れると、汎用の層にアプリの都合が漏れ出す。",
+    fix: "汎用の処理だけを main/infra・renderer/lib に置く。service 固有の型や Yuru の用語が出てくる処理は、それを呼ぶ側（services や画面フォルダ）に置くか、汎用な型に変換して渡す。",
     check(project) {
       const violations = [];
       for (const generic of ["main/infra", "renderer/lib"]) {
@@ -1021,7 +1050,15 @@ export const rules = [
             continue;
           }
           for (const { target } of imports) {
-            if (target && topDirectory(target) === process && !isUnder(target, generic)) {
+            if (!target) {
+              continue;
+            }
+            if (topDirectory(target) === process && !isUnder(target, generic)) {
+              violations.push({ file, detail: `imports ${target}` });
+              continue;
+            }
+            const sharedFile = target.match(/^shared\/([^/]+)\.ts$/)?.[1];
+            if (sharedFile && !SHARED_COMMON_FILES.has(sharedFile)) {
               violations.push({ file, detail: `imports ${target}` });
             }
           }
@@ -1411,6 +1448,45 @@ export const rules = [
           }
           if (name === "@vscode/ripgrep" && file !== "main/infra/ripgrep.ts") {
             violations.push({ file, detail: "imports @vscode/ripgrep" });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "library-boundaries",
+    rule: "用途が限られる外部ライブラリは決まったフォルダの中だけで import する（@xterm/xterm・@xterm/addon-fit は renderer/terminal-runtimes、@xterm/headless・@xterm/addon-serialize は main/infra/terminal、@codemirror/*・@lezer/*・codemirror-lang-hcl は renderer/preview/editor、shiki・diff・markdown-it・yaml は renderer/preview）。",
+    reason:
+      "特定用途のライブラリへの依存が複数の機能フォルダに散らばると、API の知識や置き換え・保守のコストが画面やサービス全体へ広がる。",
+    fix: "そのライブラリを包んでいるフォルダの公開コンポーネント・関数を通して使う。",
+    check(project) {
+      const violations = [];
+      const allowedDirectory = (pkg) => {
+        for (const boundary of LIBRARY_BOUNDARIES) {
+          if (
+            boundary.packages.includes(pkg) ||
+            boundary.scopes?.some((scope) => pkg.startsWith(scope))
+          ) {
+            return boundary.directory;
+          }
+        }
+        return null;
+      };
+      for (const { file, imports } of project.files) {
+        const reported = new Set();
+        for (const { specifier, target } of imports) {
+          if (target !== null) {
+            continue;
+          }
+          const pkg = packageName(specifier);
+          if (!pkg || reported.has(pkg)) {
+            continue;
+          }
+          const directory = allowedDirectory(pkg);
+          if (directory && !isUnder(file, directory)) {
+            reported.add(pkg);
+            violations.push({ file, detail: `imports ${pkg} outside ${directory}` });
           }
         }
       }
