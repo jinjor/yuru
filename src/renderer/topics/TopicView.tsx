@@ -1,4 +1,4 @@
-import { memo, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type RefObject, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { TopicWorktree } from "../../shared/topics";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
@@ -24,11 +24,13 @@ interface TopicViewProps {
   paneResize: PaneResize;
 }
 
-// コードパネルに開いているファイルと、そのファイルの worktree。
-interface OpenedFile {
-  worktreeId: string;
-  selection: PreviewSelection;
+// topic で開いているファイル。worktree ごとに記憶し、外のファイルは worktree をまたいで保つ。
+interface OpenedFiles {
+  byWorktree: Record<string, PreviewSelection>;
+  external: PreviewSelection | null;
 }
+
+const noOpenedFiles: OpenedFiles = { byWorktree: {}, external: null };
 
 interface WorktreeChoice {
   path: string;
@@ -46,14 +48,6 @@ function toPastePathBase(rootPath: string, worktreePath: string): string {
   return worktreePath.startsWith(`${rootPath}/`)
     ? `${worktreePath.slice(rootPath.length + 1)}/`
     : `${worktreePath}/`;
-}
-
-// worktree の中のファイルを、別の worktree の同じ相対パスで開き直す。無ければ null。
-async function resolveSamePath(worktreeId: string, path: string): Promise<OpenedFile | null> {
-  const result = await invoke("worktreeFiles:resolvePathTarget", worktreeId, path);
-  return result.ok && result.data?.kind === "file"
-    ? { worktreeId, selection: { path: result.data.path } }
-    : null;
 }
 
 // topic の画面。中央下は topic の session、右は topic の worktree とその Explorer、中央上は
@@ -78,34 +72,10 @@ export const TopicView = memo(function TopicView({
   // 選んだ worktree が消えていたら、残っている先頭 (main) を出す。
   const selectedWorktree =
     worktrees?.find((worktree) => worktree.worktreeId === chosenWorktreeId) ?? worktrees?.[0];
-  const [openedFile, setOpenedFile] = useState<OpenedFile | null>(null);
+  const [openedFiles, setOpenedFiles] = useState<OpenedFiles>(noOpenedFiles);
   const [explorerTab, setExplorerTab] = useState<ExplorerTab>("changes");
   const [choice, setChoice] = useState<WorktreeChoice | null>(null);
   const explorerPanelRef = useRef<ExplorerPanelHandle>(null);
-
-  // 外のファイルはどの worktree でも開けるので、選んでいる worktree で開く。
-  const isExternalFile = openedFile !== null && isExternalPath(openedFile.selection.path);
-  const openedFileWorktree = isExternalFile
-    ? selectedWorktree
-    : worktrees?.find((worktree) => worktree.worktreeId === openedFile?.worktreeId);
-  const openedFileLost = openedFile !== null && worktrees !== undefined && !openedFileWorktree;
-
-  // 開いていたファイルの worktree が消えたら、残った worktree の同じパスで開き直す (無ければ閉じる)。
-  const fallbackWorktreeId = selectedWorktree?.worktreeId;
-  useEffect(() => {
-    if (!openedFileLost || !openedFile || !fallbackWorktreeId) {
-      return;
-    }
-    let cancelled = false;
-    void resolveSamePath(fallbackWorktreeId, openedFile.selection.path).then((next) => {
-      if (!cancelled) {
-        setOpenedFile(next);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [openedFileLost, openedFile, fallbackWorktreeId]);
 
   const switchWorktree = useCallback(
     (worktreeId: string): void => {
@@ -115,21 +85,22 @@ export const TopicView = memo(function TopicView({
     [topicId],
   );
 
-  // 一覧で worktree を選んだとき。開いているファイルは新しい worktree の同じパスで開き直す
-  // (無ければ閉じる)。外のファイルはそのまま残す。
   const selectWorktree = (worktreeId: string): void => {
-    if (worktreeId === selectedWorktree?.worktreeId) {
-      return;
+    if (worktreeId !== selectedWorktree?.worktreeId) {
+      switchWorktree(worktreeId);
     }
-    switchWorktree(worktreeId);
-    if (!openedFile || isExternalFile) {
-      return;
-    }
-    const path = openedFile.selection.path;
-    void resolveSamePath(worktreeId, path).then((next) => {
-      setOpenedFile((current) => (current?.selection.path === path ? next : current));
-    });
   };
+
+  const openFileInWorktree = useCallback(
+    (worktreeId: string, selection: PreviewSelection): void => {
+      setOpenedFiles((prev) =>
+        isExternalPath(selection.path)
+          ? { ...prev, external: selection }
+          : { byWorktree: { ...prev.byWorktree, [worktreeId]: selection }, external: null },
+      );
+    },
+    [],
+  );
 
   const openTarget = useCallback(
     (worktreeId: string, kind: "file" | "directory", path: string, line?: number): void => {
@@ -142,9 +113,9 @@ export const TopicView = memo(function TopicView({
         explorerPanelRef.current?.showDirectory(path);
         return;
       }
-      setOpenedFile({ worktreeId, selection: { path, line } });
+      openFileInWorktree(worktreeId, { path, line });
     },
-    [switchWorktree],
+    [openFileInWorktree, switchWorktree],
   );
 
   const handlePathLinkActivate = useCallback(
@@ -187,40 +158,51 @@ export const TopicView = memo(function TopicView({
   };
 
   const selectedWorktreeId = selectedWorktree?.worktreeId ?? null;
+  const closeOpenedFile = useCallback((): void => {
+    setOpenedFiles((prev) => {
+      if (!selectedWorktreeId || !prev.byWorktree[selectedWorktreeId]) {
+        return prev.external === null ? prev : { ...prev, external: null };
+      }
+      const { [selectedWorktreeId]: _, ...byWorktree } = prev.byWorktree;
+      return { byWorktree, external: null };
+    });
+  }, [selectedWorktreeId]);
   const openSelection = (selection: PreviewSelection | null): void => {
-    setOpenedFile(
-      selection && selectedWorktree ? { worktreeId: selectedWorktree.worktreeId, selection } : null,
-    );
+    if (!selection) {
+      closeOpenedFile();
+      return;
+    }
+    if (selectedWorktreeId) {
+      openFileInWorktree(selectedWorktreeId, selection);
+    }
   };
   const openBookmarkPath = useCallback(
     (path: string): void => {
       if (selectedWorktreeId) {
-        setOpenedFile({ worktreeId: selectedWorktreeId, selection: { path } });
+        openFileInWorktree(selectedWorktreeId, { path });
       }
     },
-    [selectedWorktreeId],
+    [openFileInWorktree, selectedWorktreeId],
   );
-  const closeOpenedFile = useCallback(() => setOpenedFile(null), []);
-  // Explorer に渡す、選んでいる worktree で開いているファイル。
-  const explorerSelection =
-    openedFile && (isExternalFile || openedFile.worktreeId === selectedWorktree?.worktreeId)
-      ? openedFile.selection
-      : null;
+  // 選んでいる worktree で表示するファイル (外のファイルを開いている間はそちらを優先)。
+  const activeSelection =
+    openedFiles.external ??
+    (selectedWorktreeId ? (openedFiles.byWorktree[selectedWorktreeId] ?? null) : null);
 
   return (
     <>
       <ViewColumns
         paneResize={paneResize}
         codePanel={
-          openedFile &&
-          openedFileWorktree && (
+          activeSelection &&
+          selectedWorktree && (
             <CodePanel
-              path={openedFile.selection.path}
-              line={openedFile.selection.line}
-              scope={openedFile.selection.scope}
+              path={activeSelection.path}
+              line={activeSelection.line}
+              scope={activeSelection.scope}
               onClose={closeOpenedFile}
-              worktreeId={openedFileWorktree.worktreeId}
-              worktreeLabel={openedFileWorktree.label}
+              worktreeId={selectedWorktree.worktreeId}
+              worktreeLabel={selectedWorktree.label}
             />
           )
         }
@@ -243,7 +225,7 @@ export const TopicView = memo(function TopicView({
                 selectedWorktree={selectedWorktree}
                 topicId={topicId}
                 explorerTab={explorerTab}
-                explorerSelection={explorerSelection}
+                explorerSelection={activeSelection}
                 explorerPanelRef={explorerPanelRef}
                 onExplorerTabChange={setExplorerTab}
                 onSelectWorktree={selectWorktree}
@@ -257,7 +239,7 @@ export const TopicView = memo(function TopicView({
         <FileSearch
           key={selectedWorktree.worktreeId}
           onSelectFile={(path) => openSelection({ path })}
-          openedPath={explorerSelection?.path ?? null}
+          openedPath={activeSelection?.path ?? null}
           worktreeId={selectedWorktree.worktreeId}
         />
       )}

@@ -252,11 +252,11 @@ test("右ペインから worktree を消すと、選んでいた worktree なら
     await expect(worktreeRow(window, "first")).toHaveAttribute("aria-selected", "true");
     await expect(worktreeBadge(window)).toHaveText("first");
 
-    // 選んでいた worktree を消すと main へ戻り、開いていたファイルも main のものになる。
+    // 選んでいた worktree を消すと main へ戻り、main 側で開いているファイルが無ければコードパネルは閉じる。
     await removeWorktreeFromRow(window, "first");
     await expect(worktreeRow(window, "first")).toHaveCount(0);
     await expect(worktreeRow(window, "main")).toHaveAttribute("aria-selected", "true");
-    await expect(worktreeBadge(window)).toHaveText("main");
+    await expect(codePanel(window)).toHaveCount(0);
     await expect(worktreeCount(window)).toHaveText("1");
     await expect.poll(async () => (await readTopics(context)).topics[0].worktrees).toEqual([]);
   } finally {
@@ -375,14 +375,28 @@ test("worktree を切り替えると Explorer とコードだけが変わり、s
     await expect(worktreeBadge(window)).toHaveText("main");
 
     // worktree を切り替えると Explorer とコードが変わり、タブとブックマークは変わらない。
+    // worktree ごとに開いていたファイルを覚えるので、まだ何も開いていない feature では閉じる。
     await worktreeRow(window, "feature").click();
     await expect(
       explorerPanel(window).getByRole("treeitem", { name: "feature-only.txt" }),
     ).toBeVisible();
-    await expect(worktreeBadge(window)).toHaveText("feature");
+    await expect(codePanel(window)).toHaveCount(0);
     await expect(tabs).toHaveCount(2);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(bookmarksPane(window).getByLabel("1 bookmarks")).toHaveText("1");
+
+    // feature で別のファイルを開き、main と行き来してもそれぞれのファイルに戻る。
+    await openFile(window, "feature-only.txt");
+    await expect(worktreeBadge(window)).toHaveText("feature");
+    await expect(codePanel(window)).toContainText("feature");
+
+    await worktreeRow(window, "main").click();
+    await expect(worktreeBadge(window)).toHaveText("main");
+    await expect(codePanel(window)).toContainText("main");
+
+    await worktreeRow(window, "feature").click();
+    await expect(worktreeBadge(window)).toHaveText("feature");
+    await expect(codePanel(window)).toContainText("feature");
 
     await codePanel(window).getByRole("button", { name: "Close" }).click();
     await expect(codePanel(window)).toHaveCount(0);

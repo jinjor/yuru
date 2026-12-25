@@ -25,24 +25,24 @@
       "renders": 766
     },
     "bookmarks.test.ts › worktree の外のファイルを絶対パスでブックマークでき、開くと External としてコードパネルに出る": {
-      "commits": 35,
-      "renders": 634
+      "commits": 33,
+      "renders": 618
     },
     "bookmarks.test.ts › ブックマークは topic ごとに分かれ、同じ topic の worktree を切り替えても変わらない": {
-      "commits": 38,
-      "renders": 1002
+      "commits": 41,
+      "renders": 1018
     },
     "bookmarks.test.ts › 入力欄に URL を入れて Enter でブックマークが増える": {
       "commits": 31,
-      "renders": 532
+      "renders": 529
     },
     "bookmarks.test.ts › 入力欄に画像を貼り付けて Enter で画像のブックマークが増える": {
-      "commits": 29,
-      "renders": 582
+      "commits": 28,
+      "renders": 580
     },
     "bookmarks.test.ts › 貼り付けた画像は × で破棄でき、打ちかけの URL は消えない": {
-      "commits": 24,
-      "renders": 434
+      "commits": 22,
+      "renders": 418
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
       "commits": 26,
@@ -394,43 +394,43 @@
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
       "commits": 20,
-      "renders": 413
+      "renders": 400
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
-      "commits": 15,
-      "renders": 310
+      "commits": 14,
+      "renders": 297
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 5,
-      "renders": 119
+      "commits": 6,
+      "renders": 73
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
-      "commits": 22,
-      "renders": 433
+      "commits": 23,
+      "renders": 444
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
-      "commits": 24,
-      "renders": 452
+      "commits": 22,
+      "renders": 436
     },
     "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
       "commits": 34,
       "renders": 693
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
-      "commits": 61,
-      "renders": 1312
+      "commits": 57,
+      "renders": 1246
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
-      "commits": 49,
-      "renders": 1258
+      "commits": 45,
+      "renders": 1207
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 44,
-      "renders": 760
+      "commits": 46,
+      "renders": 776
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 36,
-      "renders": 708
+      "commits": 37,
+      "renders": 713
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 45,
@@ -489,40 +489,40 @@
       "renders": 886
     },
     "topic-view-memo.test.ts › App の無関係な state 更新では TopicView を再描画しない": {
-      "commits": 20,
-      "renders": 403
+      "commits": 19,
+      "renders": 400
     },
     "topic-worktrees.test.ts › External のファイルを開いたまま worktree を切り替えても、外のファイルの表示は残る": {
-      "commits": 41,
-      "renders": 1036
+      "commits": 40,
+      "renders": 1015
     },
     "topic-worktrees.test.ts › topic ごとに最後に選んだ worktree と session のタブを覚え、ブックマークは topic ごとに切り替わる": {
       "commits": 55,
-      "renders": 1447
+      "renders": 1437
     },
     "topic-worktrees.test.ts › topic の session が yuru を通さず git で直接作った worktree も、その topic に紐づく": {
-      "commits": 38,
-      "renders": 864
+      "commits": 39,
+      "renders": 881
     },
     "topic-worktrees.test.ts › topic の session が作った worktree は、続けて作っても別の session や別の repo でも、その topic に紐づく": {
-      "commits": 57,
-      "renders": 1529
+      "commits": 59,
+      "renders": 1574
     },
     "topic-worktrees.test.ts › worktree の PR の状態を右ペインのバッジと topic カードの集計に出し、バッジを押すと開いてブックマークする": {
       "commits": 35,
-      "renders": 596
+      "renders": 592
     },
     "topic-worktrees.test.ts › worktree を切り替えると Explorer とコードだけが変わり、session のタブとブックマークは変わらない": {
-      "commits": 52,
-      "renders": 1309
+      "commits": 76,
+      "renders": 1950
     },
     "topic-worktrees.test.ts › どの topic にも紐づかない worktree は、起動時からあっても後から増えても Errors に知らせる": {
-      "commits": 12,
-      "renders": 179
+      "commits": 13,
+      "renders": 190
     },
     "topic-worktrees.test.ts › 右ペインから worktree を消すと、選んでいた worktree なら main へ戻り、選んでいなければ選択と表示を保つ": {
-      "commits": 71,
-      "renders": 1696
+      "commits": 64,
+      "renders": 1558
     },
     "topics.test.ts › + で開く Create Topic で topic を作ると repo に加わって選ばれ、main だけの空の topic になる": {
       "commits": 23,
