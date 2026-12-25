@@ -1,0 +1,29 @@
+#!/bin/sh
+
+# git は hook に GIT_DIR を渡す。子プロセス (テスト等) が git を使うとき
+# 本物のリポジトリを誤って操作しないよう、ここで環境から外す
+unset GIT_DIR GIT_WORK_TREE
+
+# push する ref の一覧。後のコマンドに標準入力を読まれる前に取っておく
+refs=$(cat)
+
+# main に push するときだけ、配布する Yuru.app をビルドして下書きの Release に置く
+draft_release() {
+  case "$refs" in
+    *" refs/heads/main "*) printf '%s\n' "$refs" | node scripts/draft-release.mjs ;;
+  esac
+}
+
+echo "Running pre-push checks..."
+
+npm audit --package-lock-only --audit-level=high &&
+  npm run build &&
+  npm run lint &&
+  npm run format:check &&
+  npm test &&
+  draft_release
+
+if [ $? -ne 0 ]; then
+  echo "Pre-push checks failed. Push aborted."
+  exit 1
+fi

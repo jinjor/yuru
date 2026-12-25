@@ -30,11 +30,9 @@ function writeExecutable(filePath: string, contents: string): void {
   fs.chmodSync(filePath, 0o755);
 }
 
-const LATEST_COMMIT = "0123456789abcdef0123456789abcdef01234567";
-
 interface LatestFixtureOptions {
-  // main の先頭の commit の Release があるか。
-  released?: boolean;
+  // ダウンロードに失敗するか。
+  downloadFails?: boolean;
   // Release の app の中身を、署名した後に書き換えるか。
   tampered?: boolean;
   psRunningCalls?: number;
@@ -42,7 +40,7 @@ interface LatestFixtureOptions {
 
 function createLatestFixture(
   t: TestContext,
-  { released = true, tampered = false, psRunningCalls = 0 }: LatestFixtureOptions = {},
+  { downloadFails = false, tampered = false, psRunningCalls = 0 }: LatestFixtureOptions = {},
 ) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-latest-"));
   t.onTestFinished(() => {
@@ -65,25 +63,17 @@ function createLatestFixture(
   }
   archiveApp(releasedAppPath, archivePath);
 
-  writeExecutable(
-    path.join(binDir, "git"),
-    `#!/bin/sh
-printf '${LATEST_COMMIT}\\trefs/heads/main\\n'
-`,
-  );
-  // 本物と同じく --output に書き、--write-out の HTTP ステータスを標準出力に出す。
+  // 本物と同じく --output に書く。
   writeExecutable(
     path.join(binDir, "curl"),
     `#!/bin/sh
 for last; do :; done
 printf 'curl %s\\n' "$last" >> "$YURU_COMMAND_LOG"
-if [ "$YURU_RELEASED" = "false" ]; then
-  printf 404
+if [ "$YURU_DOWNLOAD_FAILS" = "true" ]; then
   exit 22
 fi
 while [ "$1" != "--output" ]; do shift; done
 cp "$YURU_RELEASE_ARCHIVE" "$2"
-printf 200
 `,
   );
   // 起動中の Yuru.app を、最初の psRunningCalls 回だけ見せる。--replace-app の
@@ -128,7 +118,7 @@ printf 'open %s\\n' "$*" >> "$YURU_COMMAND_LOG"
       YURU_HOME: yuruHome,
       YURU_PS_COUNT_FILE: path.join(tempDir, "ps-count"),
       YURU_PS_RUNNING_CALLS: String(psRunningCalls),
-      YURU_RELEASED: String(released),
+      YURU_DOWNLOAD_FAILS: String(downloadFails),
       YURU_RELEASE_ARCHIVE: archivePath,
     }),
   };
@@ -487,7 +477,7 @@ test("yuru session create は Yuru terminal 外では実行しない", async () 
 const macOnly = { skip: process.platform !== "darwin" || process.arch !== "arm64" };
 
 test(
-  "yuru latest は main の先頭のビルドを取得し、app と yuru コマンドを差し替える",
+  "yuru latest は 公開されている最新の版を取得し、app と yuru コマンドを差し替える",
   macOnly,
   (t) => {
     const { appsDir, env, installedVersion, launcherPath, loggedCommands } = createLatestFixture(t);
@@ -495,7 +485,7 @@ test(
     runLatest(env);
 
     assert.deepEqual(loggedCommands("curl "), [
-      `curl https://github.com/jinjor/yuru/releases/download/build-${LATEST_COMMIT}/Yuru-darwin-arm64.zip`,
+      "curl https://github.com/jinjor/yuru/releases/latest/download/Yuru-darwin-arm64.zip",
     ]);
     assert.equal(installedVersion(), "new");
     assert.equal(fs.readFileSync(launcherPath, "utf8"), "new launcher\n");
@@ -518,12 +508,12 @@ test("yuru latest は Yuru が起動していれば何もしない", macOnly, (t
   assert.deepEqual(loggedCommands("curl "), []);
 });
 
-test("yuru latest は main の先頭がまだビルドされていなければ、それを伝えて止まる", macOnly, (t) => {
-  const { appsDir, env, installedVersion } = createLatestFixture(t, { released: false });
+test("yuru latest は ダウンロードに失敗したら、今の app を残す", macOnly, (t) => {
+  const { appsDir, env, installedVersion } = createLatestFixture(t, { downloadFails: true });
 
   assert.throws(
     () => runLatest(env),
-    (error) => /Yuru 01234567 has not been built yet/.test(String(execFailure(error).stderr)),
+    (error) => execFailure(error).status === 1,
   );
 
   assert.equal(installedVersion(), "old");

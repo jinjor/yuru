@@ -1,6 +1,7 @@
 name: Release
 
-# main に push された版の Yuru.app をビルドし、`yuru latest` が取りに来る GitHub Release に置く。
+# push した人の手元でビルドされ、下書きの Release に置かれた Yuru.app (scripts/draft-release.mjs) を、
+# push された commit から作ったものだと確かめてから公開する。`yuru latest` はそれを取りに来る。
 # lint やテストは push 前に手元で済ませているので、ここでは走らせない。
 
 on:
@@ -8,22 +9,48 @@ on:
     branches:
       - main
 
-# 使われるのは main の先頭のビルドだけなので、次の push が来たら途中のビルドは捨てる。
-concurrency:
-  group: release
-  cancel-in-progress: true
-
 permissions: {}
 
 env:
-  # asset の名前と、下の tag の名前は、scripts/yuru-cli/release.mjs と install.sh に揃える。
+  # asset の名前は scripts/draft-release.mjs、scripts/yuru-cli/release.mjs、install.sh に、
+  # tag の名前は scripts/draft-release.mjs に揃える。
   ASSET: Yuru-darwin-arm64.zip
+  TAG: build-${{ github.sha }}
 
-# 依存のコードが動く build には、リポジトリに書き込めるトークンを渡さない。
-# 書き込める publish では、依存のコードも checkout したコードも動かさない。
+# 下書きを読むにはリポジトリに書き込めるトークンが要る。依存のコードが動く verify にはそれを渡さず、
+# 書き込める draft と publish では、依存のコードも checkout したコードも動かさない。
 jobs:
-  build:
-    runs-on: macos-latest
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha256: ${{ steps.download.outputs.sha256 }}
+    steps:
+      - name: Download draft
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release download "$TAG" --pattern "$ASSET"; then
+            echo "::error::$TAG の下書きがありません。pre-push hook を通さずに push した可能性があります。"
+            exit 1
+          fi
+          sha256=$(sha256sum "$ASSET" | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: draft
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  verify:
+    needs: draft
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -36,48 +63,54 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
-
       - name: Build
-        run: npm run build
-
-      - name: Package
         run: |
-          app=$(node scripts/package-app.mjs "$RUNNER_TEMP/package")
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/$ASSET"
+          npm ci
+          npm run build
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      # ripgrep の実行ファイルは OS ごとに別の package なので、組み立てる前に macOS 用に入れ替える。
+      - name: Install macOS dependencies
+        run: npm ci --os=darwin --cpu=arm64 --ignore-scripts
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: release
-          path: ${{ runner.temp }}/${{ env.ASSET }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
+          name: draft
+          path: ${{ runner.temp }}/draft
+
+      - name: Verify
+        run: node scripts/verify-release.mjs "$RUNNER_TEMP/draft/$ASSET"
 
   publish:
-    needs: build
+    needs: [draft, verify]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: release
-
       # 後から前の版に戻せるよう、古い Release は消さずに残す。
-      # asset を渡して作ると、アップロードが終わるまで draft のままなので、途中の状態は見えない。
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: build-${{ github.sha }}
+          SHA256: ${{ needs.draft.outputs.sha256 }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          gh release create "$TAG" "$ASSET" \
+          # 確かめた後に下書きが差し替えられていないか。
+          assets=$(gh release view "$TAG" --json assets --jq '[.assets[] | "\(.name) \(.digest)"] | join("\n")')
+          if [ "$assets" != "$ASSET sha256:$SHA256" ]; then
+            echo "::error::確かめたものと下書きの中身が違います: $assets"
+            exit 1
+          fi
+
+          # 続けて push したとき、先の push の公開が後になっても、古い版を Latest にしない。
+          latest=false
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA" ]; then
+            latest=true
+          fi
+
+          gh release edit "$TAG" \
+            --draft=false \
             --target "$GITHUB_SHA" \
-            --title "$TAG" \
-            --latest \
+            --latest="$latest" \
             --notes "${MESSAGE%%$'\n'*}
 
           過去の版は復旧用に残しているもので、脆弱性の修正は入りません。通常は最新の版を使ってください。"

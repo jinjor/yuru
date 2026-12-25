@@ -15,7 +15,7 @@ AI エージェントにコードを書かせるためのエディタ。
 curl -fsSL https://raw.githubusercontent.com/jinjor/yuru/main/install.sh | bash
 ```
 
-GitHub Actions でビルドした `Yuru.app` を `~/Applications` に、`yuru` コマンドを `~/.yuru/bin` に置く。
+ビルド済みの `Yuru.app` を `~/Applications` に、`yuru` コマンドを `~/.yuru/bin` に置く。
 Apple の公証を受けていないアプリであることに注意。
 
 更新するには、アプリの `Update Yuru` を押すか、Yuru を終了して次を実行する:

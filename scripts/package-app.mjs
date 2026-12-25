@@ -11,7 +11,6 @@ const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const packageVersion = JSON.parse(
   fs.readFileSync(path.join(repoDir, "package.json"), "utf8"),
 ).version;
-const arch = process.arch === "arm64" ? "arm64" : process.arch === "x64" ? "x64" : process.arch;
 
 // checksums を明示しないと、Electron の zip がキャッシュ済みでも毎回 @electron/get が
 // GitHub から SHASUMS256.txt を取得しようとし、GitHub へ直接つなげない環境では
@@ -39,12 +38,6 @@ const ignorePatterns = [
   /^\/\.oxfmtrc\.json$/,
 ];
 
-function ensureMacOS() {
-  if (process.platform !== "darwin") {
-    throw new Error("App packaging is currently supported on macOS only.");
-  }
-}
-
 function ensureBuildOutput() {
   const mainEntry = path.join(repoDir, "dist", "main", "index.js");
   if (!fs.existsSync(mainEntry)) {
@@ -52,11 +45,9 @@ function ensureBuildOutput() {
   }
 }
 
-// Yuru.app を outDir の下に作り、その path を返す。
-// 署名の検証に通る状態で配れるよう、中身をすべて揃えてから ad-hoc 署名を付け直す
-// (packager が残すのは Electron の実行ファイルだけに付いた署名で、bundle としては壊れている)。
-export async function packageApp(outDir) {
-  ensureMacOS();
+// 署名を付け直す前の Yuru.app を outDir の下に作り、その path を返す。
+// Release の検証 (verify-release.mjs) が Linux で同じものを組み立てるので、macOS にしかないものは使わない。
+export async function assembleApp(outDir, arch) {
   ensureBuildOutput();
   const outputs = await packager({
     dir: repoDir,
@@ -102,6 +93,17 @@ export async function packageApp(outDir) {
     path.join(packagedAppPath, "Contents", "Resources", "app", "dist", "renderer"),
     { removeManifest: true },
   );
+  return packagedAppPath;
+}
+
+// 配布できる Yuru.app を outDir の下に作り、その path を返す。
+// 署名の検証に通る状態で配れるよう、中身をすべて揃えてから ad-hoc 署名を付け直す
+// (packager が残すのは Electron の実行ファイルだけに付いた署名で、bundle としては壊れている)。
+export async function packageApp(outDir) {
+  if (process.platform !== "darwin") {
+    throw new Error("Yuru.app can be signed on macOS only.");
+  }
+  const packagedAppPath = await assembleApp(outDir, process.arch);
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", packagedAppPath], {
     stdio: "inherit",
   });
