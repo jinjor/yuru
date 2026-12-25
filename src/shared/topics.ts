@@ -61,12 +61,13 @@ export interface TopicCloseTarget {
   dirty: boolean;
 }
 
-// ターミナルのパスのリンクの行き先。path は worktree 内なら worktree 基準の相対パス、外なら
-// 絶対パス (外のファイルも worktreeId の画面で開く)。choose は、topic の複数の worktree に
-// 同じ相対パスがあり、どれで開くかを選ばせる。
-export type TopicPathTarget =
-  | { kind: "file" | "directory"; worktreeId: string; path: string }
-  | { kind: "choose"; path: string; worktreeIds: string[] };
+// ターミナルのパスのリンクの行き先候補。path は worktree 内なら worktree 基準の相対パス、
+// 外なら絶対パス (外のファイルも worktreeId の画面で開く)。
+export interface TopicPathTarget {
+  kind: "file" | "directory";
+  worktreeId: string;
+  path: string;
+}
 
 const TopicName = Type.String();
 const Selection = Type.Union([
@@ -111,10 +112,11 @@ export const topicsContract = {
       args: Type.Tuple([TopicId, WorktreeId]),
       result: Type.Unsafe<void>({}),
     },
-    // ターミナルのパスのリンクの行き先。相対パスは topic の repo のルート基準。開けなければ null。
+    // ターミナルのパスのリンクの行き先候補。相対パスは topic の repo のルート基準。
+    // 0 件なら開けない、1 件ならそのまま開く、2 件以上ならどれで開くかを選ばせる。
     "topics:resolvePath": {
       args: Type.Tuple([TopicId, FilePath]),
-      result: Type.Unsafe<TopicPathTarget | null>({}),
+      result: Type.Unsafe<TopicPathTarget[]>({}),
     },
   },
   channels: {

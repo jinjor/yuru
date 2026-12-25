@@ -275,9 +275,11 @@ test("resolveTopicPath は topic の worktree からパスの行き先を決め�
   fs.writeFileSync(path.join(worktreePath, "only-in-fix.md"), "");
   const [, fix] = await topics.listTopicWorktrees(topicId);
 
-  assert.deepEqual(await topics.resolveTopicPath(topicId, "only-in-fix.md"), {
-    kind: "file",
-    worktreeId: fix.worktreeId,
-    path: "only-in-fix.md",
-  });
+  assert.deepEqual(await topics.resolveTopicPath(topicId, "only-in-fix.md"), [
+    {
+      kind: "file",
+      worktreeId: fix.worktreeId,
+      path: "only-in-fix.md",
+    },
+  ]);
 });

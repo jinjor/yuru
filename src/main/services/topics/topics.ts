@@ -206,7 +206,7 @@ export class Topics {
     return counts;
   }
 
-  async resolveTopicPath(topicId: string, rawPath: string): Promise<TopicPathTarget | null> {
+  async resolveTopicPath(topicId: string, rawPath: string): Promise<TopicPathTarget[]> {
     return resolveTopicPathTarget(await this.listTopicWorktrees(topicId), rawPath);
   }
 

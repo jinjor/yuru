@@ -40,29 +40,28 @@ function findContainingWorktree(
 async function resolveAbsolute(
   worktrees: readonly TopicWorktree[],
   absolutePath: string,
-): Promise<TopicPathTarget | null> {
+): Promise<TopicPathTarget[]> {
   const kind = await statKind(absolutePath);
   if (!kind) {
-    return null;
+    return [];
   }
   const worktree = findContainingWorktree(worktrees, absolutePath);
   if (!worktree) {
-    return { kind, worktreeId: worktrees[0].worktreeId, path: absolutePath };
+    return [{ kind, worktreeId: worktrees[0].worktreeId, path: absolutePath }];
   }
   const relative = toPosixRelative(worktree.worktreePath, absolutePath);
-  return { kind, worktreeId: worktree.worktreeId, path: relative === "" ? "." : relative };
+  return [{ kind, worktreeId: worktree.worktreeId, path: relative === "" ? "." : relative }];
 }
 
-// ターミナルのパスのリンクの行き先。worktrees は topic の worktree で、先頭が main。
+// ターミナルのパスのリンクの行き先候補。worktrees は topic の worktree で、先頭が main。
 // 相対パスは repo のルート基準。ルートから辿ると topic の別の worktree の中 (.yuru/worktrees/x/…)
-// に入るなら、その worktree で開く。そうでない相対パスは、そのパスを持つ worktree が 1 つなら
-// そこで開き、複数あればどれで開くかを選ばせる。
+// に入るなら、その worktree 1 件を返す。そうでない相対パスは、そのパスを持つ worktree をすべて返す。
 export async function resolveTopicPathTarget(
   worktrees: readonly TopicWorktree[],
   rawPath: string,
-): Promise<TopicPathTarget | null> {
+): Promise<TopicPathTarget[]> {
   if (worktrees.length === 0) {
-    return null;
+    return [];
   }
   const expandedPath = expandHomePath(rawPath);
   if (path.isAbsolute(expandedPath)) {
@@ -76,27 +75,22 @@ export async function resolveTopicPathTarget(
   }
   const candidates = (
     await Promise.all(
-      worktrees.map(async (worktree) => {
+      worktrees.map(async (worktree): Promise<TopicPathTarget | null> => {
         const absolutePath = path.resolve(worktree.worktreePath, expandedPath);
         const kind = isInside(worktree.worktreePath, absolutePath)
           ? await statKind(absolutePath)
           : null;
-        return kind ? { worktree, kind, absolutePath } : null;
+        if (!kind) {
+          return null;
+        }
+        const relative = toPosixRelative(worktree.worktreePath, absolutePath);
+        return { kind, worktreeId: worktree.worktreeId, path: relative === "" ? "." : relative };
       }),
     )
   ).filter((candidate) => candidate !== null);
   if (candidates.length === 0) {
     // repo の外を指す相対パス (../notes.md など) は、外のファイルとして開く。
-    return isInside(main.worktreePath, fromRoot) ? null : resolveAbsolute(worktrees, fromRoot);
+    return isInside(main.worktreePath, fromRoot) ? [] : resolveAbsolute(worktrees, fromRoot);
   }
-  if (candidates.length === 1) {
-    const [{ worktree, kind, absolutePath }] = candidates;
-    const relative = toPosixRelative(worktree.worktreePath, absolutePath);
-    return { kind, worktreeId: worktree.worktreeId, path: relative === "" ? "." : relative };
-  }
-  return {
-    kind: "choose",
-    path: toPosixRelative(main.worktreePath, fromRoot),
-    worktreeIds: candidates.map((candidate) => candidate.worktree.worktreeId),
-  };
+  return candidates;
 }

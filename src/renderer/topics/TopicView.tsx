@@ -1,6 +1,6 @@
 import { memo, type RefObject, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { TopicWorktree } from "../../shared/topics";
+import type { TopicPathTarget, TopicWorktree } from "../../shared/topics";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
@@ -33,9 +33,8 @@ interface OpenedFiles {
 const noOpenedFiles: OpenedFiles = { byWorktree: {}, external: null };
 
 interface WorktreeChoice {
-  path: string;
+  targets: TopicPathTarget[];
   line: number | undefined;
-  worktreeIds: string[];
   position: TerminalLinkPosition;
 }
 
@@ -121,15 +120,16 @@ export const TopicView = memo(function TopicView({
   const handlePathLinkActivate = useCallback(
     async (rawPath: string, line: number | undefined, position: TerminalLinkPosition) => {
       const result = await invoke("topics:resolvePath", topicId, rawPath);
-      const target = result.ok ? result.data : null;
-      if (!target) {
+      const targets = result.ok ? result.data : [];
+      if (targets.length === 0) {
         return;
       }
-      if (target.kind === "choose") {
-        setChoice({ path: target.path, line, worktreeIds: target.worktreeIds, position });
+      if (targets.length === 1) {
+        const [target] = targets;
+        openTarget(target.worktreeId, target.kind, target.path, line);
         return;
       }
-      openTarget(target.worktreeId, target.kind, target.path, line);
+      setChoice({ targets, line, position });
     },
     [openTarget, topicId],
   );
@@ -149,11 +149,11 @@ export const TopicView = memo(function TopicView({
     [githubRepoSlug],
   );
 
-  const chooseWorktree = async (worktreeId: string, current: WorktreeChoice): Promise<void> => {
+  const chooseWorktree = (worktreeId: string, current: WorktreeChoice): void => {
     setChoice(null);
-    const result = await invoke("worktreeFiles:resolvePathTarget", worktreeId, current.path);
-    if (result.ok && result.data) {
-      openTarget(worktreeId, result.data.kind, result.data.path, current.line);
+    const target = current.targets.find((candidate) => candidate.worktreeId === worktreeId);
+    if (target) {
+      openTarget(target.worktreeId, target.kind, target.path, current.line);
     }
   };
 
@@ -246,14 +246,12 @@ export const TopicView = memo(function TopicView({
       {choice && worktrees && selectedWorktree && (
         <WorktreeChoicePopover
           anchor={{ x: choice.position.x + 4, y: choice.position.y + 6, align: "start" }}
-          path={choice.path}
+          path={choice.targets[0].path}
           worktrees={worktrees.filter((worktree) =>
-            choice.worktreeIds.includes(worktree.worktreeId),
+            choice.targets.some((target) => target.worktreeId === worktree.worktreeId),
           )}
           selectedWorktreeId={selectedWorktree.worktreeId}
-          onChoose={(worktreeId) => {
-            void chooseWorktree(worktreeId, choice);
-          }}
+          onChoose={(worktreeId) => chooseWorktree(worktreeId, choice)}
           onClose={() => setChoice(null)}
         />
       )}

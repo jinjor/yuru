@@ -389,48 +389,48 @@
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 15,
-      "renders": 310
+      "commits": 17,
+      "renders": 324
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
-      "commits": 20,
-      "renders": 400
+      "commits": 21,
+      "renders": 413
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
       "commits": 14,
-      "renders": 297
+      "renders": 307
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 6,
-      "renders": 73
+      "commits": 5,
+      "renders": 119
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
-      "commits": 23,
-      "renders": 444
+      "commits": 22,
+      "renders": 433
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
-      "commits": 22,
-      "renders": 436
+      "commits": 24,
+      "renders": 452
     },
     "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
-      "commits": 34,
-      "renders": 693
+      "commits": 33,
+      "renders": 680
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
-      "commits": 57,
-      "renders": 1246
+      "commits": 58,
+      "renders": 1249
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
-      "commits": 45,
-      "renders": 1207
+      "commits": 48,
+      "renders": 1168
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 46,
-      "renders": 776
+      "commits": 44,
+      "renders": 760
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 37,
-      "renders": 713
+      "commits": 35,
+      "renders": 697
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 45,
