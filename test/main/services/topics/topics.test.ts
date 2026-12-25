@@ -20,6 +20,8 @@ process.env.YURU_HOME = yuruHome;
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
+const { WorktreeFiles } =
+  await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
 
@@ -46,6 +48,7 @@ function createHarness() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub: new GitHub({ errors }), errors },
   );
+  const worktreeFiles = new WorktreeFiles({ errors, worktrees });
   let changes = 0;
   const topics = new Topics(
     {
@@ -53,7 +56,7 @@ function createHarness() {
         changes += 1;
       },
     },
-    { repos, worktrees, errors },
+    { repos, worktrees, worktreeFiles, errors },
   );
   return { topics, worktrees, errors, getChanges: () => changes };
 }
@@ -268,14 +271,14 @@ test("worktree を消すと、紐づけていたすべての topic から外す"
   assert.deepEqual(topics.findTopic(otherTopicId)?.worktrees, []);
 });
 
-test("resolveTopicPath は topic の worktree からパスの行き先を決める", async () => {
+test("resolvePathLink は topic の worktree からパスリンクの行き先を決める", async () => {
   const { topics } = createHarness();
   const topicId = await createTopic(topics, "Topic");
   const worktreePath = await createWorktree(topics, topicId, "fix");
   fs.writeFileSync(path.join(worktreePath, "only-in-fix.md"), "");
   const [, fix] = await topics.listTopicWorktrees(topicId);
 
-  assert.deepEqual(await topics.resolveTopicPath(topicId, "only-in-fix.md"), [
+  assert.deepEqual(await topics.resolvePathLink(topicId, "only-in-fix.md"), [
     {
       kind: "file",
       worktreeId: fix.worktreeId,

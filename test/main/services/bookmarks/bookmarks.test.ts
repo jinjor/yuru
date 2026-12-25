@@ -31,6 +31,8 @@ fs.writeFileSync(
 
 const { Bookmarks } = await import("../../../../src/main/services/bookmarks/bookmarks.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
+const { WorktreeFiles } =
+  await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { addBookmarks, loadBookmarks, updateBookmarkTitle } =
   await import("../../../../src/main/services/bookmarks/store.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
@@ -66,7 +68,11 @@ function createServices() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const topics = new Topics({ topicsChanged: async () => {} }, { repos, worktrees, errors });
+  const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+  const topics = new Topics(
+    { topicsChanged: async () => {} },
+    { repos, worktrees, worktreeFiles, errors },
+  );
   const bookmarks = new Bookmarks(
     { notifyChanged: () => {}, notifyAllChanged: () => {} },
     { gitHub, errors, externalUrl: new ExternalUrl(), topics },

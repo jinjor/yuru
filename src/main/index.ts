@@ -120,6 +120,8 @@ const worktrees = new Worktrees(
   { repos, gitHub, errors },
 );
 
+const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+
 const topics = new Topics(
   {
     topicsChanged: async () => {
@@ -130,12 +132,11 @@ const topics = new Topics(
       ]);
     },
   },
-  { repos, worktrees, errors },
+  { repos, worktrees, worktreeFiles, errors },
 );
 
 const layout = new Layout();
 
-const worktreeFiles = new WorktreeFiles({ errors, worktrees });
 const codeSearch = new CodeSearch({ errors, worktrees });
 
 const changes = new Changes({ errors, worktrees });

@@ -1,10 +1,20 @@
 import path from "path";
-import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
+import type {
+  FileTreeNode,
+  ResolvedPathLink,
+  ResolvedWorktreePathLink,
+} from "../../../shared/worktree-files.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { popupMenu } from "../../infra/electron/menu.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
-import { listAllFiles, listDirectory, resolvePathTarget, writeFile } from "./file-io.js";
+import {
+  listAllFiles,
+  listDirectory,
+  resolvePathLinkAcrossWorktrees,
+  writeFile,
+  type WorktreeRoot,
+} from "./file-io.js";
 import { pathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { watchTreeDirectory } from "./tree-watcher.js";
@@ -77,12 +87,31 @@ export class WorktreeFiles {
     }
   }
 
-  async resolvePathTarget(worktreeId: string, targetPath: string): Promise<PathTarget | null> {
+  async resolvePathLink(worktreeId: string, rawPath: string): Promise<ResolvedPathLink | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return null;
     }
-    return await resolvePathTarget(worktreePath, targetPath);
+    const [resolved] = await resolvePathLinkAcrossWorktrees(
+      [{ worktreeId, worktreePath }],
+      rawPath,
+    );
+    return resolved ? { kind: resolved.kind, path: resolved.path } : null;
+  }
+
+  async resolvePathLinkAcrossWorktrees(
+    worktreeIds: readonly string[],
+    rawPath: string,
+  ): Promise<ResolvedWorktreePathLink[]> {
+    const roots = (
+      await Promise.all(
+        worktreeIds.map(async (worktreeId): Promise<WorktreeRoot | null> => {
+          const worktreePath = await this.worktrees.resolveRoot(worktreeId);
+          return worktreePath ? { worktreeId, worktreePath } : null;
+        }),
+      )
+    ).filter((root) => root !== null);
+    return await resolvePathLinkAcrossWorktrees(roots, rawPath);
   }
 
   // 右ペインのパス (worktree 内は worktree 基準の相対パス、外は絶対パス) の右クリックメニューを出す。

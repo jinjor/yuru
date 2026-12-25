@@ -27,6 +27,8 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Sessions } = await import("../../../../src/main/services/sessions/sessions.ts");
+const { WorktreeFiles } =
+  await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
 
@@ -110,7 +112,11 @@ function createHarness() {
     { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const topics = new Topics({ topicsChanged: async () => {} }, { repos, worktrees, errors });
+  const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+  const topics = new Topics(
+    { topicsChanged: async () => {} },
+    { repos, worktrees, worktreeFiles, errors },
+  );
   const terminalRuntimes = new FakeTerminalRuntimes();
   const changedTopics: string[] = [];
   const changedMainRepos: string[] = [];

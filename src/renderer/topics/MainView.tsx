@@ -33,7 +33,7 @@ export const MainView = memo(function MainView({
   const handlePathLinkActivate = useCallback(
     async (targetPath: string, line: number | undefined): Promise<void> => {
       // worktree 内なら相対パス、外なら絶対パスが返る。ファイルはプレビューで、ディレクトリは Files で開ける。
-      const result = await invoke("worktreeFiles:resolvePathTarget", worktreeId, targetPath);
+      const result = await invoke("worktreeFiles:resolvePathLink", worktreeId, targetPath);
       const target = result.ok ? result.data : null;
       if (!target) {
         return;

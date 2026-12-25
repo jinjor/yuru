@@ -1487,6 +1487,7 @@
       "codex": 1,
       "devin": 1,
       "gh": 1,
+      "gh auth": 1,
       "git diff": 4,
       "git merge-base": 1,
       "git remote": 1,

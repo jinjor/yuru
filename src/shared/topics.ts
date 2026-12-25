@@ -1,5 +1,8 @@
 import Type from "typebox";
 import { FilePath, RepoId, TopicId, WorktreeId } from "./arg-names.js";
+import type { ResolvedWorktreePathLink } from "./worktree-files.js";
+
+export type { ResolvedWorktreePathLink };
 
 // Yuru の中心のモデル。Repo ごとに、素のターミナルを開く main と、作業単位の Topic が並ぶ。
 // Topic は複数の session と worktree、Bookmarks を持つ。worktree は作成時から main を含み、
@@ -61,14 +64,6 @@ export interface TopicCloseTarget {
   dirty: boolean;
 }
 
-// ターミナルのパスのリンクの行き先候補。path は worktree 内なら worktree 基準の相対パス、
-// 外なら絶対パス (外のファイルも worktreeId の画面で開く)。
-export interface TopicPathTarget {
-  kind: "file" | "directory";
-  worktreeId: string;
-  path: string;
-}
-
 const TopicName = Type.String();
 const Selection = Type.Union([
   Type.Object({ kind: Type.Literal("main"), repoId: RepoId }),
@@ -112,11 +107,11 @@ export const topicsContract = {
       args: Type.Tuple([TopicId, WorktreeId]),
       result: Type.Unsafe<void>({}),
     },
-    // ターミナルのパスのリンクの行き先候補。相対パスは topic の repo のルート基準。
+    // ターミナルのパスリンクの解決候補。相対パスは topic の repo のルート基準。
     // 0 件なら開けない、1 件ならそのまま開く、2 件以上ならどれで開くかを選ばせる。
-    "topics:resolvePath": {
+    "topics:resolvePathLink": {
       args: Type.Tuple([TopicId, FilePath]),
-      result: Type.Unsafe<TopicPathTarget[]>({}),
+      result: Type.Unsafe<ResolvedWorktreePathLink[]>({}),
     },
   },
   channels: {

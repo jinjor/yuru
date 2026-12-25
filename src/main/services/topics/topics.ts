@@ -3,21 +3,21 @@ import path from "path";
 import type {
   TopicCloseTarget,
   TopicNameError,
-  TopicPathTarget,
   TopicPullRequestCounts,
   TopicWorktree,
   SidebarSelection,
   TopicsState,
 } from "../../../shared/topics.js";
 import type { RepoListItem } from "../../../shared/worktrees.js";
+import type { ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/result.js";
 import { realpathExisting, statExisting } from "../../infra/fs.js";
 import { isWorktreeDirty } from "../../infra/git/worktree.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 import type { Repos } from "../repos/index.js";
+import type { WorktreeFiles } from "../worktree-files/index.js";
 import type { Worktrees } from "../worktrees/index.js";
-import { resolveTopicPathTarget } from "./path-target.js";
 import {
   loadTopicsFile,
   updateTopicsFile,
@@ -51,6 +51,7 @@ interface TopicCloseListener {
 interface TopicsServices {
   repos: Repos;
   worktrees: Worktrees;
+  worktreeFiles: WorktreeFiles;
   errors: Errors;
 }
 
@@ -206,8 +207,12 @@ export class Topics {
     return counts;
   }
 
-  async resolveTopicPath(topicId: string, rawPath: string): Promise<TopicPathTarget[]> {
-    return resolveTopicPathTarget(await this.listTopicWorktrees(topicId), rawPath);
+  async resolvePathLink(topicId: string, rawPath: string): Promise<ResolvedWorktreePathLink[]> {
+    const worktrees = await this.listTopicWorktrees(topicId);
+    return this.services.worktreeFiles.resolvePathLinkAcrossWorktrees(
+      worktrees.map((worktree) => worktree.worktreeId),
+      rawPath,
+    );
   }
 
   // topic を閉じると消える worktree。topic の session が作り、ほかの topic が使っていないもの。

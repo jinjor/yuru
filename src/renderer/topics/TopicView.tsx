@@ -1,6 +1,6 @@
 import { memo, type RefObject, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { TopicPathTarget, TopicWorktree } from "../../shared/topics";
+import type { ResolvedWorktreePathLink, TopicWorktree } from "../../shared/topics";
 import { BookmarksPane } from "../bookmarks/BookmarksPane";
 import { CodePanel } from "../preview/CodePanel";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
@@ -33,7 +33,7 @@ interface OpenedFiles {
 const noOpenedFiles: OpenedFiles = { byWorktree: {}, external: null };
 
 interface WorktreeChoice {
-  targets: TopicPathTarget[];
+  targets: ResolvedWorktreePathLink[];
   line: number | undefined;
   position: TerminalLinkPosition;
 }
@@ -119,7 +119,7 @@ export const TopicView = memo(function TopicView({
 
   const handlePathLinkActivate = useCallback(
     async (rawPath: string, line: number | undefined, position: TerminalLinkPosition) => {
-      const result = await invoke("topics:resolvePath", topicId, rawPath);
+      const result = await invoke("topics:resolvePathLink", topicId, rawPath);
       const targets = result.ok ? result.data : [];
       if (targets.length === 0) {
         return;

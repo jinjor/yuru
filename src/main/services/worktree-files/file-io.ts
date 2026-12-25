@@ -1,10 +1,14 @@
 import fs from "fs";
 import path from "path";
-import type { FileTreeNode, PathTarget } from "../../../shared/worktree-files.js";
+import type {
+  FileTreeNode,
+  ResolvedPathLink,
+  ResolvedWorktreePathLink,
+} from "../../../shared/worktree-files.js";
 import { execBuffer } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
-import { statExisting } from "../../infra/fs.js";
-import { expandHomePath } from "../../infra/path.js";
+import { statPathKind } from "../../infra/fs.js";
+import { expandHomePath, isPathWithin } from "../../infra/path.js";
 import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
 async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<boolean> {
@@ -22,25 +26,76 @@ async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<bo
   }
 }
 
-// ターミナルのパスのリンクの解決。相対パスは worktree 基準で絶対パスにしてから判定する。
-// 実在する通常ファイルとディレクトリを、worktree の中なら worktree 基準の相対パス (ルート自身は "") で、
+// パス文字列を worktree 基準で解決する。先頭の "~" / "~/" はホーム基準で絶対パスにしてから判定する。
+// 実在する通常ファイルとディレクトリを、worktree の中なら "/" 区切りの相対パス (ルート自身は "") で、
 // 外なら絶対パスで返す。それ以外は null。
-export async function resolvePathTarget(
-  workingRoot: string,
-  targetPath: string,
-): Promise<PathTarget | null> {
-  const basePath = path.resolve(workingRoot);
-  const absolutePath = path.resolve(basePath, expandHomePath(targetPath));
-  const relative = path.relative(basePath, absolutePath);
-  const stats = await statExisting(absolutePath);
-  const kind = stats?.isFile() ? "file" : stats?.isDirectory() ? "directory" : null;
+async function resolvePathLinkInWorktree(
+  worktreePath: string,
+  rawPath: string,
+): Promise<ResolvedPathLink | null> {
+  const basePath = path.resolve(worktreePath);
+  const absolutePath = path.resolve(basePath, expandHomePath(rawPath));
+  const kind = await statPathKind(absolutePath);
   if (!kind) {
     return null;
   }
-  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  if (!isPathWithin(basePath, absolutePath)) {
     return { kind, path: absolutePath };
   }
-  return { kind, path: normalizeRelativePath(relative) };
+  return { kind, path: normalizeRelativePath(path.relative(basePath, absolutePath)) };
+}
+
+export interface WorktreeRoot {
+  worktreeId: string;
+  worktreePath: string;
+}
+
+// 絶対パスを含む worktree。入れ子になっていれば (main の下の .yuru/worktrees/x など) 深い方。
+function findContainingWorktree(
+  worktrees: readonly WorktreeRoot[],
+  absolutePath: string,
+): WorktreeRoot | null {
+  let found: WorktreeRoot | null = null;
+  for (const worktree of worktrees) {
+    if (
+      isPathWithin(worktree.worktreePath, absolutePath) &&
+      (!found || worktree.worktreePath.length > found.worktreePath.length)
+    ) {
+      found = worktree;
+    }
+  }
+  return found;
+}
+
+// 複数の worktree (先頭が基準) に対してターミナルのパスリンクを解決する。
+// 絶対パス (~ 含む)・別 worktree の中 (.yuru/worktrees/x/…)・基準の外 (../…) は該当 worktree 1 件
+// に決まり、基準の中を指す裸の相対パスは該当する worktree をすべて返す。
+export async function resolvePathLinkAcrossWorktrees(
+  worktrees: readonly WorktreeRoot[],
+  rawPath: string,
+): Promise<ResolvedWorktreePathLink[]> {
+  if (worktrees.length === 0) {
+    return [];
+  }
+  const primary = worktrees[0];
+  const expandedPath = expandHomePath(rawPath);
+  const fromPrimary = path.resolve(primary.worktreePath, expandedPath);
+  const containing = findContainingWorktree(worktrees, fromPrimary);
+
+  if (path.isAbsolute(expandedPath) || containing?.worktreeId !== primary.worktreeId) {
+    const worktree = containing ?? primary;
+    const resolved = await resolvePathLinkInWorktree(worktree.worktreePath, fromPrimary);
+    return resolved ? [{ ...resolved, worktreeId: worktree.worktreeId }] : [];
+  }
+
+  return (
+    await Promise.all(
+      worktrees.map(async (worktree): Promise<ResolvedWorktreePathLink | null> => {
+        const resolved = await resolvePathLinkInWorktree(worktree.worktreePath, expandedPath);
+        return resolved ? { ...resolved, worktreeId: worktree.worktreeId } : null;
+      }),
+    )
+  ).filter((candidate) => candidate !== null);
 }
 
 // 既存ファイルの更新のみ。"r+" は O_CREAT を付けないので、対象が無ければ ENOENT で失敗する

@@ -1,10 +1,10 @@
 {
-  "directoryModularity": 0.2994,
-  "files": 302,
-  "lines": 27275,
-  "functions": 1087,
-  "cognitiveTotal": 3810,
-  "cyclomaticTotal": 4031,
+  "directoryModularity": 0.2996,
+  "files": 301,
+  "lines": 27274,
+  "functions": 1085,
+  "cognitiveTotal": 3799,
+  "cyclomaticTotal": 4019,
   "fileLinesMax": 625,
   "fileLinesOver": 17,
   "functionLinesMax": 139,
@@ -34,8 +34,8 @@
   "asAssertion": 75,
   "reactLintDisables": 3,
   "structureTodos": 1,
-  "stringBuilds": 35,
-  "stringSeparatorParses": 51,
+  "stringBuilds": 34,
+  "stringSeparatorParses": 50,
   "stringRegexParses": 52,
-  "stringFormatFiles": 63
+  "stringFormatFiles": 62
 }

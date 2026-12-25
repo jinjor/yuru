@@ -15,6 +15,12 @@ export async function statRegularFile(absolutePath: string): Promise<fs.Stats | 
   return stat?.isFile() ? stat : null;
 }
 
+// 通常ファイルなら "file"、ディレクトリなら "directory"、不在やその他は null。
+export async function statPathKind(targetPath: string): Promise<"file" | "directory" | null> {
+  const stats = await statExisting(targetPath);
+  return stats?.isFile() ? "file" : stats?.isDirectory() ? "directory" : null;
+}
+
 // 不在は null。
 export async function statExisting(targetPath: string): Promise<fs.Stats | null> {
   try {

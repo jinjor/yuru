@@ -12,11 +12,15 @@ export interface FileTreeNode {
 
 // Files のツリーがどのディレクトリを表示しているか。一覧と監視の要求で、どのディレクトリについての
 // 要求かを伝える。worktree はルートのパスを main が worktreeId から引く。
-// ターミナルのパスリンクの行き先。file はプレビュー、directory は Files で開く。
-// path は worktree 内なら相対パス、外なら絶対パス。
-export interface PathTarget {
+// ターミナルのパスリンクの解決結果。file はプレビュー、directory は Files で開く。
+// path は worktree 内なら worktree 基準の相対パス (ルート自身は "")、外なら絶対パス。
+export interface ResolvedPathLink {
   kind: "file" | "directory";
   path: string;
+}
+
+export interface ResolvedWorktreePathLink extends ResolvedPathLink {
+  worktreeId: string;
 }
 
 const AbsolutePath = Type.String();
@@ -37,10 +41,10 @@ export const worktreeFilesContract = {
       args: Type.Tuple([WorktreeId, FilePath]),
       result: Type.Unsafe<void>({}),
     },
-    // ターミナルのパスリンクの解決。相対パスは worktree 基準。開けなければ null。
-    "worktreeFiles:resolvePathTarget": {
+    // ターミナルのパスリンクを worktree 基準で解決する。開けなければ null。
+    "worktreeFiles:resolvePathLink": {
       args: Type.Tuple([WorktreeId, FilePath]),
-      result: Type.Unsafe<PathTarget | null>({}),
+      result: Type.Unsafe<ResolvedPathLink | null>({}),
     },
     // 右ペインのファイル名の右クリックメニュー。パスのコピーと、OS のファイルマネージャーでの表示を出す。
     // filePath は worktree 内なら worktree 基準の相対パス、外なら絶対パス (外は相対パスのコピーを出さない)。

@@ -5,7 +5,7 @@ type FilesIpcName =
   | "worktreeFiles:listAll"
   | "worktreeFiles:listRecent"
   | "worktreeFiles:recordRecent"
-  | "worktreeFiles:resolvePathTarget"
+  | "worktreeFiles:resolvePathLink"
   | "worktreeFiles:showPathMenu"
   | "worktreeFiles:write";
 
@@ -17,8 +17,8 @@ export function filesHandlers(worktreeFiles: WorktreeFiles): {
     "worktreeFiles:listRecent": (worktreeId) => worktreeFiles.listRecent(worktreeId),
     "worktreeFiles:recordRecent": (worktreeId, filePath) =>
       worktreeFiles.recordRecent(worktreeId, filePath),
-    "worktreeFiles:resolvePathTarget": (worktreeId, targetPath) =>
-      worktreeFiles.resolvePathTarget(worktreeId, targetPath),
+    "worktreeFiles:resolvePathLink": (worktreeId, rawPath) =>
+      worktreeFiles.resolvePathLink(worktreeId, rawPath),
     "worktreeFiles:showPathMenu": (worktreeId, filePath) =>
       worktreeFiles.showPathMenu(worktreeId, filePath),
     "worktreeFiles:write": (worktreeId, filePath, content) =>

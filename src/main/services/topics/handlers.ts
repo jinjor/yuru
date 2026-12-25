@@ -9,7 +9,7 @@ type TopicsIpcName =
   | "topics:close"
   | "topics:saveSelection"
   | "topics:saveSelectedWorktree"
-  | "topics:resolvePath";
+  | "topics:resolvePathLink";
 
 export function topicsHandlers(topics: Topics): {
   [K in TopicsIpcName]: IpcHandler<K>;
@@ -26,6 +26,6 @@ export function topicsHandlers(topics: Topics): {
     "topics:saveSelectedWorktree": (topicId, worktreeId) => {
       topics.saveSelectedWorktree(topicId, worktreeId);
     },
-    "topics:resolvePath": (topicId, rawPath) => topics.resolveTopicPath(topicId, rawPath),
+    "topics:resolvePathLink": (topicId, rawPath) => topics.resolvePathLink(topicId, rawPath),
   };
 }
