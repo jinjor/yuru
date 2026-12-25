@@ -57,6 +57,8 @@
 | F57 | feature | Files / Preview | HTML プレビューを手動でリロードできるようにする | CSS/JS 単独の変更は entry の content が変わらないと iframe が再読み込みされず表示に反映されない。現状は表示モードの切り替えで再マウントさせるしかない |
 | F12 | feature | Diff | Split mode | 面積と複雑さが増える |
 | I28 | investigate | Code / Test | プロパティテストの導入を検討する | |
+| I29 | investigate | Code / Lint | service の代表クラス・handler・channel 以外のファイルから shared を import してよいか方針を決める | 2026-12 時点で 20 件（代表クラス相当を除くと 17 件）あり、全件 type-only import で内部実装ファイルが IPC の DTO 型を直接返している。共通ファイル（`shared/result.ts`）は 1 件。IPC 契約の型が service 内部まで浸透してよいか未定 |
+| I30 | investigate | Code / Lint | service から別 service の shared ファイルを直接 import してよいか方針を決める | 2026-12 時点で `main/services/A` から `shared/B.ts` への import が 17 件ある（参考: `shared/A.ts` → `shared/B.ts` も 11 件）。うち 16 件は `service/B` に依存している service からの type-only import、1 件は未依存の `topics/store.ts` からの値 import（`shared/agents.ts` の `AgentId` スキーマ）。service の境界と型参照の方針が未定 |
 
 ## Later
 
