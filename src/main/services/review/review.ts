@@ -9,11 +9,12 @@ import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   computeReviewState,
+  findUnreviewableFiles,
   layerForScope,
   normalizeWorktreeFilePaths,
   saveFileReviewRecords,
   toFileReviewState,
-  validateReviewablePaths,
+  type UnreviewableReason,
 } from "./review-state.js";
 import { removeFileReviews, setFileReview, setFileReviews } from "./store.js";
 
@@ -38,6 +39,19 @@ interface ResolvedWorktreeTarget {
   worktreePath: string;
   paths: string[];
   snapshot: ChangesSnapshot;
+}
+
+function formatUnreviewableFile(
+  filePath: string,
+  reason: UnreviewableReason,
+  scope: GitDiffScope | null,
+): string {
+  if (reason === "conflicted") {
+    return `"${filePath}" has merge conflicts and cannot be updated.`;
+  }
+  return scope === null
+    ? `"${filePath}" has no reviewable changes.`
+    : `"${filePath}" has no changes in scope "${scope}".`;
 }
 
 // ファイルごとの Reviewed マーク。Changes が読んだ Git スナップショットの上に乗る外側サービス。
@@ -126,9 +140,13 @@ export class Review {
       return fail({ message: "Base branch is unknown." });
     }
     const scope = options.scope ?? null;
-    const issues = validateReviewablePaths(snapshot.gitState, paths, scope);
-    if (issues.length > 0) {
-      return fail({ message: issues.join("\n") });
+    const unreviewable = findUnreviewableFiles(snapshot.gitState, paths, scope);
+    if (unreviewable.length > 0) {
+      return fail({
+        message: unreviewable
+          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, scope))
+          .join("\n"),
+      });
     }
 
     await this.saveReviewedFiles(worktreePath, paths, scope, snapshot.base);
@@ -145,9 +163,13 @@ export class Review {
       return target;
     }
     const { worktreeId, worktreePath, paths, snapshot } = target.data;
-    const issues = validateReviewablePaths(snapshot.gitState, paths, null);
-    if (issues.length > 0) {
-      return fail({ message: issues.join("\n") });
+    const unreviewable = findUnreviewableFiles(snapshot.gitState, paths, null);
+    if (unreviewable.length > 0) {
+      return fail({
+        message: unreviewable
+          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, null))
+          .join("\n"),
+      });
     }
 
     setFileReviews(worktreePath, new Map(paths.map((filePath) => [filePath, null])));

@@ -20,11 +20,11 @@ const { removeFileReviews, setFileReview } =
   await import("../../../../src/main/services/review/store.ts");
 const {
   computeReviewState,
+  findUnreviewableFiles,
   layerForScope,
   normalizeWorktreeFilePaths,
   saveFileReviewRecords,
   toFileReviewState,
-  validateReviewablePaths,
 } = await import("../../../../src/main/services/review/review-state.ts");
 
 async function getReviewState(dir: string) {
@@ -679,7 +679,7 @@ test("normalizeWorktreeFilePaths は worktree 内の相対・絶対パスを正�
   }
 });
 
-test("validateReviewablePaths は scope ごとに変更の有無とコンフリクトを検証する", () => {
+test("findUnreviewableFiles は scope ごとに更新できないファイルと理由を返す", () => {
   const pathStates = [
     { path: "unstaged.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
     { path: "staged.ts", indexStatus: "M", worktreeStatus: "", conflicted: false, ignored: false },
@@ -696,21 +696,21 @@ test("validateReviewablePaths は scope ごとに変更の有無とコンフリ�
   };
 
   assert.deepEqual(
-    validateReviewablePaths(gitState, ["unstaged.ts", "staged.ts", "committed.ts"], null),
+    findUnreviewableFiles(gitState, ["unstaged.ts", "staged.ts", "committed.ts"], null),
     [],
   );
-  assert.deepEqual(validateReviewablePaths(gitState, ["committed.ts"], "base"), []);
-  assert.deepEqual(validateReviewablePaths(gitState, ["staged.ts"], "staged"), []);
-  assert.deepEqual(validateReviewablePaths(gitState, ["unstaged.ts"], "unstaged"), []);
+  assert.deepEqual(findUnreviewableFiles(gitState, ["committed.ts"], "base"), []);
+  assert.deepEqual(findUnreviewableFiles(gitState, ["staged.ts"], "staged"), []);
+  assert.deepEqual(findUnreviewableFiles(gitState, ["unstaged.ts"], "unstaged"), []);
 
-  assert.deepEqual(validateReviewablePaths(gitState, ["clean.ts", "conflict.ts"], null), [
-    '"clean.ts" has no reviewable changes.',
-    '"conflict.ts" has merge conflicts and cannot be updated.',
+  assert.deepEqual(findUnreviewableFiles(gitState, ["clean.ts", "conflict.ts"], null), [
+    { filePath: "clean.ts", reason: "no-changes" },
+    { filePath: "conflict.ts", reason: "conflicted" },
   ]);
-  assert.deepEqual(validateReviewablePaths(gitState, ["unstaged.ts"], "staged"), [
-    '"unstaged.ts" has no changes in scope "staged".',
+  assert.deepEqual(findUnreviewableFiles(gitState, ["unstaged.ts"], "staged"), [
+    { filePath: "unstaged.ts", reason: "no-changes" },
   ]);
-  assert.deepEqual(validateReviewablePaths(gitState, ["staged.ts"], "base"), [
-    '"staged.ts" has no changes in scope "base".',
+  assert.deepEqual(findUnreviewableFiles(gitState, ["staged.ts"], "base"), [
+    { filePath: "staged.ts", reason: "no-changes" },
   ]);
 });

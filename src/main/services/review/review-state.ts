@@ -224,43 +224,45 @@ export function normalizeWorktreeFilePaths(
   return { ok: true, paths: normalized };
 }
 
-interface ReviewablePathSets {
+export type UnreviewableReason = "conflicted" | "no-changes";
+
+interface ChangedFileSets {
   conflicted: ReadonlySet<string>;
   staged: ReadonlySet<string>;
   unstaged: ReadonlySet<string>;
   committed: ReadonlySet<string>;
 }
 
-function checkReviewablePath(
+function getUnreviewableReason(
   filePath: string,
-  sets: ReviewablePathSets,
+  sets: ChangedFileSets,
   scope: GitDiffScope | null,
-): string | null {
+): UnreviewableReason | null {
   if (scope === "base") {
-    return sets.committed.has(filePath) ? null : `"${filePath}" has no changes in scope "base".`;
+    return sets.committed.has(filePath) ? null : "no-changes";
   }
   if (sets.conflicted.has(filePath)) {
-    return `"${filePath}" has merge conflicts and cannot be updated.`;
+    return "conflicted";
   }
   if (scope === "staged") {
-    return sets.staged.has(filePath) ? null : `"${filePath}" has no changes in scope "staged".`;
+    return sets.staged.has(filePath) ? null : "no-changes";
   }
   if (scope === "unstaged") {
-    return sets.unstaged.has(filePath) ? null : `"${filePath}" has no changes in scope "unstaged".`;
+    return sets.unstaged.has(filePath) ? null : "no-changes";
   }
   return sets.unstaged.has(filePath) || sets.staged.has(filePath) || sets.committed.has(filePath)
     ? null
-    : `"${filePath}" has no reviewable changes.`;
+    : "no-changes";
 }
 
-// 指定されたファイルが、対象 scope でレビュー状態を更新できるか調べる。
+// 指定されたファイルのうち、対象 scope でレビュー状態を更新できないものと理由を返す。
 // scope が null のときは、いずれかの scope に差分があれば対象にする（コンフリクト中は不可）。
-export function validateReviewablePaths(
+export function findUnreviewableFiles(
   gitState: WorktreeGitState,
   filePaths: readonly string[],
   scope: GitDiffScope | null,
-): string[] {
-  const sets: ReviewablePathSets = {
+): Array<{ filePath: string; reason: UnreviewableReason }> {
+  const sets: ChangedFileSets = {
     conflicted: new Set(gitState.conflictedFiles.map((file) => file.path)),
     staged: new Set(gitState.stagedFiles.map((file) => file.path)),
     unstaged: new Set(gitState.unstagedFiles.map((file) => file.path)),
@@ -272,7 +274,7 @@ export function validateReviewablePaths(
   };
 
   return filePaths.flatMap((filePath) => {
-    const error = checkReviewablePath(filePath, sets, scope);
-    return error ? [error] : [];
+    const reason = getUnreviewableReason(filePath, sets, scope);
+    return reason ? [{ filePath, reason }] : [];
   });
 }
