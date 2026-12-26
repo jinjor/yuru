@@ -381,7 +381,7 @@ test("他の local branch が同じ commit を指していても main を表示�
   assert.equal(state.baseBranch, "main");
 });
 
-test("default branch が local に無ければ origin/main があっても no-base を返す", async () => {
+test("default branch が local に無くても origin/main があれば origin/main を基準にする", async () => {
   const dir = makeRepo("remote-default");
   git(["switch", "-c", "feature"], dir);
   git(["branch", "-D", "main"], dir);
@@ -389,11 +389,29 @@ test("default branch が local に無ければ origin/main があっても no-ba
   commitAll(dir, "feature");
 
   const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
+  assert.equal(state.baseBranch, "origin/main");
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
+});
+
+test("default branch が local にも origin にも無ければ no-base を返す", async () => {
+  const dir = makeRepo("no-default-anywhere");
+  git(["switch", "-c", "feature"], dir);
+  git(["branch", "-D", "main"], dir);
+  git(["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"], dir);
+  git(["update-ref", "-d", "refs/remotes/origin/main"], dir);
+  fs.writeFileSync(path.join(dir, "feature.txt"), "feature\n");
+  commitAll(dir, "feature");
+
+  const state = await getReviewState(dir);
   assert.deepEqual(state, { kind: "no-base" });
 });
 
-test("origin/main が local main より新しくても local main を基準にする", async () => {
-  const dir = makeRepo("local-default");
+test("origin/main が local main より新しいときは origin/main を基準にする", async () => {
+  const dir = makeRepo("remote-ahead");
   git(["switch", "--detach"], dir);
   fs.writeFileSync(path.join(dir, "base-only.txt"), "remote base\n");
   commitAll(dir, "remote base");
@@ -404,11 +422,94 @@ test("origin/main が local main より新しくても local main を基準に�
 
   const state = await getReviewState(dir);
   assert.equal(state.kind, "ready");
+  assert.equal(state.baseBranch, "origin/main");
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
+});
+
+test("local main が古いまま feature に origin/main を merge しても自分の変更だけが出る", async () => {
+  const dir = makeRepo("merge-origin-main");
+  git(["switch", "-c", "feature"], dir);
+  fs.writeFileSync(path.join(dir, "feature.txt"), "feature\n");
+  commitAll(dir, "feature");
+
+  git(["switch", "--detach", "main"], dir);
+  fs.writeFileSync(path.join(dir, "upstream.txt"), "upstream\n");
+  commitAll(dir, "upstream");
+  git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
+
+  git(["switch", "feature"], dir);
+  git(["merge", "--no-ff", "refs/remotes/origin/main", "-m", "merge origin/main"], dir);
+
+  const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
+  assert.equal(state.baseBranch, "origin/main");
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
+});
+
+test("local main が origin/main より新しいときは local main を基準にする", async () => {
+  const dir = makeRepo("local-ahead");
+  fs.writeFileSync(path.join(dir, "local-main.txt"), "unpushed main\n");
+  commitAll(dir, "local main commit");
+  git(["switch", "-c", "feature"], dir);
+  fs.writeFileSync(path.join(dir, "feature.txt"), "feature\n");
+  commitAll(dir, "feature");
+
+  const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
   assert.equal(state.baseBranch, "main");
-  assert.deepEqual(state.committedFiles.map((file) => file.path).sort(), [
-    "base-only.txt",
-    "feature.txt",
-  ]);
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
+});
+
+test("local main と origin/main が分岐しているときは HEAD に近い merge-base を基準にする", async () => {
+  const dir = makeRepo("diverged-main");
+  fs.writeFileSync(path.join(dir, "local-only.txt"), "local\n");
+  commitAll(dir, "local only");
+
+  git(["switch", "--detach", "refs/remotes/origin/main"], dir);
+  fs.writeFileSync(path.join(dir, "remote-only.txt"), "remote\n");
+  commitAll(dir, "remote only");
+  git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
+
+  git(["switch", "-c", "feature"], dir);
+  fs.writeFileSync(path.join(dir, "feature.txt"), "feature\n");
+  commitAll(dir, "feature");
+
+  const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
+  assert.equal(state.baseBranch, "origin/main");
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
+});
+
+test("origin/HEAD が develop を指すときは main より develop を優先する", async () => {
+  const dir = makeRepo("origin-head-develop", "develop");
+  git(["branch", "main"], dir);
+  git(["switch", "--detach"], dir);
+  fs.writeFileSync(path.join(dir, "develop-only.txt"), "develop\n");
+  commitAll(dir, "develop update");
+  git(["update-ref", "refs/remotes/origin/develop", "HEAD"], dir);
+  git(["switch", "-c", "feature"], dir);
+  fs.writeFileSync(path.join(dir, "feature.txt"), "feature\n");
+  commitAll(dir, "feature");
+
+  const state = await getReviewState(dir);
+  assert.equal(state.kind, "ready");
+  assert.equal(state.baseBranch, "origin/develop");
+  assert.deepEqual(
+    state.committedFiles.map((file) => file.path),
+    ["feature.txt"],
+  );
 });
 
 test("複数 branch を merge した HEAD も main からの差分として扱う", async () => {

@@ -73,68 +73,72 @@
       "renders": 74
     },
     "explorer-panels.test.ts › Changed dirs で変更ファイルのディレクトリだけを展開し Collapse all で閉じる": {
-      "commits": 23,
-      "renders": 464
+      "commits": 25,
+      "renders": 498
     },
     "explorer-panels.test.ts › Changes タブで変更ファイルと未追跡ファイルを表示し diff を開く": {
-      "commits": 29,
-      "renders": 556
+      "commits": 26,
+      "renders": 543
     },
     "explorer-panels.test.ts › Changes タブは staged と unstaged を別セクションで表示し、それぞれの diff と行数を出す": {
-      "commits": 30,
-      "renders": 601
+      "commits": 27,
+      "renders": 600
     },
     "explorer-panels.test.ts › Changes タブは削除ファイルを D として表示し diff を開く": {
-      "commits": 21,
+      "commits": 19,
       "renders": 447
     },
     "explorer-panels.test.ts › Changes タブは変更が無いと No changes を表示する": {
-      "commits": 15,
-      "renders": 302
+      "commits": 13,
+      "renders": 294
     },
     "explorer-panels.test.ts › Files / Search から開いた合算 diff でも Reviewed を切り替えられる": {
-      "commits": 34,
-      "renders": 831
+      "commits": 35,
+      "renders": 884
     },
     "explorer-panels.test.ts › Files が hidden の間に追加されたファイルを古い directory cache から reveal できる": {
       "commits": 39,
-      "renders": 803
+      "renders": 835
     },
     "explorer-panels.test.ts › Files タブで追跡ファイルを表示しクリックしたファイルをプレビューする": {
-      "commits": 28,
-      "renders": 551
+      "commits": 29,
+      "renders": 567
     },
     "explorer-panels.test.ts › Files タブには選択中 worktree のファイルだけが出る": {
-      "commits": 54,
-      "renders": 1364
+      "commits": 52,
+      "renders": 1391
     },
     "explorer-panels.test.ts › HTML プレビューは相対 CSS / JavaScript を読み込み Yuru 本体から隔離する": {
-      "commits": 24,
+      "commits": 22,
       "renders": 517
     },
     "explorer-panels.test.ts › Markdown プレビューの内容が変わらない定期更新では選択中の文字列を維持する": {
-      "commits": 24,
-      "renders": 457
+      "commits": 23,
+      "renders": 459
     },
     "explorer-panels.test.ts › Markdown プレビューは frontmatter を変更表示付きのメタ情報として表示する": {
       "commits": 23,
-      "renders": 450
+      "renders": 457
     },
     "explorer-panels.test.ts › default branch が master でも Committed の Reviewed は commit 後と再起動後に残る": {
-      "commits": 74,
-      "renders": 1517
+      "commits": 77,
+      "renders": 1598
+    },
+    "explorer-panels.test.ts › default branch が無ければ Committed に明示する": {
+      "commits": 13,
+      "renders": 292
     },
     "explorer-panels.test.ts › gitignore されたファイルのプレビューも書き換えに追従する": {
-      "commits": 28,
-      "renders": 528
+      "commits": 25,
+      "renders": 526
     },
-    "explorer-panels.test.ts › local main が無ければ Committed に明示する": {
-      "commits": 15,
-      "renders": 300
+    "explorer-panels.test.ts › origin/main が local main より新しいときは origin/main を基準にして Committed を表示する": {
+      "commits": 28,
+      "renders": 677
     },
     "explorer-panels.test.ts › 開いたファイルを Files ツリーで展開して表示し、手動の展開と collapse を尊重する": {
-      "commits": 47,
-      "renders": 2707
+      "commits": 50,
+      "renders": 2763
     },
     "file-drag.test.ts › Files のファイルとディレクトリ、Changes のファイルを Terminal にドロップすると相対パスを貼り付ける": {
       "commits": 27,

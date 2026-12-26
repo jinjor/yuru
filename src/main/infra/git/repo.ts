@@ -2,20 +2,67 @@ import path from "path";
 import { exec, isExitCode } from "../exec.js";
 import { statExisting } from "../fs.js";
 
-export async function resolveBranchCommit(cwd: string, branch: string): Promise<string | null> {
+interface GitRefInfo {
+  sha: string;
+  symref: string | null;
+}
+
+// 指定した完全名 ref の SHA とシンボリック参照先をまとめて読む。存在しない ref や
+// リンク先が欠けた symref は結果に含まれない。
+export async function readGitRefs(
+  cwd: string,
+  refNames: readonly string[],
+): Promise<Map<string, GitRefInfo>> {
+  if (refNames.length === 0) {
+    return new Map();
+  }
+  const wanted = new Set(refNames);
+  const output = await exec(
+    "git",
+    ["for-each-ref", "--format=%(refname)%00%(symref)%00%(objectname)", ...refNames],
+    cwd,
+  );
+  const refs = new Map<string, GitRefInfo>();
+  for (const line of output.split("\n")) {
+    if (!line) {
+      continue;
+    }
+    const [refName, symref, sha] = line.split("\0");
+    if (!refName || !sha || !wanted.has(refName)) {
+      continue;
+    }
+    refs.set(refName, { sha, symref: symref || null });
+  }
+  return refs;
+}
+
+export async function isAncestor(
+  cwd: string,
+  ancestorRef: string,
+  descendantRef: string,
+): Promise<boolean> {
   try {
-    const output = await exec(
-      "git",
-      ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`],
-      cwd,
-    );
-    return output.trim() || null;
+    await exec("git", ["merge-base", "--is-ancestor", ancestorRef, descendantRef], cwd);
+    return true;
   } catch (error) {
-    if (isExitCode(error, 128)) {
-      return null;
+    if (isExitCode(error, 1)) {
+      return false;
     }
     throw error;
   }
+}
+
+export async function countCommitsBetween(
+  cwd: string,
+  fromRef: string,
+  toRef: string,
+): Promise<number> {
+  const output = await exec("git", ["rev-list", "--count", `${fromRef}..${toRef}`], cwd);
+  const count = Number.parseInt(output.trim(), 10);
+  if (!Number.isFinite(count)) {
+    throw new Error(`Unexpected git rev-list --count output: ${JSON.stringify(output)}`);
+  }
+  return count;
 }
 
 export async function getMergeBase(

@@ -643,13 +643,11 @@ test("Changes タブは変更が無いと No changes を表示する", async () 
   }
 });
 
-test("local main が無ければ Committed に明示する", async () => {
+test("default branch が無ければ Committed に明示する", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    git(["update-ref", "refs/remotes/origin/main", "HEAD"], repoDir);
-    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], repoDir);
     git(["switch", "-c", "feature"], repoDir);
     git(["branch", "-D", "main"], repoDir);
     await registerRepo(context, repoDir);
@@ -663,6 +661,56 @@ test("local main が無ければ Committed に明示する", async () => {
       committedSection.getByText("Base branch is unknown.", { exact: true }),
     ).toBeVisible({ timeout: 10_000 });
     await expect(window.getByRole("button", { name: "Reviewed", exact: true })).toHaveCount(0);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("origin/main が local main より新しいときは origin/main を基準にして Committed を表示する", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, {
+      "src/app.ts": "export const value = 1;\n",
+    });
+    const taskWorktreePath = await createGitWorktree(context, repoDir, "feature-origin-base");
+    await writeFiles(taskWorktreePath, {
+      "src/upstream.ts": "export const upstream = true;\n",
+    });
+    git(["add", "src/upstream.ts"], taskWorktreePath);
+    git(["commit", "-m", "upstream commit"], taskWorktreePath);
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"], taskWorktreePath);
+    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], taskWorktreePath);
+
+    await writeFiles(taskWorktreePath, {
+      "src/app.ts": "export const value = 2;\n",
+    });
+    git(["add", "src/app.ts"], taskWorktreePath);
+    git(["commit", "-m", "feature commit"], taskWorktreePath);
+
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "feature-origin-base", worktrees: [{ worktreePath: taskWorktreePath }] },
+    ]);
+
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    await selectTopicWorktree(window, "feature-origin-base", "feature-origin-base");
+
+    const committedSection = window.getByRole("group", { name: "Committed", exact: true });
+    const committedHeader = committedSection.getByRole("button", {
+      name: /^Committed\s*origin\/main/,
+    });
+    await expect(committedHeader).toBeVisible({ timeout: 10_000 });
+    await committedHeader.click();
+
+    await expect(committedSection.getByRole("option")).toHaveCount(1);
+    const committedRow = committedSection.getByRole("option", { name: "app.ts" });
+    await committedRow.click();
+    await expectPreviewPath(window, "src/app.ts");
+    await expect(codePanel(window).getByText("from origin/main", { exact: true })).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();

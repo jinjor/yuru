@@ -3,10 +3,10 @@
   "unitModularity": 0.3397,
   "featureModularity": 0.714,
   "files": 301,
-  "lines": 27274,
-  "functions": 1085,
-  "cognitiveTotal": 3799,
-  "cyclomaticTotal": 4019,
+  "lines": 27441,
+  "functions": 1092,
+  "cognitiveTotal": 3833,
+  "cyclomaticTotal": 4058,
   "fileLinesMax": 625,
   "fileLinesOver": 17,
   "functionLinesMax": 139,
@@ -37,8 +37,8 @@
   "asAssertion": 75,
   "reactLintDisables": 3,
   "structureTodos": 6,
-  "stringBuilds": 34,
-  "stringSeparatorParses": 50,
+  "stringBuilds": 35,
+  "stringSeparatorParses": 51,
   "stringRegexParses": 52,
-  "stringFormatFiles": 62
+  "stringFormatFiles": 63
 }
