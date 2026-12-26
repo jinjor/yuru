@@ -56,7 +56,7 @@ import {
   getApiSocketPath,
   startApiServer,
   type ApiServer,
-} from "./api/server.js";
+} from "./api/index.js";
 
 // Yuru を topic の session の端末から起動すると、起動した側の Yuru に向けた Trace2 の送り先を
 // 受け継ぐ。Yuru 自身が動かす git のイベントは、そちらへ送らない。
@@ -422,7 +422,16 @@ app.whenReady().then(async () => {
     apiServer = await startApiServer({
       socketPath: apiSocketPath,
       handleRequest: createApiRequestHandler({
-        createSession: (request) => sessions.createSessionFromApi(request),
+        "session.create": (args) =>
+          sessions.createSessionFromApi({
+            topicId: args.topicId ?? null,
+            topicName: args.topicName,
+            repoPath: args.repoPath ?? null,
+            worktreePath: args.worktreePath ?? null,
+            provider: args.provider,
+            initialPrompt: args.prompt,
+            model: args.model,
+          }),
       }),
       onError: (error) => errors.recordAppError(errors.toAppError(error)),
     });

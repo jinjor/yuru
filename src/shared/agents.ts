@@ -1,7 +1,7 @@
 import Type, { type Static } from "typebox";
 
 // Yuru が扱える agent の CLI。
-export const AGENT_IDS = ["claude", "codex", "devin", "antigravity"] as const;
+const AGENT_IDS = ["claude", "codex", "devin", "antigravity"] as const;
 export const AgentId = Type.Enum(AGENT_IDS);
 export type AgentId = Static<typeof AgentId>;
 

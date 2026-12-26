@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, test } from "vitest";
-import { AGENT_IDS } from "../../src/shared/agents.ts";
+import { AgentId } from "../../src/shared/agents.ts";
 import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity.ts";
 
 const scriptPath = path.resolve("scripts/migrate-v1-data.mjs");
@@ -73,7 +73,7 @@ test("v1 の worktree ごとに、v1 のカードの並びで topic を作り、
       {
         repoId: "repo",
         worktreePath: first,
-        primarySessions: [...AGENT_IDS, "kimi"].map((provider) => ({
+        primarySessions: [...AgentId.enum, "kimi"].map((provider) => ({
           provider,
           agentSessionId: `${provider}-session`,
           cwd: repoPath,
@@ -121,7 +121,7 @@ test("v1 の worktree ごとに、v1 のカードの並びで topic を作り、
       agentSessionId,
       cwd,
     })),
-    AGENT_IDS.map((provider) => ({
+    AgentId.enum.map((provider) => ({
       provider,
       agentSessionId: `${provider}-session`,
       cwd: repoPath,

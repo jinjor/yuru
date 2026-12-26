@@ -7,18 +7,15 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
 
-import {
-  createApiRequestHandler,
-  getApiSocketPath,
-  startApiServer,
-} from "../../../src/main/api/server.ts";
+import { createApiRequestHandler } from "../../../src/main/api/handler.ts";
+import { getApiSocketPath, startApiServer } from "../../../src/main/api/server.ts";
 
-type ApiService = Parameters<typeof createApiRequestHandler>[0];
+type ApiHandlers = Parameters<typeof createApiRequestHandler>[0];
 
-// テストで使うメソッドだけを差し替えた service。ほかは呼ばれたら落ちる。
-function apiService(overrides: Partial<ApiService>): ApiService {
+// テストで使うコマンドだけを差し替えたハンドラ表。ほかは呼ばれたら落ちる。
+function apiHandlers(overrides: Partial<ApiHandlers>): ApiHandlers {
   return {
-    createSession: async () => {
+    "session.create": async () => {
       throw new Error("must not be called");
     },
     ...overrides,
@@ -88,16 +85,21 @@ test("API server は起動時に、終わったプロセスの socket だけを�
   );
 });
 
-test("createApiRequestHandler は session.create を service に渡す", async () => {
+test("createApiRequestHandler は ping と session.create を処理する", async () => {
   const calls: unknown[] = [];
   const handler = createApiRequestHandler(
-    apiService({
-      async createSession(request) {
-        calls.push(request);
-        return { ok: true, data: { topicId: request.topicId ?? "new-topic", provider: request.provider } };
+    apiHandlers({
+      async "session.create"(args) {
+        calls.push(args);
+        return {
+          ok: true,
+          data: { topicId: args.topicId ?? "new-topic", provider: args.provider },
+        };
       },
     }),
   );
+
+  assert.deepEqual(await handler({ command: "ping", args: {} }), { ok: true, data: "pong" });
 
   assert.deepEqual(
     await handler({
@@ -120,34 +122,22 @@ test("createApiRequestHandler は session.create を service に渡す", async (
   assert.deepEqual(calls, [
     {
       topicId: "topic-1",
-      topicName: undefined,
       repoPath: "/repo",
       worktreePath: "/repo/.yuru/worktrees/child-task",
       provider: "devin",
-      initialPrompt: "Continue from the parent session.\nImplement step 3.",
       model: "selected-model",
+      prompt: "Continue from the parent session.\nImplement step 3.",
     },
     {
-      topicId: null,
-      topicName: "New feature",
       repoPath: "/repo",
-      worktreePath: null,
+      topicName: "New feature",
       provider: "claude",
-      initialPrompt: undefined,
-      model: undefined,
     },
   ]);
 });
 
 test("createApiRequestHandler は session.create の不正な引数を拒否する", async () => {
-  const handler = createApiRequestHandler(apiService({}));
-  const expected = {
-    ok: false,
-    error: {
-      message:
-        "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional non-empty string topicName (only without topicId), an optional string prompt, and an optional non-empty string model.",
-    },
-  };
+  const handler = createApiRequestHandler(apiHandlers({}));
 
   for (const args of [
     { worktreePath: "/repo/worktree", provider: "other" },
@@ -160,7 +150,9 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
     { repoPath: "/repo", topicName: "   ", provider: "claude" },
     { topicId: "topic-1", topicName: "New feature", provider: "claude" },
   ]) {
-    assert.deepEqual(await handler({ command: "session.create", args }), expected);
+    const result = await handler({ command: "session.create", args });
+    assert.equal(result.ok, false);
+    assert.match(result.error.message, /^Invalid arguments for session\.create:/);
   }
 });
 
@@ -185,6 +177,12 @@ test("API server は 0600 の Unix socket で NDJSON を往復し、停止時に
     ok: false,
     error: {
       message: "Invalid JSON request.",
+    },
+  });
+  assert.deepEqual(await request(socketPath, JSON.stringify({ command: "ping", args: [] })), {
+    ok: false,
+    error: {
+      message: "Request must be a JSON object with string command and object args.",
     },
   });
   assert.deepEqual(await request(socketPath, JSON.stringify({ command: "missing", args: {} })), {

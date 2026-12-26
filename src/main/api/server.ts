@@ -1,42 +1,20 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { Compile } from "typebox/compile";
 import type { Result } from "../../shared/result.js";
-import { AGENT_IDS, type AgentId } from "../../shared/agents.js";
 import { isErrnoException } from "../infra/errno.js";
 import { getYuruHome } from "../yuru-paths.js";
-
-interface ApiRequest {
-  command: string;
-  args: Record<string, unknown>;
-}
-
-type ApiRequestHandler = (
-  request: ApiRequest,
-) => Result<unknown, { message: string }> | Promise<Result<unknown, { message: string }>>;
+import {
+  ApiRequestSchema,
+  failApiRequest,
+  type ApiRequest,
+  type ApiRequestHandler,
+} from "./protocol.js";
 
 export interface ApiServer {
   socketPath: string;
   stop(): Promise<void>;
-}
-
-// yuru CLI から始める session。topicId は CLI を動かした topic の session の端末から届く
-// (YURU_TOPIC_ID)。届かなければ、repoPath か worktreePath の repo に新しい topic を作る。
-// topicName は新しい topic を作るときに使う名前。
-interface ApiSessionRequest {
-  topicId: string | null;
-  topicName?: string;
-  repoPath: string | null;
-  worktreePath: string | null;
-  provider: AgentId;
-  initialPrompt?: string;
-  model?: string;
-}
-
-interface ApiService {
-  createSession(
-    request: ApiSessionRequest,
-  ): Promise<Result<{ topicId: string; provider: AgentId }, { message: string }>>;
 }
 
 interface StartApiServerOptions {
@@ -46,28 +24,16 @@ interface StartApiServerOptions {
   onError?: (error: unknown) => void;
 }
 
-// CLI は失敗のメッセージを表示するだけなので、メッセージだけを返す。
-function fail(message: string): Result<never, { message: string }> {
-  return {
-    ok: false,
-    error: { message },
-  };
-}
+const apiRequestValidator = Compile(ApiRequestSchema);
 
-function isAgentId(value: unknown): value is AgentId {
-  return AGENT_IDS.some((provider) => provider === value);
-}
-
-function isOptionalNonEmptyString(value: unknown): value is string | undefined {
-  return value === undefined || (typeof value === "string" && value.length > 0);
-}
-
-function isOptionalNonBlankString(value: unknown): value is string | undefined {
-  return value === undefined || (typeof value === "string" && value.trim().length > 0);
-}
-
-function isOptionalAbsolutePath(value: unknown): value is string | undefined {
-  return value === undefined || (typeof value === "string" && path.isAbsolute(value));
+function handleDefaultRequest(request: ApiRequest): Result<unknown, { message: string }> {
+  if (request.command === "ping") {
+    return {
+      ok: true,
+      data: "pong",
+    };
+  }
+  return failApiRequest(`Unknown command: ${request.command}`);
 }
 
 function parseRequest(line: string): Result<ApiRequest, { message: string }> {
@@ -75,28 +41,14 @@ function parseRequest(line: string): Result<ApiRequest, { message: string }> {
   try {
     value = JSON.parse(line);
   } catch {
-    return fail("Invalid JSON request.");
+    return failApiRequest("Invalid JSON request.");
   }
 
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return fail("Request must be a JSON object.");
+  if (!apiRequestValidator.Check(value)) {
+    return failApiRequest("Request must be a JSON object with string command and object args.");
   }
 
-  const request = value as { command?: unknown; args?: unknown };
-  if (typeof request.command !== "string") {
-    return fail("Request command must be a string.");
-  }
-  if (!request.args || typeof request.args !== "object" || Array.isArray(request.args)) {
-    return fail("Request args must be a JSON object.");
-  }
-
-  return {
-    ok: true,
-    data: {
-      command: request.command,
-      args: request.args as Record<string, unknown>,
-    },
-  };
+  return { ok: true, data: value };
 }
 
 export function getApiSocketPath(): string {
@@ -136,51 +88,6 @@ async function cleanupStaleApiSockets(runDir: string): Promise<void> {
   }
 }
 
-function handleApiRequest(request: ApiRequest): Result<unknown, { message: string }> {
-  if (request.command === "ping") {
-    return {
-      ok: true,
-      data: "pong",
-    };
-  }
-
-  return fail(`Unknown command: ${request.command}`);
-}
-
-export function createApiRequestHandler(service: ApiService): ApiRequestHandler {
-  return (request) => {
-    if (request.command === "session.create") {
-      const { topicId, topicName, repoPath, worktreePath, provider, prompt, model } = request.args;
-      if (
-        !isOptionalNonEmptyString(topicId) ||
-        !isOptionalNonBlankString(topicName) ||
-        (topicId !== undefined && topicName !== undefined) ||
-        !isOptionalAbsolutePath(repoPath) ||
-        !isOptionalAbsolutePath(worktreePath) ||
-        (topicId === undefined && repoPath === undefined && worktreePath === undefined) ||
-        !isAgentId(provider) ||
-        (prompt !== undefined && typeof prompt !== "string") ||
-        !isOptionalNonEmptyString(model)
-      ) {
-        return fail(
-          "session.create requires a supported provider, at least one of a non-empty string topicId, an absolute string repoPath, or an absolute string worktreePath, an optional non-empty string topicName (only without topicId), an optional string prompt, and an optional non-empty string model.",
-        );
-      }
-      return service.createSession({
-        topicId: topicId ?? null,
-        topicName,
-        repoPath: repoPath ?? null,
-        worktreePath: worktreePath ?? null,
-        provider,
-        initialPrompt: prompt,
-        model,
-      });
-    }
-
-    return handleApiRequest(request);
-  };
-}
-
 function closeServer(server: net.Server, sockets: ReadonlySet<net.Socket>): Promise<void> {
   return new Promise((resolve, reject) => {
     server.close((error) => {
@@ -198,7 +105,7 @@ function closeServer(server: net.Server, sockets: ReadonlySet<net.Socket>): Prom
 
 export async function startApiServer(options: StartApiServerOptions = {}): Promise<ApiServer> {
   const socketPath = options.socketPath ?? getApiSocketPath();
-  const handleRequest = options.handleRequest ?? handleApiRequest;
+  const handleRequest = options.handleRequest ?? handleDefaultRequest;
   const sockets = new Set<net.Socket>();
   const runDir = path.dirname(socketPath);
 
@@ -239,7 +146,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
         .then(() => handleRequest(request))
         .catch((error: unknown) => {
           options.onError?.(error);
-          return fail(error instanceof Error ? error.message : String(error));
+          return failApiRequest(error instanceof Error ? error.message : String(error));
         })
         .then((response) => {
           socket.end(`${JSON.stringify(response)}\n`);

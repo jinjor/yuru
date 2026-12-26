@@ -6,7 +6,7 @@ import { resolveCommandPaths } from "../../../../src/main/infra/command-paths.ts
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { PlanUsage } from "../../../../src/main/services/plan-usage/plan-usage.ts";
 import type { PlanUsage as AgentPlanUsage } from "../../../../src/main/services/agents/agent.ts";
-import { AGENT_IDS, type AgentId } from "../../../../src/shared/agents.ts";
+import { AgentId } from "../../../../src/shared/agents.ts";
 
 // CLI をログインシェルで探すことと、各 CLI に利用状況を聞くことは偽物にする。本物は子プロセスを
 // 起動し、結果はこのマシンに何が入っていて、どこにログインしているかで変わる。
@@ -46,7 +46,7 @@ function createPlanUsage() {
 
 beforeEach(() => {
   errors = new Errors({ noticesChanged: () => {} });
-  installOnly(...AGENT_IDS);
+  installOnly(...AgentId.enum);
   answerPlanUsage(async () => ({ state: "ok", fiveHour: null, weekly: null }));
 });
 

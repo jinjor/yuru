@@ -11,30 +11,12 @@ export function apiSocketPath() {
   return socketPath;
 }
 
-export function parseApiResponse(line) {
-  let value;
+function parseApiResponse(line) {
   try {
-    value = JSON.parse(line);
+    return JSON.parse(line);
   } catch {
     throw new Error("Yuru returned invalid JSON.");
   }
-
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Yuru returned an invalid response.");
-  }
-  if (value.ok === true && Object.hasOwn(value, "data")) {
-    return value;
-  }
-  if (
-    value.ok === false &&
-    value.error &&
-    typeof value.error === "object" &&
-    !Array.isArray(value.error) &&
-    typeof value.error.message === "string"
-  ) {
-    return value;
-  }
-  throw new Error("Yuru returned an invalid response.");
 }
 
 export function requestApi(command, args) {

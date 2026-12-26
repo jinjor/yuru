@@ -15,9 +15,6 @@ export async function ping() {
   if (!response.ok) {
     fail(response.error.message);
   }
-  if (response.data !== "pong") {
-    fail("Yuru returned an invalid ping response.");
-  }
   console.log(response.data);
 }
 
@@ -93,15 +90,6 @@ async function createSession(args) {
 
   if (!response.ok) {
     fail(response.error.message);
-  }
-  if (
-    !response.data ||
-    typeof response.data !== "object" ||
-    Array.isArray(response.data) ||
-    typeof response.data.topicId !== "string" ||
-    response.data.provider !== provider
-  ) {
-    fail("Yuru returned an invalid session create response.");
   }
   console.log(`Created ${response.data.provider} session in topic ${response.data.topicId}`);
 }
