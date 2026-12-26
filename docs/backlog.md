@@ -77,3 +77,4 @@
 | P38 | polish | Sessions / Providers | Claude 用の plugin の置き場所を、Claude 用と分かる名前にする | `~/.yuru/plugin` は Claude にだけ `--plugin-dir` で渡す plugin だが、名前からは分からない (`claude-plugin` など)。変えると古い `~/.yuru/plugin` が残る。動いている Claude の session が参照しているので自動では消さず、session を閉じた後に手で消す |
 | I25 | investigate | Sessions | `yuru` CLI 経由以外で起動された子セッションを Topic へ自動紐づけする必要があるか検討する | Yuru v2 では `yuru` CLI 経由で起動された子セッションのみ Topic に自動紐づけする前提にしている。シェルから直接 `claude` 等を実行して作られたセッションも紐づけたい場面があるか判断したい |
 | I27 | investigate | Code / Verification | TLA+ の導入を検討する | AI が簡単に反例を見つけられる題材では意味が薄く、導入を先送り中。詳細: docs/backlog-details/I27-tla-plus.md |
+| B22 | bug | Changes / Review | 同じファイルの staged と unstaged を同時に Reviewed にできない | `file-reviews.json` に 1 ファイルあたり 1 つの `approvedOid` しか保存していないため、staged と unstaged で中身が異なるときに片方を Reviewed にするともう片方の Reviewed が外れる |
