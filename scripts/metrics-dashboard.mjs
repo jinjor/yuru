@@ -49,7 +49,6 @@ function zeroSummary() {
     directoryModularity: 0,
     unitModularity: 0,
     featureModularity: 0,
-    scatteredExternalPackages: 0,
     exports: 0,
     unusedExports: 0,
     exportedFunctionsUsedInFile: 0,

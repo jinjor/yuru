@@ -2,6 +2,7 @@
 // 各決まりは、違反を { file, detail } の配列で返す。file は検査するディレクトリからの相対パス。
 
 import fs from "node:fs";
+import { isBuiltin } from "node:module";
 import path from "node:path";
 import {
   dynamicImports,
@@ -462,6 +463,12 @@ function packageName(specifier) {
   return name.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
+// どこからでも使うことが想定される汎用基盤パッケージ（shared-isolation などの対象は別ルールで縛る）。
+const CORE_EXTERNAL_PACKAGES = new Set(["react", "react-dom", "lucide-react", "typebox"]);
+
+// runtime-modules ルールで置き場所を縛っている外部パッケージ。
+const RUNTIME_EXTERNAL_PACKAGES = new Set(["electron", "node-pty", "@vscode/ripgrep"]);
+
 const LIBRARY_BOUNDARIES = [
   {
     packages: ["@xterm/xterm", "@xterm/addon-fit"],
@@ -795,7 +802,9 @@ export const rules = [
           if (file === "main/index.ts") {
             continue;
           }
-          for (const name of names.filter((importName) => /(Handlers|Channels)$/.test(importName))) {
+          for (const name of names.filter((importName) =>
+            /(Handlers|Channels)$/.test(importName),
+          )) {
             violations.push({ file, detail: `imports ${name} from ${target}` });
           }
         }
@@ -1456,10 +1465,10 @@ export const rules = [
   },
   {
     id: "library-boundaries",
-    rule: "用途が限られる外部ライブラリは決まったフォルダの中だけで import する（@xterm/xterm・@xterm/addon-fit は renderer/terminal-runtimes、@xterm/headless・@xterm/addon-serialize は main/infra/terminal、@codemirror/*・@lezer/*・codemirror-lang-hcl は renderer/preview/editor、shiki・diff・markdown-it・yaml は renderer/preview）。",
+    rule: "Node 標準・汎用基盤（react・react-dom・lucide-react・typebox）・runtime-modules の対象以外の外部パッケージは、すべて LIBRARY_BOUNDARIES に担当フォルダを登録し、そのフォルダの中だけで import する（@xterm/xterm・@xterm/addon-fit は renderer/terminal-runtimes、@xterm/headless・@xterm/addon-serialize は main/infra/terminal、@codemirror/*・@lezer/*・codemirror-lang-hcl は renderer/preview/editor、shiki・diff・markdown-it・yaml は renderer/preview）。",
     reason:
-      "特定用途のライブラリへの依存が複数の機能フォルダに散らばると、API の知識や置き換え・保守のコストが画面やサービス全体へ広がる。",
-    fix: "そのライブラリを包んでいるフォルダの公開コンポーネント・関数を通して使う。",
+      "用途が限られる外部ライブラリへの依存が複数の機能フォルダに散らばると、API の知識や置き換え・保守のコストが画面やサービス全体へ広がる。未登録のパッケージを禁止しておくことで、新しくライブラリを入れたときに境界を決めずに散らばるのも防ぐ。",
+    fix: "すでに担当フォルダがあるライブラリは、そのフォルダの公開コンポーネント・関数を通して使う。新しく導入した外部パッケージなら、用途が限られる場合は scripts/structure-rules.mjs の LIBRARY_BOUNDARIES に担当フォルダを登録し、アプリ全体で使う汎用基盤なら CORE_EXTERNAL_PACKAGES に追加する。",
     check(project) {
       const violations = [];
       const allowedDirectory = (pkg) => {
@@ -1476,15 +1485,23 @@ export const rules = [
       for (const { file, imports } of project.files) {
         const reported = new Set();
         for (const { specifier, target } of imports) {
-          if (target !== null) {
+          if (target !== null || isBuiltin(specifier)) {
             continue;
           }
           const pkg = packageName(specifier);
-          if (!pkg || reported.has(pkg)) {
+          if (
+            !pkg ||
+            reported.has(pkg) ||
+            CORE_EXTERNAL_PACKAGES.has(pkg) ||
+            RUNTIME_EXTERNAL_PACKAGES.has(pkg)
+          ) {
             continue;
           }
           const directory = allowedDirectory(pkg);
-          if (directory && !isUnder(file, directory)) {
+          if (!directory) {
+            reported.add(pkg);
+            violations.push({ file, detail: `imports unregistered package ${pkg}` });
+          } else if (!isUnder(file, directory)) {
             reported.add(pkg);
             violations.push({ file, detail: `imports ${pkg} outside ${directory}` });
           }

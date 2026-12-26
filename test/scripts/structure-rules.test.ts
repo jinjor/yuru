@@ -311,19 +311,28 @@ test("electron・child_process・node-pty・@vscode/ripgrep を決まった場�
   ]);
 });
 
-test("用途が限られる外部ライブラリを決まったフォルダの外で import すると違反にする", (t) => {
+test("外部ライブラリは決まったフォルダの中だけで import し、未登録の外部パッケージは違反にする", (t) => {
   const root = createSourceTree(t, {
     "renderer/terminal-runtimes/TerminalHost.tsx": [
       'import "@xterm/xterm/css/xterm.css";',
       'import { Terminal } from "@xterm/xterm";',
       'import { FitAddon } from "@xterm/addon-fit";',
-      "export const host = [Terminal, FitAddon];",
+      'import { useState } from "react";',
+      'import { createRoot } from "react-dom/client";',
+      'import { Search } from "lucide-react";',
+      "export const host = [Terminal, FitAddon, useState, createRoot, Search];",
       "",
     ].join("\n"),
     "main/infra/terminal/screen.ts": [
+      'import fs from "node:fs";',
+      'import { finished } from "stream/promises";',
+      'import { app } from "electron";',
+      'import * as pty from "node-pty";',
+      'import { rgPath } from "@vscode/ripgrep";',
       'import { Terminal } from "@xterm/headless";',
       'import { SerializeAddon } from "@xterm/addon-serialize";',
-      "export const screen = [Terminal, SerializeAddon];",
+      'import { Compile } from "typebox/compile";',
+      "export const screen = [fs, finished, app, pty, rgPath, Terminal, SerializeAddon, Compile];",
       "",
     ].join("\n"),
     "renderer/preview/editor/CodeEditor.tsx": [
@@ -345,7 +354,10 @@ test("用途が限られる外部ライブラリを決まったフォルダの�
     "renderer/topics/TopicView.tsx": [
       'import type { ILink } from "@xterm/xterm";',
       'import { diffLines } from "diff";',
-      "export const topic = diffLines as unknown as ILink;",
+      'import { custom } from "custom-lib";',
+      'import { sub } from "custom-lib/sub";',
+      'import { scoped } from "@org/unregistered/part";',
+      "export const topic = [diffLines, custom, sub, scoped] as unknown as ILink;",
       "",
     ].join("\n"),
     "renderer/preview/PreviewPanel.tsx":
@@ -360,6 +372,8 @@ test("用途が限られる外部ライブラリを決まったフォルダの�
     "renderer/preview/PreviewPanel.tsx: imports @codemirror/view outside renderer/preview/editor",
     "renderer/topics/TopicView.tsx: imports @xterm/xterm outside renderer/terminal-runtimes",
     "renderer/topics/TopicView.tsx: imports diff outside renderer/preview",
+    "renderer/topics/TopicView.tsx: imports unregistered package @org/unregistered",
+    "renderer/topics/TopicView.tsx: imports unregistered package custom-lib",
   ]);
 });
 
