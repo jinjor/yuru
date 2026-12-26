@@ -474,6 +474,139 @@ test("yuru session create は Yuru terminal 外では実行しない", async () 
   });
 });
 
+async function startReviewApi(t: TestContext, requests: unknown[]) {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-cli-review-"));
+  const socketPath = path.join(tempDir, "api.sock");
+  const server = await startApiServer({
+    socketPath,
+    handleRequest(request) {
+      requests.push(request);
+      const paths = (request.args as { paths: string[] }).paths;
+      return { ok: true, data: { paths } };
+    },
+  });
+  t.onTestFinished(async () => {
+    await server.stop();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+  return socketPath;
+}
+
+test("yuru review mark / unmark は worktree と複数ファイル、任意 scope を API に渡す", async (t) => {
+  const requests: unknown[] = [];
+  const socketPath = await startReviewApi(t, requests);
+  const env = cleanYuruEnv({ YURU_API_SOCKET: socketPath });
+
+  const markLatest = await runCli(
+    [
+      "review",
+      "mark",
+      "--worktree",
+      "/repo/.yuru/worktrees/f98",
+      "test/a.test.ts",
+      "test/b.test.ts",
+    ],
+    env,
+  );
+  assert.deepEqual(markLatest, {
+    code: 0,
+    stdout: "Marked 2 files as reviewed\n",
+    stderr: "",
+  });
+
+  const markScoped = await runCli(
+    [
+      "review",
+      "mark",
+      "--worktree",
+      "/repo/.yuru/worktrees/f98",
+      "--scope",
+      "staged",
+      "src/app.ts",
+    ],
+    env,
+  );
+  assert.deepEqual(markScoped, {
+    code: 0,
+    stdout: "Marked 1 file as reviewed\n",
+    stderr: "",
+  });
+
+  const unmark = await runCli(
+    ["review", "unmark", "--worktree", "/repo/.yuru/worktrees/f98", "test/a.test.ts"],
+    env,
+  );
+  assert.deepEqual(unmark, {
+    code: 0,
+    stdout: "Unmarked 1 file\n",
+    stderr: "",
+  });
+
+  assert.deepEqual(requests, [
+    {
+      command: "review.mark",
+      args: {
+        worktreePath: "/repo/.yuru/worktrees/f98",
+        paths: ["test/a.test.ts", "test/b.test.ts"],
+      },
+    },
+    {
+      command: "review.mark",
+      args: {
+        worktreePath: "/repo/.yuru/worktrees/f98",
+        scope: "staged",
+        paths: ["src/app.ts"],
+      },
+    },
+    {
+      command: "review.unmark",
+      args: {
+        worktreePath: "/repo/.yuru/worktrees/f98",
+        paths: ["test/a.test.ts"],
+      },
+    },
+  ]);
+});
+
+test("yuru review mark / unmark は不正な引数を拒否する", async () => {
+  const env = cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock" });
+  const markUsage =
+    "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <base|staged|unstaged>] <file...>\n";
+  const unmarkUsage =
+    "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>\n";
+
+  for (const args of [
+    ["review", "mark", "a.ts"],
+    ["review", "mark", "--worktree", "relative/wt", "a.ts"],
+    ["review", "mark", "--worktree", "/repo/wt"],
+    ["review", "mark", "--worktree", "/repo/wt", "--scope", "other", "a.ts"],
+  ]) {
+    assert.deepEqual(await runCli(args, env), { code: 1, stdout: "", stderr: markUsage });
+  }
+
+  for (const args of [
+    ["review", "unmark", "a.ts"],
+    ["review", "unmark", "--worktree", "relative/wt", "a.ts"],
+    ["review", "unmark", "--worktree", "/repo/wt"],
+    ["review", "unmark", "--worktree", "/repo/wt", "--scope", "unstaged", "a.ts"],
+  ]) {
+    assert.deepEqual(await runCli(args, env), { code: 1, stdout: "", stderr: unmarkUsage });
+  }
+});
+
+test("yuru review mark は Yuru terminal 外では実行しない", async () => {
+  const env = cleanYuruEnv({});
+  delete env.YURU_API_SOCKET;
+
+  const result = await runCli(["review", "mark", "--worktree", "/repo/wt", "a.ts"], env);
+
+  assert.deepEqual(result, {
+    code: 1,
+    stdout: "",
+    stderr: "Yuru API is unavailable. Run this command inside a Yuru terminal.\n",
+  });
+});
+
 const macOnly = { skip: process.platform !== "darwin" || process.arch !== "arm64" };
 
 test(

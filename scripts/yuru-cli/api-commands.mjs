@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { apiSocketPath, requestApi } from "./api-client.mjs";
 import { errorMessage, fail } from "./utils.mjs";
@@ -100,4 +101,76 @@ export async function sessionCommand(args) {
     return;
   }
   fail("Usage: yuru session create ...");
+}
+
+const reviewMarkUsage =
+  "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <base|staged|unstaged>] <file...>";
+const reviewUnmarkUsage =
+  "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>";
+const reviewScopes = new Set(["base", "staged", "unstaged"]);
+
+function parseReviewArgs(args, action) {
+  const isMark = action === "mark";
+  const usage = isMark ? reviewMarkUsage : reviewUnmarkUsage;
+  const options = isMark
+    ? {
+        worktree: { type: "string" },
+        scope: { type: "string" },
+      }
+    : {
+        worktree: { type: "string" },
+      };
+  const { values, positionals } = parseCommandArgs(
+    {
+      args,
+      options,
+      allowPositionals: true,
+    },
+    usage,
+  );
+  const { worktree: worktreePath, scope } = values;
+  if (
+    !worktreePath ||
+    !path.isAbsolute(worktreePath) ||
+    positionals.length === 0 ||
+    positionals.some((filePath) => !filePath) ||
+    (isMark && scope !== undefined && !reviewScopes.has(scope))
+  ) {
+    fail(usage);
+  }
+  return { worktreePath, scope, paths: positionals };
+}
+
+async function updateReview(args, action) {
+  const { worktreePath, scope, paths } = parseReviewArgs(args, action);
+  apiSocketPath();
+
+  let response;
+  try {
+    response = await requestApi(
+      `review.${action}`,
+      action === "mark" ? { worktreePath, scope, paths } : { worktreePath, paths },
+    );
+  } catch (error) {
+    fail(`Could not connect to Yuru: ${errorMessage(error)}`);
+  }
+
+  if (!response.ok) {
+    fail(response.error.message);
+  }
+  const count = response.data.paths.length;
+  const noun = count === 1 ? "file" : "files";
+  if (action === "mark") {
+    console.log(`Marked ${count} ${noun} as reviewed`);
+  } else {
+    console.log(`Unmarked ${count} ${noun}`);
+  }
+}
+
+export async function reviewCommand(args) {
+  if (args[0] === "mark" || args[0] === "unmark") {
+    await updateReview(args.slice(1), args[0]);
+    return;
+  }
+  fail("Usage: yuru review <mark|unmark> ...");
 }

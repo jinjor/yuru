@@ -482,6 +482,23 @@
       "git worktree list": 1,
       "zsh": 1
     },
+    "explorer-panels.test.ts › Yuru API の review mark / unmark で Changes の Reviewed 状態をまとめて更新できる": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 34,
+      "git for-each-ref": 5,
+      "git ls-files": 6,
+      "git merge-base": 5,
+      "git remote": 1,
+      "git rev-parse": 27,
+      "git show": 2,
+      "git status": 7,
+      "git symbolic-ref": 2,
+      "git worktree list": 4,
+      "zsh": 1
+    },
     "explorer-panels.test.ts › default branch が master でも Committed の Reviewed は commit 後と再起動後に残る": {
       "agy": 2,
       "claude": 4,

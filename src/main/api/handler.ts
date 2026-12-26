@@ -2,6 +2,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Compile, type Validator } from "typebox/compile";
 import type { Result } from "../../shared/result.js";
 import { AgentId } from "../../shared/agents.js";
+import { GitDiffScope } from "../../shared/changes.js";
 import { invalidArguments } from "../infra/arguments.js";
 import { failApiRequest, type ApiRequestHandler } from "./protocol.js";
 
@@ -47,6 +48,21 @@ const apiCommands = {
       }),
     ]),
     result: Type.Unsafe<{ topicId: string; provider: AgentId }>({}),
+  },
+  "review.mark": {
+    args: Type.Object({
+      worktreePath: AbsolutePath,
+      paths: Type.Array(NonEmptyString, { minItems: 1 }),
+      scope: Type.Optional(GitDiffScope),
+    }),
+    result: Type.Unsafe<{ paths: string[] }>({}),
+  },
+  "review.unmark": {
+    args: Type.Object({
+      worktreePath: AbsolutePath,
+      paths: Type.Array(NonEmptyString, { minItems: 1 }),
+    }),
+    result: Type.Unsafe<{ paths: string[] }>({}),
   },
 } satisfies Record<string, { args: TSchema; result: TSchema }>;
 

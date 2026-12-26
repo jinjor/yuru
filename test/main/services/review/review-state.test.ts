@@ -18,8 +18,14 @@ const { readDiffBuffers, resolveDiffSources } =
   await import("../../../../src/main/services/changes/diff-source.ts");
 const { removeFileReviews, setFileReview } =
   await import("../../../../src/main/services/review/store.ts");
-const { computeReviewState, layerForScope, saveFileReviewRecord, toFileReviewState } =
-  await import("../../../../src/main/services/review/review-state.ts");
+const {
+  computeReviewState,
+  layerForScope,
+  normalizeWorktreeFilePaths,
+  saveFileReviewRecords,
+  toFileReviewState,
+  validateReviewablePaths,
+} = await import("../../../../src/main/services/review/review-state.ts");
 
 async function getReviewState(dir: string) {
   const [pathStates, committed] = await Promise.all([
@@ -124,7 +130,7 @@ async function setFileReviewed(
     loadRawDiff(dir, base.mergeBase, diffLayer),
   ]);
   const buffers = await readDiffBuffers(dir, sources);
-  saveFileReviewRecord(dir, filePath, diffLayer, buffers, rawDiff);
+  saveFileReviewRecords(dir, diffLayer, [{ filePath, buffers }], rawDiff);
 }
 
 async function setCurrentFileReviewed(
@@ -648,4 +654,63 @@ test("repo の下に作った worktree (未追跡の入れ子のリポジトリ)
     state.workingChecks.map((check) => check.path),
     [".yuru/worktrees/nested"],
   );
+});
+
+test("normalizeWorktreeFilePaths は worktree 内の相対・絶対パスを正規化し、外を指すパスを拒否する", () => {
+  const root = path.resolve(testRoot, "normalize-wt");
+
+  assert.deepEqual(
+    normalizeWorktreeFilePaths(root, [
+      "./test/a.test.ts",
+      path.join(root, "test", "b.test.ts"),
+      "test/a.test.ts",
+    ]),
+    {
+      ok: true,
+      paths: ["test/a.test.ts", "test/b.test.ts"],
+    },
+  );
+
+  for (const outside of [".", "../outside.ts", path.resolve(testRoot, "other/file.ts")]) {
+    assert.deepEqual(normalizeWorktreeFilePaths(root, [outside]), {
+      ok: false,
+      outsidePath: outside,
+    });
+  }
+});
+
+test("validateReviewablePaths は scope ごとに変更の有無とコンフリクトを検証する", () => {
+  const pathStates = [
+    { path: "unstaged.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
+    { path: "staged.ts", indexStatus: "M", worktreeStatus: "", conflicted: false, ignored: false },
+    { path: "conflict.ts", indexStatus: "", worktreeStatus: "", conflicted: true, ignored: false },
+  ];
+  const gitState = {
+    pathStates,
+    ...buildChangeFiles(pathStates),
+    committedChanges: {
+      kind: "ready" as const,
+      baseBranch: "main",
+      files: [{ path: "committed.ts", status: "M" }],
+    },
+  };
+
+  assert.deepEqual(
+    validateReviewablePaths(gitState, ["unstaged.ts", "staged.ts", "committed.ts"], null),
+    [],
+  );
+  assert.deepEqual(validateReviewablePaths(gitState, ["committed.ts"], "base"), []);
+  assert.deepEqual(validateReviewablePaths(gitState, ["staged.ts"], "staged"), []);
+  assert.deepEqual(validateReviewablePaths(gitState, ["unstaged.ts"], "unstaged"), []);
+
+  assert.deepEqual(validateReviewablePaths(gitState, ["clean.ts", "conflict.ts"], null), [
+    '"clean.ts" has no reviewable changes.',
+    '"conflict.ts" has merge conflicts and cannot be updated.',
+  ]);
+  assert.deepEqual(validateReviewablePaths(gitState, ["unstaged.ts"], "staged"), [
+    '"unstaged.ts" has no changes in scope "staged".',
+  ]);
+  assert.deepEqual(validateReviewablePaths(gitState, ["staged.ts"], "base"), [
+    '"staged.ts" has no changes in scope "base".',
+  ]);
 });

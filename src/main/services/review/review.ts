@@ -1,20 +1,43 @@
+import path from "node:path";
 import type { GitDiffScope } from "../../../shared/changes.js";
+import type { Result } from "../../../shared/result.js";
 import type { FileReviewState, WorktreeReviewState } from "../../../shared/review.js";
 import { loadRawDiff } from "../../infra/git/diff.js";
+import { fail, ok } from "../../result.js";
 import type { Changes, ChangesSnapshot } from "../changes/index.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   computeReviewState,
   layerForScope,
-  saveFileReviewRecord,
+  normalizeWorktreeFilePaths,
+  saveFileReviewRecords,
   toFileReviewState,
+  validateReviewablePaths,
 } from "./review-state.js";
-import { removeFileReviews, setFileReview } from "./store.js";
+import { removeFileReviews, setFileReview, setFileReviews } from "./store.js";
 
 interface ReviewEvents {
   // worktree の Reviewed 状態が変わった。読み直した値を送り終えてから解決する。
   reviewStateChanged(worktreeId: string): Promise<void>;
+}
+
+interface MarkFilesReviewedOptions {
+  worktreePath: string;
+  paths: string[];
+  scope?: GitDiffScope;
+}
+
+interface UnmarkFilesReviewedOptions {
+  worktreePath: string;
+  paths: string[];
+}
+
+interface ResolvedWorktreeTarget {
+  worktreeId: string;
+  worktreePath: string;
+  paths: string[];
+  snapshot: ChangesSnapshot;
 }
 
 // ファイルごとの Reviewed マーク。Changes が読んだ Git スナップショットの上に乗る外側サービス。
@@ -85,15 +108,97 @@ export class Review {
       if (!base) {
         throw new Error("Base branch is unknown.");
       }
-      const layer = layerForScope(scope);
-      const [buffers, rawDiff] = await Promise.all([
-        this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
-        loadRawDiff(worktreePath, base.mergeBase, layer),
-      ]);
-      saveFileReviewRecord(worktreePath, filePath, layer, buffers, rawDiff);
+      await this.saveReviewedFiles(worktreePath, [filePath], scope, base);
     }
     this.reviewStates.delete(worktreeId);
     await this.events.reviewStateChanged(worktreeId);
+  }
+
+  async markFilesReviewed(
+    options: MarkFilesReviewedOptions,
+  ): Promise<Result<{ paths: string[] }, { message: string }>> {
+    const target = await this.resolveWorktreeTarget(options.worktreePath, options.paths);
+    if (!target.ok) {
+      return target;
+    }
+    const { worktreeId, worktreePath, paths, snapshot } = target.data;
+    if (!snapshot.base) {
+      return fail({ message: "Base branch is unknown." });
+    }
+    const scope = options.scope ?? null;
+    const issues = validateReviewablePaths(snapshot.gitState, paths, scope);
+    if (issues.length > 0) {
+      return fail({ message: issues.join("\n") });
+    }
+
+    await this.saveReviewedFiles(worktreePath, paths, scope, snapshot.base);
+    this.reviewStates.delete(worktreeId);
+    await this.events.reviewStateChanged(worktreeId);
+    return ok({ paths });
+  }
+
+  async unmarkFilesReviewed(
+    options: UnmarkFilesReviewedOptions,
+  ): Promise<Result<{ paths: string[] }, { message: string }>> {
+    const target = await this.resolveWorktreeTarget(options.worktreePath, options.paths);
+    if (!target.ok) {
+      return target;
+    }
+    const { worktreeId, worktreePath, paths, snapshot } = target.data;
+    const issues = validateReviewablePaths(snapshot.gitState, paths, null);
+    if (issues.length > 0) {
+      return fail({ message: issues.join("\n") });
+    }
+
+    setFileReviews(worktreePath, new Map(paths.map((filePath) => [filePath, null])));
+    this.reviewStates.delete(worktreeId);
+    await this.events.reviewStateChanged(worktreeId);
+    return ok({ paths });
+  }
+
+  private async saveReviewedFiles(
+    worktreePath: string,
+    filePaths: readonly string[],
+    scope: GitDiffScope | null,
+    base: NonNullable<ChangesSnapshot["base"]>,
+  ): Promise<void> {
+    const layer = layerForScope(scope);
+    const [entries, rawDiff] = await Promise.all([
+      Promise.all(
+        filePaths.map(async (filePath) => ({
+          filePath,
+          buffers: await this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
+        })),
+      ),
+      loadRawDiff(worktreePath, base.mergeBase, layer),
+    ]);
+    saveFileReviewRecords(worktreePath, layer, entries, rawDiff);
+  }
+
+  private async resolveWorktreeTarget(
+    rawWorktreePath: string,
+    rawPaths: readonly string[],
+  ): Promise<Result<ResolvedWorktreeTarget, { message: string }>> {
+    const worktreeId = await this.worktrees.findWorktreeId(rawWorktreePath);
+    const worktreePath = worktreeId ? await this.worktrees.resolveRoot(worktreeId) : null;
+    if (!worktreeId || !worktreePath) {
+      return fail({
+        message: `"${rawWorktreePath}" is not a worktree of a repository registered in Yuru.`,
+      });
+    }
+    const normalized = normalizeWorktreeFilePaths(worktreePath, rawPaths);
+    if (!normalized.ok) {
+      return fail({
+        message: `"${normalized.outsidePath}" is outside the worktree "${path.resolve(worktreePath)}".`,
+      });
+    }
+    // 直前の編集やコミットを取りこぼさないよう、最新のスナップショットを読み直してから検証する。
+    await this.changes.loadGitState(worktreeId);
+    const snapshot = this.changes.getCachedSnapshot(worktreeId);
+    if (!snapshot) {
+      return fail({ message: "Selected worktree is no longer available." });
+    }
+    return ok({ worktreeId, worktreePath, paths: normalized.paths, snapshot });
   }
 
   private computeReviewStateOnce(

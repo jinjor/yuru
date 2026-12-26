@@ -432,6 +432,8 @@ app.whenReady().then(async () => {
             initialPrompt: args.prompt,
             model: args.model,
           }),
+        "review.mark": (args) => review.markFilesReviewed(args),
+        "review.unmark": (args) => review.unmarkFilesReviewed(args),
       }),
       onError: (error) => errors.recordAppError(errors.toAppError(error)),
     });

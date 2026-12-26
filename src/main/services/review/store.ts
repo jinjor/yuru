@@ -78,27 +78,46 @@ export function loadFileReviews(worktreePath: string): Map<string, FileReviewRec
   );
 }
 
+function writeFileReviews(
+  worktreePath: string,
+  updates: ReadonlyMap<string, FileReviewRecord | null>,
+): void {
+  if (updates.size === 0) {
+    return;
+  }
+  const store = loadStore();
+  const worktreeKey = path.resolve(worktreePath);
+  const files = store.worktrees[worktreeKey] ?? {};
+
+  for (const [filePath, record] of updates) {
+    if (record) {
+      files[filePath] = `${record.baseOid}:${record.approvedOid}`;
+    } else {
+      delete files[filePath];
+    }
+  }
+
+  if (Object.keys(files).length === 0) {
+    delete store.worktrees[worktreeKey];
+  } else {
+    store.worktrees[worktreeKey] = files;
+  }
+  saveStore(store);
+}
+
+export function setFileReviews(
+  worktreePath: string,
+  updates: ReadonlyMap<string, FileReviewRecord | null>,
+): void {
+  writeFileReviews(worktreePath, updates);
+}
+
 export function setFileReview(
   worktreePath: string,
   filePath: string,
   record: FileReviewRecord | null,
 ): void {
-  const store = loadStore();
-  const worktreeKey = path.resolve(worktreePath);
-  const files = store.worktrees[worktreeKey] ?? {};
-
-  if (record) {
-    files[filePath] = `${record.baseOid}:${record.approvedOid}`;
-    store.worktrees[worktreeKey] = files;
-  } else {
-    delete files[filePath];
-    if (Object.keys(files).length === 0) {
-      delete store.worktrees[worktreeKey];
-    } else {
-      store.worktrees[worktreeKey] = files;
-    }
-  }
-  saveStore(store);
+  writeFileReviews(worktreePath, new Map([[filePath, record]]));
 }
 
 export function removeFileReviews(worktreePath: string): void {

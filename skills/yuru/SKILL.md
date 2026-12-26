@@ -1,6 +1,6 @@
 ---
 name: yuru
-description: Operate Yuru from an agent session to start Claude, Codex, Devin, or Antigravity sessions in the current or a new topic. Use when the user asks to use Yuru, open a new topic, or delegate work to another Yuru session.
+description: Operate Yuru from an agent session to start Claude, Codex, Devin, or Antigravity sessions or update file review states in a worktree. Use when the user asks to use Yuru, open a new topic, delegate work to another Yuru session, or mark/unmark files as reviewed.
 ---
 
 # Yuru
@@ -59,6 +59,30 @@ To make a prompt the session's first user message, add:
 ```
 
 Yuru passes the text to the selected provider as the session's first user message.
+
+## Update review state
+
+Mark one or more changed files in a worktree as reviewed:
+
+```sh
+node "$YURU_CLI" review mark \
+  --worktree <absolute-worktree-path> \
+  [--scope <base|staged|unstaged>] \
+  <file...>
+```
+
+Clear the reviewed mark from one or more changed files in a worktree:
+
+```sh
+node "$YURU_CLI" review unmark \
+  --worktree <absolute-worktree-path> \
+  <file...>
+```
+
+- `--worktree <absolute-worktree-path>` is required and must point to a worktree of a repository registered in Yuru.
+- File paths may be relative to the worktree or absolute paths inside it. Pass multiple files in a single command when updating a batch (for example, all changed test files).
+- When `--scope` is omitted from `review mark`, Yuru records the latest state of each file in the working tree (covering unstaged changes, staged changes if there are no unstaged edits, or committed `base` changes if the working tree is clean). Pass `--scope base`, `--scope staged`, or `--scope unstaged` to target a specific diff layer.
+- Both `review mark` and `review unmark` are idempotent, and both fail without updating any file if any given path is outside the worktree, has merge conflicts, or has no reviewable changes in the target scope.
 
 ## Exchange data through a file
 

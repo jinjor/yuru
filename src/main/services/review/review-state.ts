@@ -5,6 +5,7 @@ import type { FileReviewState, WorktreeReviewState } from "../../../shared/revie
 import { exec } from "../../infra/exec.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { loadRawDiff, type GitRawDiffLayer, type RawDiffEntry } from "../../infra/git/diff.js";
+import { isPathWithin } from "../../infra/path.js";
 import type { ChangesSnapshot, DiffBuffers } from "../changes/index.js";
 import {
   baseOidForLayer,
@@ -13,7 +14,7 @@ import {
   MISSING_BLOB_OID,
   rawEntryMap,
 } from "./fingerprint.js";
-import { loadFileReviews, setFileReview, type FileReviewRecord } from "./store.js";
+import { loadFileReviews, setFileReviews, type FileReviewRecord } from "./store.js";
 
 function parseIndexOids(output: string): Map<string, string> {
   const result = new Map<string, string>();
@@ -172,23 +173,106 @@ export function layerForScope(scope: GitDiffScope | null): GitRawDiffLayer {
   return scope === "base" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 
-// diff を表示するのと同じ内容から「fork 元からこの内容まで見た」を組み立てて保存する。
-export function saveFileReviewRecord(
+// diff を表示するのと同じ内容から「fork 元からこの内容まで見た」を組み立ててまとめて保存する。
+export function saveFileReviewRecords(
   cwd: string,
-  filePath: string,
   layer: GitRawDiffLayer,
-  buffers: DiffBuffers,
+  entries: ReadonlyArray<{ filePath: string; buffers: DiffBuffers }>,
   rawDiff: readonly RawDiffEntry[],
 ): void {
-  const { originalBuffer, currentBuffer } = buffers;
-  const approvedOid = blobOid(currentBuffer);
-  setFileReview(cwd, filePath, {
-    baseOid: baseOidForLayer(
-      filePath,
+  const diffByPath = rawEntryMap(rawDiff);
+  const updates = new Map<string, FileReviewRecord>();
+  for (const { filePath, buffers } of entries) {
+    const { originalBuffer, currentBuffer } = buffers;
+    const approvedOid = blobOid(currentBuffer);
+    updates.set(filePath, {
+      baseOid: baseOidForLayer(
+        filePath,
+        approvedOid,
+        diffByPath,
+        layer === "worktree" && originalBuffer === null && currentBuffer !== null,
+      ),
       approvedOid,
-      rawEntryMap(rawDiff),
-      layer === "worktree" && originalBuffer === null && currentBuffer !== null,
+    });
+  }
+  setFileReviews(cwd, updates);
+}
+
+// 指定されたファイルパスを worktree 相対の POSIX パスに正規化し、重複を取り除く。
+// worktree の外を指すパスや worktree ルート自体は outsidePath で返す。
+export function normalizeWorktreeFilePaths(
+  worktreePath: string,
+  rawPaths: readonly string[],
+): { ok: true; paths: string[] } | { ok: false; outsidePath: string } {
+  const root = path.resolve(worktreePath);
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const rawPath of rawPaths) {
+    const resolved = path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(root, rawPath);
+    if (resolved === root || !isPathWithin(root, resolved)) {
+      return { ok: false, outsidePath: rawPath };
+    }
+    const relative = path.relative(root, resolved);
+    const posixPath = path.sep === "/" ? relative : relative.replaceAll(path.sep, "/");
+    if (!seen.has(posixPath)) {
+      seen.add(posixPath);
+      normalized.push(posixPath);
+    }
+  }
+
+  return { ok: true, paths: normalized };
+}
+
+interface ReviewablePathSets {
+  conflicted: ReadonlySet<string>;
+  staged: ReadonlySet<string>;
+  unstaged: ReadonlySet<string>;
+  committed: ReadonlySet<string>;
+}
+
+function checkReviewablePath(
+  filePath: string,
+  sets: ReviewablePathSets,
+  scope: GitDiffScope | null,
+): string | null {
+  if (scope === "base") {
+    return sets.committed.has(filePath) ? null : `"${filePath}" has no changes in scope "base".`;
+  }
+  if (sets.conflicted.has(filePath)) {
+    return `"${filePath}" has merge conflicts and cannot be updated.`;
+  }
+  if (scope === "staged") {
+    return sets.staged.has(filePath) ? null : `"${filePath}" has no changes in scope "staged".`;
+  }
+  if (scope === "unstaged") {
+    return sets.unstaged.has(filePath) ? null : `"${filePath}" has no changes in scope "unstaged".`;
+  }
+  return sets.unstaged.has(filePath) || sets.staged.has(filePath) || sets.committed.has(filePath)
+    ? null
+    : `"${filePath}" has no reviewable changes.`;
+}
+
+// 指定されたファイルが、対象 scope でレビュー状態を更新できるか調べる。
+// scope が null のときは、いずれかの scope に差分があれば対象にする（コンフリクト中は不可）。
+export function validateReviewablePaths(
+  gitState: WorktreeGitState,
+  filePaths: readonly string[],
+  scope: GitDiffScope | null,
+): string[] {
+  const sets: ReviewablePathSets = {
+    conflicted: new Set(gitState.conflictedFiles.map((file) => file.path)),
+    staged: new Set(gitState.stagedFiles.map((file) => file.path)),
+    unstaged: new Set(gitState.unstagedFiles.map((file) => file.path)),
+    committed: new Set(
+      gitState.committedChanges?.kind === "ready"
+        ? gitState.committedChanges.files.map((file) => file.path)
+        : [],
     ),
-    approvedOid,
+  };
+
+  return filePaths.flatMap((filePath) => {
+    const error = checkReviewablePath(filePath, sets, scope);
+    return error ? [error] : [];
   });
 }

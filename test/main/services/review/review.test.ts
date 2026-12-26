@@ -41,7 +41,7 @@ vi.mock("../../../../src/main/services/review/review-state.ts", async (importOri
   return {
     ...original,
     computeReviewState: vi.fn(original.computeReviewState),
-    saveFileReviewRecord: vi.fn(original.saveFileReviewRecord),
+    saveFileReviewRecords: vi.fn(original.saveFileReviewRecords),
   };
 });
 
@@ -52,7 +52,7 @@ const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
 const { getHeadSha } = await import("../../../../src/main/infra/git/repo.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
 const { loadGitPathStates } = await import("../../../../src/main/services/changes/path-states.ts");
-const { computeReviewState, saveFileReviewRecord } =
+const { computeReviewState, saveFileReviewRecords } =
   await import("../../../../src/main/services/review/review-state.ts");
 const { Changes } = await import("../../../../src/main/services/changes/changes.ts");
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
@@ -154,7 +154,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
     currentBuffer: Buffer.from("after"),
   });
   vi.mocked(loadRawDiff).mockResolvedValue([]);
-  vi.mocked(saveFileReviewRecord).mockImplementation(() => {});
+  vi.mocked(saveFileReviewRecords).mockImplementation(() => {});
 
   await changes.loadGitState(worktreeId);
   assert.deepEqual(reviewChangedEvents, []);
@@ -204,7 +204,7 @@ test("review:state と review:file は同じスナップショットの Reviewed
     currentBuffer: Buffer.from("after"),
   });
   vi.mocked(loadRawDiff).mockResolvedValue([]);
-  vi.mocked(saveFileReviewRecord).mockImplementation(() => {});
+  vi.mocked(saveFileReviewRecords).mockImplementation(() => {});
 
   await changes.loadGitState(worktreeId);
   const [reviewState, fileReview] = await Promise.all([

@@ -18,6 +18,12 @@ function apiHandlers(overrides: Partial<ApiHandlers>): ApiHandlers {
     "session.create": async () => {
       throw new Error("must not be called");
     },
+    "review.mark": async () => {
+      throw new Error("must not be called");
+    },
+    "review.unmark": async () => {
+      throw new Error("must not be called");
+    },
     ...overrides,
   };
 }
@@ -153,6 +159,87 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
     const result = await handler({ command: "session.create", args });
     assert.equal(result.ok, false);
     assert.match(result.error.message, /^Invalid arguments for session\.create:/);
+  }
+});
+
+test("createApiRequestHandler は review.mark と review.unmark をハンドラに渡す", async () => {
+  const markCalls: unknown[] = [];
+  const unmarkCalls: unknown[] = [];
+  const handler = createApiRequestHandler(
+    apiHandlers({
+      async "review.mark"(args) {
+        markCalls.push(args);
+        return { ok: true, data: { paths: args.paths } };
+      },
+      async "review.unmark"(args) {
+        unmarkCalls.push(args);
+        return { ok: true, data: { paths: args.paths } };
+      },
+    }),
+  );
+
+  assert.deepEqual(
+    await handler({
+      command: "review.mark",
+      args: {
+        worktreePath: "/repo/.yuru/worktrees/task",
+        paths: ["test/a.test.ts", "test/b.test.ts"],
+        scope: "staged",
+      },
+    }),
+    { ok: true, data: { paths: ["test/a.test.ts", "test/b.test.ts"] } },
+  );
+  assert.deepEqual(
+    await handler({
+      command: "review.unmark",
+      args: {
+        worktreePath: "/repo/.yuru/worktrees/task",
+        paths: ["test/a.test.ts"],
+      },
+    }),
+    { ok: true, data: { paths: ["test/a.test.ts"] } },
+  );
+  assert.deepEqual(markCalls, [
+    {
+      worktreePath: "/repo/.yuru/worktrees/task",
+      paths: ["test/a.test.ts", "test/b.test.ts"],
+      scope: "staged",
+    },
+  ]);
+  assert.deepEqual(unmarkCalls, [
+    {
+      worktreePath: "/repo/.yuru/worktrees/task",
+      paths: ["test/a.test.ts"],
+    },
+  ]);
+});
+
+test("createApiRequestHandler は review.mark と review.unmark の不正な引数を拒否する", async () => {
+  const handler = createApiRequestHandler(apiHandlers({}));
+
+  for (const args of [
+    { worktreePath: "relative/worktree", paths: ["a.ts"] },
+    { paths: ["a.ts"] },
+    { worktreePath: "/repo/worktree", paths: [] },
+    { worktreePath: "/repo/worktree", paths: [""] },
+    { worktreePath: "/repo/worktree", paths: "a.ts" },
+    { worktreePath: "/repo/worktree", paths: ["a.ts"], scope: "invalid" },
+  ]) {
+    const result = await handler({ command: "review.mark", args });
+    assert.equal(result.ok, false);
+    assert.match(result.error.message, /^Invalid arguments for review\.mark:/);
+  }
+
+  for (const args of [
+    { worktreePath: "relative/worktree", paths: ["a.ts"] },
+    { paths: ["a.ts"] },
+    { worktreePath: "/repo/worktree", paths: [] },
+    { worktreePath: "/repo/worktree", paths: [""] },
+    { worktreePath: "/repo/worktree", paths: "a.ts" },
+  ]) {
+    const result = await handler({ command: "review.unmark", args });
+    assert.equal(result.ok, false);
+    assert.match(result.error.message, /^Invalid arguments for review\.unmark:/);
   }
 });
 

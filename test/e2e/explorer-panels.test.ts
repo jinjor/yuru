@@ -1,5 +1,10 @@
+import { execFile } from "node:child_process";
+import { readdir, readFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
 import { expect, test, type ElectronApplication } from "playwright/test";
-import { readFile, rm } from "node:fs/promises";
+
+const execFileAsync = promisify(execFile);
 import {
   closeYuru,
   codePanel,
@@ -826,6 +831,89 @@ test("Changes タブは削除ファイルを D として表示し diff を開く
 
     await expectPreviewPath(window, "delete-me.txt");
     await expect(window.getByRole("deletion")).toContainText("deleted content");
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("Yuru API の review mark / unmark で Changes の Reviewed 状態をまとめて更新できる", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, {
+      "src/app.ts": "export const value = 1;\n",
+      "test/a.test.ts": "export const a = 1;\n",
+      "test/b.test.ts": "export const b = 1;\n",
+    });
+    const taskWorktreePath = await createGitWorktree(context, repoDir, "feature-review-api");
+    await writeFiles(taskWorktreePath, { "test/a.test.ts": "export const a = 2;\n" });
+    git(["add", "test/a.test.ts"], taskWorktreePath);
+    git(["commit", "-m", "update test a"], taskWorktreePath);
+    await writeFiles(taskWorktreePath, { "test/b.test.ts": "export const b = 2;\n" });
+
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "feature-review-api", worktrees: [{ worktreePath: taskWorktreePath }] },
+    ]);
+
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    await selectTopicWorktree(window, "feature-review-api", "feature-review-api");
+
+    const committedSection = window.getByRole("group", { name: "Committed", exact: true });
+    await committedSection.getByRole("button", { name: /^Committed/ }).click();
+    const committedRow = committedSection.getByRole("option", { name: "a.test.ts" });
+    const unstagedRow = window
+      .getByRole("group", { name: "Unstaged", exact: true })
+      .getByRole("option", { name: "b.test.ts" });
+    await expect(committedRow).toBeVisible();
+    await expect(unstagedRow).toBeVisible();
+    await expect(committedRow).not.toHaveAccessibleDescription("Reviewed");
+    await expect(unstagedRow).not.toHaveAccessibleDescription("Reviewed");
+
+    const runDir = path.join(context.yuruHome, "run");
+    await expect
+      .poll(async () => (await readdir(runDir)).filter((name) => name.endsWith(".sock")))
+      .toHaveLength(1);
+    const socketName = (await readdir(runDir)).find((name) => name.endsWith(".sock"));
+    if (!socketName) {
+      throw new Error("Yuru API socket was not found");
+    }
+    const cliPath = path.join(context.repoRoot, "scripts/yuru-cli/index.mjs");
+    const cliEnv = {
+      ...process.env,
+      HOME: context.tmpHome,
+      YURU_API_SOCKET: path.join(runDir, socketName),
+      YURU_HOME: context.yuruHome,
+    };
+
+    const markResult = await execFileAsync(
+      process.execPath,
+      [cliPath, "review", "mark", "--worktree", taskWorktreePath, "test/a.test.ts", "test/b.test.ts"],
+      { cwd: repoDir, env: cliEnv },
+    );
+    expect(markResult.stdout.trim()).toBe("Marked 2 files as reviewed");
+    await expect(committedRow).toHaveAccessibleDescription("Reviewed");
+    await expect(unstagedRow).toHaveAccessibleDescription("Reviewed");
+
+    const unmarkResult = await execFileAsync(
+      process.execPath,
+      [cliPath, "review", "unmark", "--worktree", taskWorktreePath, "test/a.test.ts"],
+      { cwd: repoDir, env: cliEnv },
+    );
+    expect(unmarkResult.stdout.trim()).toBe("Unmarked 1 file");
+    await expect(committedRow).not.toHaveAccessibleDescription("Reviewed");
+    await expect(unstagedRow).toHaveAccessibleDescription("Reviewed");
+
+    await expect(
+      execFileAsync(
+        process.execPath,
+        [cliPath, "review", "mark", "--worktree", taskWorktreePath, "src/app.ts"],
+        { cwd: repoDir, env: cliEnv },
+      ),
+    ).rejects.toThrow(/has no reviewable changes/);
   } finally {
     await closeYuru(app);
     await context.cleanup();
