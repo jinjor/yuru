@@ -8,7 +8,7 @@ interface NameStatusEntry {
   srcPath?: string;
 }
 
-interface GitNumstat {
+interface GitLineStat {
   added: number;
   deleted: number;
 }
@@ -134,8 +134,8 @@ function parseNameStatusZ(output: string): NameStatusEntry[] {
 // レコードは `<added>\t<deleted>\t<path>\0`、rename/copy では path 部分が空になり
 // 続けて `<src>\0<dst>\0` が並ぶ (git-diff の "Other diff formats" 参照)。
 // binary file は added/deleted が `-` になるため、行数なしとして Map に含めない。
-export function parseNumstatZ(output: string): Map<string, GitNumstat> {
-  const stats = new Map<string, GitNumstat>();
+function parseNumstatZ(output: string): Map<string, GitLineStat> {
+  const stats = new Map<string, GitLineStat>();
   const tokens = output.split("\0");
 
   for (let i = 0; i < tokens.length; i++) {
@@ -175,6 +175,14 @@ export function parseNumstatZ(output: string): Map<string, GitNumstat> {
   }
 
   return stats;
+}
+
+export async function loadDiffNumstat(
+  cwd: string,
+  args: readonly string[] = [],
+): Promise<Map<string, GitLineStat>> {
+  const output = await exec("git", ["diff", "--numstat", "-z", ...args], cwd);
+  return parseNumstatZ(output);
 }
 
 async function hasHead(cwd: string): Promise<boolean> {

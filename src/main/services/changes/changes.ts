@@ -1,12 +1,12 @@
 import type { GitDiffScope, GitPathState, WorktreeGitState } from "../../../shared/changes.js";
 import type { RawDiffEntry } from "../../infra/git/diff.js";
 import { getHeadSha } from "../../infra/git/repo.js";
-import { getGitPathStates } from "../../infra/git/status.js";
 import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 import { buildChangeFiles } from "./change-files.js";
 import { loadCommittedChanges, type LoadedCommittedChanges } from "./committed.js";
+import { loadGitPathStates } from "./path-states.js";
 import {
   readCurrentDiffContent,
   readDiffBuffers,
@@ -175,7 +175,7 @@ export class Changes {
 
   private async readPathStates(worktreePath: string): Promise<GitPathState[]> {
     try {
-      return await getGitPathStates(worktreePath);
+      return await loadGitPathStates(worktreePath);
     } catch (error) {
       // 3 秒ポーリングで呼ばれるため、失敗は警告として記録しつつ Changes は空表示にする。
       this.errors.recordAppWarning(this.errors.toAppError(error, { command: "git" }));

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 
-import { getUntrackedLineStats } from "../../../../src/main/infra/git/untracked-line-stats.ts";
+import { getUntrackedLineStats } from "../../../../src/main/services/changes/untracked-line-stats.ts";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-untracked-"));

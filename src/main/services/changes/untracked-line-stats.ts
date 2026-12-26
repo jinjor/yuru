@@ -1,8 +1,8 @@
 import fs from "fs";
-import { isBinaryContent } from "../binary-content.js";
 import path from "path";
 import type { GitLineStat } from "../../../shared/changes.js";
-import { isErrnoException } from "../errno.js";
+import { isBinaryContent } from "../../infra/binary-content.js";
+import { isErrnoException } from "../../infra/errno.js";
 
 interface CacheEntry {
   size: number;

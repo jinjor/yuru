@@ -10,9 +10,9 @@ const yuruHome = path.join(testRoot, "yuru-home");
 process.env.YURU_HOME = yuruHome;
 
 const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
-const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
 const { resolveGitBaseBranch } = await import("../../../../src/main/services/changes/base.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
+const { loadGitPathStates } = await import("../../../../src/main/services/changes/path-states.ts");
 const { buildChangeFiles } = await import("../../../../src/main/services/changes/change-files.ts");
 const { readDiffBuffers, resolveDiffSources } =
   await import("../../../../src/main/services/changes/diff-source.ts");
@@ -23,7 +23,7 @@ const { computeReviewState, layerForScope, saveFileReviewRecord, toFileReviewSta
 
 async function getReviewState(dir: string) {
   const [pathStates, committed] = await Promise.all([
-    getGitPathStates(dir),
+    loadGitPathStates(dir),
     loadCommittedChanges(dir),
   ]);
   const gitState = {

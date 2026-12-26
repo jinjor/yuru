@@ -5,12 +5,12 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
 import type { GitPathState } from "../../../../src/shared/changes.ts";
 
-vi.mock("../../../../src/main/infra/git/status.ts", async (importOriginal) => {
+vi.mock("../../../../src/main/services/changes/path-states.ts", async (importOriginal) => {
   const original =
-    await importOriginal<typeof import("../../../../src/main/infra/git/status.ts")>();
+    await importOriginal<typeof import("../../../../src/main/services/changes/path-states.ts")>();
   return {
     ...original,
-    getGitPathStates: vi.fn(original.getGitPathStates),
+    loadGitPathStates: vi.fn(original.loadGitPathStates),
   };
 });
 vi.mock("../../../../src/main/infra/git/repo.ts", async (importOriginal) => {
@@ -49,9 +49,9 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-review-service-test-
 process.env.YURU_HOME = tempDir;
 
 const { loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
-const { getGitPathStates } = await import("../../../../src/main/infra/git/status.ts");
 const { getHeadSha } = await import("../../../../src/main/infra/git/repo.ts");
 const { loadCommittedChanges } = await import("../../../../src/main/services/changes/committed.ts");
+const { loadGitPathStates } = await import("../../../../src/main/services/changes/path-states.ts");
 const { computeReviewState, saveFileReviewRecord } =
   await import("../../../../src/main/services/review/review-state.ts");
 const { Changes } = await import("../../../../src/main/services/changes/changes.ts");
@@ -106,7 +106,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
   const pathStates: GitPathState[] = [
     { path: "a.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
   ];
-  vi.mocked(getGitPathStates).mockResolvedValue(pathStates);
+  vi.mocked(loadGitPathStates).mockResolvedValue(pathStates);
   vi.mocked(getHeadSha).mockResolvedValue("sha-1");
   vi.mocked(loadCommittedChanges).mockResolvedValue({
     base: { branch: "main", mergeBase: "base-sha" },
@@ -124,7 +124,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
     review.getReviewState(worktreeId),
   ]);
 
-  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 1);
+  assert.equal(vi.mocked(loadGitPathStates).mock.calls.length, 1);
   assert.equal(vi.mocked(loadCommittedChanges).mock.calls.length, 1);
   assert.deepEqual(gitState.pathStates, pathStates);
   assert.deepEqual(reviewState, { base: [], staged: [], unstaged: ["a.ts"] });
@@ -137,7 +137,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
   const worktreeId = toWorktreeId("repo-1", worktreePath);
   const { changes, review, reviewChangedEvents } = createHarness(worktreePath);
 
-  vi.mocked(getGitPathStates).mockResolvedValue([]);
+  vi.mocked(loadGitPathStates).mockResolvedValue([]);
   vi.mocked(getHeadSha).mockResolvedValue("sha-1");
   vi.mocked(loadCommittedChanges).mockResolvedValue({
     base: { branch: "main", mergeBase: "base-sha" },
@@ -161,16 +161,16 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
 
   await changes.loadGitState(worktreeId);
   assert.deepEqual(reviewChangedEvents, [worktreeId]);
-  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+  assert.equal(vi.mocked(loadGitPathStates).mock.calls.length, 2);
 
   // setFileReviewed は Review の変更通知だけを送り、Changes の git status は増やさない。
   await review.setFileReviewed(worktreeId, "a.ts", "unstaged", true);
   assert.deepEqual(reviewChangedEvents, [worktreeId, worktreeId]);
-  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+  assert.equal(vi.mocked(loadGitPathStates).mock.calls.length, 2);
 
   // キャッシュ済みのスナップショットから再計算するため、getReviewState でも git status は増えない。
   await review.getReviewState(worktreeId);
-  assert.equal(vi.mocked(getGitPathStates).mock.calls.length, 2);
+  assert.equal(vi.mocked(loadGitPathStates).mock.calls.length, 2);
 });
 
 test("review:state と review:file は同じスナップショットの Reviewed 状態を使い回し、setFileReviewed の後は計算し直す", async () => {
@@ -178,7 +178,7 @@ test("review:state と review:file は同じスナップショットの Reviewed
   const worktreeId = toWorktreeId("repo-1", worktreePath);
   const { changes, review } = createHarness(worktreePath);
 
-  vi.mocked(getGitPathStates).mockResolvedValue([
+  vi.mocked(loadGitPathStates).mockResolvedValue([
     {
       path: "a.ts",
       indexStatus: "",

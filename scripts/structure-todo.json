@@ -1,8 +1,5 @@
 {
   "infra-isolation": {
-    "main/infra/git/blame.ts: imports shared/preview.ts": "blame の型を shared/preview.ts に依存している。infra 側で汎用型を定義するか services 側で変換する。",
-    "main/infra/git/status.ts: imports shared/changes.ts": "git status の型を shared/changes.ts に依存している。infra 側で汎用型を定義するか services 側で変換する。",
-    "main/infra/git/untracked-line-stats.ts: imports shared/changes.ts": "行増減の型を shared/changes.ts に依存している。infra 側で汎用型を定義するか services 側で変換する。",
     "renderer/lib/LineStatLabel.tsx: imports shared/changes.ts": "行増減表示の型を shared/changes.ts に依存している。props を汎用型にするか changes 側へ移す。",
     "renderer/lib/gitStatus.ts: imports shared/changes.ts": "git status 表示ロジックが shared/changes.ts に依存している。汎用型にするか changes 側へ移す。"
   },

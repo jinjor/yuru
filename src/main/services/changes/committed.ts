@@ -1,6 +1,5 @@
 import type { GitCommittedChanges, GitFileStatus } from "../../../shared/changes.js";
-import { exec } from "../../infra/exec.js";
-import { loadRawDiff, parseNumstatZ, type RawDiffEntry } from "../../infra/git/diff.js";
+import { loadDiffNumstat, loadRawDiff, type RawDiffEntry } from "../../infra/git/diff.js";
 import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 
 export interface LoadedCommittedChanges {
@@ -19,11 +18,10 @@ export async function loadCommittedChanges(cwd: string): Promise<LoadedCommitted
     };
   }
 
-  const [entries, committedNumstat] = await Promise.all([
+  const [entries, committedStats] = await Promise.all([
     loadRawDiff(cwd, base.mergeBase, "head"),
-    exec("git", ["diff", "--numstat", "--find-renames", "-z", base.mergeBase, "HEAD"], cwd),
+    loadDiffNumstat(cwd, ["--find-renames", base.mergeBase, "HEAD"]),
   ]);
-  const committedStats = parseNumstatZ(committedNumstat);
   const files: GitFileStatus[] = entries.map((entry) => ({
     path: entry.path,
     status: entry.status[0] ?? entry.status,

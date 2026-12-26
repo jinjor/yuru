@@ -1,9 +1,25 @@
 import fs from "fs";
 import path from "path";
-import type { GitBlame, GitBlameCommit } from "../../../shared/preview.js";
 import { isErrnoException } from "../errno.js";
 import { exec, isExitCode } from "../exec.js";
 import { getHeadSha } from "./repo.js";
+
+interface GitBlameCommit {
+  oid: string;
+  author: string;
+  // UNIX エポックからのミリ秒
+  authorTime: number;
+  summary: string;
+  // shallow clone で履歴が切れている commit。ここに割り当てられた行が本当はどこで入ったかは、
+  // この clone からは分からない (境界より古い行がすべてこの commit のものとして出る)。
+  historyTruncated: boolean;
+}
+
+interface GitBlame {
+  // 行番号 - 1 で引く。null は未コミットの行。
+  lines: (number | null)[];
+  commits: GitBlameCommit[];
+}
 
 const PORCELAIN_HEADER_PATTERN = /^([0-9a-f]{40}|[0-9a-f]{64}) \d+ (\d+)(?: \d+)?$/;
 const OBJECT_ID_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;

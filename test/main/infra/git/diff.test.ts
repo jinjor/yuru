@@ -7,13 +7,14 @@ vi.mock("../../../../src/main/infra/exec.ts", async (importOriginal) => {
 });
 
 const { exec } = await import("../../../../src/main/infra/exec.ts");
-const { loadRawDiff, parseNumstatZ } = await import("../../../../src/main/infra/git/diff.ts");
+const { loadDiffNumstat, loadRawDiff } = await import("../../../../src/main/infra/git/diff.ts");
 
-test("parseNumstatZ は path ごとの追加・削除行数を返す", () => {
+test("loadDiffNumstat は path ごとの追加・削除行数を返す", async () => {
   const output = "12\t3\tsrc/app.ts\0" + "0\t0\tsrc/mode-only.sh\0";
+  vi.mocked(exec).mockResolvedValueOnce(output);
 
   assert.deepEqual(
-    parseNumstatZ(output),
+    await loadDiffNumstat("/repo"),
     new Map([
       ["src/app.ts", { added: 12, deleted: 3 }],
       ["src/mode-only.sh", { added: 0, deleted: 0 }],
@@ -21,15 +22,17 @@ test("parseNumstatZ は path ごとの追加・削除行数を返す", () => {
   );
 });
 
-test("parseNumstatZ は空出力で空 Map を返す", () => {
-  assert.deepEqual(parseNumstatZ(""), new Map());
+test("loadDiffNumstat は空出力で空 Map を返す", async () => {
+  vi.mocked(exec).mockResolvedValueOnce("");
+  assert.deepEqual(await loadDiffNumstat("/repo"), new Map());
 });
 
-test("parseNumstatZ は rename を移動先 path で返す", () => {
+test("loadDiffNumstat は rename を移動先 path で返す", async () => {
   const output = "5\t1\t\0old/name.ts\0new/name.ts\0" + "2\t0\tsrc/other.ts\0";
+  vi.mocked(exec).mockResolvedValueOnce(output);
 
   assert.deepEqual(
-    parseNumstatZ(output),
+    await loadDiffNumstat("/repo"),
     new Map([
       ["new/name.ts", { added: 5, deleted: 1 }],
       ["src/other.ts", { added: 2, deleted: 0 }],
@@ -37,10 +40,14 @@ test("parseNumstatZ は rename を移動先 path で返す", () => {
   );
 });
 
-test("parseNumstatZ は binary file を行数なしとして除く", () => {
+test("loadDiffNumstat は binary file を行数なしとして除く", async () => {
   const output = "-\t-\tassets/icon.png\0" + "1\t0\tsrc/app.ts\0";
+  vi.mocked(exec).mockResolvedValueOnce(output);
 
-  assert.deepEqual(parseNumstatZ(output), new Map([["src/app.ts", { added: 1, deleted: 0 }]]));
+  assert.deepEqual(
+    await loadDiffNumstat("/repo"),
+    new Map([["src/app.ts", { added: 1, deleted: 0 }]]),
+  );
 });
 
 test("loadRawDiff は両側の blob OID と rename 元を返す", async () => {
