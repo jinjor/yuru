@@ -25,6 +25,7 @@
 | B21 | bug | Changes | Changes のリスト表示がなかなか反映されない | |
 | P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
+| F98 | feature | API / Review | Yuru API でレビュー状態を更新できるようにする | |
 
 ## Next
 
