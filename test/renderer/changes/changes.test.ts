@@ -67,7 +67,7 @@ test("buildChangeSections は conflicted を先頭の section として返す", 
 
   assert.deepEqual(
     sections.map((section) => section.key),
-    ["conflicted", "base", "staged", "unstaged"],
+    ["conflicted", "committed", "staged", "unstaged"],
   );
   assert.deepEqual(sections[0].totalLineStat, { added: 4, deleted: 0 });
 });

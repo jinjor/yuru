@@ -166,7 +166,7 @@ test("getGitBlame は committed では HEAD の内容を blame する", async (t
   commitAll(dir, "second");
   fs.writeFileSync(path.join(dir, "a.txt"), "uncommitted\n");
 
-  assert.deepEqual(summaries(await blameForScope(dir, "a.txt", "base")), ["first", "second"]);
+  assert.deepEqual(summaries(await blameForScope(dir, "a.txt", "committed")), ["first", "second"]);
 });
 
 test("getGitBlame は stage 済みの rename を元の path の履歴まで遡る", async (t) => {

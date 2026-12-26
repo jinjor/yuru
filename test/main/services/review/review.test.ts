@@ -114,7 +114,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
     committedChanges: { kind: "ready", baseBranch: "main", files: [] },
   });
   vi.mocked(computeReviewState).mockResolvedValue({
-    base: [],
+    committed: [],
     staged: [],
     unstaged: ["a.ts"],
   });
@@ -127,7 +127,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
   assert.equal(vi.mocked(loadGitPathStates).mock.calls.length, 1);
   assert.equal(vi.mocked(loadCommittedChanges).mock.calls.length, 1);
   assert.deepEqual(gitState.pathStates, pathStates);
-  assert.deepEqual(reviewState, { base: [], staged: [], unstaged: ["a.ts"] });
+  assert.deepEqual(reviewState, { committed: [], staged: [], unstaged: ["a.ts"] });
   // 初回ロード時は reviewStateChanged を余計に鳴らさない。
   assert.deepEqual(reviewChangedEvents, []);
 });
@@ -144,7 +144,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
     entries: [],
     committedChanges: { kind: "ready", baseBranch: "main", files: [] },
   });
-  vi.mocked(computeReviewState).mockResolvedValue({ base: [], staged: [], unstaged: [] });
+  vi.mocked(computeReviewState).mockResolvedValue({ committed: [], staged: [], unstaged: [] });
   vi.spyOn(changes, "resolveBaseBranch").mockResolvedValue({
     branch: "main",
     mergeBase: "base-sha",
@@ -194,7 +194,7 @@ test("review:state と review:file は同じスナップショットの Reviewed
     entries: [],
     committedChanges: { kind: "ready", baseBranch: "main", files: [] },
   });
-  vi.mocked(computeReviewState).mockResolvedValue({ base: [], staged: [], unstaged: ["a.ts"] });
+  vi.mocked(computeReviewState).mockResolvedValue({ committed: [], staged: [], unstaged: ["a.ts"] });
   vi.spyOn(changes, "resolveBaseBranch").mockResolvedValue({
     branch: "main",
     mergeBase: "base-sha",
@@ -211,7 +211,7 @@ test("review:state と review:file は同じスナップショットの Reviewed
     review.getReviewState(worktreeId),
     review.getFileReviewState(worktreeId, "a.ts", "unstaged"),
   ]);
-  assert.deepEqual(reviewState, { base: [], staged: [], unstaged: ["a.ts"] });
+  assert.deepEqual(reviewState, { committed: [], staged: [], unstaged: ["a.ts"] });
   assert.deepEqual(fileReview, {
     lineStat: { added: 1, deleted: 0 },
     reviewable: true,

@@ -13,7 +13,7 @@ Commands:
               Register the directory's Git repository in Yuru
   yuru latest Download the latest build of Yuru.app and replace the installed one
   yuru ping   Check the connection to the running Yuru app
-  yuru review mark --worktree <path> [--scope <base|staged|unstaged>] <file...>
+  yuru review mark --worktree <path> [--scope <committed|staged|unstaged>] <file...>
               Mark changed files in a worktree as reviewed
   yuru review unmark --worktree <path> <file...>
               Clear the reviewed mark from changed files in a worktree

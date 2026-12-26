@@ -41,7 +41,7 @@ export function ChangesPane({
   const sections = buildChangeSections({
     conflictedFiles: gitState.conflictedFiles,
     committedFiles: withReviewed(
-      "base",
+      "committed",
       committedChanges?.kind === "ready" ? committedChanges.files : [],
     ),
     stagedFiles: withReviewed("staged", gitState.stagedFiles),
@@ -84,8 +84,8 @@ export function ChangesPane({
           key={section.key}
           section={section}
           baseBranch={committedChanges?.kind === "ready" ? committedChanges.baseBranch : undefined}
-          expanded={section.key !== "base" || isCommittedExpanded}
-          onExpandedChange={section.key === "base" ? setIsCommittedExpanded : undefined}
+          expanded={section.key !== "committed" || isCommittedExpanded}
+          onExpandedChange={section.key === "committed" ? setIsCommittedExpanded : undefined}
           onPreviewSelectionChange={onPreviewSelectionChange}
           pastePathBase={pastePathBase}
           previewSelection={previewSelection}
@@ -129,7 +129,7 @@ function ChangeSectionView({
       <span className={styles.changeSectionViewLabel} id={labelId}>
         {section.label}
       </span>
-      {section.key === "base" && baseBranch && (
+      {section.key === "committed" && baseBranch && (
         <span className={styles.changeSectionViewBase}>{baseBranch}</span>
       )}
       <LineStatLabel

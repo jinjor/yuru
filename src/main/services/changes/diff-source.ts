@@ -20,7 +20,7 @@ export interface DiffBuffers {
 
 // 表示側 (右側) の場所。元側と違い scope だけで決まるので、git に問い合わせない。
 function resolveCurrentDiffSource(filePath: string, scope: GitDiffScope | null): DiffSource {
-  if (scope === "base") {
+  if (scope === "committed") {
     return { kind: "blob", rev: "HEAD", path: filePath };
   }
   if (scope === "staged") {
@@ -51,7 +51,7 @@ function sameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
 }
 
 // scope なし: HEAD ↔ 作業ツリー (staged + unstaged の合算)
-// base: merge-base ↔ HEAD / staged: HEAD ↔ index / unstaged: index ↔ 作業ツリー
+// committed: merge-base ↔ HEAD / staged: HEAD ↔ index / unstaged: index ↔ 作業ツリー
 export async function resolveDiffSources(
   cwd: string,
   filePath: string,
@@ -60,7 +60,7 @@ export async function resolveDiffSources(
 ): Promise<DiffSources> {
   const current = resolveCurrentDiffSource(filePath, scope);
 
-  if (scope === "base") {
+  if (scope === "committed") {
     const resolvedBase = baseBranch === undefined ? await resolveGitBaseBranch(cwd) : baseBranch;
     if (!resolvedBase) {
       throw new Error("Base branch is unknown.");

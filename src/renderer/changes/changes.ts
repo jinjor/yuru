@@ -5,7 +5,7 @@ interface ChangeFileStatus extends GitFileStatus {
 }
 
 export interface ChangeSection {
-  key: "conflicted" | "base" | "staged" | "unstaged";
+  key: "conflicted" | "committed" | "staged" | "unstaged";
   label: "Conflicted" | "Committed" | "Staged" | "Unstaged";
   files: readonly ChangeFileStatus[];
   totalLineStat: GitLineStat;
@@ -45,7 +45,7 @@ export function buildChangeSections({
 
   if (committedFiles.length > 0) {
     sections.push({
-      key: "base",
+      key: "committed",
       label: "Committed",
       files: committedFiles,
       totalLineStat: sumLineStats(committedFiles),

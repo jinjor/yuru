@@ -58,7 +58,7 @@ async function getReviewState(dir: string) {
     baseBranch: committed.committedChanges.baseBranch,
     committedFiles: committed.committedChanges.files.map((file) => ({
       ...file,
-      reviewed: review.base.includes(file.path),
+      reviewed: review.committed.includes(file.path),
     })),
     workingChecks: workingPaths.map((filePath) => ({
       path: filePath,
@@ -107,13 +107,13 @@ function commitAll(dir: string, message: string): void {
 type Layer = "head" | "index" | "worktree";
 
 function scopeForLayer(layer: Layer) {
-  return layer === "head" ? "base" : layer === "index" ? "staged" : "unstaged";
+  return layer === "head" ? "committed" : layer === "index" ? "staged" : "unstaged";
 }
 
 async function setFileReviewed(
   dir: string,
   filePath: string,
-  scope: "base" | "staged" | "unstaged" | null,
+  scope: "committed" | "staged" | "unstaged" | null,
   reviewed: boolean,
 ) {
   if (!reviewed) {
@@ -238,7 +238,7 @@ test("scope ごとに、その層にある内容が承認される", async () =>
   git(["add", "app.txt"], dir);
   fs.writeFileSync(path.join(dir, "app.txt"), "worktree\n");
 
-  await setFileReviewed(dir, "app.txt", "base", true);
+  await setFileReviewed(dir, "app.txt", "committed", true);
   let state = await getReadyState(dir);
   assert.equal(state.committedFiles[0].reviewed, true);
   assert.deepEqual(state.workingChecks, [
@@ -610,9 +610,9 @@ test("toFileReviewState は、開いた scope の Changes の行から行数と 
       files: [{ path: "both.ts", status: "M", lineStat: { added: 5, deleted: 0 } }],
     },
   };
-  const reviewState = { base: ["both.ts"], staged: [], unstaged: ["both.ts"] };
+  const reviewState = { committed: ["both.ts"], staged: [], unstaged: ["both.ts"] };
 
-  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "base"), {
+  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "committed"), {
     baseBranch: "main",
     lineStat: { added: 5, deleted: 0 },
     reviewable: true,
@@ -707,13 +707,13 @@ test("resolveReviewTargets は各ファイルの具体的な scope を解決し�
         { filePath: "unstaged.ts", scope: "unstaged" },
         { filePath: "staged.ts", scope: "staged" },
         { filePath: "both.ts", scope: "unstaged" },
-        { filePath: "committed.ts", scope: "base" },
+        { filePath: "committed.ts", scope: "committed" },
       ],
     },
   );
-  assert.deepEqual(resolveReviewTargets(gitState, ["committed.ts"], "base"), {
+  assert.deepEqual(resolveReviewTargets(gitState, ["committed.ts"], "committed"), {
     ok: true,
-    targets: [{ filePath: "committed.ts", scope: "base" }],
+    targets: [{ filePath: "committed.ts", scope: "committed" }],
   });
   assert.deepEqual(resolveReviewTargets(gitState, ["staged.ts"], "staged"), {
     ok: true,
@@ -735,7 +735,7 @@ test("resolveReviewTargets は各ファイルの具体的な scope を解決し�
     ok: false,
     unreviewable: [{ filePath: "unstaged.ts", reason: "no-changes" }],
   });
-  assert.deepEqual(resolveReviewTargets(gitState, ["unstaged.ts"], "base"), {
+  assert.deepEqual(resolveReviewTargets(gitState, ["unstaged.ts"], "committed"), {
     ok: false,
     unreviewable: [{ filePath: "unstaged.ts", reason: "no-changes" }],
   });

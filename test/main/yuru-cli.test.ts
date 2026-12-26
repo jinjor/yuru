@@ -571,7 +571,7 @@ test("yuru review mark / unmark は worktree と複数ファイル、任意 scop
 test("yuru review mark / unmark は不正な引数を拒否する", async () => {
   const env = cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock" });
   const markUsage =
-    "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <base|staged|unstaged>] <file...>\n";
+    "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <committed|staged|unstaged>] <file...>\n";
   const unmarkUsage =
     "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>\n";
 

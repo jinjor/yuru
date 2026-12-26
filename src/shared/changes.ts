@@ -7,7 +7,7 @@ export interface GitLineStat {
 }
 
 export const GitDiffScope = Type.Union([
-  Type.Literal("base"),
+  Type.Literal("committed"),
   Type.Literal("staged"),
   Type.Literal("unstaged"),
 ]);

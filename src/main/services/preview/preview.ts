@@ -73,7 +73,7 @@ function isPathTrackedForPreview(
   if (!snapshot) {
     return false;
   }
-  if (scope === "base") {
+  if (scope === "committed") {
     return snapshot.committedEntries.some((entry) => entry.path === filePath);
   }
   if (snapshot.gitState.changedPaths.includes(filePath)) {

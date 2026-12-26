@@ -104,10 +104,10 @@ export async function sessionCommand(args) {
 }
 
 const reviewMarkUsage =
-  "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <base|staged|unstaged>] <file...>";
+  "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <committed|staged|unstaged>] <file...>";
 const reviewUnmarkUsage =
   "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>";
-const reviewScopes = new Set(["base", "staged", "unstaged"]);
+const reviewScopes = new Set(["committed", "staged", "unstaged"]);
 
 function parseReviewArgs(args, action) {
   const isMark = action === "mark";

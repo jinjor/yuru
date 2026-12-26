@@ -112,7 +112,7 @@ test("base 表示は fork 元の内容と HEAD の内容を返し rename 元も�
   fs.writeFileSync(path.join(dir, "after.txt"), "line 1\nfeature\nline 3\n");
   commitAll(dir, "feature");
 
-  const doc = await loadGitDiffDocument(dir, "after.txt", "base");
+  const doc = await loadGitDiffDocument(dir, "after.txt", "committed");
   assert.equal(doc.originalContent, "line 1\nline 2\nline 3\n");
   assert.equal(doc.currentContent, "line 1\nfeature\nline 3\n");
 });

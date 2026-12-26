@@ -64,10 +64,13 @@ test("resolveDiffSources は staged / unstaged / scope なしで基準ブラン�
   }
 });
 
-test("resolveDiffSources は base で基準ブランチが無いときエラーにする", async (t) => {
+test("resolveDiffSources は committed で基準ブランチが無いときエラーにする", async (t) => {
   const dir = makeRepo(t, "develop");
   fs.writeFileSync(path.join(dir, "a.txt"), "v1\n");
   commitAll(dir, "init");
 
-  await assert.rejects(() => resolveDiffSources(dir, "a.txt", "base"), /Base branch is unknown/);
+  await assert.rejects(
+    () => resolveDiffSources(dir, "a.txt", "committed"),
+    /Base branch is unknown/,
+  );
 });

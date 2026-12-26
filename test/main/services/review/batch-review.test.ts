@@ -124,7 +124,7 @@ test("markFilesReviewed と unmarkFilesReviewed は複数ファイルの最新�
 
   let state = await review.getReviewState(worktreeId);
   assert.deepEqual(state, {
-    base: ["committed.test.ts"],
+    committed: ["committed.test.ts"],
     staged: ["staged.test.ts"],
     unstaged: ["staged.test.ts", "unstaged.test.ts", "untracked.test.ts"],
   });
@@ -156,7 +156,7 @@ test("markFilesReviewed と unmarkFilesReviewed は複数ファイルの最新�
 
   state = await review.getReviewState(worktreeId);
   assert.deepEqual(state, {
-    base: [],
+    committed: [],
     staged: ["staged.test.ts"],
     unstaged: ["staged.test.ts", "unstaged.test.ts"],
   });
@@ -180,13 +180,13 @@ test("markFilesReviewed の scope 指定は指定した層の内容だけを承�
       await review.markFilesReviewed({
         worktreePath: repoDir,
         paths: ["committed.test.ts"],
-        scope: "base",
+        scope: "committed",
       })
     ).ok,
     true,
   );
   assert.deepEqual(await review.getReviewState(worktreeId), {
-    base: ["committed.test.ts"],
+    committed: ["committed.test.ts"],
     staged: [],
     unstaged: [],
   });
@@ -202,7 +202,7 @@ test("markFilesReviewed の scope 指定は指定した層の内容だけを承�
     true,
   );
   assert.deepEqual(await review.getReviewState(worktreeId), {
-    base: [],
+    committed: [],
     staged: ["committed.test.ts"],
     unstaged: [],
   });
@@ -218,7 +218,7 @@ test("markFilesReviewed の scope 指定は指定した層の内容だけを承�
     true,
   );
   assert.deepEqual(await review.getReviewState(worktreeId), {
-    base: [],
+    committed: [],
     staged: [],
     unstaged: ["committed.test.ts"],
   });
@@ -266,7 +266,7 @@ test("markFilesReviewed / unmarkFilesReviewed は対象外ファイルが混ざ�
 
   // 失敗時に有効だったファイルへ部分適用されていない。
   assert.deepEqual(await review.getReviewState(worktreeId), {
-    base: [],
+    committed: [],
     staged: [],
     unstaged: [],
   });
@@ -290,7 +290,7 @@ test("markFilesReviewed / unmarkFilesReviewed は対象外ファイルが混ざ�
     error: { message: '"clean.ts" has no reviewable changes.' },
   });
   assert.deepEqual(await review.getReviewState(worktreeId), {
-    base: [],
+    committed: [],
     staged: [],
     unstaged: ["unstaged.test.ts"],
   });

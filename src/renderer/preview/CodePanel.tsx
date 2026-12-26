@@ -60,8 +60,8 @@ export function CodePanel({
     ? "Binary files cannot be edited"
     : isExternal
       ? "Files outside the worktree cannot be edited"
-      : scope === "staged" || scope === "base"
-        ? scope === "base"
+      : scope === "staged" || scope === "committed"
+        ? scope === "committed"
           ? "Committed diffs cannot be edited"
           : "Switch to the unstaged diff to edit"
         : undefined;

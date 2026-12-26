@@ -67,7 +67,7 @@ Mark one or more changed files in a worktree as reviewed:
 ```sh
 node "$YURU_CLI" review mark \
   --worktree <absolute-worktree-path> \
-  [--scope <base|staged|unstaged>] \
+  [--scope <committed|staged|unstaged>] \
   <file...>
 ```
 
@@ -81,7 +81,7 @@ node "$YURU_CLI" review unmark \
 
 - `--worktree <absolute-worktree-path>` is required and must point to a worktree of a repository registered in Yuru.
 - File paths may be relative to the worktree or absolute paths inside it. Pass multiple files in a single command when updating a batch (for example, all changed test files).
-- When `--scope` is omitted from `review mark`, Yuru records the latest state of each file in the working tree (covering unstaged changes, staged changes if there are no unstaged edits, or committed `base` changes if the working tree is clean). Pass `--scope base`, `--scope staged`, or `--scope unstaged` to target a specific diff layer.
+- When `--scope` is omitted from `review mark`, Yuru records the latest state of each file in the working tree (covering unstaged changes, staged changes if there are no unstaged edits, or committed changes if the working tree is clean). Pass `--scope committed`, `--scope staged`, or `--scope unstaged` to target a specific diff layer.
 - Both `review mark` and `review unmark` are idempotent, and both fail without updating any file if any given path is outside the worktree, has merge conflicts, or has no reviewable changes in the target scope.
 
 ## Exchange data through a file
