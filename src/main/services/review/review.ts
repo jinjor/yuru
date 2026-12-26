@@ -9,9 +9,9 @@ import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   computeReviewState,
-  findUnreviewableFiles,
   layerForScope,
   normalizeWorktreeFilePaths,
+  resolveReviewTargets,
   saveFileReviewRecords,
   toFileReviewState,
   type UnreviewableReason,
@@ -44,12 +44,12 @@ interface ResolvedWorktreeTarget {
 function formatUnreviewableFile(
   filePath: string,
   reason: UnreviewableReason,
-  scope: GitDiffScope | null,
+  scope: GitDiffScope | undefined,
 ): string {
   if (reason === "conflicted") {
     return `"${filePath}" has merge conflicts and cannot be updated.`;
   }
-  return scope === null
+  return scope === undefined
     ? `"${filePath}" has no reviewable changes.`
     : `"${filePath}" has no changes in scope "${scope}".`;
 }
@@ -122,7 +122,7 @@ export class Review {
       if (!base) {
         throw new Error("Base branch is unknown.");
       }
-      await this.saveReviewedFiles(worktreePath, [filePath], scope, base);
+      await this.saveReviewedFiles(worktreePath, [{ filePath, scope }], base);
     }
     this.reviewStates.delete(worktreeId);
     await this.events.reviewStateChanged(worktreeId);
@@ -139,17 +139,16 @@ export class Review {
     if (!snapshot.base) {
       return fail({ message: "Base branch is unknown." });
     }
-    const scope = options.scope ?? null;
-    const unreviewable = findUnreviewableFiles(snapshot.gitState, paths, scope);
-    if (unreviewable.length > 0) {
+    const resolved = resolveReviewTargets(snapshot.gitState, paths, options.scope);
+    if (!resolved.ok) {
       return fail({
-        message: unreviewable
-          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, scope))
+        message: resolved.unreviewable
+          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, options.scope))
           .join("\n"),
       });
     }
 
-    await this.saveReviewedFiles(worktreePath, paths, scope, snapshot.base);
+    await this.saveReviewedFiles(worktreePath, resolved.targets, snapshot.base);
     this.reviewStates.delete(worktreeId);
     await this.events.reviewStateChanged(worktreeId);
     return ok({ paths });
@@ -163,11 +162,11 @@ export class Review {
       return target;
     }
     const { worktreeId, worktreePath, paths, snapshot } = target.data;
-    const unreviewable = findUnreviewableFiles(snapshot.gitState, paths, null);
-    if (unreviewable.length > 0) {
+    const resolved = resolveReviewTargets(snapshot.gitState, paths);
+    if (!resolved.ok) {
       return fail({
-        message: unreviewable
-          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, null))
+        message: resolved.unreviewable
+          .map(({ filePath, reason }) => formatUnreviewableFile(filePath, reason, undefined))
           .join("\n"),
       });
     }
@@ -180,21 +179,25 @@ export class Review {
 
   private async saveReviewedFiles(
     worktreePath: string,
-    filePaths: readonly string[],
-    scope: GitDiffScope | null,
+    targets: ReadonlyArray<{ filePath: string; scope: GitDiffScope | null }>,
     base: NonNullable<ChangesSnapshot["base"]>,
   ): Promise<void> {
-    const layer = layerForScope(scope);
-    const [entries, rawDiff] = await Promise.all([
+    const layers = [...new Set(targets.map((target) => layerForScope(target.scope)))];
+    const [entries, rawDiffEntries] = await Promise.all([
       Promise.all(
-        filePaths.map(async (filePath) => ({
+        targets.map(async ({ filePath, scope }) => ({
           filePath,
+          layer: layerForScope(scope),
           buffers: await this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
         })),
       ),
-      loadRawDiff(worktreePath, base.mergeBase, layer),
+      Promise.all(
+        layers.map(
+          async (layer) => [layer, await loadRawDiff(worktreePath, base.mergeBase, layer)] as const,
+        ),
+      ),
     ]);
-    saveFileReviewRecords(worktreePath, layer, entries, rawDiff);
+    saveFileReviewRecords(worktreePath, entries, new Map(rawDiffEntries));
   }
 
   private async resolveWorktreeTarget(

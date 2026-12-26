@@ -173,18 +173,24 @@ export function layerForScope(scope: GitDiffScope | null): GitRawDiffLayer {
   return scope === "base" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 
+interface FileReviewRecordInput {
+  filePath: string;
+  layer: GitRawDiffLayer;
+  buffers: DiffBuffers;
+}
+
 // diff を表示するのと同じ内容から「fork 元からこの内容まで見た」を組み立ててまとめて保存する。
 export function saveFileReviewRecords(
   cwd: string,
-  layer: GitRawDiffLayer,
-  entries: ReadonlyArray<{ filePath: string; buffers: DiffBuffers }>,
-  rawDiff: readonly RawDiffEntry[],
+  entries: readonly FileReviewRecordInput[],
+  rawDiffByLayer: ReadonlyMap<GitRawDiffLayer, readonly RawDiffEntry[]>,
 ): void {
-  const diffByPath = rawEntryMap(rawDiff);
+  const diffMaps = new Map([...rawDiffByLayer].map(([layer, diff]) => [layer, rawEntryMap(diff)]));
   const updates = new Map<string, FileReviewRecord>();
-  for (const { filePath, buffers } of entries) {
+  for (const { filePath, layer, buffers } of entries) {
     const { originalBuffer, currentBuffer } = buffers;
     const approvedOid = blobOid(currentBuffer);
+    const diffByPath = diffMaps.get(layer) ?? new Map<string, RawDiffEntry>();
     updates.set(filePath, {
       baseOid: baseOidForLayer(
         filePath,
@@ -226,55 +232,67 @@ export function normalizeWorktreeFilePaths(
 
 export type UnreviewableReason = "conflicted" | "no-changes";
 
+interface ResolvedReviewTarget {
+  filePath: string;
+  scope: GitDiffScope;
+}
+
+interface UnreviewableFile {
+  filePath: string;
+  reason: UnreviewableReason;
+}
+
 interface ChangedFileSets {
   conflicted: ReadonlySet<string>;
+  base: ReadonlySet<string>;
   staged: ReadonlySet<string>;
   unstaged: ReadonlySet<string>;
-  committed: ReadonlySet<string>;
 }
 
-function getUnreviewableReason(
+const LATEST_SCOPE_ORDER: readonly GitDiffScope[] = ["unstaged", "staged", "base"];
+
+function resolveFileScope(
   filePath: string,
   sets: ChangedFileSets,
-  scope: GitDiffScope | null,
-): UnreviewableReason | null {
-  if (scope === "base") {
-    return sets.committed.has(filePath) ? null : "no-changes";
-  }
+  scope: GitDiffScope | undefined,
+): { ok: true; scope: GitDiffScope } | { ok: false; reason: UnreviewableReason } {
   if (sets.conflicted.has(filePath)) {
-    return "conflicted";
+    return { ok: false, reason: "conflicted" };
   }
-  if (scope === "staged") {
-    return sets.staged.has(filePath) ? null : "no-changes";
+  if (scope !== undefined) {
+    return sets[scope].has(filePath) ? { ok: true, scope } : { ok: false, reason: "no-changes" };
   }
-  if (scope === "unstaged") {
-    return sets.unstaged.has(filePath) ? null : "no-changes";
-  }
-  return sets.unstaged.has(filePath) || sets.staged.has(filePath) || sets.committed.has(filePath)
-    ? null
-    : "no-changes";
+  const latest = LATEST_SCOPE_ORDER.find((candidate) => sets[candidate].has(filePath));
+  return latest ? { ok: true, scope: latest } : { ok: false, reason: "no-changes" };
 }
 
-// 指定されたファイルのうち、対象 scope でレビュー状態を更新できないものと理由を返す。
-// scope が null のときは、いずれかの scope に差分があれば対象にする（コンフリクト中は不可）。
-export function findUnreviewableFiles(
+// 指定されたファイルごとに、レビュー状態を更新する具体的な scope を解決する。
+// scope 省略時は unstaged → staged → base の順で最新の変更層を選ぶ（コンフリクト中は不可）。
+export function resolveReviewTargets(
   gitState: WorktreeGitState,
   filePaths: readonly string[],
-  scope: GitDiffScope | null,
-): Array<{ filePath: string; reason: UnreviewableReason }> {
+  scope?: GitDiffScope,
+): { ok: true; targets: ResolvedReviewTarget[] } | { ok: false; unreviewable: UnreviewableFile[] } {
   const sets: ChangedFileSets = {
     conflicted: new Set(gitState.conflictedFiles.map((file) => file.path)),
     staged: new Set(gitState.stagedFiles.map((file) => file.path)),
     unstaged: new Set(gitState.unstagedFiles.map((file) => file.path)),
-    committed: new Set(
+    base: new Set(
       gitState.committedChanges?.kind === "ready"
         ? gitState.committedChanges.files.map((file) => file.path)
         : [],
     ),
   };
 
-  return filePaths.flatMap((filePath) => {
-    const reason = getUnreviewableReason(filePath, sets, scope);
-    return reason ? [{ filePath, reason }] : [];
-  });
+  const targets: ResolvedReviewTarget[] = [];
+  const unreviewable: UnreviewableFile[] = [];
+  for (const filePath of filePaths) {
+    const resolved = resolveFileScope(filePath, sets, scope);
+    if (resolved.ok) {
+      targets.push({ filePath, scope: resolved.scope });
+    } else {
+      unreviewable.push({ filePath, reason: resolved.reason });
+    }
+  }
+  return unreviewable.length > 0 ? { ok: false, unreviewable } : { ok: true, targets };
 }

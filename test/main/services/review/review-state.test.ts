@@ -20,9 +20,9 @@ const { removeFileReviews, setFileReview } =
   await import("../../../../src/main/services/review/store.ts");
 const {
   computeReviewState,
-  findUnreviewableFiles,
   layerForScope,
   normalizeWorktreeFilePaths,
+  resolveReviewTargets,
   saveFileReviewRecords,
   toFileReviewState,
 } = await import("../../../../src/main/services/review/review-state.ts");
@@ -130,7 +130,7 @@ async function setFileReviewed(
     loadRawDiff(dir, base.mergeBase, diffLayer),
   ]);
   const buffers = await readDiffBuffers(dir, sources);
-  saveFileReviewRecords(dir, diffLayer, [{ filePath, buffers }], rawDiff);
+  saveFileReviewRecords(dir, [{ filePath, layer: diffLayer, buffers }], new Map([[diffLayer, rawDiff]]));
 }
 
 async function setCurrentFileReviewed(
@@ -679,10 +679,11 @@ test("normalizeWorktreeFilePaths は worktree 内の相対・絶対パスを正�
   }
 });
 
-test("findUnreviewableFiles は scope ごとに更新できないファイルと理由を返す", () => {
+test("resolveReviewTargets は各ファイルの具体的な scope を解決し、更新できないものを理由付きで返す", () => {
   const pathStates = [
     { path: "unstaged.ts", indexStatus: "", worktreeStatus: "M", conflicted: false, ignored: false },
     { path: "staged.ts", indexStatus: "M", worktreeStatus: "", conflicted: false, ignored: false },
+    { path: "both.ts", indexStatus: "M", worktreeStatus: "M", conflicted: false, ignored: false },
     { path: "conflict.ts", indexStatus: "", worktreeStatus: "", conflicted: true, ignored: false },
   ];
   const gitState = {
@@ -691,26 +692,51 @@ test("findUnreviewableFiles は scope ごとに更新できないファイルと
     committedChanges: {
       kind: "ready" as const,
       baseBranch: "main",
-      files: [{ path: "committed.ts", status: "M" }],
+      files: [
+        { path: "committed.ts", status: "M" },
+        { path: "staged.ts", status: "M" },
+      ],
     },
   };
 
   assert.deepEqual(
-    findUnreviewableFiles(gitState, ["unstaged.ts", "staged.ts", "committed.ts"], null),
-    [],
+    resolveReviewTargets(gitState, ["unstaged.ts", "staged.ts", "both.ts", "committed.ts"]),
+    {
+      ok: true,
+      targets: [
+        { filePath: "unstaged.ts", scope: "unstaged" },
+        { filePath: "staged.ts", scope: "staged" },
+        { filePath: "both.ts", scope: "unstaged" },
+        { filePath: "committed.ts", scope: "base" },
+      ],
+    },
   );
-  assert.deepEqual(findUnreviewableFiles(gitState, ["committed.ts"], "base"), []);
-  assert.deepEqual(findUnreviewableFiles(gitState, ["staged.ts"], "staged"), []);
-  assert.deepEqual(findUnreviewableFiles(gitState, ["unstaged.ts"], "unstaged"), []);
+  assert.deepEqual(resolveReviewTargets(gitState, ["committed.ts"], "base"), {
+    ok: true,
+    targets: [{ filePath: "committed.ts", scope: "base" }],
+  });
+  assert.deepEqual(resolveReviewTargets(gitState, ["staged.ts"], "staged"), {
+    ok: true,
+    targets: [{ filePath: "staged.ts", scope: "staged" }],
+  });
+  assert.deepEqual(resolveReviewTargets(gitState, ["unstaged.ts"], "unstaged"), {
+    ok: true,
+    targets: [{ filePath: "unstaged.ts", scope: "unstaged" }],
+  });
 
-  assert.deepEqual(findUnreviewableFiles(gitState, ["clean.ts", "conflict.ts"], null), [
-    { filePath: "clean.ts", reason: "no-changes" },
-    { filePath: "conflict.ts", reason: "conflicted" },
-  ]);
-  assert.deepEqual(findUnreviewableFiles(gitState, ["unstaged.ts"], "staged"), [
-    { filePath: "unstaged.ts", reason: "no-changes" },
-  ]);
-  assert.deepEqual(findUnreviewableFiles(gitState, ["staged.ts"], "base"), [
-    { filePath: "staged.ts", reason: "no-changes" },
-  ]);
+  assert.deepEqual(resolveReviewTargets(gitState, ["clean.ts", "conflict.ts"]), {
+    ok: false,
+    unreviewable: [
+      { filePath: "clean.ts", reason: "no-changes" },
+      { filePath: "conflict.ts", reason: "conflicted" },
+    ],
+  });
+  assert.deepEqual(resolveReviewTargets(gitState, ["unstaged.ts"], "staged"), {
+    ok: false,
+    unreviewable: [{ filePath: "unstaged.ts", reason: "no-changes" }],
+  });
+  assert.deepEqual(resolveReviewTargets(gitState, ["unstaged.ts"], "base"), {
+    ok: false,
+    unreviewable: [{ filePath: "unstaged.ts", reason: "no-changes" }],
+  });
 });
