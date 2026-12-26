@@ -14,6 +14,13 @@ draft_release() {
   esac
 }
 
+# main に push するときだけ、ローカルの指標ダッシュボード (.yuru/metrics/dashboard.html) を最新にする
+update_metrics_dashboard() {
+  case "$refs" in
+    *" refs/heads/main "*) npm run metrics:dashboard ;;
+  esac
+}
+
 echo "Running pre-push checks..."
 
 npm audit --package-lock-only --audit-level=high &&
@@ -21,6 +28,7 @@ npm audit --package-lock-only --audit-level=high &&
   npm run lint &&
   npm run format:check &&
   npm test &&
+  update_metrics_dashboard &&
   draft_release
 
 if [ $? -ne 0 ]; then
