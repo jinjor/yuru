@@ -115,9 +115,7 @@ function ChangeSectionView({
   previewSelection: PreviewSelection | null;
   worktreeId: string;
 }) {
-  // conflicted file は staged/unstaged の diff が成立しないため、
-  // scope なし (HEAD ↔ 作業ツリー) の diff を開く
-  const scope = section.key === "conflicted" ? undefined : section.key;
+  const scope = section.key;
   const labelId = useId();
   const headerContents = (
     <>

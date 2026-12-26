@@ -1,5 +1,5 @@
 import path from "path";
-import type { GitDiffScope } from "../../../shared/changes.js";
+import type { GitChangeScope } from "../../../shared/changes.js";
 import type {
   GitBlame,
   GitDiffDocument,
@@ -31,7 +31,7 @@ import { getFileDocument, toGitDiffDocument } from "./text-preview.js";
 interface WorktreePreviewWatcher {
   worktreeId: string;
   filePath: string;
-  scope: GitDiffScope | null;
+  scope: GitChangeScope | null;
   wasActive: boolean;
   invalidate: () => void;
 }
@@ -59,7 +59,7 @@ function toBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): s
 function previewChannelKey(
   worktreeId: string,
   filePath: string,
-  scope: GitDiffScope | null,
+  scope: GitChangeScope | null,
 ): string {
   return JSON.stringify([worktreeId, filePath, scope]);
 }
@@ -68,7 +68,7 @@ function previewChannelKey(
 function isPathTrackedForPreview(
   snapshot: ChangesSnapshot | null,
   filePath: string,
-  scope: GitDiffScope | null,
+  scope: GitChangeScope | null,
 ): boolean {
   if (!snapshot) {
     return false;
@@ -191,7 +191,7 @@ export class Preview {
   attachPreview(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
     return this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
@@ -200,7 +200,7 @@ export class Preview {
   attachHtmlPreview(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
     const key = previewChannelKey(worktreeId, filePath, scope);
@@ -215,7 +215,7 @@ export class Preview {
   attachPdfPreview(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
     const key = previewChannelKey(worktreeId, filePath, scope);
@@ -230,7 +230,7 @@ export class Preview {
   async diffDocument(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<GitDiffDocument | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
@@ -248,7 +248,7 @@ export class Preview {
   async blameFile(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<GitBlame | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     // worktree 外のファイル (絶対パス) は git の履歴を持たない。
@@ -302,7 +302,7 @@ export class Preview {
   mediaDocument(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<PreviewDiffDocument | null> {
     return this.loadMediaDocument(worktreeId, filePath, scope);
   }
@@ -310,7 +310,7 @@ export class Preview {
   async htmlPreview(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<HtmlPreviewGrant | null> {
     const key = previewChannelKey(worktreeId, filePath, scope);
     const token = this.htmlPreviewGrants.beginLoad(key);
@@ -356,7 +356,7 @@ export class Preview {
   async pdfPreview(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<PdfPreviewOutcome> {
     const key = previewChannelKey(worktreeId, filePath, scope);
     const token = this.pdfPreviewGrants.beginLoad(key);
@@ -385,7 +385,7 @@ export class Preview {
   private async loadMediaDocument(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<PreviewDiffDocument | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
@@ -401,7 +401,7 @@ export class Preview {
   private attachWorktreeWatcher(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
     if (path.isAbsolute(filePath)) {

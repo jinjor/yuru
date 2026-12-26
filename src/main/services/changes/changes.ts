@@ -1,4 +1,4 @@
-import type { GitDiffScope, GitPathState, WorktreeGitState } from "../../../shared/changes.js";
+import type { GitChangeScope, GitPathState, WorktreeGitState } from "../../../shared/changes.js";
 import type { RawDiffEntry } from "../../infra/git/diff.js";
 import { getHeadSha } from "../../infra/git/repo.js";
 import type { Errors } from "../errors/index.js";
@@ -92,7 +92,7 @@ export class Changes {
   resolveDiffSources(
     worktreePath: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     baseBranch?: GitBaseBranch | null,
   ): Promise<DiffSources> {
     return resolveDiffSources(worktreePath, filePath, scope, baseBranch);
@@ -101,7 +101,7 @@ export class Changes {
   async loadDiffBuffers(
     worktreePath: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
     baseBranch?: GitBaseBranch | null,
   ): Promise<DiffBuffers> {
     const sources = await resolveDiffSources(worktreePath, filePath, scope, baseBranch);
@@ -111,7 +111,7 @@ export class Changes {
   readCurrentDiffContent(
     worktreePath: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitChangeScope | null,
   ): Promise<Buffer | null> {
     return readCurrentDiffContent(worktreePath, filePath, scope);
   }

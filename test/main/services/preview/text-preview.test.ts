@@ -64,9 +64,9 @@ test("toGitDiffDocument は空ファイル ('') と削除ファイル (null) を
   assert.equal(emptyDoc.currentContent, "");
   assert.equal(emptyDoc.originalContent, "");
 
-  // 作業ツリーから削除: current は null、original は HEAD の内容
+  // 作業ツリーから削除: current は null、original は index の内容
   fs.rmSync(path.join(dir, "deleted.txt"));
-  const deletedDoc = await loadGitDiffDocument(dir, "deleted.txt");
+  const deletedDoc = await loadGitDiffDocument(dir, "deleted.txt", "unstaged");
   assert.equal(deletedDoc.currentContent, null);
   assert.equal(deletedDoc.originalContent, "line1\nline2\n");
 });
@@ -96,7 +96,7 @@ test("toGitDiffDocument は新規追加ファイルの original を null にす�
   commitAll(dir, "init");
 
   fs.writeFileSync(path.join(dir, "added.txt"), "new content\n");
-  const doc = await loadGitDiffDocument(dir, "added.txt");
+  const doc = await loadGitDiffDocument(dir, "added.txt", "unstaged");
   assert.equal(doc.originalContent, null);
   assert.equal(doc.currentContent, "new content\n");
 });

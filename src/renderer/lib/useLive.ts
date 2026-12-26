@@ -54,6 +54,7 @@ export function useLive<K extends ChannelName>(
   );
 }
 
+// TODO: on/off のタイミングでバグが入りやすいため撤廃する（条件分岐するコンポーネントへ分けて useLive を使う）。
 // enabled の間だけ購読する。購読が止まっている間や読み込み中は前の値を残さず、
 // 再開時は loading から始める。
 export function useLiveWhile<K extends ChannelName>(

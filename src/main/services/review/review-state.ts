@@ -130,46 +130,57 @@ export async function computeReviewState(
   return { committed, staged, unstaged };
 }
 
+const ALL_REVIEW_SCOPES: readonly GitDiffScope[] = ["unstaged", "staged", "committed"];
+
+export type UnreviewableReason = "conflicted" | "no-changes";
+
+function filesInScope(gitState: WorktreeGitState, scope: GitDiffScope): readonly GitFileStatus[] {
+  if (scope === "committed") {
+    return gitState.committedChanges?.kind === "ready" ? gitState.committedChanges.files : [];
+  }
+  return scope === "staged" ? gitState.stagedFiles : gitState.unstagedFiles;
+}
+
+function resolveFileScope(
+  gitState: WorktreeGitState,
+  filePath: string,
+  scopes: readonly GitDiffScope[],
+):
+  | { ok: true; scope: GitDiffScope; file: GitFileStatus }
+  | { ok: false; reason: UnreviewableReason } {
+  if (gitState.conflictedFiles.some((file) => file.path === filePath)) {
+    return { ok: false, reason: "conflicted" };
+  }
+  for (const scope of scopes) {
+    const file = filesInScope(gitState, scope).find((entry) => entry.path === filePath);
+    if (file) {
+      return { ok: true, scope, file };
+    }
+  }
+  return { ok: false, reason: "no-changes" };
+}
+
 // 1 ファイルの、その scope の差分とレビューの状態。Changes の段に並ぶ行から引く。
-// scope なしは HEAD ↔ 作業ツリーの合算で、Files や Conflicted から開いたときに使う。
 export function toFileReviewState(
   gitState: WorktreeGitState,
   reviewState: WorktreeReviewState | null,
   filePath: string,
-  scope: GitDiffScope | null,
+  scope: GitDiffScope,
 ): FileReviewState {
-  const find = (files: readonly GitFileStatus[]) => files.find((file) => file.path === filePath);
-  const reviewed = reviewState?.[scope ?? "unstaged"].includes(filePath) ?? null;
-  if (scope === "committed") {
-    const committed =
-      gitState.committedChanges?.kind === "ready" ? gitState.committedChanges : null;
-    const file = committed ? find(committed.files) : undefined;
-    return {
-      baseBranch: committed?.baseBranch,
-      lineStat: file?.lineStat,
-      reviewable: file !== undefined,
-      reviewed,
-    };
-  }
-  if (scope !== null) {
-    const file = find(scope === "staged" ? gitState.stagedFiles : gitState.unstagedFiles);
-    return { lineStat: file?.lineStat, reviewable: file !== undefined, reviewed };
-  }
-  // コンフリクト中のファイルは Reviewed を付けられない。
-  const conflicted = find(gitState.conflictedFiles);
-  if (conflicted) {
-    return { lineStat: conflicted.lineStat, reviewable: false, reviewed };
-  }
-  const staged = find(gitState.stagedFiles);
-  const unstaged = find(gitState.unstagedFiles);
-  const lineStat =
-    staged && unstaged
-      ? gitState.pathStates.find((entry) => entry.path === filePath)?.combinedLineStat
-      : (staged ?? unstaged)?.lineStat;
-  return { lineStat, reviewable: staged !== undefined || unstaged !== undefined, reviewed };
+  const baseBranch =
+    scope === "committed" && gitState.committedChanges?.kind === "ready"
+      ? gitState.committedChanges.baseBranch
+      : undefined;
+  const file = filesInScope(gitState, scope).find((entry) => entry.path === filePath);
+  return {
+    ...(baseBranch ? { baseBranch } : {}),
+    lineStat: file?.lineStat,
+    reviewable: file !== undefined,
+    reviewed: reviewState?.[scope].includes(filePath) ?? null,
+  };
 }
 
-export function layerForScope(scope: GitDiffScope | null): GitRawDiffLayer {
+export function layerForScope(scope: GitDiffScope): GitRawDiffLayer {
   return scope === "committed" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 
@@ -230,8 +241,6 @@ export function normalizeWorktreeFilePaths(
   return { ok: true, paths: normalized };
 }
 
-export type UnreviewableReason = "conflicted" | "no-changes";
-
 interface ResolvedReviewTarget {
   filePath: string;
   scope: GitDiffScope;
@@ -242,52 +251,17 @@ interface UnreviewableFile {
   reason: UnreviewableReason;
 }
 
-interface ChangedFileSets {
-  conflicted: ReadonlySet<string>;
-  committed: ReadonlySet<string>;
-  staged: ReadonlySet<string>;
-  unstaged: ReadonlySet<string>;
-}
-
-const LATEST_SCOPE_ORDER: readonly GitDiffScope[] = ["unstaged", "staged", "committed"];
-
-function resolveFileScope(
-  filePath: string,
-  sets: ChangedFileSets,
-  scope: GitDiffScope | undefined,
-): { ok: true; scope: GitDiffScope } | { ok: false; reason: UnreviewableReason } {
-  if (sets.conflicted.has(filePath)) {
-    return { ok: false, reason: "conflicted" };
-  }
-  if (scope !== undefined) {
-    return sets[scope].has(filePath) ? { ok: true, scope } : { ok: false, reason: "no-changes" };
-  }
-  const latest = LATEST_SCOPE_ORDER.find((candidate) => sets[candidate].has(filePath));
-  return latest ? { ok: true, scope: latest } : { ok: false, reason: "no-changes" };
-}
-
 // 指定されたファイルごとに、レビュー状態を更新する具体的な scope を解決する。
-// scope 省略時は unstaged → staged → committed の順で最新の変更層を選ぶ（コンフリクト中は不可）。
+// scopes は優先順に試し、省略時は unstaged → staged → committed の順で探す（コンフリクト中は不可）。
 export function resolveReviewTargets(
   gitState: WorktreeGitState,
   filePaths: readonly string[],
-  scope?: GitDiffScope,
+  scopes: readonly GitDiffScope[] = ALL_REVIEW_SCOPES,
 ): { ok: true; targets: ResolvedReviewTarget[] } | { ok: false; unreviewable: UnreviewableFile[] } {
-  const sets: ChangedFileSets = {
-    conflicted: new Set(gitState.conflictedFiles.map((file) => file.path)),
-    staged: new Set(gitState.stagedFiles.map((file) => file.path)),
-    unstaged: new Set(gitState.unstagedFiles.map((file) => file.path)),
-    committed: new Set(
-      gitState.committedChanges?.kind === "ready"
-        ? gitState.committedChanges.files.map((file) => file.path)
-        : [],
-    ),
-  };
-
   const targets: ResolvedReviewTarget[] = [];
   const unreviewable: UnreviewableFile[] = [];
   for (const filePath of filePaths) {
-    const resolved = resolveFileScope(filePath, sets, scope);
+    const resolved = resolveFileScope(gitState, filePath, scopes);
     if (resolved.ok) {
       targets.push({ filePath, scope: resolved.scope });
     } else {

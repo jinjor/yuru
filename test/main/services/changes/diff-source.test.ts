@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.mocked(exec).mockClear();
 });
 
-test("resolveDiffSources は staged / unstaged / scope なしで基準ブランチを解決しない", async (t) => {
+test("resolveDiffSources は committed 以外で基準ブランチを解決しない", async (t) => {
   const dir = makeRepo(t, "main");
   fs.writeFileSync(path.join(dir, "a.txt"), "v1\n");
   commitAll(dir, "init");
@@ -52,7 +52,7 @@ test("resolveDiffSources は staged / unstaged / scope なしで基準ブラン�
   git(["add", "a.txt"], dir);
   fs.writeFileSync(path.join(dir, "a.txt"), "v3\n");
 
-  for (const scope of ["staged", "unstaged", null] as const) {
+  for (const scope of ["staged", "unstaged", "conflicted", null] as const) {
     vi.mocked(exec).mockClear();
     await resolveDiffSources(dir, "a.txt", scope);
     const gitCalls = vi.mocked(exec).mock.calls.map(([, args]) => args.join(" "));
@@ -73,4 +73,30 @@ test("resolveDiffSources は committed で基準ブランチが無いときエ�
     () => resolveDiffSources(dir, "a.txt", "committed"),
     /Base branch is unknown/,
   );
+});
+
+test("resolveDiffSources は scope ごとの比較元・現在側を返し、null は差分なしの作業ツリーにする", async (t) => {
+  const dir = makeRepo(t, "main");
+  fs.writeFileSync(path.join(dir, "a.txt"), "v1\n");
+  commitAll(dir, "init");
+  fs.writeFileSync(path.join(dir, "a.txt"), "v2\n");
+  git(["add", "a.txt"], dir);
+  fs.writeFileSync(path.join(dir, "a.txt"), "v3\n");
+
+  assert.deepEqual(await resolveDiffSources(dir, "a.txt", null), {
+    original: { kind: "worktree", path: "a.txt" },
+    current: { kind: "worktree", path: "a.txt" },
+  });
+  assert.deepEqual(await resolveDiffSources(dir, "a.txt", "staged"), {
+    original: { kind: "blob", rev: "HEAD", path: "a.txt" },
+    current: { kind: "index", path: "a.txt" },
+  });
+  assert.deepEqual(await resolveDiffSources(dir, "a.txt", "unstaged"), {
+    original: { kind: "index", path: "a.txt" },
+    current: { kind: "worktree", path: "a.txt" },
+  });
+  assert.deepEqual(await resolveDiffSources(dir, "a.txt", "conflicted"), {
+    original: { kind: "blob", rev: "HEAD", path: "a.txt" },
+    current: { kind: "worktree", path: "a.txt" },
+  });
 });

@@ -1,10 +1,5 @@
-import type { GitDiffScope } from "../../../shared/changes.js";
-import {
-  isGitPathChanged,
-  readDiffSource,
-  resolveDiffOriginalPath,
-  type DiffSource,
-} from "../../infra/git/diff.js";
+import type { GitChangeScope } from "../../../shared/changes.js";
+import { readDiffSource, resolveDiffOriginalPath, type DiffSource } from "../../infra/git/diff.js";
 import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 
 export interface DiffSources {
@@ -19,7 +14,7 @@ export interface DiffBuffers {
 }
 
 // 表示側 (右側) の場所。元側と違い scope だけで決まるので、git に問い合わせない。
-function resolveCurrentDiffSource(filePath: string, scope: GitDiffScope | null): DiffSource {
+function resolveCurrentDiffSource(filePath: string, scope: GitChangeScope | null): DiffSource {
   if (scope === "committed") {
     return { kind: "blob", rev: "HEAD", path: filePath };
   }
@@ -50,53 +45,46 @@ function sameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
   return a.kind === b.kind && a.path === b.path;
 }
 
-// scope なし: HEAD ↔ 作業ツリー (staged + unstaged の合算)
+// null: 差分なし (作業ツリーのみ) / conflicted: HEAD ↔ 作業ツリー
 // committed: merge-base ↔ HEAD / staged: HEAD ↔ index / unstaged: index ↔ 作業ツリー
 export async function resolveDiffSources(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | null,
+  scope: GitChangeScope | null,
   baseBranch?: GitBaseBranch | null,
 ): Promise<DiffSources> {
   const current = resolveCurrentDiffSource(filePath, scope);
-
-  if (scope === "committed") {
-    const resolvedBase = baseBranch === undefined ? await resolveGitBaseBranch(cwd) : baseBranch;
-    if (!resolvedBase) {
-      throw new Error("Base branch is unknown.");
+  switch (scope) {
+    case null:
+      return { original: current, current };
+    case "conflicted":
+      return {
+        original: await resolveOriginalBlob(cwd, filePath, ["HEAD"], "HEAD"),
+        current,
+      };
+    case "committed": {
+      const resolvedBase = baseBranch === undefined ? await resolveGitBaseBranch(cwd) : baseBranch;
+      if (!resolvedBase) {
+        throw new Error("Base branch is unknown.");
+      }
+      return {
+        original: await resolveOriginalBlob(
+          cwd,
+          filePath,
+          [resolvedBase.mergeBase, "HEAD"],
+          resolvedBase.mergeBase,
+        ),
+        current,
+      };
     }
-    return {
-      original: await resolveOriginalBlob(
-        cwd,
-        filePath,
-        [resolvedBase.mergeBase, "HEAD"],
-        resolvedBase.mergeBase,
-      ),
-      current,
-    };
+    case "staged":
+      return {
+        original: await resolveOriginalBlob(cwd, filePath, ["--cached"], "HEAD"),
+        current,
+      };
+    case "unstaged":
+      return { original: { kind: "index", path: filePath }, current };
   }
-
-  if (scope === "staged") {
-    return {
-      original: await resolveOriginalBlob(cwd, filePath, ["--cached"], "HEAD"),
-      current,
-    };
-  }
-
-  if (scope === "unstaged") {
-    return {
-      original: { kind: "index", path: filePath },
-      current,
-    };
-  }
-
-  if (!(await isGitPathChanged(cwd, filePath))) {
-    return { original: current, current };
-  }
-  return {
-    original: await resolveOriginalBlob(cwd, filePath, ["HEAD"], "HEAD"),
-    current,
-  };
 }
 
 export async function readDiffBuffers(cwd: string, sources: DiffSources): Promise<DiffBuffers> {
@@ -115,7 +103,7 @@ export async function readDiffBuffers(cwd: string, sources: DiffSources): Promis
 export async function readCurrentDiffContent(
   cwd: string,
   filePath: string,
-  scope: GitDiffScope | null,
+  scope: GitChangeScope | null,
 ): Promise<Buffer | null> {
   return readDiffSource(cwd, resolveCurrentDiffSource(filePath, scope));
 }

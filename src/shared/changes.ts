@@ -13,6 +13,10 @@ export const GitDiffScope = Type.Union([
 ]);
 export type GitDiffScope = Static<typeof GitDiffScope>;
 
+// Changes の各セクションに対応する差分の種類（conflicted は HEAD ↔ 作業ツリー）。
+export const GitChangeScope = Type.Union([GitDiffScope, Type.Literal("conflicted")]);
+export type GitChangeScope = Static<typeof GitChangeScope>;
+
 export interface GitFileStatus {
   path: string;
   status: string;
@@ -29,10 +33,8 @@ export interface GitPathState {
   ignored: boolean;
   stagedLineStat?: GitLineStat;
   unstagedLineStat?: GitLineStat;
-  // conflicted な path のみ。HEAD ↔ 作業ツリー (scope なし diff と同じ範囲) の行数
+  // conflicted な path のみ。HEAD ↔ 作業ツリーの行数
   conflictLineStat?: GitLineStat;
-  // staged と unstaged の両方に変更がある場合の HEAD ↔ 作業ツリーの行数。
-  combinedLineStat?: GitLineStat;
 }
 
 export type GitCommittedChanges =

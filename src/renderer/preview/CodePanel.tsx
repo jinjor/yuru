@@ -1,12 +1,12 @@
 import { useState } from "react";
-import type { GitDiffScope } from "../../shared/changes";
+import type { GitChangeScope, GitDiffScope, WorktreeGitState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { isExternalPath } from "./previewSelection";
 import type { FileViewMode } from "./fileViewMode";
 import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../lib/EmptyState";
 import { invoke } from "../lib/ipc";
-import { useLive } from "../lib/useLive";
+import { useLiveWhile } from "../lib/useLive";
 import { EditModeEditor } from "./editor/EditModeEditor";
 import { HtmlPreview } from "./HtmlPreview";
 import { TextDiffPreview } from "./TextDiffPreview";
@@ -19,11 +19,30 @@ interface CodePanelProps {
   line?: number;
   onClose: () => void;
   path: string;
-  // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
-  scope?: GitDiffScope;
+  // Changes pane から選んだ時だけ入る scope。なしは現在の作業状態から解決する。
+  scope?: GitChangeScope;
   worktreeId: string;
   // ヘッダの左端に出す、開いているファイルの worktree の名前。外のファイルは External と出す。
   worktreeLabel: string;
+}
+
+function resolvePreviewScope(
+  gitState: WorktreeGitState | undefined,
+  filePath: string,
+): GitChangeScope | null {
+  if (!gitState) {
+    return null;
+  }
+  if (gitState.unstagedFiles.some((file) => file.path === filePath)) {
+    return "unstaged";
+  }
+  if (gitState.stagedFiles.some((file) => file.path === filePath)) {
+    return "staged";
+  }
+  if (gitState.conflictedFiles.some((file) => file.path === filePath)) {
+    return "conflicted";
+  }
+  return null;
 }
 
 export function CodePanel({
@@ -35,9 +54,32 @@ export function CodePanel({
   worktreeLabel,
 }: CodePanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
-  // 別のファイルに移っても、次の値が届くまでは前の値のまま (Reviewed のチェックのガワを保つ)。
-  const fileReviewLive = useLive("review:file", worktreeId, path, scope ?? null);
-  const fileReview = fileReviewLive.failed ? null : (fileReviewLive.value ?? null);
+  // worktree 外のファイル。git state には載らず、
+  // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
+  const isExternal = isExternalPath(path);
+  const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
+  const gitState = useLiveWhile(needsGitState, "changes:gitState", worktreeId).value;
+  const resolvedScope: GitChangeScope | null = isExternal
+    ? null
+    : (scope ?? resolvePreviewScope(gitState, path));
+  const reviewScope: GitDiffScope | null = resolvedScope === "conflicted" ? null : resolvedScope;
+  const fileReviewLive = useLiveWhile(
+    reviewScope !== null,
+    "review:file",
+    worktreeId,
+    path,
+    reviewScope ?? "unstaged",
+  );
+  const fileReview =
+    reviewScope !== null && !fileReviewLive.failed ? (fileReviewLive.value ?? null) : null;
+  const lineStat =
+    resolvedScope === "conflicted"
+      ? gitState?.conflictedFiles.find((file) => file.path === path)?.lineStat
+      : fileReview?.lineStat;
+  const reviewed =
+    reviewScope !== null && (fileReview ? fileReview.reviewable : fileReviewLive.loading)
+      ? (fileReview?.reviewed ?? false)
+      : undefined;
   // 描画できるファイルはプレビューを既定にし、それ以外は閲覧を既定にする。
   const { kind: previewKind, isBinary: isBinaryPreview } = getPreviewInfo(path);
   const hasRenderedPreview = previewKind !== null;
@@ -50,9 +92,6 @@ export function CodePanel({
     setMode(hasRenderedPreview ? "preview" : "view");
   }
 
-  // worktree 外のファイル。git state には載らず、
-  // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
-  const isExternal = isExternalPath(path);
   // staged 差分は index を見ているので、作業ツリーを編集する編集モードには入れない。
   // (unstaged / Files から開いた時は current 側が作業ツリーなので編集に入れる)。実在チェックは
   // 編集に入った EditModeEditor が実ファイルを読んで行う (削除済みなら "missing")。
@@ -60,13 +99,13 @@ export function CodePanel({
     ? "Binary files cannot be edited"
     : isExternal
       ? "Files outside the worktree cannot be edited"
-      : scope === "staged" || scope === "committed"
-        ? scope === "committed"
-          ? "Committed diffs cannot be edited"
-          : "Switch to the unstaged diff to edit"
-        : undefined;
+      : scope === "committed"
+        ? "Committed diffs cannot be edited"
+        : scope === "staged"
+          ? "Switch to the unstaged diff to edit"
+          : undefined;
   const selectionKey = JSON.stringify([worktreeId, path, scope]);
-  const targetProps = { path, scope, worktreeId };
+  const targetProps = { path, scope: resolvedScope ?? undefined, worktreeId };
 
   return (
     <section className={styles.codePanel} aria-label="Code panel">
@@ -79,16 +118,19 @@ export function CodePanel({
         showPreview={hasRenderedPreview}
         canEdit={!editDisabledReason}
         editDisabledReason={editDisabledReason}
-        lineStat={isBinaryPreview ? undefined : fileReview?.lineStat}
-        reviewed={fileReview?.reviewable ? (fileReview.reviewed ?? false) : undefined}
+        lineStat={isBinaryPreview ? undefined : lineStat}
+        reviewed={reviewed}
         reviewPending={isSettingReviewed || fileReviewLive.loading || fileReview?.reviewed === null}
         onReviewedChange={(nextReviewed) => {
+          if (!reviewScope) {
+            return;
+          }
           setIsSettingReviewed(true);
           void invoke(
             "review:setFileReviewed",
             worktreeId,
             path,
-            scope ?? null,
+            reviewScope,
             nextReviewed,
           ).finally(() => setIsSettingReviewed(false));
         }}

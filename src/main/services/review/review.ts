@@ -95,7 +95,7 @@ export class Review {
   async getFileReviewState(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitDiffScope,
   ): Promise<FileReviewState | null> {
     const snapshot = await this.changes.getSnapshot(worktreeId);
     if (!snapshot) {
@@ -108,7 +108,7 @@ export class Review {
   async setFileReviewed(
     worktreeId: string,
     filePath: string,
-    scope: GitDiffScope | null,
+    scope: GitDiffScope,
     reviewed: boolean,
   ): Promise<void> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
@@ -139,7 +139,11 @@ export class Review {
     if (!snapshot.base) {
       return fail({ message: "Base branch is unknown." });
     }
-    const resolved = resolveReviewTargets(snapshot.gitState, paths, options.scope);
+    const resolved = resolveReviewTargets(
+      snapshot.gitState,
+      paths,
+      options.scope ? [options.scope] : undefined,
+    );
     if (!resolved.ok) {
       return fail({
         message: resolved.unreviewable
@@ -179,7 +183,7 @@ export class Review {
 
   private async saveReviewedFiles(
     worktreePath: string,
-    targets: ReadonlyArray<{ filePath: string; scope: GitDiffScope | null }>,
+    targets: ReadonlyArray<{ filePath: string; scope: GitDiffScope }>,
     base: NonNullable<ChangesSnapshot["base"]>,
   ): Promise<void> {
     const layers = [...new Set(targets.map((target) => layerForScope(target.scope)))];

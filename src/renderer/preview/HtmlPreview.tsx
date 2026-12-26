@@ -1,11 +1,11 @@
-import type { GitDiffScope } from "../../shared/changes";
+import type { GitChangeScope } from "../../shared/changes";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive } from "../lib/useLive";
 import styles from "./preview.module.css";
 
 interface HtmlPreviewProps {
   path: string;
-  scope?: GitDiffScope;
+  scope?: GitChangeScope;
   worktreeId: string;
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
 import { getPreviewInfo } from "./previewInfo";
-import type { GitDiffScope } from "../../shared/changes";
+import type { GitChangeScope } from "../../shared/changes";
 import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./blame/BlameAnnotation";
 import { isExternalPath } from "./previewSelection";
 import { computeDiffHunks } from "./diffHunks";
@@ -18,7 +18,7 @@ interface TextDiffPreviewProps {
   mode: FileViewMode;
   line?: number;
   path: string;
-  scope?: GitDiffScope;
+  scope?: GitChangeScope;
   worktreeId: string;
 }
 
@@ -140,7 +140,7 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
 interface UseCommitDetailsOptions {
   worktreeId: string;
   path: string;
-  scope: GitDiffScope | undefined;
+  scope: GitChangeScope | undefined;
 }
 
 const NO_DETAILS: ReadonlyMap<string, CommitDetails> = new Map();

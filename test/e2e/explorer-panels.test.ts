@@ -102,7 +102,7 @@ test("gitignore されたファイルのプレビューも書き換えに追従�
   }
 });
 
-test("Files / Search から開いた合算 diff でも Reviewed を切り替えられる", async () => {
+test("Files / Search から開いた差分でも Reviewed を切り替えられる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -130,6 +130,8 @@ test("Files / Search から開いた合算 diff でも Reviewed を切り替え�
 
     await window.getByRole("treeitem", { name: "app.ts", exact: true }).click();
     await expectPreviewPath(window, "app.ts");
+    // staged と unstaged の両方がある場合は合算せず unstaged (index ↔ worktree) を表示する。
+    await expect(window.getByRole("deletion")).toContainText("export const value = 2;");
     const reviewedToggle = window.getByRole("button", { name: "Reviewed", exact: true });
     await expect(reviewedToggle).toHaveAttribute("aria-pressed", "false");
     await expect(reviewedToggle).toBeEnabled();

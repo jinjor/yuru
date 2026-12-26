@@ -45,76 +45,76 @@
       "renders": 418
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
-      "commits": 26,
-      "renders": 593
+      "commits": 30,
+      "renders": 600
     },
     "edit-mode.test.ts › 削除済みファイルは編集に入れず、保存でも復活しない": {
-      "commits": 20,
-      "renders": 467
+      "commits": 24,
+      "renders": 480
     },
     "edit-mode.test.ts › 種類が不明なバイナリファイルは編集時に拒否する": {
-      "commits": 28,
-      "renders": 567
+      "commits": 30,
+      "renders": 573
     },
     "edit-mode.test.ts › 編集モードでも Cmd+F で文字列を検索できる": {
-      "commits": 27,
-      "renders": 640
+      "commits": 31,
+      "renders": 645
     },
     "edit-mode.test.ts › 編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る": {
-      "commits": 29,
-      "renders": 556
+      "commits": 31,
+      "renders": 549
     },
     "edit-mode.test.ts › 編集モードは worktree の再表示時に非表示中のファイル更新を読み直す": {
-      "commits": 47,
-      "renders": 1291
+      "commits": 53,
+      "renders": 1303
     },
     "error-log.test.ts › エラーログ: 導線から一覧を開け、報告されたエラーが連続まとめ付きで表示される": {
       "commits": 10,
       "renders": 74
     },
     "explorer-panels.test.ts › Changed dirs で変更ファイルのディレクトリだけを展開し Collapse all で閉じる": {
-      "commits": 22,
-      "renders": 468
+      "commits": 24,
+      "renders": 484
     },
     "explorer-panels.test.ts › Changes タブで変更ファイルと未追跡ファイルを表示し diff を開く": {
-      "commits": 27,
-      "renders": 543
+      "commits": 28,
+      "renders": 559
     },
     "explorer-panels.test.ts › Changes タブは staged と unstaged を別セクションで表示し、それぞれの diff と行数を出す": {
-      "commits": 29,
-      "renders": 616
+      "commits": 27,
+      "renders": 585
     },
     "explorer-panels.test.ts › Changes タブは削除ファイルを D として表示し diff を開く": {
       "commits": 20,
-      "renders": 450
+      "renders": 460
     },
     "explorer-panels.test.ts › Changes タブは変更が無いと No changes を表示する": {
       "commits": 15,
       "renders": 310
     },
-    "explorer-panels.test.ts › Files / Search から開いた合算 diff でも Reviewed を切り替えられる": {
+    "explorer-panels.test.ts › Files / Search から開いた差分でも Reviewed を切り替えられる": {
       "commits": 35,
       "renders": 884
     },
     "explorer-panels.test.ts › Files が hidden の間に追加されたファイルを古い directory cache から reveal できる": {
-      "commits": 37,
-      "renders": 819
+      "commits": 36,
+      "renders": 817
     },
     "explorer-panels.test.ts › Files タブで追跡ファイルを表示しクリックしたファイルをプレビューする": {
-      "commits": 29,
-      "renders": 567
+      "commits": 27,
+      "renders": 565
     },
     "explorer-panels.test.ts › Files タブには選択中 worktree のファイルだけが出る": {
-      "commits": 52,
-      "renders": 1405
+      "commits": 54,
+      "renders": 1416
     },
     "explorer-panels.test.ts › HTML プレビューは相対 CSS / JavaScript を読み込み Yuru 本体から隔離する": {
       "commits": 24,
       "renders": 533
     },
     "explorer-panels.test.ts › Markdown プレビューの内容が変わらない定期更新では選択中の文字列を維持する": {
-      "commits": 22,
-      "renders": 457
+      "commits": 24,
+      "renders": 473
     },
     "explorer-panels.test.ts › Markdown プレビューは frontmatter を変更表示付きのメタ情報として表示する": {
       "commits": 24,
@@ -125,24 +125,24 @@
       "renders": 705
     },
     "explorer-panels.test.ts › default branch が master でも Committed の Reviewed は commit 後と再起動後に残る": {
-      "commits": 75,
-      "renders": 1570
+      "commits": 73,
+      "renders": 1580
     },
     "explorer-panels.test.ts › default branch が無ければ Committed に明示する": {
-      "commits": 14,
-      "renders": 295
+      "commits": 15,
+      "renders": 308
     },
     "explorer-panels.test.ts › gitignore されたファイルのプレビューも書き換えに追従する": {
       "commits": 27,
       "renders": 542
     },
     "explorer-panels.test.ts › origin/main が local main より新しいときは origin/main を基準にして Committed を表示する": {
-      "commits": 29,
-      "renders": 710
+      "commits": 27,
+      "renders": 674
     },
     "explorer-panels.test.ts › 開いたファイルを Files ツリーで展開して表示し、手動の展開と collapse を尊重する": {
-      "commits": 50,
-      "renders": 2763
+      "commits": 48,
+      "renders": 2746
     },
     "file-drag.test.ts › Files のファイルとディレクトリ、Changes のファイルを Terminal にドロップすると相対パスを貼り付ける": {
       "commits": 27,
@@ -277,12 +277,12 @@
       "renders": 543
     },
     "preview-routing.test.ts › SVG は画像プレビューとテキストの閲覧・編集を切り替えられる": {
-      "commits": 28,
-      "renders": 506
+      "commits": 31,
+      "renders": 537
     },
     "preview-routing.test.ts › 画像・音声・PDF はテキスト差分 API を呼ばずに表示する": {
       "commits": 45,
-      "renders": 854
+      "renders": 885
     },
     "repo-list.test.ts › repo を掴んで動かしている間は配下のカードの操作が発火しない": {
       "commits": 15,
@@ -341,36 +341,36 @@
       "renders": 1267
     },
     "search.test.ts › Cmd+P でファイル検索パレットを開き選択したファイルをプレビューする": {
-      "commits": 24,
-      "renders": 427
+      "commits": 22,
+      "renders": 408
     },
     "search.test.ts › Cmd+Shift+F で code search を開き結果をプレビューする": {
-      "commits": 20,
-      "renders": 436
+      "commits": 23,
+      "renders": 448
     },
     "search.test.ts › code search は入力を続けた時に直前の大量の結果を残さない": {
-      "commits": 17,
-      "renders": 879
+      "commits": 19,
+      "renders": 860
     },
     "search.test.ts › code search は大文字と小文字の区別を切り替えられる": {
-      "commits": 19,
-      "renders": 364
+      "commits": 20,
+      "renders": 402
     },
     "search.test.ts › code search は空クエリと no results を表示する": {
-      "commits": 16,
-      "renders": 372
+      "commits": 17,
+      "renders": 367
     },
     "search.test.ts › code search は複数結果から別の一致行を開ける": {
-      "commits": 22,
-      "renders": 481
+      "commits": 19,
+      "renders": 457
     },
     "search.test.ts › ファイル検索パレットは Enter で先頭候補を開ける": {
-      "commits": 15,
-      "renders": 370
+      "commits": 22,
+      "renders": 422
     },
     "search.test.ts › ファイル検索パレットは空入力のとき最近開いたファイルを repo 共通で出し、再起動後も残す": {
-      "commits": 72,
-      "renders": 1571
+      "commits": 74,
+      "renders": 1544
     },
     "shell-terminal.test.ts › main の素のターミナルから作った worktree はどの topic にも紐づかず、Errors に知らせる": {
       "commits": 26,
@@ -397,48 +397,48 @@
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 16,
+      "commits": 15,
       "renders": 310
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
-      "commits": 21,
-      "renders": 413
+      "commits": 18,
+      "renders": 393
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
       "commits": 15,
       "renders": 310
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 7,
-      "renders": 135
+      "commits": 5,
+      "renders": 70
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
-      "commits": 24,
-      "renders": 449
+      "commits": 23,
+      "renders": 446
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
       "commits": 24,
       "renders": 452
     },
     "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
-      "commits": 32,
-      "renders": 677
+      "commits": 33,
+      "renders": 668
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
-      "commits": 61,
-      "renders": 1276
+      "commits": 59,
+      "renders": 1254
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
-      "commits": 46,
-      "renders": 1165
+      "commits": 45,
+      "renders": 1122
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 45,
-      "renders": 763
+      "commits": 46,
+      "renders": 764
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 35,
-      "renders": 697
+      "commits": 37,
+      "renders": 713
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 45,

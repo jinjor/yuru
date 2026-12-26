@@ -2,7 +2,7 @@ import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
 import { GitDiffScope, type GitLineStat } from "./changes.js";
 
-// scope ごとの、Reviewed 済みのファイル。scope なしで開いたファイルは unstaged と同じ記録を見る。
+// scope ごとの、Reviewed 済みのファイル。
 export type WorktreeReviewState = Record<GitDiffScope, string[]>;
 
 // 1 ファイルの、その scope の差分とレビューの状態。Changes の 1 行に出すのと同じもの。
@@ -20,12 +20,7 @@ export interface FileReviewState {
 export const reviewContract = {
   invokes: {
     "review:setFileReviewed": {
-      args: Type.Tuple([
-        WorktreeId,
-        FilePath,
-        Type.Union([GitDiffScope, Type.Null()]),
-        Type.Boolean() /* reviewed */,
-      ]),
+      args: Type.Tuple([WorktreeId, FilePath, GitDiffScope, Type.Boolean() /* reviewed */]),
       result: Type.Unsafe<void>({}),
     },
   },
@@ -37,7 +32,7 @@ export const reviewContract = {
     },
     // 1 ファイルの、その scope の差分とレビューの状態。worktree が無くなっていれば null。
     "review:file": {
-      params: Type.Tuple([WorktreeId, FilePath, Type.Union([GitDiffScope, Type.Null()])]),
+      params: Type.Tuple([WorktreeId, FilePath, GitDiffScope]),
       value: Type.Unsafe<FileReviewState | null>({}),
     },
   },

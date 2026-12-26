@@ -64,7 +64,7 @@ test("useLive は params が変わった直後の最初の描画から loading: 
   const renders: { path: string; loading: boolean; failed: boolean; baseBranch?: string }[] = [];
 
   function Probe({ path }: { path: string }) {
-    const live = useLive("review:file", "wt-1", path, null);
+    const live = useLive("review:file", "wt-1", path, "committed");
     renders.push({
       path,
       loading: live.loading,
@@ -105,7 +105,7 @@ test("useLive は Activity で隠れて戻ったとき、前の値を保った�
   const renders: { loading: boolean; baseBranch?: string }[] = [];
 
   function Probe() {
-    const live = useLive("review:file", "wt-1", "a.ts", null);
+    const live = useLive("review:file", "wt-1", "a.ts", "committed");
     renders.push({ loading: live.loading, baseBranch: live.value?.baseBranch });
     return null;
   }
@@ -147,7 +147,7 @@ test("useLiveWhile は enabled が false になると古い値を捨て、再度
     [];
 
   function Probe({ enabled }: { enabled: boolean }) {
-    const live = useLiveWhile(enabled, "review:file", "wt-1", "a.ts", null);
+    const live = useLiveWhile(enabled, "review:file", "wt-1", "a.ts", "committed");
     renders.push({
       enabled,
       loading: live.loading,
@@ -223,7 +223,7 @@ test("useLiveWhile は params 変更や Activity 再表示の最初の描画か�
   const renders: { path: string; loading: boolean; baseBranch?: string }[] = [];
 
   function Probe({ path }: { path: string }) {
-    const live = useLiveWhile(true, "review:file", "wt-1", path, null);
+    const live = useLiveWhile(true, "review:file", "wt-1", path, "committed");
     renders.push({ path, loading: live.loading, baseBranch: live.value?.baseBranch });
     return null;
   }
@@ -270,8 +270,8 @@ test("useLive と useLiveWhile は状態が変わらない再描画では同じ�
 
   function Probe({ tick }: { tick: number }) {
     void tick;
-    liveRefs.push(useLive("review:file", "wt-1", "a.ts", null));
-    liveWhileRefs.push(useLiveWhile(false, "review:file", "wt-1", "a.ts", null));
+    liveRefs.push(useLive("review:file", "wt-1", "a.ts", "committed"));
+    liveWhileRefs.push(useLiveWhile(false, "review:file", "wt-1", "a.ts", "committed"));
     return null;
   }
 

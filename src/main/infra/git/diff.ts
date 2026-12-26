@@ -220,11 +220,6 @@ export async function resolveDiffOriginalPath(
   return filePath;
 }
 
-export async function isGitPathChanged(cwd: string, filePath: string): Promise<boolean> {
-  const output = await exec("git", ["status", "--porcelain", "--", filePath], cwd);
-  return output.trim().length > 0;
-}
-
 async function readGitBlobAt(cwd: string, ref: string, filePath: string): Promise<Buffer | null> {
   try {
     return await execBuffer("git", ["show", `${ref}:${filePath}`], cwd);

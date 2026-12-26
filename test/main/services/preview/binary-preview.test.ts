@@ -92,7 +92,7 @@ test("作業ツリーのファイルはコピーせず、そのまま指す", as
   commitAll(dir, "init");
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
 
-  const document = await loadPreviewDiffDocument(dir, "theme.wav");
+  const document = await loadPreviewDiffDocument(dir, "theme.wav", "unstaged");
   assert.equal(document.path, "theme.wav");
   assert.equal(sourcePath(document.current), path.join(dir, "theme.wav"));
   assert.equal(present(document.current).byteLength, loudWav.byteLength);
@@ -105,13 +105,13 @@ test("git の中にしかない側は取り出してから指す", async (t) => 
   commitAll(dir, "init");
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
 
-  const document = await loadPreviewDiffDocument(dir, "theme.wav");
+  const document = await loadPreviewDiffDocument(dir, "theme.wav", "unstaged");
   assert.notEqual(sourcePath(document.original), path.join(dir, "theme.wav"));
   assert.deepEqual(readSide(document.original), quietWav);
   // 拡張子は残す (Chromium が形式を判断する手がかり)
   assert.equal(path.extname(sourcePath(document.original)), ".wav");
   // blob OID は不変なので、2 回目も同じ場所・同じ識別子になる
-  const again = await loadPreviewDiffDocument(dir, "theme.wav");
+  const again = await loadPreviewDiffDocument(dir, "theme.wav", "unstaged");
   assert.equal(present(again.original).contentId, present(document.original).contentId);
 });
 
@@ -124,7 +124,7 @@ test("中身が変わると版の識別子も変わる", async (t) => {
   assert.equal(present(before.original).contentId, present(before.current).contentId);
 
   fs.writeFileSync(path.join(dir, "theme.wav"), loudWav);
-  const after = await loadPreviewDiffDocument(dir, "theme.wav");
+  const after = await loadPreviewDiffDocument(dir, "theme.wav", "unstaged");
   assert.equal(sourcePath(after.current), sourcePath(before.current));
   assert.notEqual(present(after.current).contentId, present(before.current).contentId);
 });
@@ -137,11 +137,11 @@ test("追加は original なし、削除は current なしで表す", async (t) 
   fs.writeFileSync(path.join(dir, "added.wav"), loudWav);
   fs.rmSync(path.join(dir, "removed.wav"));
 
-  const added = await loadPreviewDiffDocument(dir, "added.wav");
+  const added = await loadPreviewDiffDocument(dir, "added.wav", "unstaged");
   assert.equal(added.original, null);
   assert.equal(present(added.current).byteLength, loudWav.byteLength);
 
-  const removed = await loadPreviewDiffDocument(dir, "removed.wav");
+  const removed = await loadPreviewDiffDocument(dir, "removed.wav", "unstaged");
   assert.deepEqual(readSide(removed.original), quietWav);
   assert.equal(removed.current, null);
 });

@@ -1,5 +1,5 @@
 import { useRef, useState, type SyntheticEvent } from "react";
-import type { GitDiffScope } from "../../shared/changes";
+import type { GitChangeScope } from "../../shared/changes";
 import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
 import { formatBytes, formatDuration } from "../lib/format";
@@ -11,8 +11,8 @@ import styles from "./preview.module.css";
 
 interface MediaPreviewProps {
   path: string;
-  // Changes pane から選んだ時だけ入る scope。なしは HEAD ↔ 作業ツリーの合算 diff。
-  scope?: GitDiffScope;
+  // 表示する差分の種類。なしは差分なしの通常表示。
+  scope?: GitChangeScope;
   worktreeId: string;
 }
 

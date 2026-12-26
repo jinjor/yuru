@@ -1,6 +1,6 @@
 import Type from "typebox";
 import { FilePath, Oid, Url, WorktreeId } from "./arg-names.js";
-import { GitDiffScope } from "./changes.js";
+import { GitChangeScope } from "./changes.js";
 import type { PullRequestSummary } from "./github.js";
 
 export interface GitDiffDocument {
@@ -64,8 +64,8 @@ export type PdfPreviewOutcome =
   | { kind: "too-large"; maxBytes: number }
   | { kind: "unavailable" };
 
-// プレビューの scope。null は HEAD ↔ 作業ツリーの合算。
-const NullableScope = Type.Union([GitDiffScope, Type.Null()]);
+// null は差分なしの通常ファイル表示（作業ツリーのみ）。
+const NullableScope = Type.Union([GitChangeScope, Type.Null()]);
 
 export const previewContract = {
   invokes: {
@@ -91,8 +91,7 @@ export const previewContract = {
     },
   },
   channels: {
-    // テキストの差分のプレビュー。params は worktree、ファイル、scope。scope は Changes
-    // pane から選んだときだけ入り、null は HEAD ↔ 作業ツリーの合算。
+    // テキストの差分のプレビュー。params は worktree、ファイル、scope。null は差分なしの通常表示。
     "preview:diffDocument": {
       params: Type.Tuple([WorktreeId, FilePath, NullableScope]),
       value: Type.Unsafe<GitDiffDocument | null>({}),

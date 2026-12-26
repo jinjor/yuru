@@ -68,6 +68,8 @@ interface Feed {
   params: unknown[];
   // 購読の ID と、それぞれに最後に送った値 (JSON) または失敗の印。同じ状態は送り直さない。
   subscribers: Map<string, string | typeof FAILED | undefined>;
+  // 最後に全員へ配った結果。すでに動いているフィードへ合流した購読者には再読み込みせずこれを渡す。
+  lastDelivery: { marker: string | typeof FAILED; update: LiveUpdate } | null;
   // いま走っている読み直しループ。同じフィードでは同時に 1 本だけ動かす。
   activeLoad: Promise<void> | null;
   // 実行中に届いた次の読み直し要求。何度重なっても完了後にまとめて 1 回だけ読む。
@@ -130,6 +132,16 @@ export class Live<T extends Record<string, ChannelType>> {
     if (!existing && feed.intervalMs !== null) {
       void this.poll(feed, true);
       return;
+    }
+    if (existing) {
+      if (feed.lastDelivery && feed.lastDelivery.marker !== FAILED) {
+        feed.subscribers.set(subscriptionId, feed.lastDelivery.marker);
+        this.send(subscriptionId, feed.lastDelivery.update);
+        return;
+      }
+      if (feed.activeLoad) {
+        return;
+      }
     }
     void this.reload(feed);
   }
@@ -215,6 +227,7 @@ export class Live<T extends Record<string, ChannelType>> {
       source,
       params,
       subscribers: new Map(),
+      lastDelivery: null,
       activeLoad: null,
       pendingCause: null,
       lastLoadedAt: null,
@@ -317,6 +330,7 @@ export class Live<T extends Record<string, ChannelType>> {
     if (this.feeds.get(feed.key) !== feed) {
       return;
     }
+    feed.lastDelivery = { marker, update };
     for (const [subscriptionId, lastSent] of feed.subscribers) {
       if (lastSent !== marker) {
         feed.subscribers.set(subscriptionId, marker);

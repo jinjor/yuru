@@ -328,6 +328,32 @@ test("同じ channel・params の購読は、変わったときの読み直し�
   ]);
 });
 
+test("既存の購読中フィードに 2 人目が合流したときは load を再実行せず最新の値を送る", async () => {
+  let calls = 0;
+  const { live, sent } = createLive({
+    errors: {
+      load: () => {
+        calls += 1;
+        return [`v${calls}`];
+      },
+    },
+  });
+
+  live.subscribe("s1", "errors", []);
+  await flush();
+  assert.equal(calls, 1);
+
+  live.subscribe("s2", "errors", []);
+  await flush();
+  live.unsubscribeAll();
+
+  assert.equal(calls, 1);
+  assert.deepEqual(sent, [
+    ["s1", ["v1"]],
+    ["s2", ["v1"]],
+  ]);
+});
+
 test("attach は購読する人がいる間だけ準備し、変わったと知らせると読み直す", async () => {
   let value = "a";
   const events: string[] = [];
