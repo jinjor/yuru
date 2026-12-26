@@ -78,3 +78,4 @@
 | I25 | investigate | Sessions | `yuru` CLI 経由以外で起動された子セッションを Topic へ自動紐づけする必要があるか検討する | Yuru v2 では `yuru` CLI 経由で起動された子セッションのみ Topic に自動紐づけする前提にしている。シェルから直接 `claude` 等を実行して作られたセッションも紐づけたい場面があるか判断したい |
 | I27 | investigate | Code / Verification | TLA+ の導入を検討する | AI が簡単に反例を見つけられる題材では意味が薄く、導入を先送り中。詳細: docs/backlog-details/I27-tla-plus.md |
 | B22 | bug | Changes / Review | 同じファイルの staged と unstaged を同時に Reviewed にできない | `file-reviews.json` に 1 ファイルあたり 1 つの `approvedOid` しか保存していないため、staged と unstaged で中身が異なるときに片方を Reviewed にするともう片方の Reviewed が外れる |
+| B23 | bug | Worktrees / Git | `git worktree add` の Trace2 監視で完了通知（`onAddFinished`）が取りこぼされることがある | `src/main/infra/git/trace2.ts` で親（`git worktree add`）と子（`git reset`）が別ソケットでイベントを送るため、高負荷時に親の `exit` が子の `def_repo` / `cmd_name` より先に処理されると `onCheckoutStarted` だけ発火して `onAddFinished` が発火しない。`test/main/infra/git/trace2.test.ts` の 5 秒タイムアウト（flaky）の原因にもなっている |
