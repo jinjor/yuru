@@ -161,7 +161,7 @@ export function CodePanel({
           <EmptyState>Loading...</EmptyState>
         ) : mode === "edit" && !editDisabledReason ? (
           <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
-        ) : mode === "preview" && previewKind === "image" ? (
+        ) : mode === "preview" && (previewKind === "image" || previewKind === "svg") ? (
           <ImagePreview key={selectionKey} {...targetProps} />
         ) : mode === "preview" && previewKind === "pdf" ? (
           <PdfPreview key={selectionKey} {...targetProps} />

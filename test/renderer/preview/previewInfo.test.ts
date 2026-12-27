@@ -8,7 +8,7 @@ test("テキストとして扱うプレビューの差分対応と種別を返�
     ["README.MARKDOWN", "markdown", false],
     ["index.html", "html", false],
     ["docs/page.HTM", "html", false],
-    ["assets/logo.SVG", "image", true],
+    ["assets/logo.SVG", "svg", true],
   ] as const) {
     assert.deepEqual(getPreviewInfo(file), { kind, isBinary: false, supportsDiff });
   }

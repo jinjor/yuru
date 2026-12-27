@@ -277,12 +277,12 @@
       "renders": 522
     },
     "preview-routing.test.ts › SVG は画像プレビューとテキストの閲覧・編集を切り替えられる": {
-      "commits": 29,
-      "renders": 530
+      "commits": 27,
+      "renders": 514
     },
     "preview-routing.test.ts › 画像・音声・PDF はテキスト差分 API を呼ばずに表示する": {
       "commits": 45,
-      "renders": 895
+      "renders": 890
     },
     "repo-list.test.ts › repo を掴んで動かしている間は配下のカードの操作が発火しない": {
       "commits": 15,
