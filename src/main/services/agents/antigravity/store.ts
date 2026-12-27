@@ -3,15 +3,9 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { antigravitySummariesDbPath } from "./paths.js";
 
-// agy は会話インデックスを SQLite DB（~/.gemini/antigravity-cli/conversation_summaries.db）に
-// 保持している。公開された契約ではなく内部ストアなので、すべての読み取りを閉じ込め、
-// DB 不在・ロック・スキーマ変更があっても他 provider の session 一覧を巻き込まずフォールバックを返す。
-
 interface AntigravitySessionRow {
   agentSessionId: string;
-  // 会話に記録された先頭のワークスペースディレクトリ（resume 時の cwd に使う）。
   workDir: string;
-  // 会話に紐づくすべてのワークスペースディレクトリ。
   workspaceDirs: string[];
   title: string;
   preview: string;
@@ -28,9 +22,6 @@ function warnStoreRead(error: unknown): void {
   console.warn("[Yuru] failed to read the antigravity session store", error);
 }
 
-// ストアを読み取り専用で開いて `run` を実行し、必ず閉じる。ファイル不在・読み取り不能なら
-// `fallback` を返し、SQLite 起因の失敗（ロック、スキーマ変更等）はメッセージごとに 1 回だけ
-// 警告ログを出して `fallback` を返す。
 export function withAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
   const dbPath = antigravitySummariesDbPath();
   if (!fs.existsSync(dbPath)) {
@@ -51,9 +42,7 @@ export function withAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: 
   } finally {
     try {
       db.close();
-    } catch {
-      // close に失敗しても再利用できるものは残らず、プロセスの GC に回収される。
-    }
+    } catch {}
   }
 }
 
@@ -69,8 +58,6 @@ function readSummaryColumns(db: DatabaseSync): Set<string> {
   return columns;
 }
 
-// トップレベルの再開可能なユーザー session だけを一覧に出すため、列が存在するときは
-// サブエージェント会話と終了済み（killed）会話を除外する。
 function visibleSessionConditions(columns: ReadonlySet<string>): string[] {
   const conditions: string[] = [];
   if (columns.has("parent_conversation_id")) {
@@ -221,7 +208,6 @@ function parseAntigravityTimestamp(raw: unknown): number {
   if (typeof raw !== "string" || !raw) {
     return 0;
   }
-  // SQLite の datetime 文字列はスペース区切り（例: "2026-11-23 15:58:07.166553+00:00"）。
   const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
   const parsed = Date.parse(normalized);
   return Number.isFinite(parsed) ? parsed : 0;

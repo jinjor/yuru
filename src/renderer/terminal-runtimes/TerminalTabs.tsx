@@ -10,7 +10,6 @@ export interface TerminalTab {
   terminalRuntimeId: TerminalRuntimeId;
   label: string;
   leading?: ReactNode;
-  // 並び替え対象の ID。onReorderTabs と合わせて渡すとドラッグで並び替えられる。
   reorderId?: string;
 }
 
@@ -22,7 +21,6 @@ interface TerminalTabsProps {
   onReorderTabs?: (tabIds: string[], movedId: string) => void;
 }
 
-// ターミナルの欄のタブ列。先頭の Home タブは常にあり、掴めず、落とす先にもならない。
 export function TerminalTabs({
   tabs,
   selectedTerminalRuntimeId,

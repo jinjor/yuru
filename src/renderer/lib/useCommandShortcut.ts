@@ -1,13 +1,10 @@
 import { useEffect } from "react";
 
 interface CommandShortcut {
-  // 単一キー。event.key を小文字にしたもので比べる。
   key: string;
   shift?: boolean;
 }
 
-// Cmd (macOS) / Ctrl を伴うショートカットを宣言する。window の capture phase で拾うため、
-// ターミナルなど内側の要素より先に反応する。
 export function useCommandShortcut(shortcut: CommandShortcut, onTrigger: () => void): void {
   const { key, shift = false } = shortcut;
 

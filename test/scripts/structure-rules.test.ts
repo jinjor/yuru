@@ -477,12 +477,31 @@ test("CLI は TODO に無い違反と、理由の無い違反で失敗する", (
   assert.equal(passing.status, 0, passing.stderr);
 });
 
-test("コメントの中の backlog の ID を違反にする", (t) => {
+test("ソースファイルと CSS ファイルのコメントをすべて違反にし、文字列内の /* や // は許す", (t) => {
   const root = createSourceTree(t, {
-    "main/a.ts": "// origin から取り込む (F42)。\nexport const a = 1; // P2P は対象外\n",
+    "main/a.ts": [
+      "// 行コメント",
+      "export const url = 'https://example.com';",
+      "/* ブロックコメント */",
+      "export const a = 1;",
+      "",
+    ].join("\n"),
+    "renderer/a/A.tsx": "export function A() {\n  return <div>{/* JSX コメント */}</div>;\n}\n",
+    "renderer/a/A.module.css": [
+      "@layer features {",
+      "  /* CSS コメント */",
+      '  .a { content: "/* 文字列内 */"; }',
+      "}",
+      "",
+    ].join("\n"),
   });
 
-  assert.deepEqual(violationsOf(root, "no-backlog-id-in-comment"), ["main/a.ts: mentions F42"]);
+  assert.deepEqual(violationsOf(root, "no-comments"), [
+    "main/a.ts: contains comment at line 1",
+    "main/a.ts: contains comment at line 3",
+    "renderer/a/A.module.css: contains comment at line 2",
+    "renderer/a/A.tsx: contains comment at line 2",
+  ]);
 });
 
 test("getter を違反にし、メソッドは許す", (t) => {

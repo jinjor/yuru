@@ -20,14 +20,12 @@ import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { watchTreeDirectory } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
 
-// Files のツリーの根は renderer から来る。相対パスだと main の cwd 基準で解決されてしまうので拒否する。
 function assertAbsoluteTreeRoot(rootPath: string): void {
   if (!path.isAbsolute(rootPath)) {
     throw new Error("File tree root must be an absolute path");
   }
 }
 
-// worktree のファイルの一覧・読み書き・監視と、最近開いたファイル。
 export class WorktreeFiles {
   private readonly errors: Errors;
   private readonly worktrees: Worktrees;
@@ -59,8 +57,6 @@ export class WorktreeFiles {
   }
 
   recordRecent(worktreeId: string, filePath: string): void {
-    // 履歴は repo 単位で、worktree をまたいで同じ相対パスを指す。worktree の外を指す
-    // 絶対パス (ターミナルのリンクから開いた場合) は他の worktree で開き直せないので残さない。
     if (path.isAbsolute(filePath)) {
       return;
     }
@@ -79,7 +75,6 @@ export class WorktreeFiles {
     try {
       await writeFile(worktreePath, filePath, content);
     } catch (error) {
-      // 編集中に削除された等で対象が無いのは想定内の競合。error center に出さず静かに終える。
       if (isErrnoException(error) && error.code === "ENOENT") {
         return;
       }
@@ -114,8 +109,6 @@ export class WorktreeFiles {
     return await resolvePathLinkAcrossWorktrees(roots, rawPath);
   }
 
-  // 右ペインのパス (worktree 内は worktree 基準の相対パス、外は絶対パス) の右クリックメニューを出す。
-  // worktree が無くなっていれば何もしない。
   async showPathMenu(worktreeId: string, filePath: string): Promise<void> {
     const paths = await this.resolveFilePaths(worktreeId, filePath);
     if (!paths) {
@@ -124,8 +117,6 @@ export class WorktreeFiles {
     popupMenu(pathMenuItems(paths.absolutePath, paths.relativePath));
   }
 
-  // 右ペインのパスの、絶対パスと相対パス。worktree 外のファイルに相対パスは無い。
-  // worktree が無くなっていれば null。
   private async resolveFilePaths(
     worktreeId: string,
     filePath: string,
@@ -140,7 +131,6 @@ export class WorktreeFiles {
     return { absolutePath: resolvePathUnderRoot(worktreePath, filePath), relativePath: filePath };
   }
 
-  // Files のツリーに出ているディレクトリの監視。変わったら onChange を呼ぶ。返す関数でやめる。
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
     return watchTreeDirectory(rootPath, relativePath, onChange, (error) => {

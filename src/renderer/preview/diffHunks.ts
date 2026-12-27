@@ -1,13 +1,10 @@
 import { diffArrays } from "diff";
 import type { GitLineStat } from "../../shared/changes";
 
-// 差分のひとかたまり。追加だけ・削除だけ・その両方 (行の書き換え) のいずれもありうる。
 export interface DiffHunk {
-  // 現在の内容での 1-based 行番号。追加があればその先頭行、削除だけなら削除跡の直後の行。
   line: number;
   addedCount: number;
   removedCount: number;
-  // 現在の内容の末尾での削除。直後の行が無いので line は最終行を指す。
   atEnd: boolean;
 }
 
@@ -16,7 +13,6 @@ interface DiffHunks {
   stat: GitLineStat;
 }
 
-// 隣り合う削除と追加は 1 つの hunk にまとめる (行の書き換えを別々の削除と追加に割らない)。
 export function computeDiffHunks(originalLines: string[], currentLines: string[]): DiffHunks {
   const changes = diffArrays(originalLines, currentLines);
   const hunks: DiffHunk[] = [];

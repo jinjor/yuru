@@ -32,7 +32,6 @@ import type { Errors } from "../errors/index.js";
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
 
-// task worktree の branch の PR。repo 直下 (main worktree) の PR は扱わないので頼まない。
 function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTarget | null {
   return repo.githubRepoSlug && worktree.branch
     ? { kind: "branch", repoSlug: repo.githubRepoSlug, branch: worktree.branch }
@@ -40,33 +39,23 @@ function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTar
 }
 
 interface WorktreesDependencies {
-  // repo と worktree の一覧が変わったことを画面に知らせる。読み直した一覧を送り終えてから
-  // 解決する。renderer から頼まれた操作は、これを待ってから返す。
   notifyRepoListChanged(): Promise<void>;
-  // worktree の PR が変わった。
   pullRequestChanged(worktreeId: string): void;
 }
 
-// worktree に結びつくものを持つ service が、その worktree の削除について受ける知らせ。
 interface WorktreeRemovalListener {
-  // 削除できるかを確かめる前に呼ぶ。worktree の中で動かしているプロセスを止める。
   stopProcesses?: (worktreePath: string) => Promise<void>;
-  // 削除し終えた。消えたパスを指したまま残さないよう、結びつく監視・検索・記録を片付ける。
   onRemoved?: (worktreeId: string, worktreePath: string) => void;
 }
 
-// repo と worktree の一覧・作成・削除・並び替え。
 export class Worktrees {
   private readonly dependencies: WorktreesDependencies;
   private readonly gitHubStatus: GitHubStatus;
   private readonly repos: Repos;
   private readonly gitHub: GitHub;
   private readonly errors: Errors;
-  // 最後に読み直した一覧。GitHub に頼む branch と、その branch の今の head をここから引く。
-  // まだ読んでいなければ null。
   private repoList: RepoListItem[] | null = null;
   private repoListSequence = 0;
-  // Yuru の外での worktree の増減の監視。始める前と止めた後は null。
   private worktreeWatcher: WorktreeWatcher | null = null;
   private readonly branchPullRequests: GitHubSubscription;
   private readonly removalListeners: WorktreeRemovalListener[] = [];
@@ -86,35 +75,27 @@ export class Worktrees {
     });
   }
 
-  // worktree の削除の知らせを受ける。worktree に結びつくものを持つ service が、作られたときに頼む。
   addRemovalListener(listener: WorktreeRemovalListener): void {
     this.removalListeners.push(listener);
   }
 
-  // 一覧を読み直すたびに知らせを受ける。worktree に結びつくものを持つ service が、作られたときに頼む。
   addRepoListListener(listener: (repoList: readonly RepoListItem[]) => void): void {
     this.repoListListeners.push(listener);
   }
 
-  // 最後に読み直した一覧。まだ読んでいなければ null。
   getLatestRepoList(): RepoListItem[] | null {
     return this.repoList;
   }
 
-  // worktree の作業ツリーのルート。worktree が既に無ければ null。
   resolveRoot(worktreeId: string): Promise<string | null> {
     return resolveWorktreeRoot(worktreeId);
   }
 
-  // worktree の repo。worktree ID は repo の ID を含むので、Git に問い合わせずに引ける。repo が
-  // 登録されていなければ null。
   findWorktreeRepo(worktreeId: string): RepoMetadata | null {
     const repoId = extractRepoId(worktreeId);
     return repoId ? this.repos.findById(repoId) : null;
   }
 
-  // path にある worktree の ID。repo のルート (main) か、登録された repo ごとに Git の worktree
-  // 一覧を読んで探す。どの repo の worktree でもなければ null。
   async findWorktreeId(worktreePath: string): Promise<string | null> {
     const worktreePathKey = normalizeWorktreePathKey(worktreePath);
     const repos = this.repos.listRepos();
@@ -138,7 +119,6 @@ export class Worktrees {
     return null;
   }
 
-  // ターミナルの git worktree add など、Yuru の外で worktree が増減したら画面に知らせる。
   startWatching(): void {
     if (this.worktreeWatcher) {
       return;
@@ -156,14 +136,10 @@ export class Worktrees {
     this.worktreeWatcher = null;
   }
 
-  // 監視する repo を、登録されている repo にそろえる。.git/worktrees は repo で最初の
-  // worktree を作るまでないので、それまでは見張れない。worktree を作った時と一覧を読み直す
-  // 時にそろえ直し、Yuru の外で最初の worktree ができた repo も見張り始める。
   private watchRepos(): void {
     this.worktreeWatcher?.setRepos(this.repos.listRepos().map((repo) => repo.repoPath));
   }
 
-  // worktree の branch の PR。
   getPullRequest(worktreeId: string): GitHubPullRequest | null {
     for (const repo of this.repoList ?? []) {
       const worktree = repo.taskWorktrees.find((item) => item.worktreeId === worktreeId);
@@ -177,8 +153,6 @@ export class Worktrees {
     return null;
   }
 
-  // 一覧を読み直し、監視対象と GitHub に頼む branch を最新にそろえる。branch か head が
-  // 動いた worktree には、PR も変わったと知らせる。
   async listRepos(): Promise<RepoListItem[]> {
     const sequence = ++this.repoListSequence;
     const repoList = await loadRepoList(this.repos.listRepos(), (repoPath) =>
@@ -231,10 +205,6 @@ export class Worktrees {
     }
   }
 
-  // 確認ダイアログを閉じる前の削除準備。通常削除の初回だけ force が必要か先に確認し、
-  // force が必要ならセッションを止める前に renderer へ返す。削除が承認された後は Yuru が
-  // 起動したセッションを止め、それでも残ったプロセスに明示確認を取る。確認済みプロセスは
-  // PID と command を照合してから SIGTERM を送り、全件の終了を確認して ready を返す。
   async prepareRemoval(
     worktreeId: string,
     force: boolean,
@@ -245,8 +215,6 @@ export class Worktrees {
       throw new Error("This worktree no longer exists.");
     }
 
-    // process_alive からの再実行では force の要否を再検査しない。準備中や実削除中に状態が
-    // 変わった場合は executeWorktreeRemoval の失敗として記録し、次の操作で再確認する。
     if (!force && !processesToStop) {
       if (await isWorktreeDirty(worktree.worktreePath)) {
         return { status: "dirty" };
@@ -303,9 +271,6 @@ export class Worktrees {
     return { status: "ready" };
   }
 
-  // ready 後のバックグラウンド削除。ここから確認ダイアログへ状態を戻すことはない。
-  // 準備後に新しいプロセスや dirty が発生した場合は warning、その他の失敗は error center に
-  // 記録し、成功・失敗にかかわらず一覧を再取得して最新の状態へ揃える。
   async executeRemoval(
     worktreeId: string,
     force: boolean,
@@ -343,8 +308,6 @@ export class Worktrees {
     }
 
     try {
-      // git worktree のロックは .git 配下に残るファイルで、かけたプロセス (Claude Code など) が
-      // 異常終了すると残留する。生きたプロセスがないことを再確認済みなので、解除してから消す。
       if (worktree.locked) {
         await unlockGitWorktree(worktree.repoPath, worktree.worktreePath);
       }
@@ -392,8 +355,6 @@ export class Worktrees {
     );
   }
 
-  // worktree の repo と Git の位置。worktreePath は normalizeWorktreePathKey で正規化してあり、同じ
-  // worktree なら、どこから引いても同じ文字列になる。削除の知らせで渡す path も同じ。
   private async findWorktree(worktreeId: string): Promise<{
     repoId: string;
     repoPath: string;
@@ -418,7 +379,6 @@ export class Worktrees {
         worktreePath: normalizeWorktreePathKey(repo.repoPath),
         branch,
         headSha,
-        // main worktree は git の仕様上ロックできない
         locked: false,
       };
     }

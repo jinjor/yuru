@@ -14,22 +14,17 @@ import { coverDuringDrag } from "./dragOverlay";
 import { clamp } from "./layout";
 import styles from "./Reorder.module.css";
 
-// これ未満で離したら並び替えではなくクリック。
 const DRAG_THRESHOLD_PX = 4;
-// スクロールコンテナの端から何 px を自動スクロールの反応域にするか。端で最大速度になる。
 const AUTO_SCROLL_ZONE_PX = 28;
 const AUTO_SCROLL_MAX_SPEED_PX = 14;
 
 type ReorderAxis = "vertical" | "horizontal";
 
 interface ReorderItemMetrics {
-  // スクロールコンテナの content 座標 (viewport 座標 + スクロール量)。この座標で持つと
-  // 自動スクロールしても測り直さずに済む。
   start: number;
   size: number;
 }
 
-// 縦か横かで読む座標が変わるだけなので、軸の違いはこの表に閉じる。
 interface AxisAccess {
   overflowProperty: "overflowY" | "overflowX";
   pointerPosition: (event: { clientX: number; clientY: number }) => number;
@@ -76,11 +71,9 @@ interface DragSession {
   itemIds: readonly string[];
   metrics: ReorderItemMetrics[];
   fromIndex: number;
-  // 掴んだ項目が占める幅 (項目の大きさ + 隣との隙間)。どく項目はこの分だけずれる。
   slotSize: number;
   minOffset: number;
   maxOffset: number;
-  // スクロール可能な最も近い祖先。無ければ null (自動スクロールせず viewport 座標で扱う)。
   scrollContainer: HTMLElement | null;
   containerStart: number;
   containerEnd: number;
@@ -116,17 +109,12 @@ const ReorderGroupContext = createContext<ReorderGroupContextValue | null>(null)
 const ReorderItemContext = createContext<ReorderItemContextValue | null>(null);
 
 interface ReorderGroupProps {
-  // 現在の並び。ドラッグ中にこれが変わったら書き込まずに取り消す。
   itemIds: readonly string[];
-  // 項目が縦に並ぶか横に並ぶか。既定は縦。
   axis?: ReorderAxis;
-  // 並びが変わって離したときだけ呼ぶ。渡すのは並び替え後の全 ID と、動かした項目の ID。
   onReorder: (itemIds: string[], movedItemId: string) => void;
   children: ReactNode;
 }
 
-// 1 つの入れ物の中を 1 次元に並び替える範囲を宣言する。配下の ReorderItem が
-// ドラッグで移動し、落ちる場所を空けるために他の ReorderItem が 1 スロット分ずれる。
 export function ReorderGroup({
   itemIds,
   axis = "vertical",
@@ -168,7 +156,6 @@ export function ReorderGroup({
 
   const itemIdsKey = itemIds.join("\n");
   useEffect(() => {
-    // ドラッグ中に項目が増減すると開始時に測った矩形が実物と食い違うため、取り消す。
     return () => {
       stopRef.current?.();
     };
@@ -185,13 +172,9 @@ export function ReorderGroup({
 interface ReorderItemProps {
   id: string;
   children: ReactNode;
-  // 掴まれている間だけ、項目を包む要素に足す class。中身の側が、掴まれている間の見た目を
-  // 「この class の直下の自分」として書く。
   draggingClassName?: string;
 }
 
-// 並び替え対象の 1 項目。中身は任意の UI でよい。内側に ReorderHandle を置かなければ
-// 項目全体がドラッグの開始点になり、置いた場合は ReorderHandle の中だけになる。
 export function ReorderItem({ id, children, draggingClassName }: ReorderItemProps) {
   const group = useContext(ReorderGroupContext);
   if (!group) {
@@ -256,7 +239,6 @@ interface ReorderHandleProps {
   children: ReactNode;
 }
 
-// ReorderItem のうち、ドラッグを始められる領域を一部に絞りたいときに包む。
 export function ReorderHandle({ children }: ReorderHandleProps) {
   const item = useContext(ReorderItemContext);
   if (!item) {
@@ -283,7 +265,6 @@ interface ReorderIgnoreProps {
   children: ReactNode;
 }
 
-// 項目の中の閉じるボタンやメニューなど、ドラッグの開始点にしたくない要素を包む。
 export function ReorderIgnore({ children }: ReorderIgnoreProps) {
   return (
     <span
@@ -326,8 +307,6 @@ function runReorderDrag({
   let session: DragSession | null = null;
   let uncover: (() => void) | null = null;
 
-  // ポインタの位置から落ちる位置を決め直す。ポインタが動いた時と、止まったまま
-  // 自動スクロールした時の両方から呼ぶ。
   const applyPointer = (activeSession: DragSession, pointerPosition: number): void => {
     activeSession.pointerPosition = pointerPosition;
     const offset = computeDragOffset(activeSession);
@@ -386,12 +365,8 @@ function runReorderDrag({
   };
 
   const handlePointerUp = (upEvent: PointerEvent): void => {
-    // 最後の pointermove と pointerup が同じフレームに続けて届くこともあるので、
-    // 離した位置で決め直してから確定する。
     if (session) {
       applyPointer(session, axisAccess.pointerPosition(upEvent));
-      // 掴んだ項目はポインタに付いて動くので、離すと同じ項目の click が続けて届く。
-      // 並び替えは選択を変えないので、その 1 回だけ握り潰す。
       suppressNextClick();
     }
     const targetIndex = session?.targetIndex;
@@ -435,12 +410,9 @@ function suppressNextClick(): void {
     window.removeEventListener("click", swallowClick, true);
   };
   window.addEventListener("click", swallowClick, true);
-  // ポインタを離した先が別の要素なら click は来ない。次のタスクまで待って外し、
-  // 後から来る普通の click を巻き込まないようにする。
   setTimeout(() => window.removeEventListener("click", swallowClick, true), 0);
 }
 
-// ドラッグ中の、項目を包む要素の状態。掴んでいる項目は dragging、どく側は shift。
 function getItemDragState(view: DragView | null, itemId: string): "dragging" | "shift" | undefined {
   if (!view) {
     return undefined;
@@ -462,7 +434,6 @@ function buildItemDragStyle(view: DragView | null, itemId: string): CSSPropertie
   return { transform: view.axis.translate(computeItemShift(view, index)) };
 }
 
-// 掴んだ項目が抜けた場所と落ちる場所の間にある項目だけが 1 スロット分ずれる。
 function computeItemShift(view: DragView, index: number): number {
   if (view.fromIndex < index && index <= view.targetIndex) {
     return -view.slotSize;
@@ -525,7 +496,6 @@ function startSession(
     metrics,
     fromIndex,
     slotSize: computeSlotSize(metrics, fromIndex),
-    // 掴んだ項目は自分の入れ物から出られない。
     minOffset: first.start - dragged.start,
     maxOffset: last.start + last.size - dragged.size - dragged.start,
     scrollContainer,
@@ -538,8 +508,6 @@ function startSession(
   };
 }
 
-// 掴んだ項目を抜くと詰まる幅。隣との隙間を含むので、項目の大きさがばらばらでも
-// 間にある項目はどれもちょうどこの分だけずれる。
 function computeSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): number {
   const dragged = metrics[fromIndex];
   const next = metrics[fromIndex + 1];
@@ -560,11 +528,6 @@ function computeDragOffset(session: DragSession): number {
   );
 }
 
-// 落ちる位置 = 掴んだ項目より手前に来る項目の数。基準は「掴んだ項目を抜いた後」の
-// 各項目の中心で、掴んだ項目が抜けた分 (index が後ろなら 1 スロット) だけ詰めて考える。
-// 比較する位置はその中心から半スロット後ろ = 「その項目の前に置く」場合と「後ろに置く」
-// 場合のちょうど中間なので、半スロット動かすたびに 1 つずつ入れ替わる。基準側は
-// ドラッグ中ずっと動かないため、境界で行ったり来たりするちらつきも起きない。
 function resolveTargetIndex(
   metrics: readonly ReorderItemMetrics[],
   fromIndex: number,
@@ -598,7 +561,6 @@ function autoScroll(session: DragSession, offset: number): void {
   const distanceFromStart = session.pointerPosition - session.containerStart;
   const distanceFromEnd = session.containerEnd - session.pointerPosition;
   const scroll = session.axis.scroll(container);
-  // 掴んだ項目がその方向の端に達していたら、行き止まりなのでスクロールもしない。
   if (distanceFromStart < AUTO_SCROLL_ZONE_PX && offset > session.minOffset) {
     session.axis.setScroll(
       container,

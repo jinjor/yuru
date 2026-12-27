@@ -45,28 +45,28 @@
       "renders": 418
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
-      "commits": 26,
-      "renders": 582
+      "commits": 27,
+      "renders": 585
     },
     "edit-mode.test.ts › 削除済みファイルは編集に入れず、保存でも復活しない": {
-      "commits": 23,
-      "renders": 478
+      "commits": 21,
+      "renders": 462
     },
     "edit-mode.test.ts › 種類が不明なバイナリファイルは編集時に拒否する": {
-      "commits": 27,
-      "renders": 554
+      "commits": 28,
+      "renders": 568
     },
     "edit-mode.test.ts › 編集モードでも Cmd+F で文字列を検索できる": {
-      "commits": 29,
-      "renders": 630
+      "commits": 30,
+      "renders": 633
     },
     "edit-mode.test.ts › 編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る": {
       "commits": 29,
-      "renders": 548
+      "renders": 546
     },
     "edit-mode.test.ts › 編集モードは worktree の再表示時に非表示中のファイル更新を読み直す": {
-      "commits": 52,
-      "renders": 1278
+      "commits": 49,
+      "renders": 1264
     },
     "error-log.test.ts › エラーログ: 導線から一覧を開け、報告されたエラーが連続まとめ付きで表示される": {
       "commits": 10,
@@ -481,24 +481,24 @@
       "renders": 616
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
-      "commits": 45,
-      "renders": 1215
+      "commits": 43,
+      "renders": 1185
     },
     "topic-view-keep-alive.test.ts › topic の表示状態は切り替えても保たれ、hidden 中の更新と session の終了に追従する": {
-      "commits": 116,
-      "renders": 3187
+      "commits": 125,
+      "renders": 3299
     },
     "topic-view-keep-alive.test.ts › 同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展開・検索語が残る": {
       "commits": 36,
       "renders": 860
     },
     "topic-view-keep-alive.test.ts › 訪問済みの topic に外から始めた session は、表示中のタブを変えずにタブへ加わる": {
-      "commits": 34,
-      "renders": 886
+      "commits": 35,
+      "renders": 902
     },
     "topic-view-memo.test.ts › App の無関係な state 更新では TopicView を再描画しない": {
-      "commits": 19,
-      "renders": 400
+      "commits": 21,
+      "renders": 416
     },
     "topic-worktrees.test.ts › External のファイルを開いたまま worktree を切り替えても、外のファイルの表示は残る": {
       "commits": 40,

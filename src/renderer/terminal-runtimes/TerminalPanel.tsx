@@ -16,8 +16,6 @@ interface TerminalPanelProps {
   renderHome: () => ReactNode;
 }
 
-// ターミナルの欄の枠。タブ列・選択フォールバック・kill・終了通知を受け持ち、
-// 選択中の端末と Home の中身は呼び出し側に委ねる。
 export function TerminalPanel({
   tabs,
   selectedTerminalRuntimeId,

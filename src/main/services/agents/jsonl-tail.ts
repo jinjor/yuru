@@ -7,10 +7,6 @@ interface LatestJsonlEntry<T> {
   completeByteOffset: number;
 }
 
-// JSONL を末尾からたどり、parser が最初に受理した record で停止する。
-// completeByteOffset は末尾の改行直後を指し、呼び出し側が以後の追記だけを
-// 読み進めるために使う。改行のない末尾 record は、追記途中かもしれないため
-// entry として返せても offset には含めない。
 export async function readLatestJsonlEntry<T>(
   handle: fs.promises.FileHandle,
   fileSize: number,

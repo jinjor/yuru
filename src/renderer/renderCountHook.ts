@@ -1,6 +1,17 @@
+interface NamedComponentType {
+  (...args: never[]): unknown;
+  displayName?: unknown;
+}
+
+interface TopicViewFiberProps {
+  topicId?: unknown;
+}
+
 interface ReactFiber {
   tag: number;
   flags: number;
+  type: NamedComponentType | null;
+  memoizedProps: TopicViewFiberProps | null;
   child: ReactFiber | null;
   sibling: ReactFiber | null;
   alternate: ReactFiber | null;
@@ -23,17 +34,31 @@ interface ReactDevToolsHook {
 }
 
 const PERFORMED_WORK_FLAG = 1;
-// FunctionComponent (0)、ClassComponent (1)、ForwardRef (11)、SimpleMemoComponent (15)。
-// MemoComponent (14) は内側の FunctionComponent (0) を包むため二重計上を避けて除外する。
 const RENDERED_COMPONENT_TAGS = new Set([0, 1, 11, 15]);
+
+function recordTopicViewRender(fiber: ReactFiber): void {
+  if (typeof fiber.type !== "function" || fiber.type.displayName !== "TopicView") {
+    return;
+  }
+  const topicId = fiber.memoizedProps?.topicId;
+  if (typeof topicId !== "string") {
+    return;
+  }
+  window.__yuruTopicViewRenderCounts ??= {};
+  window.__yuruTopicViewRenderCounts[topicId] =
+    (window.__yuruTopicViewRenderCounts[topicId] ?? 0) + 1;
+}
 
 function countRenderedComponents(fiber: ReactFiber | null): number {
   if (!fiber) {
     return 0;
   }
-  let count =
-    RENDERED_COMPONENT_TAGS.has(fiber.tag) && (fiber.flags & PERFORMED_WORK_FLAG) !== 0 ? 1 : 0;
-  // child が前回 commit と同一参照なら、そのサブツリーは丸ごと bailout している。
+  const performedWork =
+    RENDERED_COMPONENT_TAGS.has(fiber.tag) && (fiber.flags & PERFORMED_WORK_FLAG) !== 0;
+  if (performedWork) {
+    recordTopicViewRender(fiber);
+  }
+  let count = performedWork ? 1 : 0;
   if (fiber.child && fiber.child !== fiber.alternate?.child) {
     let child: ReactFiber | null = fiber.child;
     while (child) {

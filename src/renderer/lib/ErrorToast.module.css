@@ -1,5 +1,4 @@
 @layer lib {
-  /* その場で失敗を伝える一時通知。連続して出た分は右下から縦に積む。 */
   .errorToastStack {
     position: fixed;
     right: 16px;

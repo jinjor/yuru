@@ -1,7 +1,5 @@
 import type { GitFileStatus, GitPathState } from "../../../shared/changes.js";
 
-// Changes の Conflicted・Staged・Unstaged の段に並べるファイルと、変更のあるパス一覧。
-// conflicted な path は indexStatus / worktreeStatus が空なので、Staged・Unstaged には入らない。
 export function buildChangeFiles(pathStates: readonly GitPathState[]): {
   changedPaths: string[];
   conflictedFiles: GitFileStatus[];

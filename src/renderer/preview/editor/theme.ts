@@ -3,7 +3,6 @@ import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 
-// 閲覧側 (Shiki dark-plus) とテーマを寄せて、モード切替時の違和感を抑える。
 const editorTheme = EditorView.theme(
   {
     "&": {

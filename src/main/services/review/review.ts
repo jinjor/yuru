@@ -19,7 +19,6 @@ import {
 import { removeFileReviews, setFileReview, setFileReviews } from "./store.js";
 
 interface ReviewEvents {
-  // worktree の Reviewed 状態が変わった。読み直した値を送り終えてから解決する。
   reviewStateChanged(worktreeId: string): Promise<void>;
 }
 
@@ -54,14 +53,11 @@ function formatUnreviewableFile(
     : `"${filePath}" has no changes in scope "${scope}".`;
 }
 
-// ファイルごとの Reviewed マーク。Changes が読んだ Git スナップショットの上に乗る外側サービス。
 export class Review {
   private readonly events: ReviewEvents;
   private readonly changes: Changes;
   private readonly worktrees: Worktrees;
   private readonly errors: Errors;
-  // worktree ごとに、最後に計算したスナップショットの Reviewed 状態。review:state と
-  // review:file が同じスナップショットで git を二度走らせないよう使い回す。
   private readonly reviewStates = new Map<
     string,
     { snapshot: ChangesSnapshot; state: Promise<WorktreeReviewState | null> }
@@ -221,7 +217,6 @@ export class Review {
         message: `"${normalized.outsidePath}" is outside the worktree "${path.resolve(worktreePath)}".`,
       });
     }
-    // 直前の編集やコミットを取りこぼさないよう、最新のスナップショットを読み直してから検証する。
     await this.changes.loadGitState(worktreeId);
     const snapshot = this.changes.getCachedSnapshot(worktreeId);
     if (!snapshot) {

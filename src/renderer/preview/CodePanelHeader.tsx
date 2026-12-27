@@ -7,17 +7,13 @@ import { PanelHeader } from "../lib/PanelHeader";
 import styles from "./preview.module.css";
 
 interface CodePanelHeaderProps {
-  // 開いているファイルの worktree の名前。worktree の外のファイルなら null (External と出す)。
   worktreeBadge: string | null;
   baseBranch?: string;
-  // repo-relative なファイルパス (前方がディレクトリ、末尾がファイル名)。
   path: string;
   mode: FileViewMode;
   onModeChange: (mode: FileViewMode) => void;
-  // 描画できる形式では閲覧の左にプレビューモードを出す。
   showPreview: boolean;
   canEdit: boolean;
-  // canEdit が false のときに編集アイコンへ出す理由 (tooltip)。
   editDisabledReason?: string;
   lineStat?: GitLineStat;
   reviewed?: boolean;

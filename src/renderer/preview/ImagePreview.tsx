@@ -10,12 +10,10 @@ import styles from "./preview.module.css";
 
 interface ImagePreviewProps {
   path: string;
-  // 表示する差分の種類。なしは差分なしの通常表示。
   scope?: GitChangeScope;
   worktreeId: string;
 }
 
-// 画像の自然サイズ (px)。デコードできない画像は null になる。
 interface ImageSize {
   width: number;
   height: number;
@@ -33,9 +31,7 @@ type LoadState =
 
 export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
-  // 読み込み中は前の購読の値が残っていることがあるので、新しい値が届くまで測らない。
   const document = live.loading || live.failed ? null : (live.value ?? null);
-  // 表示に使う、測り終えた画像。どの購読で届いた中身かと対で持つ。
   const subscriptionKey = JSON.stringify([worktreeId, path, scope ?? null]);
   const [measured, setMeasured] = useState<{
     subscriptionKey: string;
@@ -48,7 +44,6 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
       return;
     }
     let cancelled = false;
-    // 自然サイズは <img> に読ませて測る。両側そろってから出して、表示後の寸法変化を避ける。
     void Promise.all([loadImageLayer(document.original), loadImageLayer(document.current)]).then(
       ([original, current]) => {
         if (!cancelled) {
@@ -61,11 +56,6 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
     };
   }, [document, subscriptionKey]);
 
-  // ファイルや scope が変わったら前の画像を残さない。ヘッダのファイル名と Reviewed は
-  // 新しい選択に進むので、古い画像を出したままにすると
-  // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
-  // 隠れていた画面に戻ったときも、新しい中身が届くまでは古い画像を表示しない。
-  // 同じ購読の中で中身が変わったときは、測り終えるまで前の画像を出し続ける。
   const state: LoadState = live.loading
     ? { status: "loading" }
     : document === null
@@ -84,7 +74,6 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
 
   const { original, current } = state;
 
-  // 片側だけ = 追加または削除。中身が同じなら差分ではない。どちらも 1 枚で見せる。
   if (
     original === null ||
     current === null ||
@@ -122,7 +111,6 @@ function ImageSideView({
   label,
 }: {
   layer: ImageLayer;
-  // 両側を同じ倍率で見せるための共通の座標系。null なら自然サイズが分からないので成り行きで置く。
   box: ImageSize | null;
   label: string | null;
 }) {
@@ -132,12 +120,10 @@ function ImageSideView({
         <div
           className={styles.imageStage}
           style={{
-            // 拡大はせず、パネルが狭いときだけ縮める。
             width: `min(100%, ${box.width}px)`,
             aspectRatio: `${box.width} / ${box.height}`,
           }}
         >
-          {/* box に対する相対サイズで左上に置く。寸法が違っても倍率がそろい、差がそのまま見える。 */}
           <img
             className={styles.imageLayer}
             src={previewFileUrl(layer.image)}
@@ -164,7 +150,6 @@ async function loadImageLayer(image: PreviewSide | null): Promise<ImageLayer | n
   return { image, size: await loadImageSize(previewFileUrl(image)) };
 }
 
-// デコードできない画像と、幅・高さを持たない画像は null (寸法を出さず、倍率もそろえない)。
 function loadImageSize(url: string): Promise<ImageSize | null> {
   return new Promise((resolve) => {
     const image = new Image();

@@ -2,23 +2,16 @@ import os from "os";
 import type { GitHubItem, GitHubPullRequest, PullRequestSummary } from "../../../shared/github.js";
 import { exec, execAllowingFailure } from "../../infra/exec.js";
 
-// 問い合わせる単位。branch は「その branch の最新 PR」、number は「その番号の Issue か PR」。
-// どちらも 1 回の問い合わせにまとめて取る。
 export type GitHubTarget =
   | { kind: "branch"; repoSlug: string; branch: string }
   | { kind: "number"; repoSlug: string; number: number };
 
-// GitHub から取れた 1 件。status は renderer にそのまま渡す分で、残りは main だけが使う。
 export interface FetchedGitHubItem {
   status: GitHubItem;
   title: string;
-  // PR の head コミット。その branch の PR かどうかの判定に使う。
-  // issue は null。
   headRefOid: string | null;
 }
 
-// gh で GitHub に問い合わせたが、答えを得られなかった。message は何が起きたかの要約で、
-// cause は gh が出した理由。
 class GitHubApiError extends Error {
   constructor(message: string, detail: string) {
     super(message, { cause: detail });
@@ -26,11 +19,8 @@ class GitHubApiError extends Error {
   }
 }
 
-// まとめて問い合わせた結果。
 interface FetchedGitHubItems {
-  // 解決できた対象の値。キーは gitHubTargetKey。
   items: ReadonlyMap<string, FetchedGitHubItem | null>;
-  // 一部の repository を解決できなかったときの理由。全部解決できたら null。
   partialGitHubApiError: GitHubApiError | null;
 }
 
@@ -39,8 +29,6 @@ interface TimedValue<T> {
   value: T;
 }
 
-// gh の存在・認証は滅多に変わらないので長めに覚える。gh auth status は
-// GitHub API を叩くため、ポーリングのたびに確認するとそれ自体がリクエストになる。
 const GH_STATUS_TTL_MS = 5 * 60_000;
 
 let ghAvailableCache: TimedValue<boolean> | null = null;
@@ -139,9 +127,6 @@ export async function getGitHubRepoSlug(repoPath: string): Promise<string | null
   return slug;
 }
 
-// GitHub の Issue / PR の URL を監視対象に変える。GitHub は issue と PR で番号の
-// 名前空間が 1 つなので、/issues/ と /pull/ のどちらの URL でも同じ 1 件を指す。
-// 種別は URL からは決められず、GitHub の応答で決まる。
 export function parseGitHubItemUrl(url: string): GitHubTarget | null {
   const parsed = URL.parse(url);
   if (parsed?.hostname !== "github.com") {
@@ -151,7 +136,6 @@ export function parseGitHubItemUrl(url: string): GitHubTarget | null {
   return match ? { kind: "number", repoSlug: match[1], number: Number(match[2]) } : null;
 }
 
-// 同じ対象を 1 回だけ取るためのキー。repo 名の大小は GitHub 上で区別されないので揃える。
 export function gitHubTargetKey(target: GitHubTarget): string {
   const repoSlug = target.repoSlug.toLowerCase();
   return target.kind === "branch" ? `${repoSlug}@${target.branch}` : `${repoSlug}#${target.number}`;
@@ -174,9 +158,6 @@ function targetAlias(alias: string, target: GitHubTarget): string {
   );
 }
 
-// 全 repository の全対象を 1 クエリに束ねる。repository をエイリアスで並べ、その中に
-// 対象 1 件を 1 エイリアスで入れる。何件載せてもレート消費は 1 クエリ分
-// (実測で 2 repository x 20 エイリアスでも cost 1)。
 function buildGitHubItemsQuery(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
 ): string {
@@ -256,10 +237,6 @@ function parseFetchedGitHubItem(node: unknown): FetchedGitHubItem | null {
   };
 }
 
-// 解決できた対象だけを返す。ある repository が解決できなかった (削除された・権限が
-// 無くなったなど) 場合、その repository のエイリアスは null になるので、その分の対象は
-// 結果に入らない = 今回は取得しなかった扱いになる。クエリ全体が失敗して data すら
-// 取れないときは null。
 function parseGitHubItemsResponse(
   raw: string,
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
@@ -284,7 +261,6 @@ function parseGitHubItemsResponse(
     }
     for (const [index, target] of targets.entries()) {
       const alias = (repository as Record<string, unknown>)[`t${index}`];
-      // branch は「最新の 1 件」の配列で、number は対象そのものが返る。
       const node =
         target.kind === "branch"
           ? ((alias as { nodes?: unknown })?.nodes as unknown[] | undefined)?.[0]
@@ -295,9 +271,6 @@ function parseGitHubItemsResponse(
   return result;
 }
 
-// 全 repository の対象をまとめて 1 回で取る。返るのは解決できた対象だけで、
-// 取れなかった分は前回値をそのまま使う。null は gh が無いかログインしていないので、
-// 問い合わせなかったこと。1 件も取れなければ GitHubApiError を投げる (通信失敗・応答が想定外)。
 export async function fetchGitHubItems(
   targetsByRepoSlug: ReadonlyMap<string, readonly GitHubTarget[]>,
 ): Promise<FetchedGitHubItems | null> {
@@ -305,9 +278,6 @@ export async function fetchGitHubItems(
     return null;
   }
 
-  // gh api graphql は errors が 1 件でもあると非ゼロで終了するが、GraphQL は解決できた
-  // 分を stdout に返す。1 つの repository が解決不能でも他のステータスは出したいので、
-  // 終了コードではなく stdout の中身で成否を判断する。
   const { stdout, error } = await execAllowingFailure(
     "gh",
     ["api", "graphql", "-f", `query=${buildGitHubItemsQuery(targetsByRepoSlug)}`],
@@ -316,25 +286,21 @@ export async function fetchGitHubItems(
 
   const items = parseGitHubItemsResponse(stdout, targetsByRepoSlug);
   if (!items) {
-    // 通信断や認証切れなど、クエリ全体の失敗。
     throw graphqlFailure(error);
   }
   return {
     items,
-    // 一部の repository だけが解決できなかった。取れた分と一緒に理由を返す。
     partialGitHubApiError: error
       ? new GitHubApiError("Some GitHub repositories could not be read.", error.message)
       : null,
   };
 }
 
-// first は GitHub の 1 ページの上限。返るのは merged PR 1 件と open な PR だけなので、実際には届かない。
 const PULL_REQUESTS_CONTAINING_COMMIT_QUERY =
   "query($owner: String!, $name: String!, $oid: GitObjectID!) { " +
   "repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit { " +
   `associatedPullRequests(first: 100) { nodes { ${PULL_REQUEST_FIELDS} bodyText } } } } } }`;
 
-// 応答が想定外なら null。commit が GitHub に無い (まだ push していない) ときは空配列。
 function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSummary[] | null {
   let parsed: unknown;
   try {
@@ -376,10 +342,6 @@ function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSumm
   return pullRequests;
 }
 
-// commit に紐づく PR。GitHub のスキーマの説明では、その commit を入れた merged PR と、
-// commit がまだ default branch に無いときはそれを含む open な PR が返る。
-// blame のカードに出す、その commit を含む PR。repo が GitHub に無いか、gh が無いか
-// ログインしていなければ null。問い合わせて答えを得られなければ GitHubApiError を投げる。
 export async function findPullRequestsContainingCommit(
   repoPath: string,
   oid: string,
@@ -424,8 +386,6 @@ async function fetchPullRequestsContainingCommit(
   return result;
 }
 
-// gh api graphql の応答から結果を取り出せなかったときの例外。gh が失敗していればその理由、
-// 失敗していなければ応答の形が想定外だったことを添える。
 function graphqlFailure(error: Error | null): GitHubApiError {
   if (error) {
     return new GitHubApiError("Could not query GitHub.", error.message);
@@ -436,10 +396,6 @@ function graphqlFailure(error: Error | null): GitHubApiError {
   );
 }
 
-// branch 名で聞いた PR のうち、その branch の今の head の PR とみなせるもの。GitHub は branch 名で
-// 最後に作られた PR を返すが、branch 名は使い回されるので、昔の同名 branch の PR が返ることがある。
-// open / draft は同じ branch への push で更新されるので名前が同じなら十分。merged / closed は、
-// PR の head が branch の今の head と同じときだけ、その branch の PR とみなす。
 export function selectBranchPullRequest(
   fetched: FetchedGitHubItem | null,
   headSha: string,

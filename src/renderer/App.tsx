@@ -25,7 +25,6 @@ import { PaneResizeHandle } from "./lib/PaneResizeHandle";
 import { useLive } from "./lib/useLive";
 import styles from "./App.module.css";
 
-// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noRepos: RepoListItem[] = [];
 const noTopics: TopicListItem[] = [];
 
@@ -34,8 +33,6 @@ const MIN_PANE_WIDTH_PX = 220;
 const MIN_CENTER_COLUMN_WIDTH_PX = 520;
 const MIN_EMPTY_CENTER_COLUMN_WIDTH_PX = 640;
 
-// 選んでいたものが無くなったときの次の選択。topic なら同じ repo の topic、別の repo の topic、
-// どちらも無ければ最初の repo の main。
 function fallbackSelection(
   repos: readonly RepoListItem[],
   topics: readonly TopicListItem[],
@@ -71,7 +68,6 @@ export function App() {
     topicsLive.value !== undefined &&
     !topicsLive.failed;
 
-  // 最後に選んでいたもの。起動したときは保存してあったものを選び直す。
   const [selection, setSelection] = useState<SidebarSelection | null>(null);
   const [selectionRestored, setSelectionRestored] = useState(false);
   if (!selectionRestored && loaded) {
@@ -79,7 +75,6 @@ export function App() {
     const saved = topicsLive.value?.selection ?? null;
     setSelection(saved && isAvailable(saved, repos, topics) ? saved : null);
   }
-  // 選んでいた topic や repo が無くなったら、残っているものへ移る。
   if (loaded && selection !== null && !isAvailable(selection, repos, topics)) {
     setSelection(fallbackSelection(repos, topics, null));
   }
@@ -93,7 +88,6 @@ export function App() {
     (topicId: string) => select({ kind: "topic", topicId }),
     [select],
   );
-  // 閉じる topic を選んでいたら、閉じる前に次の選択へ移る。
   const handleTopicClosing = useCallback(
     (topic: TopicListItem): void => {
       if (selection?.kind !== "topic" || selection.topicId !== topic.topicId) {
@@ -111,7 +105,6 @@ export function App() {
     [repos, select, selection, topics],
   );
 
-  // ペインの大きさ。保存してあれば、起動して最初に届いたときに使う。
   const [layout, setLayout] = useState(DEFAULT_LAYOUT);
   const layoutRef = useRef(layout);
   const layoutLive = useLive("layout:state");
@@ -122,7 +115,6 @@ export function App() {
       setLayout(layoutLive.value);
     }
   }
-  // ドラッグ中は描画を待たずに次の大きさを決めるので、最新の大きさを ref にも置いておく。
   useLayoutEffect(() => {
     layoutRef.current = layout;
   }, [layout]);
@@ -133,7 +125,6 @@ export function App() {
   const saveLayout = useCallback((): void => {
     void invoke("layout:save", layoutRef.current);
   }, []);
-  // ペインの仕切りのドラッグ。描画のたびに作り直さず、topic と main の画面に同じものを渡す。
   const paneResize = useMemo<PaneResize>(
     () => ({
       startExplorerResize(event, centerColumnWidth) {

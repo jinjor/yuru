@@ -31,7 +31,6 @@
       border: 0;
       text-align: left;
 
-      /* header 自体は space-between なので、合計行数だけを右端に寄せる */
       .changeSectionViewLineStat {
         margin-left: auto;
       }
@@ -53,7 +52,6 @@
       flex-shrink: 0;
     }
 
-    /* ブランチ名は長くなりうる。右端の行数を押し出さないよう、ここで省略する。 */
     .changeSectionViewBase {
       min-width: 0;
       overflow: hidden;
@@ -90,9 +88,6 @@
         background: rgba(123, 193, 255, 0.1);
       }
 
-      /* テストファイルは下線で示す。色は git の状態が使い切っているため使えない。
-         下線と打ち消し線は同じ text-decoration を奪い合うので、
-         レビュー済みの規則を後に置いて打ち消し線を優先させる。 */
       &.testFile .changeFilename {
         text-decoration: underline;
         text-decoration-thickness: 1px;

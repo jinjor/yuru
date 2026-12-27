@@ -2,8 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { getYuruHome } from "../../../yuru-paths.js";
 
-// Claude は Agent Skills の標準の置き場所を読まない。Yuru の skill を plugin に包み、
-// Yuru が起動する session にだけ --plugin-dir で渡す。
 const MANIFEST = {
   name: "yuru",
   description: "Use Yuru to create task worktrees and start agent sessions.",

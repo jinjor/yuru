@@ -58,8 +58,6 @@ import {
   type ApiServer,
 } from "./api/index.js";
 
-// Yuru を topic の session の端末から起動すると、起動した側の Yuru に向けた Trace2 の送り先を
-// 受け継ぐ。Yuru 自身が動かす git のイベントは、そちらへ送らない。
 delete process.env.GIT_TRACE2_EVENT;
 
 let mainWindow: BrowserWindow | null = null;
@@ -68,8 +66,6 @@ let servicesStopped = false;
 let servicesStopping: Promise<void> | null = null;
 
 const HIDE_WINDOW_FOR_E2E = process.env.YURU_E2E_HIDE_WINDOW === "1";
-// YURU_SAVE_ENERGY=0 で起動すると、フォーカスが戻ったときにすぐ読み直すのをやめ、重い読み直しも
-// フォーカスにかかわらず続ける。画面の鮮度への影響を比べるためのもの。
 const saveEnergy = process.env.YURU_SAVE_ENERGY !== "0";
 const apiSocketPath = getApiSocketPath();
 const yuruCliPath = path.join(app.getAppPath(), "scripts", "yuru-cli", "index.mjs");
@@ -205,8 +201,6 @@ const bookmarks = new Bookmarks(
   { gitHub, errors, externalUrl, topics },
 );
 
-// 画面からの Yuru 自身の更新。更新できるのは、いま動いているのが差し替え対象の
-// Yuru.app 自身のときだけ (開発版は unavailable になる)。
 const yuruUpdate = new YuruUpdate(
   {
     runningApp: {
@@ -276,20 +270,16 @@ async function createWindow(): Promise<void> {
       nodeIntegration: false,
       sandbox: true,
       plugins: true,
-      // sandbox と contextIsolation を維持したまま、iframe でも preload のクリック監視を動かす。
       nodeIntegrationInSubFrames: true,
     },
   });
 
-  // ブラウザ起動は送信元を検証する IPC だけで受け付け、PDF の popup は拒否する。
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
-  // 外部ブラウザを開くのは preload が確認したリンク操作だけ。自動転送はここで止める。
   onFrameNavigate(mainWindow.webContents, (navigation) =>
     preview.shouldPreventFrameNavigation(navigation),
   );
 
-  // 画面を読み込み直すと、購読をやめる側 (renderer) がいなくなる。
   mainWindow.webContents.on("did-navigate", () => {
     preview.clearGrants();
     live.unsubscribeAll();
@@ -302,8 +292,6 @@ async function createWindow(): Promise<void> {
     mainWindow?.setTitle(windowTitle);
   });
 
-  // 画面が急に消える・固まる系の後追い調査用。error center は main 側なので、
-  // renderer が死んでもリロード後にエラーログから確認できる。
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     preview.clearGrants();
     live.unsubscribeAll();
@@ -316,8 +304,6 @@ async function createWindow(): Promise<void> {
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
-// IPC を受け付ける送り元。HTML プレビューのリンクは、許可を出した preview iframe から届く。
-// それ以外は renderer のメインフレームからだけ受け付ける。
 function acceptsSender(name: string, event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
     return false;
@@ -342,7 +328,6 @@ function updateWindowState(patch: Partial<typeof windowState>): void {
 }
 
 async function stopApplicationServices(): Promise<void> {
-  // 定期取得や購読を止めてから、実行や取得の途中で残った子プロセスを止める。
   planUsage.stopForShutdown();
   live.unsubscribeAll();
   gitHubStatus.stop();
@@ -387,8 +372,6 @@ function ipcHandlers(): IpcHandlers {
 
 app.whenReady().then(async () => {
   if (!app.isPackaged) {
-    // 開発実行では素の Electron.app バンドルを起動するためパッケージの .icns が効かない。
-    // 代わりに実行時に Dock アイコンを設定する。
     app.dock?.setIcon(path.join(app.getAppPath(), "assets", "icon.png"));
   }
   app.setAboutPanelOptions({
@@ -396,10 +379,7 @@ app.whenReady().then(async () => {
     applicationVersion: app.getVersion(),
   });
   preview.registerProtocols();
-  // Electron はリクエストの判定を 1 つしか持てないので、使う service の判定をここでまとめる。
   filterRequests((request) => preview.shouldCancelRequest(request));
-  // Yuru 本体はブラウザの権限を使わない。プレビューの HTML が権限を求めても、確認を出したり
-  // 黙って許したりしない。
   denyBrowserPermissions();
   try {
     await agents.installYuruSkill(yuruSkillSourcePath);
@@ -453,15 +433,12 @@ app.whenReady().then(async () => {
     errors.recordAppError(errors.formatAppError(error)),
   );
 
-  // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に
-  // フォーカスがある間に Yuru から離れたり戻ったりしても届かない。
   app.on("browser-window-focus", () => {
     updateWindowState({ focused: true });
   });
   app.on("browser-window-blur", () => {
     updateWindowState({ focused: false });
   });
-  // 起動時にすでにフォーカスされていると focus イベントが来ないことがあるため。
   updateWindowState({ focused: Boolean(mainWindow?.isFocused()) });
 });
 
@@ -469,7 +446,6 @@ app.on("before-quit", (event) => {
   if (servicesStopped) {
     return;
   }
-  // 終了要求が重なっても、利用量取得の子プロセスと PTY の終了を待つ。
   event.preventDefault();
   servicesStopping ??= stopApplicationServices().then(() => {
     servicesStopped = true;

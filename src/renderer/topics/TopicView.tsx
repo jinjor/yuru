@@ -19,12 +19,10 @@ import { WorktreeChoicePopover } from "./WorktreeChoicePopover";
 interface TopicViewProps {
   topicId: string;
   githubRepoSlug: string | null;
-  // 前回選んでいた worktree。無ければ main を選ぶ。
   initialWorktreeId: string | null;
   paneResize: PaneResize;
 }
 
-// topic で開いているファイル。worktree ごとに記憶し、外のファイルは worktree をまたいで保つ。
 interface OpenedFiles {
   byWorktree: Record<string, PreviewSelection>;
   external: PreviewSelection | null;
@@ -38,8 +36,6 @@ interface WorktreeChoice {
   position: TerminalLinkPosition;
 }
 
-// ターミナルへドロップしたときに貼るパスの頭。session は repo のルートで動くので、ルートの下の
-// worktree はルートからの相対パス、外の worktree は絶対パスにする。
 function buildTerminalDropPathPrefix(rootPath: string, worktreePath: string): string {
   if (worktreePath === rootPath) {
     return "";
@@ -49,26 +45,14 @@ function buildTerminalDropPathPrefix(rootPath: string, worktreePath: string): st
     : `${worktreePath}/`;
 }
 
-// topic の画面。中央下は topic の session、右は topic の worktree とその Explorer、中央上は
-// 選んだ worktree (か外) のファイルを出す。session を切り替えても worktree とコードは変えず、
-// worktree を切り替えても session と Bookmarks は変えない。
-export const TopicView = memo(function TopicView({
+function TopicViewContent({
   topicId,
   githubRepoSlug,
   initialWorktreeId,
   paneResize,
 }: TopicViewProps) {
-  // memo の実効性を E2E で固定するための、計測専用の意図的な render 副作用。
-  // hidden 中は effect が動かないため、複数 instance の計測は effect では代替できない。
-  // oxlint-disable-next-line react/immutability
-  window.__yuruTopicViewRenderCounts ??= {};
-  // oxlint-disable-next-line react/immutability
-  window.__yuruTopicViewRenderCounts[topicId] =
-    (window.__yuruTopicViewRenderCounts[topicId] ?? 0) + 1;
-
   const worktrees = useLive("topics:worktrees", topicId).value;
   const [chosenWorktreeId, setChosenWorktreeId] = useState(initialWorktreeId);
-  // 選んだ worktree が消えていたら、残っている先頭 (main) を出す。
   const selectedWorktree =
     worktrees?.find((worktree) => worktree.worktreeId === chosenWorktreeId) ?? worktrees?.[0];
   const [openedFiles, setOpenedFiles] = useState<OpenedFiles>(noOpenedFiles);
@@ -103,12 +87,10 @@ export const TopicView = memo(function TopicView({
 
   const openTarget = useCallback(
     (worktreeId: string, kind: "file" | "directory", path: string, line?: number): void => {
-      // 外のパスは worktree を切り替えずに、選んでいる worktree の画面で開く。
       if (!isExternalPath(path)) {
         flushSync(() => switchWorktree(worktreeId));
       }
       if (kind === "directory") {
-        // パスの解決を待つ間に別の topic へ移っていたら、この画面は隠れていて handle が外れている。
         explorerPanelRef.current?.showDirectory(path);
         return;
       }
@@ -134,8 +116,6 @@ export const TopicView = memo(function TopicView({
     [openTarget, topicId],
   );
 
-  // URL リンクをクリックしたら開くだけでなく topic のブックマークにも登録する。
-  // 重複は main 側で除外される。
   const handleUrlActivate = useCallback(
     (url: string): void => {
       void invoke("bookmarks:add", topicId, url);
@@ -184,7 +164,6 @@ export const TopicView = memo(function TopicView({
     },
     [openFileInWorktree, selectedWorktreeId],
   );
-  // 選んでいる worktree で表示するファイル (外のファイルを開いている間はそちらを優先)。
   const activeSelection =
     openedFiles.external ??
     (selectedWorktreeId ? (openedFiles.byWorktree[selectedWorktreeId] ?? null) : null);
@@ -257,7 +236,11 @@ export const TopicView = memo(function TopicView({
       )}
     </>
   );
-});
+}
+
+TopicViewContent.displayName = "TopicView";
+
+export const TopicView = memo(TopicViewContent);
 
 interface TopicExplorerProps {
   worktrees: TopicWorktree[];
@@ -271,8 +254,6 @@ interface TopicExplorerProps {
   onOpenSelection: (selection: PreviewSelection | null) => void;
 }
 
-// 右の列の worktree の一覧と、選んだ worktree の Explorer。Explorer は worktree ごとに
-// 作り直し、前の worktree の結果が混ざらないようにする。
 function TopicExplorer({
   worktrees,
   selectedWorktree,

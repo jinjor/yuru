@@ -8,7 +8,6 @@ export function sortReposByIds(repos: RepoListItem[], repoIds: string[]): RepoLi
   );
 }
 
-// 並び替え直後の一覧。repo をまたがないので、対象 repo の topic だけを並べ替える。
 export function sortTopicsByIds(
   topics: TopicListItem[],
   repoId: string,

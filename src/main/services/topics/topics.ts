@@ -36,15 +36,11 @@ import { buildTopicWorktrees } from "./topic-worktrees.js";
 import { UnlinkedWorktreeMonitor } from "./unlinked-worktree-monitor.js";
 
 interface TopicsDependencies {
-  // topic の顔ぶれ・名前・並び・紐づく worktree が変わった。
   topicsChanged(): Promise<void>;
 }
 
-// topic に結びつくものを持つ service が、topic を閉じるときに受ける知らせ。
 interface TopicCloseListener {
-  // worktree を消す前に呼ぶ。topic の session の runtime を止める。
   stopProcesses?: (topicId: string) => Promise<void>;
-  // 閉じ終えた。topic に結びつく記録を片付ける。
   onClosed?: (topicId: string) => void;
 }
 
@@ -55,8 +51,6 @@ interface TopicsServices {
   errors: Errors;
 }
 
-// Repo ごとの topic と、topic の session・worktree の記録。session の runtime は Sessions、
-// worktree の Git の操作は Worktrees が持つ。
 export class Topics {
   private readonly dependencies: TopicsDependencies;
   private readonly services: TopicsServices;
@@ -95,7 +89,6 @@ export class Topics {
     this.closeListeners.push(listener);
   }
 
-  // 登録されている repo の topic と、最後に選んでいたもの。
   getState(): TopicsState {
     const repoIds = new Set(this.services.repos.listRepos().map((repo) => repo.id));
     const stored = loadTopicsFile();
@@ -116,7 +109,6 @@ export class Topics {
     return findStoredTopic(loadTopicsFile(), topicId);
   }
 
-  // 新しい topic を repo の末尾に作る。選ぶかは画面が決める。
   async createTopic(
     repoId: string,
     name: string,
@@ -163,14 +155,11 @@ export class Topics {
     return ok(undefined);
   }
 
-  // 並び替えは renderer が持っている、その repo の全 topic を順に送る。食い違えば一覧が古かった
-  // ので書かない。renderer は今の並びに戻す。
   async reorderTopics(repoId: string, topicIds: string[]): Promise<void> {
     updateTopicsFile((stored) => reorderStoredTopics(stored, repoId, topicIds));
     await this.dependencies.topicsChanged();
   }
 
-  // 最後に選んでいたもの。再起動したときに選び直すためだけに使うので、画面には知らせない。
   saveSelection(selection: SidebarSelection): void {
     updateTopicsFile((stored) => {
       stored.selection = selection;
@@ -193,7 +182,6 @@ export class Topics {
     return topic ? buildTopicWorktrees(topic, await this.loadRepoList()) : [];
   }
 
-  // topic の worktree の PR を状態ごとに数える。repo のルート (main) の PR は数えない。
   async countTopicPullRequests(topicId: string): Promise<TopicPullRequestCounts> {
     const counts: TopicPullRequestCounts = { open: 0, draft: 0, merged: 0, closed: 0 };
     for (const worktree of await this.listTopicWorktrees(topicId)) {
@@ -215,7 +203,6 @@ export class Topics {
     );
   }
 
-  // topic を閉じると消える worktree。topic の session が作り、ほかの topic が使っていないもの。
   async listTopicCloseTargets(topicId: string): Promise<TopicCloseTarget[]> {
     const sharedPaths = new Set(
       loadTopicsFile()
@@ -238,13 +225,10 @@ export class Topics {
     );
   }
 
-  // topic を閉じる。runtime を止めてから、topic の session が作った worktree を未コミットの変更ごと
-  // 消す。消せなかった worktree は Errors に残り、どの topic にも紐づかない worktree として残る。
   async closeTopic(topicId: string): Promise<void> {
     const targets = await this.listTopicCloseTargets(topicId);
     await Promise.all(this.closeListeners.map((listener) => listener.stopProcesses?.(topicId)));
     for (const target of targets) {
-      // 消せなかった理由は Worktrees が Errors に残す。想定外の失敗も残して、topic は閉じる。
       try {
         await this.services.worktrees.executeRemoval(target.worktreeId, true);
       } catch (error) {
@@ -258,9 +242,6 @@ export class Topics {
     await this.dependencies.topicsChanged();
   }
 
-  // topic の session の端末の git が作り始めた worktree を、その topic の session が作った worktree
-  // として紐づける。reportedPath は Git が報告したパスで、登録された repo の worktree のうち実体が
-  // 同じものに読み替える。どの repo の worktree でもなければ紐づけない。紐づけたパスを返す。
   async linkCreatedWorktree(topicId: string, reportedPath: string): Promise<string | null> {
     const realPath = await realpathExisting(reportedPath);
     if (realPath === null) {
@@ -276,7 +257,6 @@ export class Topics {
     return null;
   }
 
-  // 作りかけのまま Git が消した worktree の紐づけを外す。
   async unlinkMissingWorktree(worktreePath: string): Promise<void> {
     if ((await statExisting(worktreePath)) !== null) {
       return;
@@ -286,7 +266,6 @@ export class Topics {
     }
   }
 
-  // worktree を topic に紐づける。topic の repo の main は最初から紐づいている。
   linkWorktree(topicId: string, worktreePath: string, createdByTopic: boolean): void {
     const key = path.resolve(worktreePath);
     const changed = updateTopicsFile((stored) => {
@@ -302,7 +281,6 @@ export class Topics {
     }
   }
 
-  // topic の session の記録を書き換える。update が null を返したら書かない。書いたら true。
   updateTopicSessions(
     topicId: string,
     update: (sessions: readonly StoredTopicSession[]) => StoredTopicSession[] | null,
@@ -318,7 +296,6 @@ export class Topics {
     });
   }
 
-  // 起動時の掃除。agent が session を作る前に終わった session は、resume できないので消す。
   removeUnresolvedSessions(): void {
     updateTopicsFile(removeUnresolvedStoredSessions);
   }

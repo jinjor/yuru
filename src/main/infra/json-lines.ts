@@ -1,8 +1,5 @@
 import type { Readable } from "stream";
 
-// 1 行 1 JSON のストリームを読む。行の途中で chunk が切れても組み立て直す。
-// data イベントの中で投げた例外は呼び出し元の Promise に伝わらないので、
-// 解釈に失敗したら onError に渡す。
 export function readJsonLines(
   stream: Readable,
   onMessage: (message: unknown) => void,

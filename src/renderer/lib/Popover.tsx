@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import styles from "./Popover.module.css";
 
-// 出す場所。x, y は画面 (viewport) の座標。start は x から右へ、end は x に右端をそろえる。
 export interface PopoverAnchor {
   x: number;
   y: number;
@@ -18,8 +17,6 @@ interface PopoverProps {
 
 const VIEWPORT_MARGIN = 8;
 
-// 見出し付きの小さな浮き窓。外側のクリックと Escape で閉じる。画面からはみ出さないよう、
-// 描いた大きさを測ってから位置を寄せる。
 export function Popover({ anchor, heading, onClose, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);

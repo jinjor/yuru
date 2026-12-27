@@ -8,7 +8,6 @@ interface RateLimitStopBarProps {
   terminalRuntimeId: TerminalRuntimeId;
 }
 
-// 使い切っている枠がリセットされる時刻。今日中なら時刻だけ、日をまたぐなら日付も出す。
 function formatResetsAt(resetsAt: number): string {
   const reset = new Date(resetsAt);
   const time = reset.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -17,8 +16,6 @@ function formatResetsAt(resetsAt: number): string {
     : `${reset.toLocaleDateString("en", { month: "short", day: "numeric" })} ${time}`;
 }
 
-// rate limit で断られた所で止まっている session に出す。止まっている間だけ存在し、
-// 解除されると消える。閉じる操作は無い。
 export function RateLimitStopBar({ terminalRuntimeId }: RateLimitStopBarProps) {
   const stop = useLive("rateLimit:stop", terminalRuntimeId).value ?? null;
   if (!stop) {

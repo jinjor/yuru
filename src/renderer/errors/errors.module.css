@@ -1,5 +1,4 @@
 @layer features {
-  /* エラーログへの導線。0 件でも見えるように置き、エラーがある時だけ danger 色にする */
   .errorsRow {
     height: 32px;
     flex-shrink: 0;
@@ -52,7 +51,6 @@
     }
   }
 
-  /* エラーログモーダル */
   .errorLog {
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
@@ -180,7 +178,6 @@
     }
   }
 
-  /* 描画エラー時に ErrorBoundary が白画面の代わりに出す画面 */
   .crashScreen {
     height: 100%;
     display: flex;

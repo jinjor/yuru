@@ -5,10 +5,8 @@ import { ErrorLogModal } from "./ErrorLogModal";
 import { useLive } from "../lib/useLive";
 import styles from "./errors.module.css";
 
-// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noErrorNotices: AppErrorNotice[] = [];
 
-// サイドバー下部の Errors 行。error center に残ったエラーと警告の数を出し、押すと一覧を開く。
 export function ErrorsRow() {
   const notices = useLive("errors").value ?? noErrorNotices;
   const [isLogOpen, setIsLogOpen] = useState(false);

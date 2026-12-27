@@ -1,5 +1,3 @@
-// yuru CLI から topic を指定せずに始めた session の topic 名。最初のプロンプトの 1 行目を短く
-// したもの。プロンプトが無いか空なら null。
 const TOPIC_NAME_MAX_LENGTH = 40;
 
 export function deriveTopicNameFromPrompt(prompt: string | undefined): string | null {

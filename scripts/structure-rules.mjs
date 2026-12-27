@@ -12,6 +12,7 @@ import {
 } from "./source-files.mjs";
 import {
   collectLocalClasses,
+  listCssCommentLines,
   listCssFiles,
   parseCssNodes,
   splitSelectorList,
@@ -40,6 +41,16 @@ function visitNodes(node, visitor) {
       visitNodes(value, visitor);
     }
   }
+}
+
+function lineNumberAt(text, offset) {
+  let line = 1;
+  for (let index = 0; index < offset && index < text.length; index++) {
+    if (text[index] === "\n") {
+      line++;
+    }
+  }
+  return line;
 }
 
 function toPosix(relativePath) {
@@ -1917,18 +1928,24 @@ export const rules = [
     },
   },
   {
-    id: "no-backlog-id-in-comment",
-    rule: "コードのコメントに backlog の ID（F43 など）を書かない。",
+    id: "no-comments",
+    rule: "src 配下のソースファイル・CSS ファイルにコメントを書かない。",
     reason:
-      "コメントは、そのファイルを初めて読む人のために現在の姿を書く。ID は経緯への参照で、初めて読む人には意味が無い。",
-    fix: "ID を消す。経緯はコミットメッセージや設計のドキュメントに書く。",
+      "コメントは変更に追従できず陳腐化しやすく、曖昧な命名や構造を放置する原因にもなる。",
+    fix: "コメントを消す。意図は命名・型・構造で表現し、壊れては困る外部仕様や罠はテストとテスト名で守る。既知の割り切りは docs/wontfix.md に書く。",
     check(project) {
       const violations = [];
-      for (const { file, parseResult } of project.files) {
+      for (const { file, text, parseResult } of project.files) {
         for (const comment of parseResult.comments) {
-          for (const match of comment.value.matchAll(/\b[BFIP]\d{1,3}\b/g)) {
-            violations.push({ file, detail: `mentions ${match[0]}` });
-          }
+          violations.push({
+            file,
+            detail: `contains comment at line ${lineNumberAt(text, comment.start)}`,
+          });
+        }
+      }
+      for (const { file, text } of project.cssFiles) {
+        for (const line of listCssCommentLines(text)) {
+          violations.push({ file, detail: `contains comment at line ${line}` });
         }
       }
       return violations;

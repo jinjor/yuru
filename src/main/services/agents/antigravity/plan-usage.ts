@@ -9,12 +9,6 @@ const AUTH_REQUIRED_PATTERN = /authentication required/i;
 const GEMINI_BUCKET_IDS = new Set(["gemini-5h", "gemini-weekly"]);
 const GEMINI_GROUP_NAME = "Gemini Models";
 
-// agy は `agy --print /usage --output-format json` でアカウントのクォータを返す。
-// モデルを呼び出さず、トークン消費も会話作成もせずにバックエンドへ問い合わせる。
-//
-// Antigravity は複数のクォータグループ（Gemini Models、Claude and GPT models、
-// Gemini 4 Argon）を返すが、Yuru は現状 provider ごとに 5h/7d の 1 組だけを表示するため、
-// 主となる Gemini Models グループを選ぶ。
 export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const { stdout: raw, error } = await execAllowingFailure(
     command.path,
@@ -26,8 +20,6 @@ export async function loadAntigravityPlanUsage(command: ResolvedCommand): Promis
     },
   );
   if (error) {
-    // agy には認証状態だけを確認するサブコマンドがないため、未ログイン時の終了コードと
-    // メッセージで切り分ける。
     if (isExitCode(error, 1) && AUTH_REQUIRED_PATTERN.test(error.message)) {
       return { state: "logged-out" };
     }
@@ -82,8 +74,6 @@ function findGeminiGroup(groups: readonly unknown[]): QuotaGroup | null {
     return [{ name: group.name, buckets: group.buckets }];
   });
 
-  // 表示名の細かな変更で壊れないよう既知の Gemini バケット ID での一致を優先し、
-  // 見つからなければグループ表示名にフォールバックする。
   return (
     parsedGroups.find((group) =>
       group.buckets.some(

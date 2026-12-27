@@ -72,11 +72,6 @@ export function CodeSearchPane({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const requestIdRef = useRef(0);
-  // 直近に検索が完了した (成功・失敗を問わない) 条件。タブを離れて戻ると Activity の
-  // 再 mount でこの effect も再実行されるが、条件自体が変わっていなければ検索結果は
-  // VSCode などと同じ「取得した時点のスナップショット」として扱い、取り直さない。
-  // debounce 中に離脱してキャンセルされた場合は完了扱いにしないので、戻った時に
-  // 未完了だった検索がちゃんと走る。
   const lastCompletedSearchRef = useRef<{ query: string; caseSensitive: boolean } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -171,12 +166,8 @@ export function CodeSearchPane({
   };
 
   const resetPendingSearch = (hasQuery: boolean): void => {
-    // effect cleanup は描画後なので、大量の直前結果を再描画してからではキャンセルが遅い。
-    // 操作イベントの時点で古い検索リクエストと結果を無効にして、rg もすぐ停止する。
     requestIdRef.current += 1;
     void invoke("codeSearch:cancel", worktreeId);
-    // ここで result/error を空にするので、後段の effect が「この条件は完了済み」と
-    // 誤判定しないよう完了記録も一緒に捨てる (打ち直して同じ条件に戻るケースの対策)。
     lastCompletedSearchRef.current = null;
     setSelectedIndex(0);
     setResult(null);

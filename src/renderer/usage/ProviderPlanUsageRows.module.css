@@ -1,6 +1,4 @@
 @layer features {
-  /* provider ごとのプラン利用状況。worktree に紐づかないアプリ全体の情報なので、
-     同じくアプリ全体の情報である Errors 行と並べて sidebar のフッタに置く */
   .providerPlanUsageRows {
     flex-shrink: 0;
     border-bottom: 1px solid var(--border-subtle);
@@ -25,7 +23,6 @@
 
     .providerPlanUsageProvider {
       flex: 1 1 auto;
-      /* sidebar を最小幅まで縮めても provider が分かるように、名前の分は残す。 */
       min-width: 68px;
       display: flex;
       align-items: center;
@@ -70,8 +67,6 @@
       color: var(--text-subtle);
     }
 
-    /* sidebar は 220px まで縮められる。そこまで狭いと使用率と残り時間は並ばないので、
-       残り時間を落として使用率を優先する (リセット時刻は行の tooltip に残る)。 */
     @container (max-width: 280px) {
       .providerPlanUsageRemaining {
         display: none;

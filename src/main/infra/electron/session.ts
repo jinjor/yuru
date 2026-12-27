@@ -1,23 +1,17 @@
 import { session, type WebContents, type WebFrameMain } from "electron";
 
-// 画面の中から出たリクエスト 1 件。
 export interface WebRequest {
   url: string;
-  // リクエストを出したページの origin。分からなければ undefined。
   initiatorOrigin: string | undefined;
-  // リクエストを出したフレームと、その親のフレームの URL。近い順。
   frameUrls: string[];
 }
 
-// フレーム遷移 1 件。
 export interface FrameNavigation {
   isMainFrame: boolean;
   url: string;
-  // 遷移しようとしているフレームと、その親のフレームの URL。近い順。
   frameUrls: string[];
 }
 
-// frame と、その親のフレームの URL。近い順。
 function listFrameUrls(frame: WebFrameMain | null | undefined): string[] {
   const urls: string[] = [];
   for (let current = frame; current; current = current.parent) {
@@ -26,7 +20,6 @@ function listFrameUrls(frame: WebFrameMain | null | undefined): string[] {
   return urls;
 }
 
-// フレーム遷移を、shouldPrevent が true を返したら止める。
 export function onFrameNavigate(
   webContents: WebContents,
   shouldPrevent: (navigation: FrameNavigation) => boolean,
@@ -47,8 +40,6 @@ export function onFrameNavigate(
 let requestsFiltered = false;
 let permissionsHandled = false;
 
-// 画面の中から出るリクエストを、shouldCancel が true を返したら止める。Electron はこの判定を
-// 1 つしか持てず、後から登録したものだけが効く。前の判定を黙って消さないように、2 回目は例外にする。
 export function filterRequests(shouldCancel: (request: WebRequest) => boolean): void {
   if (requestsFiltered) {
     throw new Error("Requests are already filtered.");
@@ -65,8 +56,6 @@ export function filterRequests(shouldCancel: (request: WebRequest) => boolean): 
   });
 }
 
-// ページがブラウザの権限 (カメラ・通知など) を求めても、確認を出さずに断る。Electron は権限の
-// 判定を 1 つしか持てず、後から登録したものだけが効く。前の判定を黙って消さないように、2 回目は例外にする。
 export function denyBrowserPermissions(): void {
   if (permissionsHandled) {
     throw new Error("Browser permissions are already handled.");

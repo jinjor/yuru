@@ -5,22 +5,14 @@ import {
   type GitHubTarget,
 } from "./api.js";
 
-// 対象が何件あっても 1 tick = 1 クエリなので、固定間隔で巡回する。
 const TICK_INTERVAL_MS = 10_000;
 
 interface GitHubStatusMonitorOptions {
-  // tick ごとに、いま監視すべき対象を集める。重複していてもよい。
   listTargets(): Promise<readonly GitHubTarget[]>;
-  // tick の終わりに毎回呼ぶ。changedKeys は今回値が変わった対象のキーで、
-  // 何が変わったかの解釈は呼び出し側が行う。GitHub 側に変化が無くてもローカルの
-  // 事情で表示が変わることがあるため、空でも呼ぶ。
   tickCompleted(changedKeys: ReadonlySet<string>): void;
-  // tick の中で失敗があった。対象を集められなかったか、GitHub から取れなかった。一部だけ
-  // 取れなかったときは、取れた分を tickCompleted で知らせたうえで呼ぶ。
   onTickFailed(error: unknown): void;
 }
 
-// 変化検知のための比較用。呼び出し側に渡る値がすべて入っていればよい。
 function itemSignature(item: FetchedGitHubItem | null): string {
   if (!item) {
     return "";
@@ -37,8 +29,6 @@ function itemSignature(item: FetchedGitHubItem | null): string {
   ]);
 }
 
-// 同じ対象は 1 度しか取らない (何か所から参照されていてもエイリアスは 1 本)。
-// repository 名の大小は GitHub 上で区別されないので、小文字に揃えてから束ねる。
 function groupByRepoSlug(targets: readonly GitHubTarget[]): Map<string, GitHubTarget[]> {
   const seenKeys = new Set<string>();
   const grouped = new Map<string, GitHubTarget[]>();
@@ -61,8 +51,6 @@ export type GitHubStatusEntry =
   | { kind: "not-found" }
   | { kind: "found"; item: FetchedGitHubItem };
 
-// GitHub の Issue / PR のステータスを、監視対象のぶんだけ新鮮に保つ。
-// 対象が Yuru の何に対応するかは知らず、「どの対象を見るか」だけを扱う。
 export class GitHubStatusMonitor {
   private readonly options: GitHubStatusMonitorOptions;
   private readonly cache = new Map<string, FetchedGitHubItem | null>();
@@ -92,13 +80,11 @@ export class GitHubStatusMonitor {
     this.timer = null;
   }
 
-  // 監視対象が増えたときに、次の tick を待たずに取りに行く。
   refresh(): void {
     if (!this.timer) {
       return;
     }
     if (this.ticking) {
-      // 実行中の tick は増えた対象を知らないので、終わってから続けて取り直す。
       this.refreshRequested = true;
       return;
     }
@@ -136,7 +122,6 @@ export class GitHubStatusMonitor {
         this.options.onTickFailed(fetched.partialGitHubApiError);
       }
     } catch (error) {
-      // 対象の収集 (git 呼び出しなど) か、GitHub への問い合わせの失敗。次の tick でやり直す。
       this.options.onTickFailed(error);
     } finally {
       this.ticking = false;
@@ -157,8 +142,6 @@ export class GitHubStatusMonitor {
     }
   }
 
-  // 取れた対象だけを覚え直す。結果に無い対象 (解決できなかった repository の分) は
-  // 前回値のまま残す。
   private store(fetched: ReadonlyMap<string, FetchedGitHubItem | null>): Set<string> {
     const changedKeys = new Set<string>();
     for (const [key, item] of fetched) {

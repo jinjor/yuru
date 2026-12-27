@@ -25,13 +25,10 @@ import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
-  // その topic のブックマークが変わったことを画面に知らせる。
   notifyChanged(topicId: string): void;
-  // どの topic のブックマークも変わったかもしれないことを画面に知らせる。
   notifyAllChanged(): void;
 }
 
-// topic ごとのブックマーク。
 export class Bookmarks {
   private readonly dependencies: BookmarksDependencies;
   private readonly gitHub: GitHub;
@@ -56,7 +53,6 @@ export class Bookmarks {
     this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.externalUrl = services.externalUrl;
     this.topics = services.topics;
-    // GitHub の Issue / PR の状態とタイトルは一覧を出すときに載せるので、変わったら読み直させる。
     this.gitHubItems = this.gitHubStatus.subscribe(() => {
       this.dependencies.notifyAllChanged();
     });
@@ -72,8 +68,6 @@ export class Bookmarks {
     return loadBookmarks(topicId).map((bookmark) => this.buildBookmarkView(bookmark));
   }
 
-  // ターミナルでクリックされた URL や、入力欄に入れた URL・worktree の外のファイルの絶対パスを
-  // ブックマークに登録する。
   async addBookmark(topicId: string, url: string): Promise<Result<void, BookmarkError>> {
     const bookmark = this.createBookmark(url);
     if (!bookmark) {
@@ -92,7 +86,6 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  // 絶対パス (先頭の "~/" も含む) はファイル、それ以外は外部ブラウザで開ける URL。どちらでもなければ null。
   private createBookmark(urlOrPath: string): Bookmark | null {
     const expanded = expandHomePath(urlOrPath);
     if (path.isAbsolute(expanded)) {
@@ -105,7 +98,6 @@ export class Bookmarks {
       : null;
   }
 
-  // ブックマークの入力欄に貼り付けられた画像。実体をファイルに保存し、その file:// URL で登録する。
   async addImage(topicId: string, dataUrl: string): Promise<Result<void, BookmarkError>> {
     if (!this.topics.findTopic(topicId)) {
       return fail({ kind: "topic-unavailable" });
@@ -117,7 +109,6 @@ export class Bookmarks {
     try {
       addImageBookmark(topicId, url, "Pasted image");
     } catch (error) {
-      // 一覧に載らなかった画像をファイルだけ残さない。
       deleteImageFile(url, this.errors);
       throw error;
     }
@@ -151,14 +142,12 @@ export class Bookmarks {
     return ok(undefined);
   }
 
-  // 閉じた topic のブックマークを、画像の実体ごと消す。
   private removeTopic(topicId: string): void {
     deleteImages(removeBookmarks(topicId), this.errors);
     this.dependencies.notifyChanged(topicId);
     this.watchGitHubItems();
   }
 
-  // 全 topic のブックマークのうち GitHub の Issue / PR を、巡回してもらう対象にそろえる。
   private watchGitHubItems(): void {
     let bookmarksByTopic: Map<string, Bookmark[]>;
     try {
@@ -174,9 +163,6 @@ export class Bookmarks {
     );
   }
 
-  // 保存されている Bookmark に、main 側だけで分かる揮発値 (GitHub の状態とタイトル、リネーム
-  // 可否、画像の実体パス) を載せて renderer に渡す形にする。GitHub の Issue / PR のタイトルは
-  // 保存せず、まだ取れていなければ URL を出す。
   private buildBookmarkView(bookmark: Bookmark): Bookmark {
     const target = this.gitHub.parseItemUrl(bookmark.url);
     const entry = target ? this.gitHubStatus.get(target) : null;
@@ -194,8 +180,6 @@ export class Bookmarks {
   private resolveTitles(topicId: string, added: Bookmark[]): void {
     void Promise.all(
       added
-        // GitHub の Issue / PR のタイトルは保存しない。一覧を出すときに GitHub の値を載せる。
-        // ファイルの名前はファイル名のまま。
         .filter((bookmark) => bookmark.kind !== "file" && !this.gitHub.parseItemUrl(bookmark.url))
         .map(async (bookmark) => {
           const title = await resolveUrlTitle(bookmark.url);
@@ -214,7 +198,6 @@ export class Bookmarks {
   }
 }
 
-// 画像の実体を消す。消せなくてもブックマークの操作自体は成立させ、警告に残す。
 function deleteImageFile(url: string, errors: Errors): void {
   try {
     deleteBookmarkImage(url);
@@ -223,7 +206,6 @@ function deleteImageFile(url: string, errors: Errors): void {
   }
 }
 
-// ブックマークが一覧から消えたら、それが抱えていた実体ファイルも残さない。
 function deleteImages(removed: readonly Bookmark[], errors: Errors): void {
   for (const bookmark of removed) {
     if (bookmark.kind === "image") {

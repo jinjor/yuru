@@ -1,5 +1,4 @@
 @layer features {
-  /* provider の色の点。 */
   .providerDot {
     width: 9px;
     height: 9px;
@@ -29,8 +28,6 @@
     }
   }
 
-  /* session の点。providerDot の上に、session の状態の見た目を重ねる。
-     providerDot の provider ごとの色と詳細度が同じ規則は、後に書いたこちらが勝つ。 */
   .sessionProviderDot {
     transition:
       opacity 120ms ease,

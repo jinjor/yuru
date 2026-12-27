@@ -23,8 +23,6 @@ export function PdfPreview({ path, scope, worktreeId }: PdfPreviewProps) {
     const maxMiB = outcome.maxBytes / (1024 * 1024);
     return <EmptyState>{`PDF files larger than ${maxMiB} MiB cannot be previewed`}</EmptyState>;
   }
-  // HTML sandbox 属性は Chromium の PDF plugin 自体を無効にするため付けない。
-  // 専用 origin・PDF 固定の MIME・main の通信/遷移制限で隔離し、preload API は公開しない。
   return (
     <iframe
       className={styles.pdfPreview}

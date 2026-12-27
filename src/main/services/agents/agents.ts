@@ -7,26 +7,20 @@ import { resolveCommandPaths, type ResolvedCommand } from "../../infra/command-p
 import type { Errors } from "../errors/index.js";
 import { agents, getAgent } from "./registry.js";
 
-// インストールされている agent と、その CLI の場所。
 export interface InstalledAgent {
   agent: Agent;
   command: ResolvedCommand;
 }
 
-// agent CLI ごとの知識の入口。provider ごとの agent と、どの agent がインストールされているか。
 export class Agents {
   private readonly errors: Errors;
-  // ログインシェルが最後まで答えたときに見つかった agent。CLI を入れたり消したりしても、
-  // Yuru を起動し直すまでは探し直さない。
   private installed: InstalledAgent[] | null = null;
-  // 探している途中の結果。同時に頼まれても、ログインシェルの起動は 1 回で済ませる。
   private finding: Promise<InstalledAgent[]> | null = null;
 
   constructor(services: { errors: Errors }) {
     this.errors = services.errors;
   }
 
-  // すべての provider の agent。
   listAgents(): Agent[] {
     return Object.values(agents);
   }
@@ -35,8 +29,6 @@ export class Agents {
     return getAgent(provider);
   }
 
-  // Yuru の skill を、どの agent の session からも使えるように置く。毎回上書きして、
-  // 動いている Yuru の API と skill の世代をそろえる。
   async installYuruSkill(sourceSkillPath: string): Promise<void> {
     await Promise.all([
       installStandardSkill("yuru", sourceSkillPath),
@@ -46,9 +38,6 @@ export class Agents {
     ]);
   }
 
-  // インストールされている agent。ログインシェルが途中で失敗したら、確かめられなかった
-  // agent は入っていないものとして扱い、失敗を error center に残す。失敗した回の結果は
-  // 覚えず、次に頼まれたときに探し直す。
   listInstalled(): Promise<InstalledAgent[]> {
     if (this.installed !== null) {
       return Promise.resolve(this.installed);
@@ -75,7 +64,6 @@ export class Agents {
   }
 }
 
-// Agent Skills の仕様が決めている、クライアントをまたいで共有する user 単位の置き場所に置く。
 async function installStandardSkill(name: string, sourceSkillPath: string): Promise<void> {
   const skillDir = path.join(os.homedir(), ".agents", "skills", name);
   await fs.promises.mkdir(skillDir, { recursive: true });

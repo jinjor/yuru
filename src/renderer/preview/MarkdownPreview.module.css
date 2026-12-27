@@ -1,5 +1,4 @@
 @layer features {
-  /* Markdown プレビュー */
   .markdownPreview {
     flex: 1;
     min-width: 0;
@@ -193,8 +192,6 @@
     }
   }
 
-  /* Markdown プレビューのマッチ。DOM を書き換えずに塗るので ::highlight() で指定する
-     (背景・文字色など、Highlight で使えるプロパティしか効かない) */
   ::highlight(markdown-find) {
     background-color: #4c3916;
   }

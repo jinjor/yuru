@@ -1,7 +1,6 @@
 import type { BookmarkError } from "../../shared/bookmarks";
 import type { UnexpectedError } from "../../shared/result";
 
-// ブックマーク操作のエラーを、画面へそのまま出せる文言と補足へ変換する。
 export function formatBookmarkError(error: BookmarkError | UnexpectedError): {
   message: string;
   detail?: string;

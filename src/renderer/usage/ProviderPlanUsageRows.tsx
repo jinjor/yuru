@@ -6,15 +6,10 @@ import { ProviderDot } from "../sessions/SessionProviderDot";
 import { useLive } from "../lib/useLive";
 import styles from "./ProviderPlanUsageRows.module.css";
 
-// リセットまでの残り時間は分単位で出すので、これくらいの間隔で見直せば足りる。
 const CLOCK_INTERVAL_MS = 30_000;
 
-// 最初の値が届くまでの空の一覧。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noPlanUsages: ProviderPlanUsage[] = [];
 
-// sidebar のフッタに出す、provider ごとのプラン利用状況。worktree にも repo にも
-// 紐づかないアプリ全体の情報なので、Errors 行と並べて置く。
-// インストールされていない provider は一覧に現れないため、行ごと出ない。
 export function ProviderPlanUsageRows() {
   const usages = useLive("planUsage:providers").value ?? noPlanUsages;
   const [now, setNow] = useState(() => Date.now());
@@ -48,8 +43,6 @@ export function ProviderPlanUsageRows() {
               <ProviderPlanUsageCell window={usage.weekly} now={now} />
             </>
           ) : (
-            // 取れなかったときは前回の数字を残さず、理由に置き換える。
-            // 古い数字が残ると、取れていないことに気づけない。
             <span className={styles.providerPlanUsageUnavailable}>
               {unavailableLabel(usage.state)}
             </span>
@@ -61,8 +54,6 @@ export function ProviderPlanUsageRows() {
 }
 
 function ProviderPlanUsageCell({ window, now }: { window: PlanUsageWindow | null; now: number }) {
-  // window が null なのは「その provider にこの枠が無い」ことを表す
-  // (Codex は 5 時間枠を持たない)。取得できていない場合は行ごと別表示になる。
   if (!window) {
     return (
       <span className={styles.providerPlanUsageCell}>

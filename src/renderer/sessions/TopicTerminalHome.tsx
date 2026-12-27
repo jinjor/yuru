@@ -11,7 +11,6 @@ import styles from "./sessions.module.css";
 const noInstalledAgents: AgentId[] = [];
 
 interface TopicTerminalHomeProps {
-  // まだ届いていなければ undefined。
   sessions: TopicSessionItem[] | undefined;
   onSelectSession: (terminalRuntimeId: TerminalRuntimeId) => void;
   onResumeSession: (sessionId: string) => void;
@@ -20,7 +19,6 @@ interface TopicTerminalHomeProps {
   onCreateSession: (provider: AgentId) => void;
 }
 
-// topic のホーム。topic の session の一覧と、新しい session の開始の導線を出す。
 export function TopicTerminalHome({
   sessions,
   onSelectSession,
@@ -29,8 +27,6 @@ export function TopicTerminalHome({
   onReorderSessions,
   onCreateSession,
 }: TopicTerminalHomeProps) {
-  // 新規 session で選べる agent。ホームを出すたびに main に聞く。main は見つけた結果を覚えて
-  // いて、探すのに失敗した回だけ探し直す。
   const [installedAgents, setInstalledAgents] = useState(noInstalledAgents);
   useEffect(() => {
     let cancelled = false;
@@ -46,29 +42,27 @@ export function TopicTerminalHome({
   return (
     <div className={styles.topicTerminalHome} role="region" aria-label="Home">
       <div className={styles.topicTerminalHomePanel}>
-        {sessions &&
-          sessions.length > 0 && (
-            // 並び替えられるのは Sessions の行だけ。New session は掴めず、落とす先にもならない。
-            <ReorderGroup
-              itemIds={sessions.map((session) => session.sessionId)}
-              onReorder={onReorderSessions}
-            >
-              <HomeSection label="Sessions">
-                <div className={styles.sessionList} role="list">
-                  {sessions.map((session) => (
-                    <ReorderItem key={session.sessionId} id={session.sessionId}>
-                      <SessionAction
-                        session={session}
-                        onSelectRuntime={onSelectSession}
-                        onResume={onResumeSession}
-                        onDetach={onDetachSession}
-                      />
-                    </ReorderItem>
-                  ))}
-                </div>
-              </HomeSection>
-            </ReorderGroup>
-          )}
+        {sessions && sessions.length > 0 && (
+          <ReorderGroup
+            itemIds={sessions.map((session) => session.sessionId)}
+            onReorder={onReorderSessions}
+          >
+            <HomeSection label="Sessions">
+              <div className={styles.sessionList} role="list">
+                {sessions.map((session) => (
+                  <ReorderItem key={session.sessionId} id={session.sessionId}>
+                    <SessionAction
+                      session={session}
+                      onSelectRuntime={onSelectSession}
+                      onResume={onResumeSession}
+                      onDetach={onDetachSession}
+                    />
+                  </ReorderItem>
+                ))}
+              </div>
+            </HomeSection>
+          </ReorderGroup>
+        )}
         <HomeSection label="New session">
           <div className={styles.newSessionActions}>
             {installedAgents.map((provider) => (

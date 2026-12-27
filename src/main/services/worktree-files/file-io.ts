@@ -26,9 +26,6 @@ async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<bo
   }
 }
 
-// パス文字列を worktree 基準で解決する。先頭の "~" / "~/" はホーム基準で絶対パスにしてから判定する。
-// 実在する通常ファイルとディレクトリを、worktree の中なら "/" 区切りの相対パス (ルート自身は "") で、
-// 外なら絶対パスで返す。それ以外は null。
 async function resolvePathLinkInWorktree(
   worktreePath: string,
   rawPath: string,
@@ -50,7 +47,6 @@ export interface WorktreeRoot {
   worktreePath: string;
 }
 
-// 絶対パスを含む worktree。入れ子になっていれば (main の下の .yuru/worktrees/x など) 深い方。
 function findContainingWorktree(
   worktrees: readonly WorktreeRoot[],
   absolutePath: string,
@@ -67,9 +63,6 @@ function findContainingWorktree(
   return found;
 }
 
-// 複数の worktree (先頭が基準) に対してターミナルのパスリンクを解決する。
-// 絶対パス (~ 含む)・別 worktree の中 (.yuru/worktrees/x/…)・基準の外 (../…) は該当 worktree 1 件
-// に決まり、基準の中を指す裸の相対パスは該当する worktree をすべて返す。
 export async function resolvePathLinkAcrossWorktrees(
   worktrees: readonly WorktreeRoot[],
   rawPath: string,
@@ -98,8 +91,6 @@ export async function resolvePathLinkAcrossWorktrees(
   ).filter((candidate) => candidate !== null);
 }
 
-// 既存ファイルの更新のみ。"r+" は O_CREAT を付けないので、対象が無ければ ENOENT で失敗する
-// (編集中に削除されたファイルを autosave / 離脱時 flush で復活させない。TOCTOU も避けられる)。
 export async function writeFile(
   workingRoot: string,
   filePath: string,
@@ -152,8 +143,6 @@ function splitNulSeparated(text: string): string[] {
   return parts;
 }
 
-// rootPath の下の 1 ディレクトリの中身。ノードの path は rootPath からの相対パス。
-// ディレクトリが無ければ null (表示中のディレクトリが消えるのは普通に起こる)。
 export async function listDirectory(
   rootPath: string,
   relativePath: string,
@@ -191,7 +180,6 @@ export async function listDirectory(
   return nodes;
 }
 
-// 不在は null。ディレクトリでないもの (ENOTDIR) も、ディレクトリとしては不在として扱う。
 async function readDirectoryEntries(directoryPath: string): Promise<fs.Dirent[] | null> {
   try {
     return await fs.promises.readdir(directoryPath, { withFileTypes: true });

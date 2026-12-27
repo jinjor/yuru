@@ -11,7 +11,6 @@ export type ApiRequestHandler = (
   request: ApiRequest,
 ) => Result<unknown, { message: string }> | Promise<Result<unknown, { message: string }>>;
 
-// CLI は失敗のメッセージを表示するだけなので、メッセージだけを返す。
 export function failApiRequest(message: string): Result<never, { message: string }> {
   return {
     ok: false,

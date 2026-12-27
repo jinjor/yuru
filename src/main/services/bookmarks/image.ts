@@ -4,13 +4,10 @@ import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { getYuruHome } from "../../yuru-paths.js";
 
-// 貼り付けた画像の実体を置く場所。bookmarks.json と同じ ~/.yuru の下。
 function imagesDirectory(): string {
   return path.join(getYuruHome(), "bookmark-images");
 }
 
-// 保存できる形式と、ファイル名に付ける拡張子、拒否したときにユーザーへ見せる名前。
-// プレビューは拡張子で画像かどうかを判定するので、media type から必ず対応する拡張子を付ける。
 const formats = new Map([
   ["image/png", { extension: ".png", label: "PNG" }],
   ["image/jpeg", { extension: ".jpg", label: "JPEG" }],
@@ -18,13 +15,10 @@ const formats = new Map([
   ["image/webp", { extension: ".webp", label: "WebP" }],
 ]);
 
-// saveBookmarkImage が受け付ける形式の表示名。
 export const supportedImageFormatLabels = [...formats.values()].map((format) => format.label);
 
-// data URL (RFC 2397) のうち、FileReader.readAsDataURL が作る base64 形式だけを受ける。
 const dataUrlPattern = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/;
 
-// 対応形式の画像ならファイルに保存し、その file:// URL を返す。対応外の形式は null。
 export function saveBookmarkImage(dataUrl: string): string | null {
   const match = dataUrlPattern.exec(dataUrl);
   const format = match ? formats.get(match[1].toLowerCase()) : undefined;
@@ -38,8 +32,6 @@ export function saveBookmarkImage(dataUrl: string): string | null {
   return pathToFileURL(filePath).href;
 }
 
-// 画像ブックマークの url から実体のパスを取る。bookmarks.json は手で編集できるので、
-// 保存場所の外を指していたら扱わない。
 export function bookmarkImagePath(url: string): string | null {
   if (!URL.canParse(url)) {
     return null;
@@ -52,7 +44,6 @@ export function bookmarkImagePath(url: string): string | null {
   return path.dirname(filePath) === imagesDirectory() ? filePath : null;
 }
 
-// ブックマークを消すときに実体も消す。実体が無ければ何もしない。
 export function deleteBookmarkImage(url: string): void {
   const filePath = bookmarkImagePath(url);
   if (!filePath) {

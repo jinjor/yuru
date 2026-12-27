@@ -19,11 +19,8 @@ import { buildChangeMarks, type ChangeKind, type ChangeMark } from "./changeMark
 import { createOverviewRulerElement, type OverviewRulerMark } from "../../lib/OverviewRuler";
 import styles from "./CodeEditor.module.css";
 
-// Git base (元内容) が stage / commit などで変わったときに変更行表示へ伝える effect。
 export const setOriginalEffect = StateEffect.define<string>();
 
-// 変更行を 2 箇所に表示する: 行番号横のガターと、スクロールバー上の overview ruler。
-// どちらも marksField (変更行マークの single source) から導出する。
 export function changeTracker(initialOriginal: string): Extension {
   const originalField = StateField.define<string>({
     create: () => initialOriginal,
@@ -62,8 +59,6 @@ export function changeTracker(initialOriginal: string): Extension {
     markers: (view) => view.state.field(gutterMarkerField),
   });
 
-  // スクロールバー上に変更位置を重ねる。閲覧側 (SourceViewer) と同じ帯を使い、
-  // 行番号の割合で位置を近似する。
   const overviewRuler = ViewPlugin.fromClass(
     class {
       private readonly ruler = createOverviewRulerElement();
@@ -133,12 +128,10 @@ function buildGutterMarkers(marks: ChangeMark[], doc: Text): RangeSet<GutterMark
   return builder.finish();
 }
 
-// 連続する追加行は 1 本のバーにまとめる。削除マークは削除跡の境界行を指すので 1 行分で示す。
 function groupRulerMarks(marks: ChangeMark[]): OverviewRulerMark[] {
   const grouped: OverviewRulerMark[] = [];
   for (const mark of marks) {
     const kind = mark.kind === "added" ? "added" : "deleted";
-    // ChangeMark の line は 1 始まり。帯の位置は 0 始まりで数える。
     const start = mark.line - 1;
     const last = grouped[grouped.length - 1];
     if (last && last.kind === kind && last.start + last.count === start) {

@@ -1,6 +1,5 @@
 import Type from "typebox";
 
-// error = ユーザー操作の失敗やルール外の例外。warning = バックグラウンド処理の失敗。
 export type AppErrorSeverity = "error" | "warning";
 
 export interface AppErrorNotice {
@@ -8,7 +7,6 @@ export interface AppErrorNotice {
   severity: AppErrorSeverity;
   message: string;
   detail?: string;
-  // 同一内容が連続した回数 (DevTools と同様に 1 行へまとめる)。timestamp は最終発生時刻。
   count: number;
   timestamp: number;
 }
@@ -34,7 +32,6 @@ export const errorsContract = {
     },
   },
   channels: {
-    // エラーログ。
     errors: {
       params: Type.Tuple([]),
       value: Type.Unsafe<AppErrorNotice[]>({}),

@@ -11,7 +11,6 @@ import styles from "./preview.module.css";
 
 interface MediaPreviewProps {
   path: string;
-  // 表示する差分の種類。なしは差分なしの通常表示。
   scope?: GitChangeScope;
   worktreeId: string;
 }
@@ -21,19 +20,13 @@ type LoadState =
   | { status: "unavailable" }
   | { status: "ready"; document: PreviewDiffDocument };
 
-// 要素に読ませて初めて分かる値。動画でなければ幅・高さは 0。
 interface MeasuredMedia {
   duration: number | null;
   width: number;
   height: number;
 }
 
-// 再生は <audio> / <video> のコントロールに任せ、ここは「どの中身を渡すか」だけを持つ。
-// 中身は URL から要素が直接読むので、poll で運ぶのはパス・大きさ・版の識別子だけ。
 export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
-  // ファイルや scope が変わったら、新しい中身が届くまで前のメディアを残さない。ヘッダの
-  // ファイル名と Reviewed は新しい選択に進むので、古いメディアを出したままにすると
-  // 「別のファイルを見ながらこのファイルを Reviewed にする」ことができてしまう。
   const live = useLive("preview:mediaDocument", worktreeId, path, scope ?? null);
   const document = live.failed ? null : (live.value ?? null);
   const state: LoadState = live.loading
@@ -56,7 +49,6 @@ export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
     return <EmptyState>Media preview is not available</EmptyState>;
   }
 
-  // 片側だけ = 追加または削除。中身が同じなら差分ではない。どちらも 1 面で見せる。
   if (original === null || current === null || original.contentId === current.contentId) {
     const media = current ?? original;
     if (media === null) {
@@ -92,7 +84,6 @@ function MediaSideView({
   media: PreviewSide;
   label: string | null;
 }) {
-  // 中身が差し替わった時に持ち越す再生位置と再生状態。最後に分かっている値を持ち続ける。
   const positionRef = useRef({ time: 0, playing: false });
   const [failed, setFailed] = useState(false);
   const [measured, setMeasured] = useState<MeasuredMedia | null>(null);
@@ -110,20 +101,15 @@ function MediaSideView({
       height: element instanceof HTMLVideoElement ? element.videoHeight : 0,
     });
 
-    // 作り直されたものを同じ場所から聴き直せるように、位置と再生状態を引き継ぐ。
-    // 最初の読み込みでは 0 秒・停止なので、何も起きない。
     const { time, playing } = positionRef.current;
     if (time > 0) {
       element.currentTime = Math.min(time, element.duration || time);
     }
     if (playing) {
-      // 差し替え直後の再生は、autoplay の制限や次の差し替えで拒否されることがある。
-      // 拒否されたら止まったままにする (ユーザーがもう一度押せる)。
       void element.play().catch(() => {});
     }
   };
 
-  // src が変わると要素が読み直すので、URL に中身の識別子が入っていることが前提。
   const mediaProps = {
     src: previewFileUrl(media),
     controls: true,
@@ -149,7 +135,6 @@ function MediaSideView({
   );
 }
 
-// 画像の「1920 × 1080 · 2.4 MB」と同じ位置に出す。長さと寸法は要素が読み込むまで出せない。
 function describeSide(byteLength: number, measured: MeasuredMedia | null): string {
   const parts: string[] = [];
   if (measured !== null && measured.width > 0) {

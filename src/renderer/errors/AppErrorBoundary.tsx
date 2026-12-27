@@ -12,9 +12,6 @@ interface AppErrorBoundaryState {
   error: Error | null;
 }
 
-// 描画中の例外で React がツリー全体をアンマウントすると画面が真っ白になるため、
-// 代わりにエラー内容と Reload 導線を出す。エラーは error center にも報告するので、
-// リロード後もエラーログから確認できる。
 export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
   state: AppErrorBoundaryState = { error: null };
 

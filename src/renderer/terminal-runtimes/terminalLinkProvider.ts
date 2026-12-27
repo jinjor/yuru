@@ -2,7 +2,6 @@ import type { IBuffer, ILink } from "@xterm/xterm";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
 import type { ExtraTerminalLinkFinder } from "./terminalLinks";
 
-// クリックした場所 (viewport の座標)。
 export interface TerminalLinkPosition {
   x: number;
   y: number;

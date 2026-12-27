@@ -11,7 +11,6 @@
 
     .topicTerminalHomePanel {
       width: min(460px, 100%);
-      /* 低いウィンドウでは上の余白を詰めて、パネルが下に押し出されないようにする */
       margin-top: min(14vh, 130px);
       display: flex;
       flex-direction: column;
@@ -186,7 +185,6 @@
     }
   }
 
-  /* rate limit で止まっている session の帯。止まっている間だけ出る。 */
   .rateLimitStopBar {
     flex-shrink: 0;
     display: flex;

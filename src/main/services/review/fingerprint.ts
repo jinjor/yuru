@@ -25,9 +25,6 @@ export function rawEntryMap(entries: readonly RawDiffEntry[]): Map<string, RawDi
   return new Map(entries.map((entry) => [entry.path, entry]));
 }
 
-// fork 元から見たこの file の blob OID。merge-base との diff に出ていれば元側の OID を使い、
-// 出ていなければ fork 元と中身が同じなので、その層にある現在の内容の OID がそのまま元側になる。
-// untracked は merge-base との diff に出ないが fork 元にも存在しないので、不在として扱う。
 export function baseOidForLayer(
   filePath: string,
   currentOid: string,

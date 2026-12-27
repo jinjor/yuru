@@ -10,7 +10,6 @@ import {
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
-// worktree の中の全文検索。worktree ごとに、走っている検索は 1 つだけにする。
 export class CodeSearch {
   private readonly errors: Errors;
   private readonly worktrees: Worktrees;

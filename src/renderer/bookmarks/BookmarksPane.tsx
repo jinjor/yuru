@@ -14,7 +14,6 @@ import styles from "./BookmarksPane.module.css";
 const noBookmarks: Bookmark[] = [];
 
 interface BookmarksPaneProps {
-  // 画像とファイルのブックマークを開く。path は絶対パス。
   onOpenPath: (path: string) => void;
   topicId: string;
 }
@@ -26,8 +25,6 @@ interface BookmarkRowProps {
   onStartRename: () => void;
 }
 
-// 一覧の 1 行。画像はサムネイルとタイトルを横に並べ、リンクとファイルはタイトルの下に
-// ステータスバッジと URL (ファイルはパス) のメタ行を出す。
 function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowProps) {
   const isImage = bookmark.kind === "image";
   return (
@@ -61,10 +58,6 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
   );
 }
 
-// 右ペインのいちばん上に置く、topic に紐づくブックマークの欄。1 件以上あるときは
-// 見出しのクリックでたためる。追加は + からダイアログを開いて行う (ターミナルの
-// URL クリックでも登録できる)。クリックすると、リンクは既定ブラウザ、画像とファイルは
-// コードパネルで開く。
 export const BookmarksPane = memo(function BookmarksPane({
   onOpenPath,
   topicId,
@@ -77,11 +70,8 @@ export const BookmarksPane = memo(function BookmarksPane({
   const [adding, setAdding] = useState(false);
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
-  // Escape で編集を閉じると、input が外れる際に blur も発火する。その blur で
-  // 保存が走ってしまわないようにするための一時的なフラグ。
   const cancellingRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
-  // 追加したものは末尾に入るので、一覧が届いたら末尾まで送って結果を見せる。
   const scrollToEndRef = useRef(false);
 
   useEffect(() => {
@@ -105,7 +95,6 @@ export const BookmarksPane = memo(function BookmarksPane({
     setAdding(false);
   }, []);
 
-  // 画像は保存した実体を、ファイルはそのパスをコードパネルで開く。リンクは既定ブラウザ。
   const openBookmark = (bookmark: Bookmark): void => {
     if (bookmark.kind === "image") {
       if (bookmark.imagePath) {

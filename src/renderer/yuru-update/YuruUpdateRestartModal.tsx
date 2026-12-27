@@ -8,8 +8,6 @@ interface YuruUpdateRestartModalProps {
   onRestart: () => void;
 }
 
-// 作業中の session を巻き込む時だけ出す確認。何が動いているかは左ペインに見えているので、
-// ここには書かない。
 export function YuruUpdateRestartModal({ onCancel, onRestart }: YuruUpdateRestartModalProps) {
   return (
     <Modal label="Restart to update" onClose={onCancel} topOffset={160}>

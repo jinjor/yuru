@@ -9,10 +9,8 @@ import styles from "./BlameAnnotation.module.css";
 const CARD_OPEN_DELAY_MS = 300;
 const CARD_CLOSE_DELAY_MS = 200;
 
-// 表示中のファイルの blame の読み込み状態。
 export type BlameLoad =
   | { status: "loading" }
-  // blame が null なのは、表示側にファイルが無いとき。
   | { status: "ready"; blame: GitBlame | null }
   | { status: "failed" };
 
@@ -25,11 +23,9 @@ interface BlameAnnotationProps {
   load: BlameLoad;
   commitDetails: ReadonlyMap<string, CommitDetails>;
   onOpenCard: (oid: string) => void;
-  // 表示側の行番号。
   lineNumber: number;
 }
 
-// フォーカス行の行末に出す注記。
 export function BlameAnnotation({
   load,
   commitDetails,
@@ -54,7 +50,6 @@ export function BlameAnnotation({
     return null;
   }
 
-  // 末尾の改行の後ろの行は、git の数え方では行ではないので blame に無い。
   const commitIndex = load.blame.commitIndexByLine[lineNumber - 1];
   if (commitIndex === undefined) {
     return null;
@@ -75,7 +70,6 @@ export function BlameAnnotation({
     );
   }
   return (
-    // 取り直しで行の commit が変わったら、カードの開閉や相対時刻の基準も作り直す。
     <CommitAnnotation
       key={commit.oid}
       commit={commit}
@@ -91,13 +85,8 @@ interface CommitAnnotationProps {
   onOpenCard: (oid: string) => void;
 }
 
-// ホバーでカードを開く。カードは注記の子要素なので、注記からカードへポインタを移しても
-// 注記の mouseleave にはならない。間の隙間を通る分だけ閉じるのを遅らせる。
-// クリックした場所に注記が出ると、ポインタを動かしていなくても mouseenter が来るので、
-// 開くのは注記の上でマウスが動いてからにする。
 function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps) {
   const [isCardOpen, setIsCardOpen] = useState(false);
-  // 相対時刻は、注記が出た時点を基準にする。
   const [shownAt] = useState(() => Date.now());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduledCardOpenRef = useRef(false);
@@ -142,9 +131,6 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
   );
 }
 
-// ソース表示のスクロール領域に切り取られないよう、カードは top layer に出す。
-// 位置は CSS の anchor positioning で注記に合わせる。ref の関数が描画ごとに変わると
-// 開き直しになるので、モジュールの関数にしておく。
 function showPopover(element: HTMLElement | null): void {
   element?.showPopover();
 }
@@ -160,7 +146,6 @@ function CommitDetailsCard({
   commit: GitBlameCommit;
   details: CommitDetails | undefined;
 }) {
-  // メッセージ全文が届くまで (または取れなかったとき) は、blame に載っている 1 行目を出す。
   const message = details?.message ?? commit.summary;
   const pullRequests = details?.pullRequests;
 

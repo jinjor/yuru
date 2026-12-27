@@ -4,7 +4,6 @@ import { formatAppError, type AppError } from "./app-error.js";
 const MAX_ERRORS = 25;
 
 interface ErrorsDependencies {
-  // 記録が変わった (追加・まとめ・削除・全消去)。
   noticesChanged(): void;
 }
 
@@ -17,7 +16,6 @@ function logNotice(severity: AppErrorSeverity, error: AppError): void {
   log(`[Yuru] ${error.message}`);
 }
 
-// Yuru の main で起きた失敗と警告の記録。直近の分を持ち、画面に一覧で出す。
 export class Errors {
   private readonly dependencies: ErrorsDependencies;
   private readonly notices: AppErrorNotice[] = [];
@@ -26,7 +24,6 @@ export class Errors {
     this.dependencies = dependencies;
   }
 
-  // 起きたエラーを、利用者に見せる形にする。
   formatAppError(error: unknown, options?: { command?: string }): AppError {
     return formatAppError(error, options);
   }
@@ -62,7 +59,6 @@ export class Errors {
     return true;
   }
 
-  // 画面で起きて main に届いたエラーを記録する。
   recordRendererError(message: string, detail: string | null): void {
     this.recordAppError({ code: "unknown", message, detail: detail ?? undefined });
   }
@@ -85,7 +81,6 @@ export class Errors {
   private record(error: AppError, severity: AppErrorSeverity): AppErrorNotice {
     logNotice(severity, error);
 
-    // 最新の行と同一内容なら新しい行を作らず 1 行にまとめる (DevTools と同じ「連続」の定義)。
     const newest = this.notices[0];
     if (
       newest &&

@@ -5,11 +5,6 @@ import { AgentId } from "../../../shared/agents.js";
 import { readJsonFile, writeJsonFile } from "../../infra/json-file.js";
 import { getYuruHome } from "../../yuru-paths.js";
 
-// topics.json の形。v1 の metadata.json とは別のファイルにし、同じ ~/.yuru を使う v1 の
-// Yuru が知らない記録を消したり、v1 の記録を壊したりしないようにする。
-
-// topic の session 1 件。agentSessionId は agent が session を作るまで null。cwd は agent が
-// session を記録した場所で、resume のときに使う。
 const StoredTopicSession = Type.Object({
   sessionId: Type.String(),
   provider: AgentId,
@@ -18,7 +13,6 @@ const StoredTopicSession = Type.Object({
 });
 export type StoredTopicSession = Static<typeof StoredTopicSession>;
 
-// topic に紐づく main 以外の worktree。createdByTopic は topic の session が作ったか。
 const StoredTopicWorktree = Type.Object({
   worktreePath: Type.String(),
   createdByTopic: Type.Boolean(),
@@ -30,7 +24,6 @@ const StoredTopic = Type.Object({
   name: Type.String(),
   sessions: Type.Array(StoredTopicSession),
   worktrees: Type.Array(StoredTopicWorktree),
-  // 右ペインで最後に選んでいた worktree の ID。まだ選んでいなければ null。
   selectedWorktreeId: Type.Union([Type.String(), Type.Null()]),
 });
 export type StoredTopic = Static<typeof StoredTopic>;
@@ -41,7 +34,6 @@ const StoredSelection = Type.Union([
 ]);
 
 const StoredTopicsFile = Type.Object({
-  // 並びは repo ごとの表示順。repo をまたいだ順には意味がない。
   topics: Type.Array(StoredTopic),
   selection: Type.Union([StoredSelection, Type.Null()]),
 });
@@ -73,7 +65,6 @@ export function loadTopicsFile(): StoredTopicsFile {
   };
 }
 
-// 読み、変え、書く。変えなかったとき (update が false を返したとき) は書かない。
 export function updateTopicsFile(update: (stored: StoredTopicsFile) => boolean): boolean {
   const stored = loadTopicsFile();
   if (!update(stored)) {

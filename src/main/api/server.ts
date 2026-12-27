@@ -20,7 +20,6 @@ export interface ApiServer {
 interface StartApiServerOptions {
   socketPath?: string;
   handleRequest?: ApiRequestHandler;
-  // ハンドラが投げた想定外の例外。記録は呼び出し側が持つ。
   onError?: (error: unknown) => void;
 }
 
@@ -111,8 +110,6 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
 
   await fs.promises.mkdir(runDir, { recursive: true });
   await cleanupStaleApiSockets(runDir);
-  // PID の再利用により、過去にクラッシュしたインスタンスと同じパスになることがある。
-  // 稼働中インスタンスは別 PID のパスを使っており、上の掃除で残している。
   await fs.promises.rm(socketPath, { force: true });
 
   const server = net.createServer((socket) => {
@@ -141,7 +138,6 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
       }
       const request = parsed.data;
 
-      // ハンドラが同期的に投げても下の catch で受けるよう、promise の中で呼ぶ。
       void Promise.resolve()
         .then(() => handleRequest(request))
         .catch((error: unknown) => {

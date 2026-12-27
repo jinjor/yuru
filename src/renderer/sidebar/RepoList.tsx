@@ -13,24 +13,19 @@ import { sortReposByIds, sortTopicsByIds } from "./sidebarOrder";
 import styles from "./sidebar.module.css";
 
 interface RepoListProps {
-  // 購読している一覧。
   repos: RepoListItem[];
   topics: TopicListItem[];
   selection: SidebarSelection | null;
   onSelectMain: (repoId: string) => void;
   onSelectTopic: (topicId: string) => void;
-  // topic を閉じる直前に呼ぶ。選んでいた topic なら、ここで次の選択へ移る。
   onTopicClosing: (topic: TopicListItem) => void;
 }
 
-// 並び替えた一覧。書き込みの返事が届くまで、購読している一覧の代わりに描く。
 interface PendingList<T> {
   token: object;
   items: T[];
 }
 
-// update で描き替えた一覧を置き、返す関数が呼ばれたら購読している一覧に戻す。返す関数は書き込みの
-// 返事を受けてから呼ぶ。そのときには、書き込みの結果を反映した一覧がもう届いている。
 function showUntilSettled<T>(
   setPending: (update: (prev: PendingList<T> | null) => PendingList<T> | null) => void,
   liveItems: T[],
@@ -43,8 +38,6 @@ function showUntilSettled<T>(
   };
 }
 
-// 左ペインの repo ごとの main と topic の一覧。topic の作成・名前の変更・並び替え・閉じる操作は
-// この中で完結させる。
 export function RepoList({
   repos: liveRepos,
   topics: liveTopics,
@@ -81,7 +74,6 @@ export function RepoList({
       const settle = showUntilSettled(setPendingTopics, liveTopics, (current) =>
         sortTopicsByIds(current, repoId, topicIds),
       );
-      // ドラッグ中に topic が増減していた場合、並びは書かれない。どちらでも購読している一覧に戻す。
       void invoke("topics:reorder", repoId, topicIds).then(settle);
     },
     [liveTopics],
@@ -91,7 +83,6 @@ export function RepoList({
     setCloseTargetTopicId(null);
     onTopicClosing(topic);
     setClosingTopicIds((prev) => new Set(prev).add(topic.topicId));
-    // 返事が届いた時点で、閉じた topic を含まない一覧がもう届いている。
     void invoke("topics:close", topic.topicId).finally(() => {
       setClosingTopicIds((prev) => {
         const next = new Set(prev);
@@ -134,7 +125,6 @@ export function RepoList({
           {repos.map((repo) => (
             <ReorderItem key={repo.id} id={repo.id} draggingClassName={styles.repoGroupDragging}>
               <div className={styles.repoGroup} role="listitem" aria-label={repo.repoPath}>
-                {/* 掴むのは repo のヘッダ行だけで、動くのは配下のカードを含む repo group 全体。 */}
                 <ReorderHandle>
                   <div className={styles.repoRow} title={repo.repoPath}>
                     <div className={styles.repoRowText}>
@@ -242,7 +232,6 @@ interface RepoCardsProps {
   onReorderTopics: (repoId: string, topicIds: string[]) => void;
 }
 
-// repo の main と topic のカード。選ばれている 1 枚が aria-selected になる。
 function RepoCards({
   repo,
   topics,
@@ -257,13 +246,11 @@ function RepoCards({
   onReorderTopics,
 }: RepoCardsProps) {
   return (
-    // 並び替えは repo をまたがないので、掴めるのはこの repo の topic だけ。
     <ReorderGroup
       itemIds={topics.map((topic) => topic.topicId)}
       onReorder={(topicIds) => onReorderTopics(repo.id, topicIds)}
     >
       <div className={styles.repoCards} role="listbox" aria-label="Topics">
-        {/* main は常に先頭なので掴めず、落とす先にもならない。 */}
         <MainCard
           worktree={repo.mainWorktree}
           selected={selection?.kind === "main" && selection.repoId === repo.id}

@@ -8,17 +8,14 @@ import styles from "./files.module.css";
 
 interface FileSearchProps {
   onSelectFile: (path: string) => void;
-  // プレビューで開いているファイル。次に空入力でパレットを開いた時の候補として履歴に残す。
   openedPath: string | null;
   worktreeId: string;
 }
 
-// Cmd+P のパレット一式。開閉と履歴の記録まで自分で持つので、置くだけで使える。
 export function FileSearch({ onSelectFile, openedPath, worktreeId }: FileSearchProps) {
   const [isOpen, setIsOpen] = useState(false);
   useCommandShortcut({ key: "p" }, () => setIsOpen((prev) => !prev));
 
-  // 開いた経路 (ファイルツリー、Changes、ターミナルのリンク、パレット) は問わない。
   useEffect(() => {
     if (!openedPath) {
       return;
@@ -90,7 +87,6 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
     };
   }, [worktreeId]);
 
-  // 入力前は「最近開いたファイル」を候補にする。
   const results = useMemo(() => {
     if (!candidates) {
       return [] as FileSearchResult[];
@@ -245,12 +241,10 @@ function createFileCandidate(filePath: string): FileCandidate {
   };
 }
 
-// 履歴は開いた順そのものを並び順にするので、スコアもハイライトも付けない。
 function recentResults(candidates: FileCandidate[], recentPaths: string[]): FileSearchResult[] {
   const candidatesByPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
   const results: FileSearchResult[] = [];
   for (const recentPath of recentPaths) {
-    // もう存在しないファイルは候補一覧に居ないので、そのまま履歴から落とす。
     const candidate = candidatesByPath.get(recentPath);
     if (candidate) {
       results.push({ candidate, basenameMatches: [], dirMatches: [] });

@@ -1,6 +1,5 @@
 import { isErrnoException } from "../../infra/errno.js";
 
-// エラーログに記録する 1 件。
 export interface AppError {
   code:
     | "command_not_found"

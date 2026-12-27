@@ -22,14 +22,10 @@ interface TextDiffPreviewProps {
 }
 
 export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDiffPreviewProps) {
-  // 隠れていた画面に戻ったときも、新しい値が届くまでは前の中身を出し続ける。
   const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null);
   const diffDocument = diffLive.failed ? null : (diffLive.value ?? null);
   const isLoadingDiff = diffLive.loading;
   const [tokenizedLines, setLines] = useState<SourceLine[]>([]);
-  // blame を出す行。行指定で開いた行から始まりクリックで動く。行指定の強調表示とは別に持つ。
-  // クリックした行はどこを開いていたときのものかと対で持ち、ファイル・scope・指定行が
-  // 変わったら指定行に戻す。
   const openedLocation = JSON.stringify([path, scope ?? null, line ?? null]);
   const [clickedLine, setClickedLine] = useState<{ location: string; line: number } | null>(null);
   const focusedLine = clickedLine?.location === openedLocation ? clickedLine.line : line;
@@ -46,7 +42,6 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
 
   const isExternal = isExternalPath(path);
 
-  // 本文に何を出すか。
   const body: "empty" | "markdown" | "binary" | "source" =
     diffDocument === null
       ? "empty"
@@ -55,10 +50,7 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
         : isBinary
           ? "binary"
           : "source";
-  // worktree 外のファイルは git の履歴を持たないので、フォーカスも blame もしない。
   const canFocusLine = !isExternal;
-  // blame は、フォーカス行があり、このファイルをソースとして表示しているときだけ取りに行く。
-  // 読み直すタイミングは main が決める。
   const blameLive = useLiveWhile(
     body === "source" && canFocusLine && focusedLine !== undefined,
     "preview:blame",
@@ -139,11 +131,8 @@ interface UseCommitDetailsOptions {
 
 const NO_DETAILS: ReadonlyMap<string, CommitDetails> = new Map();
 
-// カードの中身を、表示中のファイル 1 つ分だけ commit ごとに持つ。ファイルや scope が変わったら
-// 前の結果は使わない。
 function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions): {
   commitDetails: ReadonlyMap<string, CommitDetails>;
-  // カードを開いたときに呼ぶ。同じファイルを表示している間は、同じ commit を取り直さない。
   requestCommitDetails: (oid: string) => void;
 } {
   const fileKey = JSON.stringify([worktreeId, path, scope ?? null]);
@@ -158,8 +147,6 @@ function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions):
     (oid: string, patch: Partial<CommitDetails>) => {
       setDetails((current) => {
         const entry = current?.fileKey === fileKey ? current.byOid.get(oid) : undefined;
-        // 別のファイルに切り替わった後や、その間に項目が捨てられた後に届いた応答は捨てる。
-        // 項目を作り直すと、もう片方の応答が届かないまま「取得中」で残る。
         if (!current || !entry) {
           return current;
         }

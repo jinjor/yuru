@@ -1,5 +1,3 @@
-// agents の外から使えるのは、このモジュールが export するものだけ。
-// agent CLI ごとの知識は main/agents の中に閉じ込める。
 export type { Agent, AgentTerminal, Launch, StartedAgent, SessionLaunch } from "./agent.js";
 export { Agents } from "./agents.js";
 export type { InstalledAgent } from "./agents.js";

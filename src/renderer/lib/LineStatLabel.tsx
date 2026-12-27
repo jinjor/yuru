@@ -3,7 +3,6 @@ import styles from "./LineStatLabel.module.css";
 
 interface LineStatLabelProps {
   lineStat: GitLineStat;
-  // その場所だけの見た目 (並べ方など) を足すときに渡す。
   className?: string;
 }
 

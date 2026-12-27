@@ -8,7 +8,6 @@ interface IndexedWorktree {
   worktree: WorktreeListItem;
 }
 
-// path.resolve 済みの worktree path から、登録された repo の worktree を引く表。
 function indexWorktreesByPath(repoList: readonly RepoListItem[]): Map<string, IndexedWorktree> {
   const index = new Map<string, IndexedWorktree>();
   for (const repo of repoList) {
@@ -19,8 +18,6 @@ function indexWorktreesByPath(repoList: readonly RepoListItem[]): Map<string, In
   return index;
 }
 
-// 画面に出す worktree の名前。main は main、それ以外はディレクトリ名。別の repo の worktree は
-// 頭に repo 名を付ける。
 function buildTopicWorktree(
   topicRepoId: string,
   indexed: IndexedWorktree,
@@ -43,8 +40,6 @@ function buildTopicWorktree(
   };
 }
 
-// topic に紐づく worktree。先頭は topic の repo の main。Git に無くなった worktree と、
-// 登録されていない repo の worktree は出さない。
 export function buildTopicWorktrees(
   topic: StoredTopic,
   repoList: readonly RepoListItem[],
@@ -64,7 +59,6 @@ export function buildTopicWorktrees(
   return [main, ...linked];
 }
 
-// どの topic にも紐づいていない、main 以外の worktree。
 export function listUnlinkedWorktrees(
   topics: readonly StoredTopic[],
   repoList: readonly RepoListItem[],

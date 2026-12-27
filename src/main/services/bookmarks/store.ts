@@ -3,7 +3,6 @@ import type { Bookmark } from "../../../shared/bookmarks.js";
 import { readJsonFile, writeJsonFile } from "../../infra/json-file.js";
 import { getYuruHome } from "../../yuru-paths.js";
 
-// topic ごとのブックマーク。v1 の Yuru が worktree ごとに書く bookmarks.json とは別のファイル。
 interface BookmarkStore {
   topics: Record<string, Bookmark[]>;
 }
@@ -46,13 +45,10 @@ export function loadBookmarks(topicId: string): Bookmark[] {
   return loadStore().topics[topicId] ?? [];
 }
 
-// 全 topic のブックマーク。ステータスのポーリングが tick ごとに全体を見るので、topic ごとに
-// 読み直さずに 1 回で済ませる。
 export function loadAllBookmarks(): Map<string, Bookmark[]> {
   return new Map(Object.entries(loadStore().topics));
 }
 
-// 増やしたブックマークを返す。同じ url のブックマークがあれば増やさない。
 export function addBookmarks(topicId: string, bookmarks: readonly Bookmark[]): Bookmark[] {
   const store = loadStore();
   const existing = store.topics[topicId] ?? [];
@@ -71,14 +67,12 @@ export function addBookmarks(topicId: string, bookmarks: readonly Bookmark[]): B
   return added;
 }
 
-// 貼り付けた画像。URL 由来のリンクと違って実体が 1 件ずつ別ファイルなので、重複判定はしない。
 export function addImageBookmark(topicId: string, url: string, title: string): void {
   const store = loadStore();
   store.topics[topicId] = [...(store.topics[topicId] ?? []), { url, title, kind: "image" }];
   saveStore(store);
 }
 
-// 消した Bookmark を返す。画像が抱えている実体ファイルの後始末は呼び出し側が行う。
 export function removeBookmark(topicId: string, url: string): Bookmark | null {
   const store = loadStore();
   const existing = store.topics[topicId];
@@ -107,7 +101,6 @@ export function updateBookmarkTitle(topicId: string, url: string, title: string)
   return true;
 }
 
-// topic のブックマークを全部消し、消したものを返す。
 export function removeBookmarks(topicId: string): Bookmark[] {
   const store = loadStore();
   const removed = store.topics[topicId];

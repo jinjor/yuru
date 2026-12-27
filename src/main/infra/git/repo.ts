@@ -7,8 +7,6 @@ interface GitRefInfo {
   symref: string | null;
 }
 
-// 指定した完全名 ref の SHA とシンボリック参照先をまとめて読む。存在しない ref や
-// リンク先が欠けた symref は結果に含まれない。
 export async function readGitRefs(
   cwd: string,
   refNames: readonly string[],
@@ -74,7 +72,6 @@ export async function getMergeBase(
     const output = await exec("git", ["merge-base", leftRef, rightRef], cwd);
     return output.trim() || null;
   } catch (error) {
-    // 履歴が繋がらない branch 同士では merge-base が 1 で終わる
     if (isExitCode(error, 1)) {
       return null;
     }
@@ -120,8 +117,6 @@ export async function getRepoRootForProject(cwd: string): Promise<string | null>
   }
 }
 
-// directoryPath の直下に .git があるか (linked worktree は .git ファイル、main worktree は .git
-// ディレクトリ)。git は呼ばないので、.git が正しい repo を指しているかまでは確かめない。
 export async function hasDotGit(directoryPath: string): Promise<boolean> {
   return (await statExisting(path.join(directoryPath, ".git"))) !== null;
 }

@@ -15,16 +15,12 @@ interface WorktreeRemovalModalProps {
   onReady: (worktreeId: string, force: boolean) => void;
 }
 
-// 削除準備の確認ダイアログ。通常 (A) / open PR 警告付き (B) / force (C) を出し分ける。
-// dirty / submodule、Yuru セッションの停止、残存プロセスの停止確認をこの中で完結させ、ready に
-// なった時だけ閉じる。時間のかかる Git 削除は onReady 後にカード側で表示する。
 export function WorktreeRemovalModal({
   worktree,
   topOffset,
   onClose,
   onReady,
 }: WorktreeRemovalModalProps) {
-  // open PR の警告を出すかはこの worktree の PR バッジで決まるので、カードと同じ経路で取る。
   const pullRequest = useLive("worktrees:pullRequest", worktree.worktreeId).value ?? null;
   const [forceReason, setForceReason] = useState<"dirty" | "submodule" | null>(null);
   const [blockingProcesses, setBlockingProcesses] = useState<WorktreeProcessInfo[] | null>(null);

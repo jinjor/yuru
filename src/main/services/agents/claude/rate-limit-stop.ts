@@ -1,7 +1,5 @@
 import type { RateLimitStopMark } from "../rate-limit-stop.js";
 
-// transcript には、断られたリクエストが model "<synthetic>" の assistant メッセージ
-// として残る。種別は本文ではなく error と apiErrorStatus で見分ける。
 export function classifyClaudeTranscriptLine(line: string): RateLimitStopMark | null {
   let entry: unknown;
   try {
@@ -19,8 +17,6 @@ export function classifyClaudeTranscriptLine(line: string): RateLimitStopMark | 
   ) {
     return "stopped";
   }
-  // 会話そのものが進んだ印だけを数える。turn_duration や last-prompt のような
-  // 記録用エントリは断られた直後にも書かれるので、印にしない。
   if (
     (entry.type === "user" || entry.type === "assistant") &&
     typeof entry.timestamp === "string"

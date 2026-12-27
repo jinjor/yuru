@@ -7,26 +7,19 @@ import styles from "./preview.module.css";
 export interface FindState {
   query: string;
   caseSensitive: boolean;
-  // 前後移動で選んでいるマッチの番号 (0-based)。件数が縮んで範囲外になりうるので、使う側でも丸める。
   activeIndex: number;
 }
 
 interface FindBarProps {
-  // 検索バーの状態。閉じているときは null。
   value: FindState | null;
   matchCount: number;
   onChange: (next: FindState | null) => void;
 }
 
-/**
- * Cmd+F で開くファイル内検索のバー。検索文字列の入力、大文字小文字の区別、件数表示、前後移動と開閉を受け持つ。
- * 何をマッチとするかは表示の作りで違うため、検索とハイライトは使う側が行う。
- */
 export function FindBar({ value, matchCount, onChange }: FindBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const lastQueryRef = useRef("");
   const lastCaseSensitiveRef = useRef(false);
-  // Cmd+F を押すたびに増やす。開いたままでも入力を選び直せるようにするため。
   const [focusRequest, setFocusRequest] = useState(0);
   const isOpen = value !== null;
 

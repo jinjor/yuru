@@ -1,4 +1,3 @@
-// transcript.jsonl の 1 行から、ユーザーの入力 (USER_INPUT) の本文を取り出す。
 export function extractUserInputContent(line: string): string | null {
   let parsed: unknown;
   try {

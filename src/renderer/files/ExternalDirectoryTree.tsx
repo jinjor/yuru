@@ -9,21 +9,16 @@ import { invoke } from "../lib/ipc";
 import styles from "./files.module.css";
 
 interface ExternalDirectoryTreeProps {
-  // 表示するディレクトリの絶対パス。
   directoryPath: string;
   height: number;
   narrow: boolean;
-  // ✕ が押されたとき、またはディレクトリが消えたときに呼ぶ。
   onClose: () => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
-  // 右クリックのメニューで、どの worktree の右ペインのパスかを伝える。
   worktreeId: string;
 }
 
-// worktree の外のディレクトリのツリー。git の状態は持たず、パスは絶対パスでやりとりする。
-// 表示中のディレクトリが消えたら、✕ と同じく閉じる。
 export function ExternalDirectoryTree({
   directoryPath,
   height,

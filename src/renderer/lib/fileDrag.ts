@@ -2,7 +2,6 @@ import styles from "./fileDrag.module.css";
 
 const PASTE_PATH_DRAG_TYPE = "application/x-yuru-paste-path";
 
-// path はターミナルへドロップしたときに貼るパス。worktree 内は相対パス、外は絶対パス。
 export function beginPastePathDrag(
   dataTransfer: DataTransfer,
   source: HTMLElement,
@@ -13,9 +12,6 @@ export function beginPastePathDrag(
   source.classList.add(styles.fileTransferDragging);
 }
 
-// Finder などアプリの外へドロップしたとき、Chromium がこのファイルをドロップ先へダウンロードする
-// (結果としてコピーになる)。値は `MIME type:ファイル名:URL` で、区切りの `:` をエスケープする
-// 手段がないため、名前に `:` を含むファイルは外へ出さない。
 export function setFileDownloadDrag(
   dataTransfer: DataTransfer,
   absolutePath: string,

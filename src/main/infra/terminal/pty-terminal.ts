@@ -8,8 +8,6 @@ interface TerminalSpawnOptions {
   rows: number;
 }
 
-// PTY で起動したプロセスと、その出力を解釈した画面。何のプロセスを何のために動かして
-// いるかは知らない。
 export class PtyTerminal {
   private readonly proc: pty.IPty;
   private readonly terminalScreen: TerminalScreen;
@@ -25,7 +23,6 @@ export class PtyTerminal {
       env: options.env,
     });
     this.terminalScreen = new TerminalScreen(options.cols, options.rows);
-    // 使う側が後から登録するリスナーより先に、画面への書き込みと終了の記録を済ませる。
     this.proc.onData((data) => {
       this.terminalScreen.write(data);
     });
@@ -43,7 +40,6 @@ export class PtyTerminal {
     return this.exited;
   }
 
-  // kill を呼んだことがあるか。終了が、使う側が止めたものかどうかを見分けるのに使う。
   wasKillRequested(): boolean {
     return this.killRequested;
   }

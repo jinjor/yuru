@@ -5,16 +5,13 @@ import styles from "./topics.module.css";
 
 interface WorktreeChoicePopoverProps {
   anchor: PopoverAnchor;
-  // 開くパス (repo のルート基準の相対パス)。
   path: string;
-  // 選べる worktree。選んでいる worktree が先頭に来るよう、並べ替えて出す。
   worktrees: readonly TopicWorktree[];
   selectedWorktreeId: string;
   onChoose: (worktreeId: string) => void;
   onClose: () => void;
 }
 
-// ターミナルの裸の相対パスが topic の複数の worktree にあるとき、どれで開くかを選ばせる。
 export function WorktreeChoicePopover({
   anchor,
   path,

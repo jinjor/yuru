@@ -5,30 +5,21 @@ import { spawnChildProcess, spawnDetachedProcess } from "../../infra/exec.js";
 import { resolveCommandPaths } from "../../infra/command-paths.js";
 import { getYuruHome } from "../../yuru-paths.js";
 
-// scripts/yuru-cli/local-commands.mjs の `latest` が受け取る flag。
 const DOWNLOAD_FLAG = "--download";
 const REPLACE_APP_FLAG = "--replace-app";
 
-// 更新の出力は画面に出さず、まるごとこのファイルに書く。前半は毎回書き直し、
-// 後半 (Yuru の終了後に走るので画面がない) は同じファイルに足す。
 const UPDATE_LOG_FILE = "update.log";
-// コマンドが失敗したときに、理由として返す出力の末尾の行数。
 const FAILURE_DETAIL_LINE_COUNT = 20;
 
-// 更新のコマンドを動かせなかったか、コマンドが失敗した。detail はその理由か、出力の末尾。
 interface UpdateCommandFailure {
   detail: string | undefined;
 }
 
 export interface YuruUpdateRunner {
-  // 更新の前半 (ビルド済みの app のダウンロードと検証)。完了まで待つ。
   downloadApp(): Promise<Result<void, UpdateCommandFailure>>;
-  // 更新の後半 (Yuru の終了を待って差し替え、起動し直す) を切り離して開始する。
-  // 起動できたかどうかだけを返し、完了は待たない。
   startAppReplacement(): Promise<Result<void, UpdateCommandFailure>>;
 }
 
-// cliPath は、いま動いている Yuru.app に同梱された CLI。
 export function createYuruUpdateRunner(cliPath: string): YuruUpdateRunner {
   const logPath = path.join(getYuruHome(), UPDATE_LOG_FILE);
 
@@ -54,15 +45,12 @@ interface UpdateCommandOptions {
   cliArgs: string[];
   logPath: string;
   append: boolean;
-  // true なら Yuru が終了しても走り続ける。終了は待たず、起動できた時点で返る。
   detached: boolean;
 }
 
 async function runUpdateCommand(
   options: UpdateCommandOptions,
 ): Promise<Result<void, UpdateCommandFailure>> {
-  // Finder から起動した Electron の PATH には node も git も無い。agent の起動と
-  // 同じように、ログインシェルに解決させたパスと PATH で起動する。
   const { found, error } = await resolveCommandPaths(["node"]);
   const node = found.get("node");
   if (!node) {

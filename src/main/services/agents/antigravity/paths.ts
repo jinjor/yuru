@@ -1,8 +1,6 @@
 import os from "os";
 import path from "path";
 
-// ANTIGRAVITY_APP_DATA_DIR は agy 自身のアプリデータ保存先の上書き用環境変数。
-// テストでは隔離されたフィクスチャディレクトリを指すように設定する。
 const appDataDir =
   process.env.ANTIGRAVITY_APP_DATA_DIR || path.join(os.homedir(), ".gemini", "antigravity-cli");
 const summariesDbPath = path.join(appDataDir, "conversation_summaries.db");

@@ -26,8 +26,6 @@ interface RepoListSource {
   mainWorktree: WorktreeListSource;
 }
 
-// 一覧は repo と worktree の顔ぶれ・Git の位置だけを組み立てる。task worktree は作成順。worktree ごとの
-// それ以外の表示状態は、カードと WorktreeView が worktreeId で個別に取る。
 export async function loadRepoList(
   repos: readonly RepoMetadata[],
   getGitHubRepoSlug: GetGitHubRepoSlug,

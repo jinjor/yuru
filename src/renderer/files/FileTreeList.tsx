@@ -14,17 +14,13 @@ import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../li
 import { useLive, type LiveState } from "../lib/useLive";
 import styles from "./files.module.css";
 
-// ツリーのルート自身のパス。ツリーの中のパスは、どれもルートからの相対パス。
 const ROOT_DIRECTORY_PATH = "";
 
-// ディレクトリ 1 段ぶんの購読状態。まだ届いていなければ loading、ディレクトリが無ければ value が null。
 type DirectoryListing = LiveState<FileTreeNode[] | null>;
 
-// loading: ルートを読み込み中 / empty: ルートが空 / ready: 行がある / missing: ルートのディレクトリが無い。
 type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
 
 function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus {
-  // 再購読中も、すでに届いている行があれば残してスクロール位置とサブツリーを保つ。
   if (listedNodes(rootListing).length > 0) {
     return "ready";
   }
@@ -37,12 +33,10 @@ function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus
   return "empty";
 }
 
-// 読めなかったディレクトリは空として描く。失敗は main が Error ログに残している。
 function listedNodes(listing: DirectoryListing): FileTreeNode[] {
   return listing.failed ? [] : (listing.value ?? []);
 }
 
-// "a/b/c" なら ["a", "a/b"]。
 function ancestorPaths(path: string): string[] {
   const segments = path.split("/");
   const ancestors: string[] = [];
@@ -52,72 +46,51 @@ function ancestorPaths(path: string): string[] {
   return ancestors;
 }
 
-// 見せたい行。見せ終えるまで残る。同じパスでも新しい要求として見せ直すために、オブジェクトで持つ。
 interface RevealRequest {
   kind: "file" | "directory";
   path: string;
 }
 
-// ツリーを表示しているコンポーネントへ、外から頼む操作。
 export interface FileTreeHandle {
-  // 親まで展開してディレクトリ自身も展開し、その行へスクロールする。path はツリーのルートからの相対パス。
   revealDirectory: (relativePath: string) => void;
 }
 
-// ヘッダが使う、ツリーの状態と操作。
 interface FileTreeControls {
   status: DirectoryTreeStatus;
   collapseAll: () => void;
-  // 開いているディレクトリを、paths を見せるのに要るものだけにする。
   expandOnlyToShow: (paths: readonly string[]) => void;
 }
 
-// 行ごとに、呼び出し側が決める部分。
 interface FileTreeRowOptions {
-  // 実体のパス。Finder などアプリの外へファイルをドロップしたときに、これをコピーさせる。
   absolutePath: string;
-  // 読み上げ用の、行の状態の説明 (例: Ignored)。色分けで見せている状態を言葉でも伝える。
   ariaDescription?: string;
   isSelected: boolean;
-  // 名前の色分けなど、呼び出し側が名前に足す見た目。
   nameClassName?: string;
   onContextMenu: (event: MouseEvent<HTMLElement>) => void;
-  // ファイル行のクリック。ディレクトリ行のクリックは開閉になる。
   onFileClick: () => void;
-  // ターミナルへドロップしたときに貼るパス。
   pastePath: string;
 }
 
 interface FileTreeListProps {
-  // ツリーの上に出すヘッダ。ツリーの状態と開閉の操作を受け取って描く。
   header: (controls: FileTreeControls) => ReactNode;
   height: number;
-  // ツリーの読み上げ用の名前。
   label: string;
-  // ルートのディレクトリが無くなったときに呼ぶ。
   onRootMissing?: () => void;
   ref?: Ref<FileTreeHandle>;
-  // ルートの絶対パス。ルートと開いたディレクトリは、ここからの相対パスで購読する。
   rootPath: string;
   rowOptions: (node: FileTreeNode) => FileTreeRowOptions;
-  // 選ばれているファイルのルートからの相対パス。変わったら、親まで開いてその行を見せる。
   selectedPath: string | null;
 }
 
-// どの深さの行にも同じものを渡す。
 interface FileTreeContext {
   expandedPaths: ReadonlySet<string>;
   revealRequest: RevealRequest | null;
   rootPath: string;
   rowOptions: (node: FileTreeNode) => FileTreeRowOptions;
   toggle: (path: string) => void;
-  // 行を見せ終えた。行が描き直されても、同じ要求でもう一度見せない。
   finishReveal: (request: RevealRequest) => void;
 }
 
-// ディスク上のディレクトリ 1 つを、ツリーとして表示し続ける。renderer が持つのは、どのディレクトリを
-// 開いているかと、どの行を見せたいかだけ。開いているディレクトリは、その行のコンポーネントが中身を
-// 購読して子の行を描く。開いたパスのディレクトリが無くても、開いた印が残るだけで何も描かれない。
 export function FileTreeList({
   header,
   height,
@@ -240,8 +213,6 @@ interface OpenDirectoryProps {
   node: FileTreeNode;
 }
 
-// 開いているディレクトリ。中身を購読し、自分の行の下に子の行を描く。閉じるか、親の中身から
-// 消えると描かれなくなり、購読もやめる。
 function OpenDirectory({ context, depth, node }: OpenDirectoryProps) {
   const listing = useLive("worktreeFiles:directory", context.rootPath, node.path);
   return (
@@ -260,7 +231,6 @@ interface FileTreeRowProps {
   node: FileTreeNode;
 }
 
-// ツリーの 1 行の見た目。インデント・開閉の矢印・名前を出し、ドラッグで運べるようにする。
 function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowProps) {
   const { finishReveal, revealRequest, toggle } = context;
   const {
@@ -275,12 +245,10 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
   const rowRef = useRef<HTMLDivElement>(null);
   const isDirectory = node.kind === "directory";
 
-  // 見せたい行は、親の中身が届いてから現れる。現れたときに、行の側からスクロールする。
   useEffect(() => {
     if (!revealRequest || revealRequest.path !== node.path) {
       return;
     }
-    // ディレクトリは展開した中身が続くので、行を上端に寄せる。
     rowRef.current?.scrollIntoView({
       block: revealRequest.kind === "directory" ? "start" : "nearest",
     });

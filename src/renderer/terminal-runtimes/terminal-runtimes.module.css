@@ -1,5 +1,4 @@
 @layer features {
-  /* ターミナルのパネル枠 */
   .terminalPanel {
     flex: 1;
     overflow: hidden;
@@ -13,7 +12,6 @@
     }
   }
 
-  /* ターミナルのタブ列 */
   .terminalTabs {
     min-width: 0;
     display: flex;
@@ -24,8 +22,6 @@
       max-width: 180px;
     }
 
-    /* タブは地が半透明なので、掴んでいる間だけ不透明な地と枠を与える。
-       terminalTabDragging は、掴まれている間だけ ReorderItem がタブを包む要素に付ける。 */
     .terminalTabDragging > .terminalTab {
       background: var(--bg-panel);
       border-color: var(--border-strong);
@@ -47,7 +43,6 @@
     }
   }
 
-  /* xterm.js のホスト領域 */
   .terminalHost {
     flex: 1;
     position: relative;
@@ -62,7 +57,6 @@
     .terminal {
       height: 100%;
 
-      /* xterm.js が中に作る要素 (これも terminal という class を持つ) も、同じ高さにそろえる。 */
       :global(.xterm) {
         height: 100%;
       }

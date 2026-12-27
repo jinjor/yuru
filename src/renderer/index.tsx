@@ -6,8 +6,6 @@ import { AppErrorBoundary } from "./errors/AppErrorBoundary";
 import { ErrorToastProvider } from "./lib/ErrorToast";
 import { send } from "./lib/ipc";
 
-// 描画エラー (ErrorBoundary 行き) 以外の uncaught error / unhandled rejection は
-// 画面を壊さないが、後から調べられるように error center に記録だけ残す。
 window.addEventListener("error", (event) => {
   send("errors:reportRenderer", event.message, event.error?.stack ?? null);
 });

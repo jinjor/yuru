@@ -31,8 +31,6 @@ export function useErrorToast(): ShowErrorToast {
   return showErrorToast;
 }
 
-// 画面右下に出す一時エラー通知の受け口。通知は連続しても潰さず縦に積み、個別に 5 秒で消える。
-// children は外から受け取るので、通知が増減してもアプリ本体は再描画されない。
 export function ErrorToastProvider({ children }: { children: ReactNode }) {
   const nextIdRef = useRef(0);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);

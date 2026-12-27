@@ -7,12 +7,6 @@ interface LsofCwdProcess {
   cwd: string;
 }
 
-// その worktree を作業場所 (cwd) にしている生きたプロセスを OS に問い合わせる。
-// 削除でディレクトリと git の管理情報が消えても、cwd を失ったプロセスは死なずに残り、
-// 以降の操作が全部失敗して気づきにくい。git は守ってくれないので Yuru 側で先回りして防ぐ。
-//
-// 開いているファイルハンドルは消しても閉じるまで生きるので幽霊化しない。cwd だけ見れば十分。
-// lsof は自分自身も列挙するため、対象 worktree の外 (repo root) で起動する。
 export async function listLiveProcessesInWorktree(
   worktreePath: string,
   repoPath: string,
@@ -36,8 +30,6 @@ export async function listLiveProcessesInWorktree(
           command: commandOutput.trim(),
         };
       } catch (error) {
-        // lsof と ps の間に終了したプロセスは、すでに worktree を妨げていない。
-        // ps は対象のプロセスが無いと 1 で終わる。
         if (isExitCode(error, 1)) {
           return null;
         }

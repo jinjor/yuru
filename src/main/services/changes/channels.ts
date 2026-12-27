@@ -7,7 +7,6 @@ export function changesChannels(
   options: { saveEnergy: boolean },
 ): { "changes:gitState": ChannelSource<ChannelTypes["changes:gitState"]> } {
   return {
-    // リポジトリの大きさに比例して重くなるので、省エネのときはフォーカス中だけ読み直す。
     "changes:gitState": {
       load: (worktreeId) => changes.loadGitState(worktreeId),
       poll: { intervalMs: 3000, whileFocused: options.saveEnergy },

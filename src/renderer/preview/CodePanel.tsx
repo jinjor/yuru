@@ -19,10 +19,8 @@ interface CodePanelProps {
   line?: number;
   onClose: () => void;
   path: string;
-  // Changes pane から選んだ時だけ入る scope。なしは現在の作業状態から解決する。
   scope?: GitChangeScope;
   worktreeId: string;
-  // ヘッダの左端に出す、開いているファイルの worktree の名前。外のファイルは External と出す。
   worktreeLabel: string;
 }
 
@@ -54,13 +52,10 @@ export function CodePanel({
   worktreeLabel,
 }: CodePanelProps) {
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
-  // worktree 外のファイル。git state には載らず、
-  // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
   const isExternal = isExternalPath(path);
   const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
   const gitStateLive = useLiveWhile(needsGitState, "changes:gitState", worktreeId);
   const gitState = gitStateLive.value;
-  // Files 経由のときは gitState が届くまで差分の有無が確定しない。
   const isScopeResolved = isExternal || scope !== undefined || !gitStateLive.loading;
   const resolvedScope: GitChangeScope | null = isExternal
     ? null
@@ -98,8 +93,6 @@ export function CodePanel({
     resolved: isScopeResolved,
   }));
 
-  // 選択が変わったら既定モードに戻す。Files 経由で gitState の到着を待っていた場合は、
-  // 差分の有無が確定した時点で既定モードを確定する (手動で切り替えた後は上書きしない)。
   let currentModeState = modeState;
   if (modeState.selectionKey !== selectionKey) {
     currentModeState = { selectionKey, mode: defaultMode, resolved: isScopeResolved };
@@ -113,9 +106,6 @@ export function CodePanel({
     setModeState({ selectionKey, mode: nextMode, resolved: true });
   };
 
-  // staged 差分は index を見ているので、作業ツリーを編集する編集モードには入れない。
-  // (unstaged / Files から開いた時は current 側が作業ツリーなので編集に入れる)。実在チェックは
-  // 編集に入った EditModeEditor が実ファイルを読んで行う (削除済みなら "missing")。
   const editDisabledReason = isBinaryPreview
     ? "Binary files cannot be edited"
     : isExternal

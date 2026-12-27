@@ -11,7 +11,6 @@ interface EditModeEditorProps {
 
 interface EditorSeed {
   content: string;
-  // ガターの基準 = index の内容 (unstaged diff の元側)。閲覧の scoped diff とは別物。
   base: string;
 }
 
@@ -21,16 +20,11 @@ type LoadState =
   | { status: "binary" }
   | { status: "ready"; seed: EditorSeed };
 
-// 編集は常に作業ツリーの実ファイルが対象。閲覧の diff (scope 依存) を seed に使わず、
-// 作業ツリー内容と unstaged base をバックエンドから取り直す。
 export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
-    // Activity の再表示でも seed を取り直し、古い内容のエディタを再利用しない。
-    // oxlint-disable-next-line react/set-state-in-effect
-    setState({ status: "loading" });
 
     void invoke("preview:readDiffDocument", worktreeId, path, "unstaged").then((diffResult) => {
       if (cancelled) {
@@ -53,6 +47,7 @@ export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
 
     return () => {
       cancelled = true;
+      setState({ status: "loading" });
     };
   }, [worktreeId, path]);
 

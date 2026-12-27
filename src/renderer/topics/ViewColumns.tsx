@@ -5,13 +5,11 @@ import styles from "./topics.module.css";
 
 interface ViewColumnsProps {
   paneResize: PaneResize;
-  // 開いていなければ null。
   codePanel: ReactNode;
   terminalPanel: ReactNode;
   rightColumn: ReactNode;
 }
 
-// topic と main の画面の骨組み。中央の列 (コードパネルとターミナル) と右の列を、仕切りを挟んで並べる。
 export function ViewColumns({
   paneResize,
   codePanel,

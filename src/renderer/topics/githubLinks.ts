@@ -23,7 +23,6 @@ export function findGitHubIssueOrPrLinks(
     links.push({
       text,
       startIndex,
-      // Issue の番号であっても GitHub が /issues/NNNN へリダイレクトしてくれる。
       url: `https://github.com/${repoSlug}/pull/${issueOrPrNumber}`,
     });
   }

@@ -15,8 +15,6 @@ import styles from "./ChangesPane.module.css";
 interface ChangesPaneProps {
   gitState: WorktreeGitState;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
-  // ターミナルへドロップしたときに貼るパスの頭。session は repo のルートで動くので、
-  // worktree の相対パスの前に repo のルートから worktree までのパスを付ける。
   terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   worktreeId: string;
@@ -59,7 +57,6 @@ export function ChangesPane({
     );
   }
 
-  // 選んだファイルをプレビューに開く一覧。git の段ごとのまとまりを group にする。
   return (
     <div className={styles.changesPane} role="listbox" aria-label="Changed files">
       {conflictedSection && (

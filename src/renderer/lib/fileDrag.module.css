@@ -1,5 +1,4 @@
 @layer lib {
-  /* ファイル行から Terminal へパスを運ぶ transfer drag。並び替えと同じ浮き方に揃える。 */
   .fileTransferDragging {
     position: relative;
     z-index: 3;

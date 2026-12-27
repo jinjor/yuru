@@ -91,8 +91,6 @@ export function TerminalHost({
       fontSize: 12,
       fontFamily: "Menlo, Monaco, monospace",
       scrollback: 4000,
-      // OSC 8 ハイパーリンクの既定挙動 (confirm + window.open) を抑止し、
-      // クリック処理は外から渡されたハンドラに委ねる。
       linkHandler: {
         activate(_event, uri): void {
           linkHandlersRef.current.onUrlActivate(uri);
@@ -140,7 +138,6 @@ export function TerminalHost({
       send("terminalRuntimes:writePty", terminalRuntimeId, textEncoder.encode(data));
     });
 
-    // 旧形式のマウス報告は UTF-8 の文字列ではなく、生のバイトとして PTY に送る。
     term.onBinary((data) => {
       send(
         "terminalRuntimes:writePty",
@@ -205,7 +202,6 @@ export function TerminalHost({
     };
   }, [fitTerminal, terminalRuntimeId]);
 
-  // 枠の大きさが変わったら、端末を合わせ直す。
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {

@@ -4,8 +4,6 @@ interface GitStatusEntry {
   path: string;
   indexStatus: string;
   worktreeStatus: string;
-  // merge conflict などで unmerged な path。この場合 indexStatus / worktreeStatus は空
-  // (porcelain の XY は staged/unstaged ではなく衝突の種類を表すため、そのまま入れない)
   conflicted: boolean;
   ignored: boolean;
 }
@@ -14,7 +12,6 @@ function normalizePorcelainStatus(status: string): string {
   return status === " " ? "" : status;
 }
 
-// git-status(1) の仕様で unmerged と定義されている XY の組み合わせ
 const UNMERGED_STATUSES = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
 
 function parsePorcelainEntry(rawStatus: string, path: string): GitStatusEntry {
@@ -59,8 +56,6 @@ function parsePorcelainEntry(rawStatus: string, path: string): GitStatusEntry {
   };
 }
 
-// `git status --porcelain -z` の出力を解釈する。-z ではパスがクォートされず、
-// rename/copy は "XY 移動先\0移動元\0" の形になる
 function parsePorcelainZ(output: string): GitStatusEntry[] {
   const fields = output.split("\0");
   const entries: GitStatusEntry[] = [];

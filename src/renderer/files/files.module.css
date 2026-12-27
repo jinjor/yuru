@@ -21,7 +21,6 @@
       margin-left: auto;
     }
 
-    /* タブ列がラベルを出せない幅になったら、パネルの中のほかのラベルも同じように畳む。 */
     .panelNarrowOnly {
       display: none;
     }
@@ -41,8 +40,6 @@
     }
   }
 
-  /* worktree の外のディレクトリを表示している間の、Files のヘッダ。
-     worktree のツリーでないことが分かるよう、アクセント色をごく薄く敷く。 */
   .externalTreeHeader {
     display: flex;
     align-items: center;
@@ -104,7 +101,6 @@
     }
   }
 
-  /* ファイルツリー */
   .fileTree {
     flex: 1;
     min-height: 0;
@@ -179,7 +175,6 @@
     }
   }
 
-  /* ファイル検索 */
   .fileSearch {
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);

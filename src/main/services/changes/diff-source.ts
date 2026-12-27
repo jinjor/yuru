@@ -3,7 +3,6 @@ import { readDiffSource, resolveDiffOriginalPath, type DiffSource } from "../../
 import { resolveGitBaseBranch, type GitBaseBranch } from "./base.js";
 
 export interface DiffSources {
-  // null はその側にファイルが無いこと。
   original: DiffSource | null;
   current: DiffSource | null;
 }
@@ -13,7 +12,6 @@ export interface DiffBuffers {
   currentBuffer: Buffer | null;
 }
 
-// 表示側 (右側) の場所。元側と違い scope だけで決まるので、git に問い合わせない。
 function resolveCurrentDiffSource(filePath: string, scope: GitChangeScope | null): DiffSource {
   if (scope === "committed") {
     return { kind: "blob", rev: "HEAD", path: filePath };
@@ -24,7 +22,6 @@ function resolveCurrentDiffSource(filePath: string, scope: GitChangeScope | null
   return { kind: "worktree", path: filePath };
 }
 
-// rename 元まで遡った元側の path を、blob の場所として返す。HEAD が無ければ元側は存在しない。
 async function resolveOriginalBlob(
   cwd: string,
   filePath: string,
@@ -45,8 +42,6 @@ function sameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
   return a.kind === b.kind && a.path === b.path;
 }
 
-// null: 差分なし (作業ツリーのみ) / conflicted: HEAD ↔ 作業ツリー
-// committed: merge-base ↔ HEAD / staged: HEAD ↔ index / unstaged: index ↔ 作業ツリー
 export async function resolveDiffSources(
   cwd: string,
   filePath: string,
@@ -88,7 +83,6 @@ export async function resolveDiffSources(
 }
 
 export async function readDiffBuffers(cwd: string, sources: DiffSources): Promise<DiffBuffers> {
-  // 両側が同じ場所 (変更なし) なら 1 回だけ読む。
   if (sameDiffSource(sources.original, sources.current)) {
     const buffer = await readDiffSource(cwd, sources.current);
     return { originalBuffer: buffer, currentBuffer: buffer };

@@ -15,16 +15,11 @@ import {
   type DiffSources,
 } from "./diff-source.js";
 
-// Changes が 1 回の読み込みで取得した worktree の Git スナップショット。
-// 他のサービスが同じ git status や base 解決を二度走らせずに参照するためのもの。
 export interface ChangesSnapshot {
   worktreePath: string;
-  // 画面に送るのと同じ git の状態。
   gitState: WorktreeGitState;
-  // base branch が見つからなかった場合または committed changes の取得に失敗した場合は null。
   base: GitBaseBranch | null;
   committedEntries: readonly RawDiffEntry[];
-  // HEAD の commit。まだ commit が無い repo では null。
   headSha: string | null;
 }
 
@@ -42,7 +37,6 @@ const EMPTY_GIT_STATE: WorktreeGitState = {
   committedChanges: null,
 };
 
-// worktree の Changes の表示に要る git の状態。
 export class Changes {
   private readonly errors: Errors;
   private readonly worktrees: Worktrees;
@@ -80,7 +74,6 @@ export class Changes {
     return (await this.loadWorktreeGitState(worktreeId)).snapshot;
   }
 
-  // Changes の表示に要る状態をまとめて読む。読めなかった部分は空として返す。
   async loadGitState(worktreeId: string): Promise<WorktreeGitState> {
     return (await this.loadWorktreeGitState(worktreeId)).gitState;
   }
@@ -177,7 +170,6 @@ export class Changes {
     try {
       return await loadGitPathStates(worktreePath);
     } catch (error) {
-      // 3 秒ポーリングで呼ばれるため、失敗は警告として記録しつつ Changes は空表示にする。
       this.errors.recordAppWarning(this.errors.formatAppError(error, { command: "git" }));
       return [];
     }

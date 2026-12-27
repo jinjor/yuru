@@ -14,7 +14,6 @@ interface EditorFindState {
 
 export const setEditorFindEffect = StateEffect.define<EditorFindState>();
 
-// 閲覧側 (SourceViewer) と同じく、一致箇所は mark、選択中の 1 件は aria-current で表す。
 const matchDecoration = Decoration.mark({ tagName: "mark", class: styles.findMatch });
 const activeMatchDecoration = Decoration.mark({
   tagName: "mark",
@@ -22,7 +21,6 @@ const activeMatchDecoration = Decoration.mark({
   attributes: { "aria-current": "true" },
 });
 
-/** CodeMirror の本文へ、現在の検索結果と選択中の 1 件を描画する。 */
 export function editorFind(): Extension {
   return StateField.define<DecorationSet>({
     create: () => Decoration.none,
@@ -45,7 +43,6 @@ export function editorFind(): Extension {
   });
 }
 
-/** 閲覧モードのファイル内検索と同じ、重複なしの部分一致。 */
 export function findEditorMatches(
   doc: Text,
   query: string,

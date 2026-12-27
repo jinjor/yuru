@@ -20,6 +20,49 @@ export function listCssFiles(directory) {
   return files.sort();
 }
 
+// 文字列リテラルの中を除き、CSS の /* ... */ コメントが始まる行番号（1 始まり）を列挙する。
+export function listCssCommentLines(cssText) {
+  const lines = [];
+  let line = 1;
+  let quote = null;
+  for (let index = 0; index < cssText.length; index++) {
+    const ch = cssText[index];
+    if (ch === "\n") {
+      line++;
+      continue;
+    }
+    if (quote) {
+      if (ch === "\\" && index + 1 < cssText.length) {
+        if (cssText[index + 1] === "\n") {
+          line++;
+        }
+        index++;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "/" && cssText[index + 1] === "*") {
+      lines.push(line);
+      const end = cssText.indexOf("*/", index + 2);
+      if (end < 0) {
+        break;
+      }
+      for (let cursor = index + 2; cursor < end; cursor++) {
+        if (cssText[cursor] === "\n") {
+          line++;
+        }
+      }
+      index = end + 1;
+    }
+  }
+  return lines;
+}
+
 // 文字列リテラルを壊さずに /* ... */ コメントを取り除く。
 export function stripCssComments(cssText) {
   let result = "";

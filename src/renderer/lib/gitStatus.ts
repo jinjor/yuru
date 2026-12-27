@@ -43,7 +43,6 @@ export function statusLabel(status: string): string {
   }
 }
 
-// ファイルツリーで色分けする変更の種類。色分けしない状態なら null。
 export type TreeStatus = "modified" | "added" | "conflicted";
 
 export function treeStatus(status?: string): TreeStatus | null {

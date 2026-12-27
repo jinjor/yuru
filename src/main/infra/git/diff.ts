@@ -13,7 +13,6 @@ interface GitLineStat {
   deleted: number;
 }
 
-// 差分の片側がどこにあるか。「読む」側と「大きさだけ見る」側はこの記述を受け取る。
 export type DiffSource =
   | { kind: "worktree"; path: string }
   | { kind: "index"; path: string }
@@ -32,8 +31,6 @@ export interface RawDiffEntry {
   dstOid: string;
 }
 
-// `git diff --raw -z --no-abbrev` を、変更先 path と両側の blob OID に分解する。
-// header と path はそれぞれ NUL 区切りで、rename/copy だけ path が 2 個続く。
 function parseRawDiffZ(output: string): RawDiffEntry[] {
   const entries: RawDiffEntry[] = [];
   const tokens = output.split("\0");
@@ -95,9 +92,6 @@ export async function loadRawDiff(
   return parseRawDiffZ(output);
 }
 
-// `git diff --name-status -z` の出力を解釈する。
-// 全 field が NUL 区切りで `<status>\0<path>\0` と並び、
-// rename/copy では `<R|C><score>\0<src>\0<dst>\0` になる。
 function parseNameStatusZ(output: string): NameStatusEntry[] {
   const entries: NameStatusEntry[] = [];
   const tokens = output.split("\0");
@@ -130,10 +124,6 @@ function parseNameStatusZ(output: string): NameStatusEntry[] {
   return entries;
 }
 
-// `git diff --numstat -z` の出力を path -> 行数 の Map にする。
-// レコードは `<added>\t<deleted>\t<path>\0`、rename/copy では path 部分が空になり
-// 続けて `<src>\0<dst>\0` が並ぶ (git-diff の "Other diff formats" 参照)。
-// binary file は added/deleted が `-` になるため、行数なしとして Map に含めない。
 function parseNumstatZ(output: string): Map<string, GitLineStat> {
   const stats = new Map<string, GitLineStat>();
   const tokens = output.split("\0");
@@ -155,7 +145,6 @@ function parseNumstatZ(output: string): Map<string, GitLineStat> {
     let entryPath = token.substring(secondTab + 1);
 
     if (entryPath === "") {
-      // rename/copy: 続く 2 token が src と dst
       const dst = tokens[i + 2];
       if (dst === undefined) {
         throw new Error("Unexpected numstat rename record: missing paths");
@@ -203,8 +192,6 @@ export async function resolveDiffOriginalPath(
     return null;
   }
 
-  // pathspec で対象 file に絞ると rename 元が diff から外れて rename 検出が
-  // 効かなくなるため、全体の name-status から対象 file の record を探す
   const output = await exec(
     "git",
     ["diff", "--name-status", "--find-renames", "-z", ...rangeArgs],
@@ -240,7 +227,6 @@ async function readWorktreeFile(cwd: string, filePath: string): Promise<Buffer |
   return readRegularFile(path.join(cwd, filePath));
 }
 
-// 片側の中身。その側にファイルが無ければ null。
 export async function readDiffSource(
   cwd: string,
   source: DiffSource | null,
@@ -257,7 +243,6 @@ export async function readDiffSource(
   return readGitBlobAt(cwd, source.rev, source.path);
 }
 
-// 片側の大きさと識別子。中身は読まない。その側にファイルが無ければ null。
 export async function statDiffSource(
   cwd: string,
   source: DiffSource | null,
@@ -267,10 +252,8 @@ export async function statDiffSource(
   }
   if (source.kind === "worktree") {
     const stat = await statRegularFile(path.join(cwd, source.path));
-    // git 自身が index で使っているのと同じ stat ベースの判定。
     return stat && { byteLength: stat.size, contentId: `${stat.size}:${stat.mtimeMs}` };
   }
-  // index は stage 0、それ以外は rev 指定の blob。
   const objectName = source.kind === "index" ? `:0:${source.path}` : `${source.rev}:${source.path}`;
   return statGitObject(cwd, objectName);
 }
@@ -284,7 +267,6 @@ async function statGitObject(cwd: string, objectName: string): Promise<DiffSourc
       exec("git", ["cat-file", "-s", objectName], cwd),
     ]);
   } catch {
-    // その名前の object が無い = その側にファイルが無い (readGitBlobAt と同じ扱い)。
     return null;
   }
 

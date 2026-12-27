@@ -18,13 +18,9 @@ import styles from "./CodeEditor.module.css";
 const WRITE_DEBOUNCE_MS = 500;
 
 interface CodeEditorProps {
-  // 言語 (シンタックスハイライト) 判定に使うファイル名。
   path: string;
-  // gutter の変更行マークの基準 (Git 元内容)。
   originalContent: string;
-  // エディタに最初に読み込む内容 (= 作業ツリーの現在のファイル)。seed なので mount 時しか使わない。
   initialContent: string;
-  // debounce 後と離脱時に編集後の内容を渡す。どう保存するか (IPC) はエディタは知らない。
   onSave: (content: string) => void;
 }
 
@@ -39,7 +35,6 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
   const requestedActiveIndex = find?.activeIndex ?? 0;
   const hasFindQueryRef = useRef(query.length > 0);
   const previousFindTargetRef = useRef({ query: "", caseSensitive: false, activeIndex: 0 });
-  // seed 値とコールバックは「最新を読むが再マウントの引き金にはしない」ので ref に逃がす。
   const latestRef = useRef({ initialContent, originalContent, onSave });
   useLayoutEffect(() => {
     hasFindQueryRef.current = query.length > 0;
@@ -125,14 +120,12 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
 
     return () => {
       cancelled = true;
-      // 離脱時に未書き込みの内容を確実にディスクへ流す (未保存状態を作らない)。
       flushWrite();
       view.destroy();
       viewRef.current = null;
     };
   }, [path]);
 
-  // Git base (元内容) の更新を gutter へ反映する。doc は seed 済みなので触らない。
   const appliedOriginalRef = useRef(originalContent);
   useEffect(() => {
     if (appliedOriginalRef.current === originalContent) {

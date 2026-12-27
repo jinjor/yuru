@@ -19,7 +19,6 @@
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
-| P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
 | F99 | feature | Files / Code | コードパネルで開いた場所の履歴を戻れるようにする | 定義ジャンプやファイル検索などで別ファイルへ移動したあと、元のファイルや行へ戻るのに探し直す必要がある |
 

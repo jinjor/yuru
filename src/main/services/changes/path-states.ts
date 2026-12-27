@@ -4,7 +4,6 @@ import { getHeadSha } from "../../infra/git/repo.js";
 import { readGitStatus } from "../../infra/git/status.js";
 import { getUntrackedLineStats } from "./untracked-line-stats.js";
 
-// Changes の表示に要る各パスの状態と、層ごと・コンフリクト時の行増減を組み立てる。
 export async function loadGitPathStates(cwd: string): Promise<GitPathState[]> {
   const [entries, stagedStats, unstagedStats] = await Promise.all([
     readGitStatus(cwd),
@@ -47,7 +46,6 @@ export async function loadGitPathStates(cwd: string): Promise<GitPathState[]> {
   });
 }
 
-// conflict 中のファイル向けに、HEAD ↔ 作業ツリーの行数を取得する。
 async function loadHeadWorktreeLineStats(
   cwd: string,
   paths: string[],

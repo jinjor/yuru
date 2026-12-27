@@ -1,13 +1,10 @@
 import type { SidebarSelection } from "../../../shared/topics.js";
 import type { StoredTopic, StoredTopicsFile } from "./store.js";
 
-// topics.json の中身の書き換え。どれも書き換えたら true を返す。
-
 export function findStoredTopic(stored: StoredTopicsFile, topicId: string): StoredTopic | null {
   return stored.topics.find((topic) => topic.id === topicId) ?? null;
 }
 
-// 並び替え後の、その repo の全 topic の ID。今ある topic と食い違えば書き換えない。
 export function reorderStoredTopics(
   stored: StoredTopicsFile,
   repoId: string,
@@ -33,8 +30,6 @@ export function reorderStoredTopics(
   return true;
 }
 
-// 閉じた topic を選んでいたときの次の選択。同じ repo の topic、別の repo の topic、どちらも
-// なければ閉じた topic の repo の main。
 function fallbackSelection(topics: readonly StoredTopic[], closed: StoredTopic): SidebarSelection {
   const next = topics.find((topic) => topic.repoId === closed.repoId) ?? topics.at(0) ?? null;
   return next ? { kind: "topic", topicId: next.id } : { kind: "main", repoId: closed.repoId };
@@ -52,8 +47,6 @@ export function removeStoredTopic(stored: StoredTopicsFile, topicId: string): bo
   return true;
 }
 
-// worktree を topic に紐づける。すでに紐づいていれば、作成元の印だけを強める。worktreePath は
-// path.resolve 済み。
 export function linkStoredWorktree(
   topic: StoredTopic,
   worktreePath: string,
@@ -71,7 +64,6 @@ export function linkStoredWorktree(
   return true;
 }
 
-// worktree の紐づけを、すべての topic から外す。worktreePath は path.resolve 済み。
 export function unlinkStoredWorktree(stored: StoredTopicsFile, worktreePath: string): boolean {
   let changed = false;
   for (const topic of stored.topics) {
@@ -84,7 +76,6 @@ export function unlinkStoredWorktree(stored: StoredTopicsFile, worktreePath: str
   return changed;
 }
 
-// agent が session を作る前に終わった session は resume できないので消す。
 export function removeUnresolvedStoredSessions(stored: StoredTopicsFile): boolean {
   let changed = false;
   for (const topic of stored.topics) {

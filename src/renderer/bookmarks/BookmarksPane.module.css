@@ -1,6 +1,4 @@
 @layer features {
-  /* topic のブックマークの欄 (右ペインのいちばん上、Worktrees の上)。
-     見出しの左端・件数・行のインデントは WorktreeList と揃える。 */
   .bookmarksPane {
     flex-shrink: 0;
     display: flex;
@@ -120,7 +118,6 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 2px;
-      /* タイトルが折り返すぶん、行の境目が改行に紛れないよう縦の間隔を広げる。 */
       padding: 7px 8px;
       border: 0;
       border-radius: 0;
@@ -129,7 +126,6 @@
       text-align: left;
       cursor: pointer;
 
-      /* 画像の行はサムネイルとタイトルの横並び。メタ行が無いぶんタイトルは 1 行に収める。 */
       &.hasThumbnail {
         flex-direction: row;
         align-items: center;
@@ -143,7 +139,6 @@
       }
     }
 
-    /* タイトルは 2 行まで折り返し、超えた分を切る。 */
     .bookmarkTitle {
       width: 100%;
       font-size: 12px;
@@ -154,8 +149,6 @@
       overflow: hidden;
     }
 
-    /* バッジと URL のメタ行。ステータスは後から届くので、届いた瞬間に行が伸びて
-       下の行がずれないよう、バッジぶんの高さを常に確保する。 */
     .bookmarkMeta {
       width: 100%;
       min-height: 18px;
@@ -185,7 +178,6 @@
     }
   }
 
-  /* ブックマーク追加ダイアログ (左ペインの TopicNameModal と揃えた構成) */
   .bookmarkDialog {
     width: 440px;
     max-width: 100%;
@@ -207,8 +199,6 @@
       padding: 14px 16px 12px;
     }
 
-    /* 貼り付けている間は、チップを入力欄の上に重ねて同じ 1 行に収める。入力欄は外さずに
-       透明にすることで、フォーカスとキー操作 (Enter で登録) をそのまま受ける。 */
     .bookmarkDialogInputWrap.attached {
       display: grid;
 
@@ -218,12 +208,10 @@
 
       .bookmarkComposeInput {
         opacity: 0;
-        /* 透明な入力欄がチップの上に乗るので、× を押せるようにクリックは通す。 */
         pointer-events: none;
       }
     }
 
-    /* 貼り付けた画像は、登録するまでここに出す。 */
     .bookmarkComposeAttachment {
       width: 100%;
       height: 30px;

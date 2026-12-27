@@ -10,9 +10,6 @@ const TIMEOUT_MS = 10_000;
 const FIVE_HOUR_WINDOW_MINS = 300;
 const WEEKLY_WINDOW_MINS = 10080;
 
-// Codex は app-server (stdio の JSON-RPC) にプランの利用状況を聞く口を持っている。
-// スレッドを作らないのでモデルは動かず、rollout ファイルも session_index も増えない。
-// app-server は Codex 側で experimental 扱い。
 export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const options = { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS };
   return withChildProcess(command.path, ["app-server"], os.tmpdir(), options, async (child) => {
@@ -20,14 +17,10 @@ export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<Plan
     await appServerConnection.request("initialize", {
       clientInfo: { name: "yuru", version: "0" },
     });
-    // 未ログインだと account/rateLimits/read はエラーを返す。エラー文言に頼らず、
-    // 先にアカウントの有無を聞いて「ログインしていないだけ」を切り分ける。
     const account = await appServerConnection.request("account/read", {});
     if (!isRecord(account) || account.account === undefined) {
       throw new Error("codex account/read did not report an account field");
     }
-    // ログインしていないときだけ account が null になる。それ以外の形は
-    // 応答が変わった可能性があるので、未ログインと決めつけず失敗として扱う。
     if (account.account === null) {
       return { state: "logged-out" };
     }
@@ -38,8 +31,6 @@ export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<Plan
     if (!isRecord(rateLimits) || !isRecord(rateLimits.rateLimits)) {
       throw new Error("codex account/rateLimits/read returned no rateLimits");
     }
-    // Codex は枠を primary / secondary という順序で返し、どちらがどの長さかは
-    // windowDurationMins でしか分からない。
     const windows = [rateLimits.rateLimits.primary, rateLimits.rateLimits.secondary];
     return {
       state: "ok",
@@ -59,7 +50,6 @@ function findWindow(windows: readonly unknown[], windowMins: number): PlanUsageW
     }
     return {
       usedPercent: window.usedPercent,
-      // resetsAt は Unix 秒。
       resetsAt: typeof window.resetsAt === "number" ? window.resetsAt * 1000 : null,
     };
   }

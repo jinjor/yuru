@@ -13,7 +13,6 @@ export const GitDiffScope = Type.Union([
 ]);
 export type GitDiffScope = Static<typeof GitDiffScope>;
 
-// Changes の各セクションに対応する差分の種類（conflicted は HEAD ↔ 作業ツリー）。
 export const GitChangeScope = Type.Union([GitDiffScope, Type.Literal("conflicted")]);
 export type GitChangeScope = Static<typeof GitChangeScope>;
 
@@ -27,13 +26,10 @@ export interface GitPathState {
   path: string;
   indexStatus: string;
   worktreeStatus: string;
-  // merge conflict などで unmerged な path。この場合 indexStatus / worktreeStatus は空
-  // (porcelain の XY は staged/unstaged ではなく衝突の種類を表すため、そのまま入れない)
   conflicted: boolean;
   ignored: boolean;
   stagedLineStat?: GitLineStat;
   unstagedLineStat?: GitLineStat;
-  // conflicted な path のみ。HEAD ↔ 作業ツリーの行数
   conflictLineStat?: GitLineStat;
 }
 
@@ -45,12 +41,9 @@ export type GitCommittedChanges =
       files: GitFileStatus[];
     };
 
-// worktree の Changes の表示に要る git の状態。
 export interface WorktreeGitState {
   pathStates: GitPathState[];
-  // 変更のあるファイル (Conflicted・Staged・Unstaged のいずれかにあるパス)。
   changedPaths: string[];
-  // Changes の Conflicted・Staged・Unstaged の段に並べるファイル。
   conflictedFiles: GitFileStatus[];
   stagedFiles: GitFileStatus[];
   unstagedFiles: GitFileStatus[];
@@ -59,7 +52,6 @@ export interface WorktreeGitState {
 
 export const changesContract = {
   channels: {
-    // worktree の Changes の表示に要る git の状態。
     "changes:gitState": {
       params: Type.Tuple([WorktreeId]),
       value: Type.Unsafe<WorktreeGitState>({}),

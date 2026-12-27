@@ -10,7 +10,6 @@
       gap: 10px;
     }
 
-    /* ファイル名 + ディレクトリ を隣接で左にまとめる */
     .codePanelFilemeta {
       min-width: 0;
       flex: 1;
@@ -27,7 +26,6 @@
       flex-shrink: 0;
     }
 
-    /* 質感は Changes と揃える (subtle・mono・小さめ)。あふれたら後ろ省略、全パスは title で出す。 */
     .codePanelDir {
       min-width: 0;
       flex: 1;
@@ -55,7 +53,6 @@
       }
     }
 
-    /* 左端の worktree のバッジ。長い名前は切る。 */
     .codePanelWorktreeBadge {
       max-width: 180px;
       overflow: hidden;
@@ -67,7 +64,6 @@
       }
     }
 
-    /* モード切替: アイコンのセグメント (コンパクト) */
     .codePanelModeSegment {
       display: inline-flex;
       flex-shrink: 0;
@@ -148,7 +144,6 @@
       display: flex;
     }
 
-    /* ソースビューア（コード・差分の共通ベース） */
     .sourceViewer {
       flex: 1;
       min-width: 0;
@@ -182,7 +177,6 @@
       font-family: var(--font-mono);
       font-size: 12px;
 
-      /* 差分行の背景色 */
       &.highlight {
         background: var(--bg-selected);
 
@@ -232,7 +226,6 @@
       word-break: break-all;
     }
 
-    /* HTML / PDF プレビュー（サンドボックス化された iframe） */
     .htmlPreview,
     .pdfPreview {
       flex: 1;
@@ -241,11 +234,9 @@
       width: 100%;
       height: 100%;
       border: 0;
-      /* 読み込み前とリサイズ中に見える面。HTML 側が背景を持てばそれで覆われる。 */
       background: var(--bg-app);
     }
 
-    /* before/after の枠。画像・音声・動画で共有し、違うのは枠の中身の描き方だけ */
     .diffSideColumns {
       display: flex;
       align-items: flex-start;
@@ -274,7 +265,6 @@
       font-family: var(--font-mono);
     }
 
-    /* 画像プレビュー */
     .imagePreview {
       flex: 1;
       min-width: 0;
@@ -286,7 +276,6 @@
       background: var(--viewer-bg);
     }
 
-    /* 透過部分が背景と区別できるようにチェッカー柄を敷く */
     .imageStage {
       position: relative;
       max-width: 100%;
@@ -304,7 +293,6 @@
         8px -8px,
         -8px 0;
 
-      /* 自然サイズが分からない画像用。座標系を作らず成り行きで置く */
       &.auto {
         display: flex;
       }
@@ -322,7 +310,6 @@
       display: block;
     }
 
-    /* メディアプレビュー（音声・動画。再生はブラウザのコントロールに任せる） */
     .mediaPreview {
       flex: 1;
       min-width: 0;
@@ -335,14 +322,8 @@
 
       audio {
         width: 100%;
-        /* Chromium の音声コントロールの高さ。読み込みの前後で枠の高さが動かないように固定する */
         height: 40px;
 
-        /*
-         * 音声コントロールは既定でグレーのピルになり、アプリの中で明るく浮く。地の色だけ寄せる。
-         * 標準外の疑似要素なので、将来効かなくなっても既定のグレーに戻るだけで再生は壊れない。
-         * 動画のコントロールは映像の上の黒帯なので、こちらは触らない。
-         */
         &::-webkit-media-controls-panel {
           background-color: var(--bg-panel);
         }
@@ -356,7 +337,6 @@
       }
     }
 
-    /* 再生できない側に出す。大きすぎる・コーデック非対応・取得できない */
     .mediaPlaceholder {
       width: 100%;
       padding: 24px 16px;
@@ -367,7 +347,6 @@
       text-align: center;
     }
 
-    /* ファイル内検索 */
     .findBar {
       position: absolute;
       top: 8px;
@@ -408,7 +387,6 @@
       user-select: none;
     }
 
-    /* mark の既定の文字色 (黒) を使わず、トークンの色を残す。 */
     .sourceFindMatch {
       color: inherit;
       background: #4c3916;

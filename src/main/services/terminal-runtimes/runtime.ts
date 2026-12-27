@@ -5,7 +5,6 @@ import type { AgentTerminal } from "../agents/index.js";
 
 export type TerminalRuntimeKind = AgentId | "standalone";
 
-// runtime を開いた場所。topic の session か、repo の main で開いた素のターミナル。
 export type TerminalRuntimeOwner =
   | { kind: "session"; topicId: string; sessionId: string }
   | { kind: "main"; repoId: string };
@@ -20,29 +19,20 @@ export type TerminalRuntimeInfo =
   | (TerminalRuntimeBase & { provider: AgentId; agentSessionId: null })
   | (TerminalRuntimeBase & { provider: AgentId; agentSessionId: string });
 
-// 動いている端末 1 つ分。端末本体と、それで何が動いているか。session ID が分かった時は info を
-// 丸ごと差し替える。
 export interface TerminalRuntime {
   ptyTerminal: PtyTerminal;
   info: TerminalRuntimeInfo;
-  // 端末が最後に出力した時刻。Yuru の入力への反応として描き直した分は含めない。
   lastOutputAt: number | null;
-  // Yuru が最後に入力・リサイズした時刻。
   lastInputAt: number | null;
-  // session の監視が前回 renderer へ送った値。agent が動いていない端末では使わない。
   monitor: SessionMonitorState;
-  // renderer の表示との接続。表示が開いていない間は null。
   attachment: PtyAttachment | null;
 }
 
-// 表示がスナップショットを描き終える（ready）までに届いた出力は pendingChunks に溜め、
-// ready の時にまとめて送る。
 interface PtyAttachment {
   ready: boolean;
   pendingChunks: string[];
 }
 
-// 監視は、前回 renderer へ送った値と比べて、変わった時だけ送り直す。
 export interface SessionMonitorState {
   activityState: AgentActivityState;
   preview: string | null;
@@ -66,7 +56,6 @@ export function createTerminalRuntime(
 export interface TerminalStartupCommand {
   command: string;
   args: readonly string[];
-  // このコマンドを実行できなかった時に、エラーの頭に付ける文言。
   launchLabel: string;
 }
 
@@ -74,14 +63,11 @@ export interface TerminalLaunchRequest {
   cwd: string;
   env: Record<string, string>;
   startupCommand?: TerminalStartupCommand;
-  // 起動した端末を登録する時の info。
   info: TerminalRuntimeInfo;
 }
 
-// 起動して登録した端末。terminal は、agent が自分の session を見つけるのに使う分だけを見せる。
 export interface StartedTerminal {
   terminalRuntimeId: string;
   terminal: AgentTerminal;
-  // 端末で起動したプロセスの ID。
   pid: number;
 }

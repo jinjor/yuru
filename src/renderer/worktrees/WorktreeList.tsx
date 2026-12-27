@@ -10,16 +10,12 @@ import { WorktreeRemovalModal } from "./WorktreeRemovalModal";
 import styles from "./worktrees.module.css";
 
 interface WorktreeListProps {
-  // まだ届いていなければ undefined。
   worktrees: TopicWorktree[] | undefined;
   selectedWorktreeId: string;
-  // PR のバッジを開いたときに Bookmarks へ足す topic。
   topicId: string;
   onSelectWorktree: (worktreeId: string) => void;
 }
 
-// 右ペインの上の、topic に紐づく worktree の一覧。選んだ worktree の Explorer とコードを出す。
-// main 以外は ⋮ から削除できる。
 export function WorktreeList({
   worktrees,
   selectedWorktreeId,
@@ -36,7 +32,6 @@ export function WorktreeList({
   const handleRemovalReady = (worktreeId: string, force: boolean): void => {
     setRemovalTarget(null);
     setRemovingWorktreeIds((prev) => new Set(prev).add(worktreeId));
-    // 返事が届いた時点で、消えた worktree を含まない一覧がもう届いている。
     void invoke("worktrees:executeRemoval", worktreeId, force).finally(() => {
       setRemovingWorktreeIds((prev) => {
         const next = new Set(prev);

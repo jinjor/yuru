@@ -16,7 +16,6 @@ const STATE_CLASSES: Record<GitHubItem["state"], string> = {
   closed: styles.closed,
 };
 
-// GitHub の Issue / PR の状態バッジ。アイコンが種別を、色とラベルが状態を表す。
 export function GitHubBadge({ item, onClick }: GitHubBadgeProps) {
   const Icon = item.kind === "issue" ? CircleDot : GitPullRequest;
   const className = [

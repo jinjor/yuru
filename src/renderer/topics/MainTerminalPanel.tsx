@@ -30,7 +30,6 @@ type TerminalSelection =
 
 const noTerminals: TerminalRuntimeId[] = [];
 
-// main のターミナルの欄。repo のルートで開いた素のターミナルをタブで切り替える。
 export function MainTerminalPanel({
   repoId,
   onUrlActivate,
@@ -60,8 +59,6 @@ export function MainTerminalPanel({
     }
   }, [repoId, showErrorToast]);
 
-  // 初めて開いたとき、ターミナルが無ければ 1 つ開く。全部閉じた後に自動で開き直すことは
-  // せず、Home の Open Terminal から開く。
   const openedOnceRef = useRef(false);
   useEffect(() => {
     if (liveTerminals === undefined || openedOnceRef.current) {
@@ -111,7 +108,6 @@ export function MainTerminalPanel({
   );
 }
 
-// main のホーム。repo のルートで素のターミナルを開く。
 function MainTerminalHome({ onOpenTerminal }: { onOpenTerminal: () => void }) {
   const labelId = useId();
   return (

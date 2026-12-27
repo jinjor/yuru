@@ -1,5 +1,3 @@
-// TUI は 1 チャンクで届いた入力をペーストとみなして含まれる Enter を飲み込むため
-// （抑止時間は約 120ms と観測）、本文と Enter は間を空けて別々に書き込む。
 const ENTER_DELAY_MS = 500;
 const BRACKETED_PASTE_START = "\u001b[200~";
 const BRACKETED_PASTE_END = "\u001b[201~";
@@ -8,15 +6,12 @@ interface TerminalInputWriter {
   write(data: string): void;
 }
 
-// テストの偽の時計 (vi.useFakeTimers) で進められるよう、グローバルの setTimeout で待つ。
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 }
 
-// タブと改行以外の端末制御文字を含むか。制御文字は文字として届かず、端末の操作として
-// 解釈される (ESC なら貼り付けの終わりの合図も偽装できる)。
 function hasTerminalControlCharacter(input: string): boolean {
   return Array.from(input).some((character) => {
     const codePoint = character.codePointAt(0);

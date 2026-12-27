@@ -14,10 +14,8 @@ interface AddBookmarkModalProps {
   topicId: string;
 }
 
-// ブックマーク追加ダイアログ。URL か絶対パスを入れるか、画像を貼り付けて追加する。
 export function AddBookmarkModal({ onAdded, onClose, topicId }: AddBookmarkModalProps) {
   const [url, setUrl] = useState("");
-  // 貼り付けた画像。Add (または Enter) で登録するまではここに留めておく。
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

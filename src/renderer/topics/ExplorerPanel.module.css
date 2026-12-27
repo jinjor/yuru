@@ -1,5 +1,4 @@
 @layer features {
-  /* エクスプローラーパネル */
   .explorerPanel {
     flex: 1;
     min-height: 0;
@@ -13,8 +12,6 @@
       flex-direction: column;
     }
 
-    /* 件数の付いたタブが並ぶと、ラベルのままでは既定の幅を埋めやすい。
-       このタブ列だけ、間を詰めてラベルを出せる幅を広げる (ピルの内側は Tab の compact で詰める)。 */
     .panelTabs,
     .explorerTabProbe {
       display: flex;
@@ -40,14 +37,10 @@
       background: rgba(123, 193, 255, 0.22);
     }
 
-    /* タブ列の段階 (ラベル / アイコンと件数 / アイコンだけ) は ExplorerPanel が幅を測って決める。
-       要る幅は件数の桁数で変わるため、固定の閾値では余裕があるうちから畳むことになる。 */
     .panelTabIcon {
       display: inline-flex;
     }
 
-    /* 段階を決めるための控えのタブ列。実物と違って縮まないので、実物が畳まれても
-       幅が動かない。動くと「畳む → 収まる → 戻す」の往復になる。 */
     .panelTabsProbes {
       position: absolute;
       top: 0;

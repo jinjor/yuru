@@ -185,9 +185,7 @@ async function waitForSessionId(started: StartedAgent): Promise<string> {
         if (typeof data.sessionId === "string" && data.sessionId) {
           return data.sessionId;
         }
-      } catch {
-        // Claude が session ファイルを初期化している途中の不完全な書き込みは無視する。
-      }
+      } catch {}
     }
     if (started.terminal.hasExited()) {
       throw new Error("Claude exited before creating a session");
@@ -196,10 +194,6 @@ async function waitForSessionId(started: StartedAgent): Promise<string> {
   }
 }
 
-// Claude Code session の中から Yuru 自身を起動すると、これらの目印が親環境から漏れ、
-// 新しく起動した `claude` が自分をネストした子 session とみなして session を登録しないため
-// session 検出がタイムアウトする。また CLAUDE_CODE_SSE_PORT が親の IDE 連携を指すと、
-// 新しい session がブロッキング通知を出して最初の入力文字を飲み込んでしまう。
 const PARENT_SESSION_ENV_NAMES = [
   "CLAUDECODE",
   "CLAUDE_CODE_CHILD_SESSION",
@@ -232,9 +226,6 @@ export const agent: Agent = {
     }
     args.push("--append-system-prompt", await loadSessionContextPrompt(context));
     if (context.initialPrompt !== undefined) {
-      // Claude は `--` の後ろでも `doctor` などのコマンド名を解釈する。
-      // 先頭に空白を付けてすべてをプロンプト引数として扱わせつつ、`--` でオプション風の
-      // プロンプトによる起動設定の変更を防ぐ。
       args.push("--", ` ${context.initialPrompt}`);
     }
     return {

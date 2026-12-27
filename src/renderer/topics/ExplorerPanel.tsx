@@ -22,7 +22,6 @@ import { Tab } from "../lib/Tab";
 import { useLive } from "../lib/useLive";
 import styles from "./ExplorerPanel.module.css";
 
-// git の状態が届くまでの空の状態。描画のたびに別の配列にならないよう、1 つを使い回す。
 const noGitState: WorktreeGitState = {
   pathStates: [],
   changedPaths: [],
@@ -34,20 +33,15 @@ const noGitState: WorktreeGitState = {
 
 export type ExplorerTab = "changes" | "files" | "search";
 
-// タブ列の見せ方。幅が足りなくなるたびに、右の段階へ落ちる。
-// label: ラベルと件数 / count: アイコンと件数 / icon: アイコンだけ。
-// icon はどんな件数でも 140px で収まるので、ここまで来れば必ず入る。
 type ExplorerTabStage = "label" | "count" | "icon";
 
 interface ExplorerTabItem {
-  // 件数のバッジ。0 件のときは出さない (件数が無いことはバッジが無いことで伝わる)。
   count?: { label: string; value: number };
   icon: ReactNode;
   key: ExplorerTab;
   label: string;
 }
 
-// タブの中身。ラベルが出ない段階でも、読み上げと tooltip は Tab の label が持つ。
 function ExplorerTabContent({ item, stage }: { item: ExplorerTabItem; stage: ExplorerTabStage }) {
   return (
     <>
@@ -61,11 +55,6 @@ function ExplorerTabContent({ item, stage }: { item: ExplorerTabItem; stage: Exp
   );
 }
 
-// 幅を測るためだけのタブ列。実物と同じ Tab を使うので、寸法が実物からずれない。
-// 段階を固定して置くため、実物が畳まれてもこちらの幅は動かない。これが動くと
-// 「畳む → 収まる → 戻す」の往復になる。
-// 実物と同じ panelTabs の class にはしない。そうすると「タブ列」を指す selector が
-// 実物と控えの両方に当たってしまう。
 function ExplorerTabProbe({
   items,
   stage,
@@ -89,22 +78,17 @@ function ExplorerTabProbe({
 function noop(): void {}
 
 export interface ExplorerPanelHandle {
-  // Files タブに切り替えて、ディレクトリを展開して見せる。path は worktree 内なら worktree 基準の
-  // 相対パス、外なら絶対パス。
   showDirectory: (path: string) => void;
 }
 
 interface ExplorerPanelProps {
-  // 選んでいるタブ。worktree を切り替えて作り直しても同じタブを出せるよう、呼び出し側が持つ。
   activeTab: ExplorerTab;
   onActiveTabChange: (tab: ExplorerTab) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
-  // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
   terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
   worktreeId: string;
-  // Files の worktree のツリーのルート。
   worktreePath: string;
 }
 
@@ -118,8 +102,6 @@ export function ExplorerPanel({
   worktreeId,
   worktreePath,
 }: ExplorerPanelProps) {
-  // 検索入力へフォーカスを促す合図。hidden の間 CodeSearchPane の effect は動かないため、
-  // ショートカットの受け口は常にマウントされているこちらに置く。
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const selectTab = useCallback(
     (tab: ExplorerTab): void => {
@@ -136,7 +118,6 @@ export function ExplorerPanel({
     ref,
     () => ({
       showDirectory(path: string): void {
-        // hidden の間 FilesPane の handle は外れているので、タブの切り替えを即座に反映してから呼ぶ。
         flushSync(() => {
           onActiveTabChange("files");
         });
@@ -168,8 +149,6 @@ export function ExplorerPanel({
     { icon: <Folder size={14} />, key: "files", label: "Files" },
     { icon: <Search size={14} />, key: "search", label: "Search" },
   ];
-  // 置ける幅と、各段階に要る幅を測って、いちばん多く見せられる段階を選ぶ。
-  // 要る幅は件数の桁数で変わるので、固定の閾値では余裕があるうちから畳むことになる。
   const [tabsRef, tabsSize] = useElementSize<HTMLDivElement>();
   const [labelProbeRef, labelProbeSize] = useElementSize<HTMLDivElement>();
   const [countProbeRef, countProbeSize] = useElementSize<HTMLDivElement>();

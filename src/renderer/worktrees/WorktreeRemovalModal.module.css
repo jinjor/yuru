@@ -1,5 +1,4 @@
 @layer features {
-  /* worktree 削除確認ダイアログ */
   .removalDialog {
     width: 430px;
     max-width: 100%;

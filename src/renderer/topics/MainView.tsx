@@ -17,7 +17,6 @@ interface MainViewProps {
   paneResize: PaneResize;
 }
 
-// repo の main の画面。repo のルートの素のターミナルと、ルートの Explorer を出す。
 export const MainView = memo(function MainView({
   repoId,
   worktreeId,
@@ -32,14 +31,12 @@ export const MainView = memo(function MainView({
 
   const handlePathLinkActivate = useCallback(
     async (targetPath: string, line: number | undefined): Promise<void> => {
-      // worktree 内なら相対パス、外なら絶対パスが返る。ファイルはプレビューで、ディレクトリは Files で開ける。
       const result = await invoke("worktreeFiles:resolvePathLink", worktreeId, targetPath);
       const target = result.ok ? result.data : null;
       if (!target) {
         return;
       }
       if (target.kind === "directory") {
-        // パスの解決を待つ間に別の画面へ移っていたら、この画面は隠れていて handle が外れている。
         explorerPanelRef.current?.showDirectory(target.path);
         return;
       }

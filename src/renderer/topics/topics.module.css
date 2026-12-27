@@ -1,6 +1,4 @@
 @layer features {
-  /* 中央の列。上がコードパネル、下がターミナル。コードパネルが占める高さは App が
-     --code-panel-size に置く (どの画面でも同じ割合にする)。 */
   .centerColumn {
     flex: 1;
     min-width: 0;
@@ -29,7 +27,6 @@
     }
   }
 
-  /* 右の列。幅は App が --explorer-width に置く。 */
   .rightColumn {
     width: var(--explorer-width, 375px);
     min-width: var(--explorer-width, 375px);
@@ -39,7 +36,6 @@
     background: var(--bg-panel);
   }
 
-  /* パスのリンクの行き先を選ばせる浮き窓の行 */
   .choiceItem {
     width: 100%;
     min-height: 32px;
@@ -86,7 +82,6 @@
     color: var(--text-subtle);
   }
 
-  /* main のターミナル Home */
   .mainTerminalHome {
     flex: 1;
     min-height: 0;
@@ -99,7 +94,6 @@
 
     .mainTerminalHomePanel {
       width: min(460px, 100%);
-      /* 低いウィンドウでは上の余白を詰めて、パネルが下に押し出されないようにする */
       margin-top: min(14vh, 130px);
       display: flex;
       flex-direction: column;

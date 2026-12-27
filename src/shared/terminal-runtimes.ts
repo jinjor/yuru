@@ -5,14 +5,12 @@ export type TerminalRuntimeId = Static<typeof TerminalRuntimeId>;
 
 export type AgentActivityState = "working" | "waiting";
 
-// pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
 const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
 const TerminalCols = Type.Number();
 const TerminalRows = Type.Number();
 
 export const terminalRuntimesContract = {
   invokes: {
-    // 更新のための再起動が止めてしまう作業があるか。動いている agent の活動状態から判定する。
     "terminalRuntimes:hasWorkingAgent": {
       args: Type.Tuple([]),
       result: Type.Unsafe<boolean>({}),
@@ -44,7 +42,6 @@ export const terminalRuntimesContract = {
   },
 };
 
-// main から renderer への通知。検査しないので型だけを書く。
 export interface TerminalRuntimesEvents {
   "terminalRuntimes:exited": [terminalRuntimeId: TerminalRuntimeId];
   "terminalRuntimes:ptyData": [terminalRuntimeId: TerminalRuntimeId, data: string];

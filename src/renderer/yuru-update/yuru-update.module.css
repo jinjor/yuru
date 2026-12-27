@@ -1,6 +1,4 @@
 @layer features {
-  /* Yuru 自身の更新。行そのものの押下 (開始・再起動) と、もう一度 update するボタンを
-     併せ持つので、行は div にして中にボタンを置く */
   .yuruUpdateRow {
     height: 32px;
     flex-shrink: 0;
@@ -45,7 +43,6 @@
     }
   }
 
-  /* 更新のための再起動の確認。作業中の session を巻き込む時だけ出す */
   .yuruUpdateDialog {
     width: 430px;
     background: var(--bg-panel);

@@ -1,6 +1,5 @@
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../../shared/plan-usage.js";
 
-// provider がその枠を使い切ったと見なす使用率。
 const EXHAUSTED_PERCENT = 100;
 
 function planUsageWindows(usage: ProviderPlanUsage): PlanUsageWindow[] {
@@ -26,14 +25,10 @@ export function getRateLimitExhaustion(usage: ProviderPlanUsage): RateLimitExhau
   return { kind: "exhausted", resetsAt: Math.max(...resetsAt.map((at) => at ?? 0)) };
 }
 
-// 利用率はリセット前にも下がることがあるため、解除は provider が返した時刻だけで判定する。
-// 時刻を返さない provider については、利用率から解除を推測しない。
 export function isRateLimitResetDue(resetsAt: number | null, now: number): boolean {
   return resetsAt !== null && now >= resetsAt;
 }
 
-// 続きの実行を待っている session の解除時刻から、次に解除処理をするまでの待ち時間。
-// 待っている session が無い、またはリセット時刻が分からない場合は予約しない (null)。
 export function nextResetDelayMs(resetsAt: readonly (number | null)[], now: number): number | null {
   const known = resetsAt.flatMap((at) => (at === null ? [] : [at]));
   if (known.length === 0) {

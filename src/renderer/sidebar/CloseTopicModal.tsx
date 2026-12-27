@@ -12,8 +12,6 @@ interface CloseTopicModalProps {
   onConfirm: () => void;
 }
 
-// topic を閉じる確認。topic の session が作った worktree (消えるもの) を並べ、未コミットの
-// 変更があれば警告する。消える worktree が無ければ、一覧を出さずに閉じるかだけを聞く。
 export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalProps) {
   const [targets, setTargets] = useState<TopicCloseTarget[] | null>(null);
   const [failed, setFailed] = useState(false);

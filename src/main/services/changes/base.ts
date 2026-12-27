@@ -124,10 +124,6 @@ async function resolveDivergedBase(
   return remoteDistance < localDistance ? remoteBase : localBase;
 }
 
-// default branch は origin/HEAD を優先し、無ければ main / master へフォールバックする。
-// local と origin の両方があるときは進んでいる方 (分岐していれば merge-base が HEAD に近い方)
-// を基準にし、origin/<branch> を選んだときはそのまま表示名にも使う。stacked branch でも
-// parent は推測せず、default branch からの全差分として表示する。
 export async function resolveGitBaseBranch(cwd: string): Promise<GitBaseBranch | null> {
   const [head, pair] = await Promise.all([getHeadSha(cwd), resolveDefaultBranchPair(cwd)]);
   if (!head || !pair) {

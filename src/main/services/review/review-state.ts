@@ -45,8 +45,6 @@ async function worktreeBlobOid(cwd: string, filePath: string): Promise<string> {
     if (isErrnoException(error) && error.code === "ENOENT") {
       return MISSING_BLOB_OID;
     }
-    // git status は、未追跡の入れ子のリポジトリ (repo の下に作った worktree など) を
-    // ディレクトリのまま挙げる。中身はこの repo の blob にならない。
     if (isErrnoException(error) && error.code === "EISDIR") {
       return MISSING_BLOB_OID;
     }
@@ -160,7 +158,6 @@ function resolveFileScope(
   return { ok: false, reason: "no-changes" };
 }
 
-// 1 ファイルの、その scope の差分とレビューの状態。Changes の段に並ぶ行から引く。
 export function buildFileReviewState(
   gitState: WorktreeGitState,
   reviewState: WorktreeReviewState | null,
@@ -190,7 +187,6 @@ interface FileReviewRecordInput {
   buffers: DiffBuffers;
 }
 
-// diff を表示するのと同じ内容から「fork 元からこの内容まで見た」を組み立ててまとめて保存する。
 export function saveFileReviewRecords(
   cwd: string,
   entries: readonly FileReviewRecordInput[],
@@ -215,8 +211,6 @@ export function saveFileReviewRecords(
   setFileReviews(cwd, updates);
 }
 
-// 指定されたファイルパスを worktree 相対の POSIX パスに正規化し、重複を取り除く。
-// worktree の外を指すパスや worktree ルート自体は outsidePath で返す。
 export function normalizeWorktreeFilePaths(
   worktreePath: string,
   rawPaths: readonly string[],
@@ -251,8 +245,6 @@ interface UnreviewableFile {
   reason: UnreviewableReason;
 }
 
-// 指定されたファイルごとに、レビュー状態を更新する具体的な scope を解決する。
-// scopes は優先順に試し、省略時は unstaged → staged → committed の順で探す（コンフリクト中は不可）。
 export function resolveReviewTargets(
   gitState: WorktreeGitState,
   filePaths: readonly string[],

@@ -30,7 +30,6 @@ interface CardProps {
   children: ReactNode;
 }
 
-// main と topic のカードの外枠。クリックと Enter / Space で選ぶ。
 function Card({ label, title, selected, busy, menuOpen, onSelect, children }: CardProps) {
   const select = (): void => {
     if (!busy) {
@@ -74,7 +73,6 @@ interface MainCardProps {
   onSelect: () => void;
 }
 
-// repo の先頭に固定される main のカード。repo のルートの素のターミナルを開く。
 export function MainCard({ worktree, selected, onSelect }: MainCardProps) {
   const label = worktreeLabelText(worktree);
   return (
@@ -125,8 +123,6 @@ interface TopicCardProps {
   onClose: () => void;
 }
 
-// topic のカード。名前、session ごとの状態と最新のメッセージ、worktree の PR の集計を出す。
-// session と PR はカードが自分で購読する。
 export function TopicCard({
   topic,
   selected,
@@ -224,7 +220,6 @@ const PULL_REQUEST_PILLS = [
   { state: "closed", label: "Closed", Icon: GitPullRequestClosed },
 ] as const;
 
-// 状態ごとの PR の数。0 件の状態は出さず、1 件も無ければ行ごと出さない。
 function PullRequestSummary({ counts }: { counts: TopicPullRequestCounts }) {
   const pills = PULL_REQUEST_PILLS.filter(({ state }) => counts[state] > 0);
   if (pills.length === 0) {

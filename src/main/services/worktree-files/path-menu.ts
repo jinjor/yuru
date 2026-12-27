@@ -3,9 +3,6 @@ import { copyText } from "../../infra/electron/clipboard.js";
 import { revealInFileManager } from "../../infra/electron/file-manager.js";
 import type { MenuItem } from "../../infra/electron/menu.js";
 
-// 右ペインのファイル名の右クリックメニュー。相対パスと絶対パスのコピーと、OS のファイルマネージャーでの表示を出す。
-// worktree 外のファイルには相対パスが無い (relativePath が null) ので、そのコピーを出さない。
-// Changes の削除済みファイルのように実体がないパスは表示できないので、その項目を無効にする。
 export function pathMenuItems(absolutePath: string, relativePath: string | null): MenuItem[] {
   const copyRelativePath: MenuItem[] =
     relativePath === null
@@ -24,7 +21,6 @@ export function pathMenuItems(absolutePath: string, relativePath: string | null)
   ];
 }
 
-// VS Code と同じく、OS ごとのファイルマネージャーの呼び名に合わせる。
 function revealInFileManagerLabel(): string {
   switch (process.platform) {
     case "darwin":

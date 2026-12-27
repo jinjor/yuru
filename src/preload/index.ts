@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { YuruBridge } from "../shared/ipc.js";
 
-// renderer に出す橋。IPC 名と引数をそのまま main に渡し、IPC 名ごとの処理は持たない。
 const bridge: YuruBridge = {
   invoke: (name, ...args) => ipcRenderer.invoke(name, ...args),
   send: (name, ...args) => {
@@ -18,15 +17,12 @@ const bridge: YuruBridge = {
   },
 };
 
-// iframe ではリンク操作だけを監視し、filesystem や PTY の API は本体にだけ公開する。
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld("yuru", bridge);
   if (process.env.YURU_E2E_RENDER_COUNTS === "1") {
     contextBridge.exposeInMainWorld("__yuruMeasureRenders", true);
   }
 } else if (window.location.protocol === "yuru-preview-html:") {
-  // preload の隔離された context で検証する。HTML からの click() / dispatchEvent() は
-  // isTrusted=false なので受け付けず、URL を送る API も HTML 側には公開しない。
   const handleLink = (event: MouseEvent): void => {
     if (!event.isTrusted || (event.type === "click" ? event.button !== 0 : event.button !== 1)) {
       return;

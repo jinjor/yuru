@@ -16,8 +16,6 @@ const sessionCreateCommon = {
   model: Type.Optional(NonEmptyString),
 };
 
-// yuru CLI が呼べるコマンドの契約。args は届いた値を検査するスキーマ、result は戻り値の型を
-// 運ぶだけのスキーマ (Type.Unsafe) で検査には使わない。
 const apiCommands = {
   ping: {
     args: Type.Object({}),

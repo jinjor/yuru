@@ -194,9 +194,6 @@ function getTuiWrappedPathFragments(
   const fragments = [current];
   let continuationIndent = current.continuationIndent;
   let firstLineIndex = currentLineIndex;
-  // TUI がレイアウト目的で入れた改行も xterm では isWrapped=false になる。
-  // 同じ深さでインデントされた隣接行を集め、パスとしての妥当性は
-  // 連結後に判定する。
   while (fragments[0].continuationIndent !== undefined && firstLineIndex > 0) {
     const previous = getPathFragmentAtLineEnd(buffer, cols, firstLineIndex - 1);
     if (!previous) {
@@ -302,8 +299,6 @@ function looksLikePathFragment(text: string): boolean {
   return text.includes("/") || text.includes(".");
 }
 
-// その行だけでパスが終わっているか。`./` で始まることや末尾の `/` はパスである手がかりにはなるが、
-// 次の行に続きがないことは示さないので、拡張子か絶対パスかで判断する。
 function isCompletePath(text: string): boolean {
   return findTerminalLinks(text).some(
     (link) =>

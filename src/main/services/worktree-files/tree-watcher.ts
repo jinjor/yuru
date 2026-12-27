@@ -2,12 +2,8 @@ import fs from "fs";
 import { isErrnoException } from "../../infra/errno.js";
 import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
 
-// 続けて起きた変更を、まとめて知らせるまで待つ時間。
 const CHANGE_BATCH_MS = 120;
 
-// Files のツリーに出ているディレクトリ 1 つの監視。変わったら、続けて起きた変更を少し待って
-// まとめてから onChange を呼ぶ。返す関数で監視をやめる。無いディレクトリ (ディレクトリで
-// なくなったものを含む) は監視しない。
 export function watchTreeDirectory(
   rootPath: string,
   relativePath: string,
@@ -32,7 +28,6 @@ export function watchTreeDirectory(
       return () => {};
     }
     if (onWatchFailure) {
-      // EMFILE 等で監視だけ始められないときは警告にとどめ、ディレクトリの一覧取得は通す。
       onWatchFailure(error);
       return () => {};
     }
@@ -45,8 +40,6 @@ export function watchTreeDirectory(
     }
     watcher.close();
   };
-  // 監視できなくなったディレクトリ (消えた場合など) は監視をやめる。消えたことは、親の変更を
-  // 受けて読み直したときに分かる。
   watcher.on("error", close);
   return close;
 }

@@ -29,7 +29,6 @@ interface TopicTerminalPanelProps {
   findExtraLinks: ExtraTerminalLinkFinder;
 }
 
-// topic のターミナルの欄。タブで session を切り替え、ホームから session を始める。
 export function TopicTerminalPanel({
   topicId,
   onUrlActivate,
@@ -38,8 +37,6 @@ export function TopicTerminalPanel({
 }: TopicTerminalPanelProps) {
   const showErrorToast = useErrorToast();
   const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
-  // 並び替えた session の並び。書き込みの返事が届くまで、タブとホームの両方で届いている
-  // 並びの代わりに描く。
   const [pendingOrder, setPendingOrder] = useState<{ token: object; ids: string[] } | null>(null);
   const sessions =
     liveSessions && pendingOrder ? sortSessionsByIds(liveSessions, pendingOrder.ids) : liveSessions;
@@ -65,9 +62,6 @@ export function TopicTerminalPanel({
   const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
     useState<TerminalRuntimeId | null>(null);
 
-  // 開始・resume・detach の共通ガード。実行中は後続の操作を無視して、二重起動や開始と解除の
-  // 競合を防ぐ。画面ごとに instance が訪問中ずっと生きているため、hidden 中に完了した結果も
-  // 自分自身にしか届かず、別の画面の表示を引き戻さない。
   const isBusyRef = useRef(false);
   const runExclusive = async (operation: () => Promise<void>): Promise<void> => {
     if (isBusyRef.current) {
@@ -92,12 +86,9 @@ export function TopicTerminalPanel({
         }
         return;
       }
-      // 返事が届いた時点で、購読している一覧はもう新しい runtime を含んでいる。
       setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
     });
 
-  // 渡すのはこの topic の全 session の ID。ドラッグ中に session が増減していた場合、並びは
-  // 書かれない。どちらでも、返事が届いたら届いている並びに戻す。
   const reorderSessions = (sessionIds: string[]): void => {
     const token = {};
     setPendingOrder({ token, ids: sessionIds });
@@ -134,8 +125,6 @@ export function TopicTerminalPanel({
             void startSession(() => invoke("sessions:resume", topicId, sessionId));
           }}
           onDetachSession={(sessionId) => {
-            // 返事が届いた時点で、一覧から session はもう消えている。返事を待つ間はガードを
-            // 外さず、古い Resume / Detach への再操作を無視する。
             void runExclusive(async () => {
               await invoke("sessions:detach", topicId, sessionId);
             });

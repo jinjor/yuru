@@ -8,22 +8,11 @@ import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-p
 const REQUEST_ID = "yuru-plan-usage";
 const TIMEOUT_MS = 10_000;
 
-// Claude はプランの利用状況を SDK の control request `get_usage` で返す。これは
-// モデルを呼ばず `GET /api/oauth/usage` を引くだけなので、セッションが動いていなくても
-// 最新値が取れ、トークンも消費しない。--safe-mode でユーザーの hooks / plugins /
-// CLAUDE.md を読ませず、ユーザーメッセージを送らないので transcript も残らない。
-//
-// get_usage は Claude Code 側で experimental (応答の形が変わりうる) と明記されている。
-// 知っている形でなければ例外にして「取れなかった」に倒す。未ログインと取り違えて
-// 黙って表示すると、ユーザーは再ログインしても直らない原因不明の状態に置かれる。
 export async function loadClaudePlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const usage = await requestUsage(command);
   if (!isRecord(usage) || typeof usage.rate_limits_available !== "boolean") {
     throw new Error("claude get_usage did not report rate_limits_available");
   }
-  // rate_limits_available が false のときは rate_limits も null になる。これは
-  // 「未ログイン」と「API キーなどでプランのリミットが適用されない」の両方を含むので、
-  // ここでだけログイン状態を聞いて分ける。
   if (!usage.rate_limits_available) {
     return (await isLoggedIn(command)) ? { state: "no-plan-limits" } : { state: "logged-out" };
   }
@@ -84,8 +73,6 @@ async function requestUsage(command: ResolvedCommand): Promise<unknown> {
 }
 
 async function isLoggedIn(command: ResolvedCommand): Promise<boolean> {
-  // Claude Code は未ログイン時も判定可能な JSON を stdout に返すが、終了コードは 1 にする。
-  // それ以外の非 0 終了は実行失敗として扱う。
   const { stdout, error } = await execAllowingFailure(
     command.path,
     ["auth", "status", "--json"],
@@ -103,8 +90,6 @@ async function isLoggedIn(command: ResolvedCommand): Promise<boolean> {
 }
 
 function parseUsageWindow(raw: unknown): PlanUsageWindow | null {
-  // その枠を返さないときは null が入る。Claude は 5 時間枠と週枠の両方を返すが、
-  // 枠の有無は provider 側の都合なので、無い形も受け入れる。
   if (raw === null || raw === undefined) {
     return null;
   }

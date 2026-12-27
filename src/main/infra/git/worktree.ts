@@ -67,8 +67,6 @@ function parseWorktreeListPorcelain(
         prunable = true;
       }
     }
-    // prunable はディレクトリが消えるなどして git が「もう存在しない」と
-    // 判定した worktree。git 操作の cwd に使えないため一覧から除外する
     if (wtPath && headSha && !prunable && path.resolve(wtPath) !== mainWorktreePathKey) {
       worktrees.push({ path: wtPath, branch, headSha, locked });
     }
@@ -108,19 +106,15 @@ export async function unlockWorktree(repoPath: string, worktreePath: string): Pr
   await exec("git", ["worktree", "unlock", worktreePath], repoPath);
 }
 
-// 未コミット変更や untracked file があると `git worktree remove` は拒否する。`--force` でそれらを捨てて消す。
 export async function removeWorktreeForce(repoPath: string, worktreePath: string): Promise<void> {
   await exec("git", ["worktree", "remove", "--force", worktreePath], repoPath);
 }
 
-// 通常削除が拒否された理由が dirty かを git 自身の status で判定する (拒否メッセージは読まない)。
 export async function isWorktreeDirty(worktreePath: string): Promise<boolean> {
   const output = await exec("git", ["status", "--porcelain", "-uall"], worktreePath);
   return output.trim().length > 0;
 }
 
-// `git worktree remove` は clean でも初期化済み submodule があると --force を要求する。
-// submodule status の先頭が '-' の行は未初期化で、通常削除を妨げない。
 export async function hasInitializedSubmodules(worktreePath: string): Promise<boolean> {
   const output = await exec("git", ["submodule", "status"], worktreePath);
   return output.split("\n").some((line) => line.length > 0 && !line.startsWith("-"));

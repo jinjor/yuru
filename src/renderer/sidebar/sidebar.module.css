@@ -1,5 +1,4 @@
 @layer features {
-  /* リポジトリ一覧 */
   .repoList {
     flex: 1;
     min-height: 0;
@@ -12,14 +11,11 @@
     .repoGroup {
       border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 
-      /* repo group は普段背景を持たない。掴んでいる間だけ地を敷いて下の group から浮かせる。
-         repoGroupDragging は、掴まれている間だけ ReorderItem が group を包む要素に付ける。 */
       .repoGroupDragging > & {
         background: #1d2532;
         border-radius: 10px;
         border-bottom-color: transparent;
 
-        /* 動いているのはヘッダだと読めるように、配下のカードは落とす */
         .repoCards {
           opacity: 0.35;
         }
@@ -75,7 +71,6 @@
       gap: 8px;
     }
 
-    /* main と topic のカード */
     .card {
       position: relative;
       display: flex;
@@ -120,14 +115,11 @@
         pointer-events: auto;
       }
 
-      /* カードは選択中の枠を持つので、並び替え中の見た目はそれより後で上書きする。
-         cardDragging は、掴まれている間だけ ReorderItem がカードを包む要素に付ける。 */
       .cardDragging > & {
         box-shadow:
           0 0 0 1px var(--border-strong),
           0 14px 28px rgba(0, 0, 0, 0.55);
 
-        /* 掴んでいる間はホバーで出る副操作を隠す */
         .cardOverflow {
           opacity: 0;
           pointer-events: none;
@@ -204,7 +196,6 @@
       }
     }
 
-    /* topic の session ごとの行 */
     .topicSessions {
       display: flex;
       flex-direction: column;
@@ -234,7 +225,6 @@
       white-space: nowrap;
     }
 
-    /* topic の worktree の PR を状態ごとに数えたもの */
     .pullRequestSummary {
       display: flex;
       align-items: center;
@@ -279,7 +269,6 @@
       }
     }
 
-    /* topic カードの ⋮ メニュー */
     .cardOverflow {
       position: absolute;
       top: 7px;

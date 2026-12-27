@@ -9,10 +9,6 @@ import { isPathWithin } from "../../infra/path.js";
 
 export const HTML_PREVIEW_SCHEME = "yuru-preview-html";
 
-// HTML は sandbox iframe で開くが、レスポンス側でも同じ制約を課す。ローカルの
-// CSS / JavaScript とインラインの CSS / JavaScript だけを許可し、通信や埋め込みは許可しない。
-// allow-same-origin は、preview に origin を与えて localStorage 等を例外にせず使わせるため。
-// grant ごとに host が変わるので preview 同士も別 origin で、Yuru 本体とも別 origin のまま。
 export const HTML_PREVIEW_CSP = [
   "sandbox allow-scripts allow-same-origin",
   "default-src 'none'",
@@ -130,8 +126,6 @@ function encodeUrlPath(relativePath: string): string {
     .join("/");
 }
 
-// HTML プレビュー対象の解決。worktree 内なら root=worktree ルート、外なら root=entry の
-// 親ディレクトリ (相対参照される CSS / JavaScript は大抵同じディレクトリにある)。
 export async function resolveHtmlPreviewEntry(
   workingRoot: string,
   filePath: string,
@@ -151,7 +145,6 @@ export async function resolveHtmlPreviewEntry(
   return { root: path.dirname(absolutePath), path: path.basename(absolutePath) };
 }
 
-// worktree 外の HTML ファイルをテキストとして読む。不在・バイナリなら null。
 export async function readExternalHtmlContent(absolutePath: string): Promise<string | null> {
   const buffer = await readRegularFile(absolutePath);
   if (buffer === null || isBinaryContent(buffer)) {
@@ -160,7 +153,6 @@ export async function readExternalHtmlContent(absolutePath: string): Promise<str
   return buffer.toString("utf-8");
 }
 
-// 取得済みの worktree バッファを HTML テキストへ変換する。不在・バイナリなら null。
 export function decodeHtmlContent(buffer: Buffer | null): string | null {
   if (buffer === null || isBinaryContent(buffer)) {
     return null;
@@ -168,11 +160,6 @@ export function decodeHtmlContent(buffer: Buffer | null): string | null {
   return buffer.toString("utf-8");
 }
 
-/**
- * HTML preview URL の host を、読み取りを許可する root ディレクトリへ対応付ける。
- * URL に実パスは含めない。preview が読めるのは root の内側だけで、channel を閉じると
- * 同じ URL からは何も読めなくなる。
- */
 export class HtmlPreviewGrants {
   private readonly grants = new Map<string, StoredHtmlPreviewGrant>();
   private readonly channelGrants = new Map<string, ChannelHtmlPreviewGrant>();
@@ -188,8 +175,6 @@ export class HtmlPreviewGrants {
     this.deleteChannelGrant(channelKey);
   }
 
-  // 1 回の読み込みの世代を確定する。最初の await より前に呼び、完了後の差し替えや
-  // 消去で照合することで、開き直しや追い越しで古い読み込みが有効 URL を壊すのを防ぐ。
   beginLoad(channelKey: string): number | null {
     if (!this.activeChannels.has(channelKey)) {
       return null;

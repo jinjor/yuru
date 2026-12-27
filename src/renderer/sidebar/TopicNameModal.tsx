@@ -11,7 +11,6 @@ interface TopicNameModalProps {
   initialName: string;
   submitLabel: string;
   onClose: () => void;
-  // 成功したら呼び出し側がダイアログを閉じる。失敗はダイアログの中に出す。
   onSubmit: (name: string) => Promise<Result<unknown, TopicNameError | UnexpectedError>>;
 }
 
@@ -26,7 +25,6 @@ function formatTopicNameError(error: TopicNameError | UnexpectedError): string {
   }
 }
 
-// topic の名前を入れるダイアログ。作成と名前の変更で使う。開いたときは今の名前を選択しておく。
 export function TopicNameModal({
   title,
   initialName,

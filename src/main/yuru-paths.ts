@@ -5,7 +5,6 @@ export function getYuruHome(): string {
   return process.env.YURU_HOME ?? path.join(os.homedir(), ".yuru");
 }
 
-// `Yuru.app` の置き場。CLI (scripts/yuru-cli) と同じ env を見る。
 export function getApplicationsDir(): string {
   return process.env.YURU_APPLICATIONS_DIR ?? path.join(os.homedir(), "Applications");
 }

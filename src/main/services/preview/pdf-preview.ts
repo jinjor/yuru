@@ -7,12 +7,9 @@ const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024;
 export const PDF_PREVIEW_SCHEME = "yuru-preview-pdf";
 export const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
 
-// PDF は Chromium のビューアで開く。HTML として解釈させず、文書からの通信・フォームを拒否する。
 const headers = {
   "Content-Type": "application/pdf",
   "Content-Disposition": "inline",
-  // script-src はブラウザが内部生成する plugin 制御スクリプトにも適用されるため制限しない。
-  // PDF 内の JavaScript は内蔵ビューアの javascript="block" で無効になる (E2E で確認する)。
   "Content-Security-Policy": "connect-src 'none'; form-action 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
   "Cache-Control": "no-store",
@@ -32,7 +29,6 @@ type ReadPdfResult =
   | { kind: "unavailable" };
 
 async function readPdfFile(absolutePath: string): Promise<ReadPdfResult> {
-  // stat 後のファイル差替えで symlink を辿らない。open 済みの同じファイルだけを読む。
   const file = await fs.promises.open(
     absolutePath,
     fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
@@ -45,7 +41,6 @@ async function readPdfFile(absolutePath: string): Promise<ReadPdfResult> {
     if (stat.size > MAX_PDF_PREVIEW_BYTES) {
       return { kind: "too-large", maxBytes: MAX_PDF_PREVIEW_BYTES };
     }
-    // 読込み中にファイルが伸びても無制限にメモリを使わない。
     const buffer = Buffer.alloc(stat.size + 1);
     let length = 0;
     while (length < buffer.length) {
@@ -64,7 +59,6 @@ async function readPdfFile(absolutePath: string): Promise<ReadPdfResult> {
   }
 }
 
-/** 選択された PDF だけを配信する。ディレクトリや実パスはビューアに公開しない。 */
 export class PdfPreviewGrants {
   private readonly grants = new Map<string, Buffer>();
   private readonly channelGrants = new Map<string, ChannelPdfPreviewGrant>();
@@ -80,8 +74,6 @@ export class PdfPreviewGrants {
     this.deleteChannelGrant(channelKey);
   }
 
-  // 1 回の読み込みの世代を確定する。最初の await より前に呼び、完了後の差し替えや
-  // 消去で照合することで、開き直しや追い越しで古い読み込みが有効 URL を壊すのを防ぐ。
   beginLoad(channelKey: string): number | null {
     if (!this.activeChannels.has(channelKey)) {
       return null;

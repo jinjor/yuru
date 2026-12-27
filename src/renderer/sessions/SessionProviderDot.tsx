@@ -9,7 +9,6 @@ interface SessionProviderDotProps {
   activityState: AgentActivityState;
 }
 
-// provider ごとの色。
 const PROVIDER_CLASSES: Record<AgentId, string> = {
   claude: styles.providerClaude,
   codex: styles.providerCodex,

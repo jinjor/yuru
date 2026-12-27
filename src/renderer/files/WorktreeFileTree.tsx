@@ -28,7 +28,6 @@ interface WorktreeFileTreeProps {
   height: number;
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
-  // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
   terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
@@ -36,8 +35,6 @@ interface WorktreeFileTreeProps {
   worktreePath: string;
 }
 
-// worktree のファイルツリー。名前を git の状態で色分けし、変更のあるディレクトリだけを開ける。
-// パスは worktree 基準の相対パスでやりとりする。
 export function WorktreeFileTree({
   changedPaths,
   gitPathStates,
@@ -57,8 +54,6 @@ export function WorktreeFileTree({
   return (
     <FileTreeList
       header={({ collapseAll, expandOnlyToShow, status }) => (
-        // パネルが狭いときは、CSS がラベルを隠してアイコンだけにする。
-        // 何のボタンかは title の tooltip に残る。
         <div className={`${styles.panelSubactions}${narrow ? ` ${styles.narrow}` : ""}`}>
           <span className={`${styles.panelSubactionsLabel} ${styles.panelWideOnly}`}>Files</span>
           <div className={styles.panelHeaderActions}>

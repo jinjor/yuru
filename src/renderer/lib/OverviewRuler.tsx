@@ -1,15 +1,12 @@
 import type { CSSProperties } from "react";
 import styles from "./OverviewRuler.module.css";
 
-// 帯に置く 1 本の印。start は 0 始まりの行の位置、count はその行数。
 export interface OverviewRulerMark {
   kind: "added" | "deleted";
   start: number;
   count: number;
 }
 
-// スクロールバーの上に、変更のある位置を重ねて見せる帯。置く側は、position を持つ要素の中に置く。
-// 印の種類は data-kind で表す。
 export function OverviewRuler({
   marks,
   totalLines,
@@ -31,7 +28,6 @@ export function OverviewRuler({
   );
 }
 
-// CodeMirror のように React の外で DOM を組む側のための、OverviewRuler と同じ帯。
 export function createOverviewRulerElement(): {
   element: HTMLElement;
   render: (marks: readonly OverviewRulerMark[], totalLines: number) => void;

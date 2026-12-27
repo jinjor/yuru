@@ -24,9 +24,7 @@ import { createTerminalEnv } from "./terminal-env.js";
 import { deriveTopicNameFromPrompt } from "./topic-name.js";
 
 interface SessionsEvents {
-  // topic の session の表示状態が変わった。読み直した値を送り終えてから解決する。
   topicSessionsChanged(topicId: string): Promise<void>;
-  // repo の main で動いている素のターミナルの顔ぶれが変わった。
   mainTerminalsChanged(repoId: string): Promise<void>;
 }
 
@@ -39,7 +37,6 @@ interface SessionsServices {
   errors: Errors;
 }
 
-// yuru CLI から始める session。topicId が無ければ、新しい topic を作って始める。
 interface ApiSessionRequest {
   topicId: string | null;
   topicName?: string;
@@ -50,12 +47,8 @@ interface ApiSessionRequest {
   model?: string;
 }
 
-// topic の agent の session と、repo の main で開く素のターミナル。端末そのものは
-// TerminalRuntimes、session の記録は Topics が持つ。
 export class Sessions {
-  // resume を始めてから端末が動き出すまでの session。同じ session を二重に起動しない。
   private readonly activatingSessionIds = new Set<string>();
-  // topic の session の端末ごとの、git が直接作る worktree の見張り。端末が終わったら止める。
   private readonly worktreeAddWatchers = new Map<string, WorktreeAddWatcher>();
   private readonly events: SessionsEvents;
   private readonly terminalEnv: { apiSocketPath: string; yuruCliPath: string };
@@ -83,7 +76,6 @@ export class Sessions {
     });
   }
 
-  // topic の session の表示状態。並びは topic の session の並び。
   async getTopicSessions(topicId: string): Promise<TopicSessions> {
     const sessions = this.services.topics.findTopic(topicId)?.sessions ?? [];
     const previews = await Promise.all(
@@ -114,7 +106,6 @@ export class Sessions {
     };
   }
 
-  // repo の main で動いている素のターミナル。開いた順。
   listMainTerminals(repoId: string): TerminalRuntimeId[] {
     return [...this.services.terminalRuntimes.getInfos()]
       .filter(([, info]) => info.owner.kind === "main" && info.owner.repoId === repoId)
@@ -136,7 +127,6 @@ export class Sessions {
     }
   }
 
-  // yuru CLI から始める session。topic の session の端末からなら、その topic に加える。
   async createSessionFromApi(
     request: ApiSessionRequest,
   ): Promise<Result<{ topicId: string; provider: AgentId }, { message: string }>> {
@@ -177,8 +167,6 @@ export class Sessions {
     }
   }
 
-  // session を topic から外す。agent の session 履歴には触れない。動いている間は外させない
-  // (画面は inactive のときだけ detach を出すが、一覧が古い場合はここで拒否して Errors に出す)。
   async detachTopicSession(topicId: string, sessionId: string): Promise<void> {
     if (this.services.terminalRuntimes.findSessionRuntime(topicId, sessionId)) {
       throw new Error("This session is still running. Exit it in the terminal before detaching.");
@@ -189,8 +177,6 @@ export class Sessions {
     await this.events.topicSessionsChanged(topicId);
   }
 
-  // 並び替えは renderer が持っている、その topic の全 session を順に送る。書けなかった時は
-  // 一覧が古かった時なので、Errors には残さない。renderer は今の並びに戻す。
   async reorderTopicSessions(topicId: string, sessionIds: string[]): Promise<void> {
     this.services.topics.updateTopicSessions(topicId, (sessions) => {
       const byId = new Map(sessions.map((session) => [session.sessionId, session]));
@@ -267,8 +253,6 @@ export class Sessions {
       ...sessions,
       { sessionId, provider, agentSessionId: null, cwd: launch.cwd },
     ]);
-    // 端末は session ID が分かる前に登録して見せる。起動中の trust や login の画面に
-    // 答えられるようにするため。ID は裏で待ち、分かったら記録と runtime に付ける。
     const info: TerminalRuntimeInfo = {
       owner: { kind: "session", topicId: topic.id, sessionId },
       provider,
@@ -361,7 +345,6 @@ export class Sessions {
     });
   }
 
-  // agent の端末を repo のルートで起動し、runtime として登録する。
   private async startProviderTerminal(
     agent: Agent,
     launch: Launch,
@@ -389,9 +372,6 @@ export class Sessions {
     return started;
   }
 
-  // topic の session の端末で git が直接作る worktree を見張る。作り始めたら、その topic の session
-  // が作った worktree として紐づけ、作りかけのまま消えたら外す。見張りを用意できなくても session は
-  // 始める (git で直接作った worktree が紐づかないだけ)。
   private async watchWorktreeAdds(topicId: string): Promise<WorktreeAddWatcher | null> {
     const recordWarning = (error: unknown): void => {
       this.services.errors.recordAppWarning(this.services.errors.formatAppError(error));
@@ -432,7 +412,6 @@ export class Sessions {
     this.worktreeAddWatchers.delete(terminalRuntimeId);
   }
 
-  // 終了するときに、すべての見張りを止める (止めた runtime の終了は知らされない)。
   stopAllWorktreeAddWatchers(): void {
     for (const watcher of this.worktreeAddWatchers.values()) {
       watcher.stop();
@@ -451,8 +430,6 @@ export class Sessions {
     try {
       agentSessionId = await launch.waitForSessionId(started);
     } catch (error) {
-      // 終わったプロセスは、TerminalRuntimes が終了コードを見て知らせる。生きているのに
-      // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
       if (this.services.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
         this.services.errors.recordAppError(
           this.services.errors.formatAppError(error, { command: agent.command }),
@@ -477,7 +454,6 @@ export class Sessions {
     this.emitOwnerChanged(info.owner);
   }
 
-  // runtime が終わった。agent が session を作る前に終わった session は resume できないので消す。
   private handleRuntimeExited(info: TerminalRuntimeInfo): void {
     if (info.owner.kind === "session" && info.agentSessionId === null) {
       const { topicId, sessionId } = info.owner;

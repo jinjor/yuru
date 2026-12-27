@@ -127,9 +127,11 @@ test("JSON でない行は、中身を残さずにエラーとして知らせる
   }
 });
 
-test("ソケットは自分だけが読み書きでき、止めると消える", async () => {
+test("ソケットは macOS の Unix ソケット長上限を超えないよう /tmp 直下に作り、自分だけが読み書きでき、止めると消える", async () => {
   const { watcher } = await watch();
   const socketPath = watcher.endpoint.replace(/^af_unix:stream:/, "");
+  assert.equal(path.dirname(socketPath), "/tmp");
+  assert.ok(Buffer.byteLength(socketPath) < 104);
   assert.equal(fs.statSync(socketPath).mode & 0o777, 0o600);
 
   watcher.stop();

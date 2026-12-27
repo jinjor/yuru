@@ -1,14 +1,9 @@
 import { loadRepoMetadata, saveRepoMetadata, type RepoMetadata } from "../../metadata.js";
 
-// metadata.json のうち、Yuru に登録した repo の記録。
-
 export function loadRepos(): RepoMetadata[] {
   return loadRepoMetadata();
 }
 
-// 送られた ID の順をそのまま repo の並びとして書く。送られなかった repo (一覧を取ってから
-// 並び替えるまでの間に壊れた・追加されたもの) は末尾にそのまま残す。壊れた repo の掃除は
-// 起動時の Repos.cleanupBroken の仕事で、並び替えは何も消さない。
 export function saveRepoOrder(repoIds: readonly string[]): void {
   saveRepoMetadata((repos) => {
     const known = new Set(repos.map((repo) => repo.id));

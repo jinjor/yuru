@@ -1,5 +1,4 @@
 @layer features {
-  /* Topic の作成・名前の変更・閉じる確認のダイアログ */
   .topicDialog {
     width: 440px;
     max-width: 100%;

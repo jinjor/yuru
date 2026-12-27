@@ -18,12 +18,6 @@ const GITHUB_REFERENCE_PROMPT =
 
 const TEMPLATE_PATH = "session-context-prompt.txt";
 
-// プロンプトをユーザーメッセージとして記録する provider は、そこに含まれる Yuru session ID
-//（{sessionId}）で起動した session を特定する。{sessionId} の無いカスタムテンプレートでは
-// 同じリポジトリ内の並行起動を見分けられない。
-
-// コンテキスト注入用の経路を持たない provider（起動プロンプトを受け取る devin と antigravity）は
-// session コンテキストとユーザーのリクエストを同じユーザーメッセージに並べる。この接頭辞で両者を区切る。
 export const USER_REQUEST_PREFIX = "User request:\n\n";
 
 function sessionContextPromptPath(): string {

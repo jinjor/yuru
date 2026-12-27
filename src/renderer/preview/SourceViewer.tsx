@@ -8,7 +8,6 @@ import styles from "./preview.module.css";
 export interface SourceLine {
   tokens: ThemedToken[];
   lineNumber?: number;
-  // 差分の表示で、追加・削除された行。
   diff?: "added" | "deleted";
 }
 
@@ -20,11 +19,8 @@ const DIFF_CLASSES: Record<NonNullable<SourceLine["diff"]>, string> = {
 interface SourceViewerProps {
   lines: SourceLine[];
   scrollToLine?: number;
-  // クリックで動く行 (表示側の行番号)。行指定で開いた行の強調表示 (scrollToLine) とは別に持ち、
-  // 見た目は focusedLineEnd だけで表す。
   focusedLine?: number;
   onFocusLine?: (lineNumber: number) => void;
-  // フォーカス行の行末に出す内容。
   focusedLineEnd?: ReactNode;
 }
 
@@ -45,8 +41,6 @@ export function SourceViewer({
   );
   const matchesByLine = useMemo(() => groupMatchesByLine(matches), [matches]);
   const activeMatch = matches[Math.min(find?.activeIndex ?? 0, matches.length - 1)] ?? null;
-  // アクティブな一致箇所の span に付ける。参照が安定しているため、アクティブな強調が
-  // 別の要素へ移ったときだけ発火して表示領域内へスクロールする。
   const activeMatchRef = useCallback((element: HTMLElement | null) => {
     element?.scrollIntoView({ block: "center" });
   }, []);
@@ -56,8 +50,6 @@ export function SourceViewer({
     if (!container) {
       return;
     }
-    // 指定行があればそこへスクロールする。無ければ手動スクロールなしで差分が見えるよう
-    // 最初の変更行へ移動し、対象が無い場合（変更なしファイル等）は先頭へ戻す。
     const target = scrollToLine
       ? container.querySelector(`[data-line="${scrollToLine}"]`)
       : container.querySelector('[role="insertion"], [role="deletion"]');
@@ -72,11 +64,9 @@ export function SourceViewer({
   const markers = computeDiffMarkers(lines);
 
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
-    // 文字列の選択を終えたときのクリックでは、フォーカスを動かさない。
     if (!onFocusLine || window.getSelection()?.isCollapsed === false) {
       return;
     }
-    // 行番号を持たない行 (削除行) は data-line を持たないので、フォーカスできない。
     const lineElement = (event.target as Element).closest<HTMLElement>("[data-line]");
     const lineNumber = Number(lineElement?.dataset.line);
     if (lineNumber > 0) {
@@ -126,7 +116,6 @@ interface SourceLineRowProps {
   activeMatchRef: Ref<HTMLElement>;
 }
 
-// フォーカス行が動くたびに全行を描き直さないよう、props が変わった行だけ描き直す。
 const SourceLineRow = memo(function SourceLineRow({
   line,
   highlighted,
@@ -251,8 +240,6 @@ function renderTokenWithMatches(
       segments.push(token.content.slice(cursor - tokenStart, start - tokenStart));
     }
     const isActive = match === activeMatch;
-    // トークン境界をまたぐ一致は複数セグメントに分けて描画されるため、scrollIntoView が
-    // 1 回だけ発火するよう先頭セグメントにだけスクロール用 ref を付ける。
     const isActiveHead = isActive && start === match.start;
     segments.push(
       <mark

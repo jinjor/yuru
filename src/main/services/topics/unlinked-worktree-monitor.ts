@@ -3,8 +3,6 @@ import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.j
 import type { StoredTopic } from "./store.js";
 import { listUnlinkedWorktrees } from "./topic-worktrees.js";
 
-// 新しく見つけた worktree を、どの topic にも紐づいていないと知らせるまでの猶予。topic の session
-// が作った worktree は作成を知った時点で紐づくが、その前に一覧の読み直しが走ることがある。
 const UNLINKED_WORKTREE_GRACE_MS = 3_000;
 
 interface UnlinkedWorktreeSources {
@@ -12,15 +10,10 @@ interface UnlinkedWorktreeSources {
   recordUnlinked(worktree: WorktreeListItem): void;
 }
 
-// どの topic にも紐づかない main 以外の worktree を知らせる。起動時からあった worktree はすぐに、
-// Yuru が動いている間に増えた worktree は、猶予の間に紐づかなければ知らせる。
 export class UnlinkedWorktreeMonitor {
   private readonly sources: UnlinkedWorktreeSources;
-  // 最初の一覧を見たか。
   private baselineTaken = false;
-  // 知らせた worktree。紐づくか消えるまで、同じ worktree を知らせ直さない。
   private readonly notifiedPaths = new Set<string>();
-  // 猶予の間の worktree。
   private readonly pendingPaths = new Set<string>();
 
   constructor(sources: UnlinkedWorktreeSources) {

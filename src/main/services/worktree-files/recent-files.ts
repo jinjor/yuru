@@ -2,15 +2,12 @@ import fs from "fs";
 import path from "path";
 import { getYuruHome } from "../../yuru-paths.js";
 
-// 履歴は補完候補として使うだけなので、古い分は捨てる。
 const MAX_RECENT_FILES = 50;
 
 interface RecentFileStore {
   repos: Record<string, string[]>;
 }
 
-// repo 内の相対パスを、新しく開いた順に返す。
-// 同じ repo の worktree はすべて同じ履歴を共有する。
 export function loadRecentFiles(repoPath: string): string[] {
   return loadStore().repos[path.resolve(repoPath)] ?? [];
 }

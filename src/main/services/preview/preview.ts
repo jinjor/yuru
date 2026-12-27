@@ -36,19 +36,13 @@ interface WorktreePreviewWatcher {
   invalidate: () => void;
 }
 
-// blame の購読 1 件。再取得は、そのファイルの Git の状態 (pathStates) と HEAD の変化だけで
-// 判定する。rebase や amend で commit が作り直されると、ファイルに変更が無くても変わる。
-// WONTFIX: 同じ行数の別箇所編集では本文と blame が食い違いうるが、本文キャッシュや
-// diffDocument との結合を増やさないため割り切る。
 interface BlameWatcher {
   worktreeId: string;
   filePath: string;
-  // 前回見た、そのファイルの Git の状態と HEAD。
   sourceKey: string;
   invalidate: () => void;
 }
 
-// blame を読み直すかを決める、そのファイルの Git の状態と HEAD。
 function buildBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): string {
   return JSON.stringify([
     snapshot?.gitState.pathStates.find((entry) => entry.path === filePath) ?? null,
@@ -64,7 +58,6 @@ function previewChannelKey(
   return JSON.stringify([worktreeId, filePath, scope]);
 }
 
-// Changes のスナップショット上で、このファイルが変更中または gitignore 配下にあるか。
 function isPreviewAffectedBySnapshot(
   snapshot: ChangesSnapshot | null,
   filePath: string,
@@ -84,14 +77,12 @@ function isPreviewAffectedBySnapshot(
   );
 }
 
-// プレビューに出すファイルの中身・差分・blame と、HTML・PDF の配信の許可。
 export class Preview {
   private readonly errors: Errors;
   private readonly externalUrl: ExternalUrl;
   private readonly worktrees: Worktrees;
   private readonly changes: Changes;
   private readonly gitHub: GitHub;
-  // HTML と PDF のプレビューを専用の protocol で配信する許可。protocol の登録は app が持つ。
   private readonly htmlPreviewGrants = new HtmlPreviewGrants();
   private readonly pdfPreviewGrants = new PdfPreviewGrants();
   private readonly worktreeWatchers = new Set<WorktreePreviewWatcher>();
@@ -116,7 +107,6 @@ export class Preview {
     });
   }
 
-  // HTML と PDF のプレビューを、許可した分だけ専用の protocol で配信する。
   registerProtocols(): void {
     handleProtocol(PDF_PREVIEW_SCHEME, (request) =>
       this.pdfPreviewGrants.respond(request.url, request.method),
@@ -155,8 +145,6 @@ export class Preview {
     return path.isAbsolute(filePath);
   }
 
-  // PDF の画面から出たリクエストは、内蔵ビューアのリソースと有効な PDF だけを通す。HTTP・file・
-  // 別のプレビューも止める。
   shouldCancelRequest(request: WebRequest): boolean {
     const fromPdf =
       this.isPdfFrame(request.frameUrls) ||
@@ -172,12 +160,10 @@ export class Preview {
     return !allowed;
   }
 
-  // 外部ブラウザを開くのは preload が確認したリンク操作だけ。自動転送やメインフレーム遷移は止める。
   shouldPreventFrameNavigation(navigation: FrameNavigation): boolean {
     if (navigation.isMainFrame) {
       return true;
     }
-    // Chromium は内蔵ビューアの子フレームへ PDF の stream URL を読み込む。
     const pdfNavigation =
       this.pdfPreviewGrants.isActive(navigation.url) ||
       (navigation.frameUrls[1] === `${PDF_VIEWER_ORIGIN}/index.html` &&
@@ -236,8 +222,6 @@ export class Preview {
     if (!worktreePath) {
       return null;
     }
-    // worktree 外のファイル (絶対パス) は git が絡まない。
-    // 差分なしの単純表示にする (scope は来ない前提だが、来ても無視する)。
     if (path.isAbsolute(filePath)) {
       return await getFileDocument(filePath);
     }
@@ -251,7 +235,6 @@ export class Preview {
     scope: GitChangeScope | null,
   ): Promise<GitBlame | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    // worktree 外のファイル (絶対パス) は git の履歴を持たない。
     if (!worktreePath || path.isAbsolute(filePath)) {
       return null;
     }
@@ -286,7 +269,6 @@ export class Preview {
     return await getGitCommitMessage(worktreePath, oid);
   }
 
-  // blame のカードに出す、その commit を含む PR。worktree の repo が GitHub に無ければ null。
   async findPullRequestsContainingCommit(
     worktreeId: string,
     oid: string,
@@ -298,7 +280,6 @@ export class Preview {
     return await this.gitHub.findPullRequestsContainingCommit(repo.repoPath, oid);
   }
 
-  // 画像・音声・動画の前後の版。中身ではなく、読み取り元と版の識別子を返す。
   mediaDocument(
     worktreeId: string,
     filePath: string,
@@ -337,9 +318,6 @@ export class Preview {
     return await this.htmlPreviewGrants.setForChannel(key, token, entry.root, entry.path, content);
   }
 
-  // HTML プレビューの中で利用者が押したリンクを、既定ブラウザで開く。送ってくるのは、iframe の
-  // 中で動く preload だけ。preload は HTML のスクリプトから触れない環境で、本物のクリックかを
-  // 確かめてから送る。HTML のスクリプト自身には、この IPC を使う手段を渡していない。
   openHtmlPreviewLink(url: string): void {
     if (!URL.canParse(url)) {
       return;
@@ -363,7 +341,6 @@ export class Preview {
     if (token === null) {
       return { kind: "unavailable" };
     }
-    // PDF のビューアに渡すのは .pdf のファイルだけ。
     if (path.extname(filePath).toLowerCase() !== ".pdf") {
       this.pdfPreviewGrants.clearChannelGrant(key, token);
       return { kind: "unavailable" };
@@ -456,7 +433,6 @@ export class Preview {
     return URL.canParse(url) && new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
   }
 
-  // PDF のプレビューか、その中の内蔵ビューアのフレームか。
   private isPdfFrame(frameAndParentUrls: readonly string[]): boolean {
     return frameAndParentUrls.some(
       (url) => url.startsWith(`${PDF_PREVIEW_SCHEME}:`) || url.startsWith(`${PDF_VIEWER_ORIGIN}/`),

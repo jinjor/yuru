@@ -1,7 +1,6 @@
 import { APP_NAME } from "./app-title.js";
 import { setApplicationMenu, type MenuItem } from "./infra/electron/menu.js";
 
-// アプリのメニュー。開発中だけ、開発者ツールの切り替えを足す。
 export function installApplicationMenu(isDev: boolean): void {
   const macAppExtras: MenuItem[] =
     process.platform === "darwin"

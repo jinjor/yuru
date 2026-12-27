@@ -72,8 +72,6 @@ export class WorktreeWatcher {
         this.scheduleEmit();
       });
       this.watchers.set(repoPath, watcher);
-    } catch {
-      // worktree メタデータディレクトリを監視できない repo は無視する。
-    }
+    } catch {}
   }
 }
