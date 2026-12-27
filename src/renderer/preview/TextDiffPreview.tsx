@@ -4,7 +4,6 @@ import { getPreviewInfo } from "./previewInfo";
 import type { GitChangeScope } from "../../shared/changes";
 import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./blame/BlameAnnotation";
 import { isExternalPath } from "./previewSelection";
-import { computeDiffHunks } from "./diffHunks";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
@@ -46,11 +45,6 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
   const isBinary = diffDocument?.isBinary ?? false;
 
   const isExternal = isExternalPath(path);
-  // Markdown プレビューの変更マーク。
-  const diff = useMemo(
-    () => computeDiffHunks((originalContent ?? "").split("\n"), (currentContent ?? "").split("\n")),
-    [originalContent, currentContent],
-  );
 
   // 本文に何を出すか。
   const body: "empty" | "markdown" | "binary" | "source" =
@@ -112,7 +106,7 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
       {body === "empty" ? (
         <EmptyState>{isLoadingDiff ? "Loading..." : "Preview is not available"}</EmptyState>
       ) : body === "markdown" ? (
-        <MarkdownPreview content={currentContent ?? ""} hunks={diff.hunks} />
+        <MarkdownPreview content={currentContent ?? ""} />
       ) : body === "binary" ? (
         <EmptyState>Binary preview is not available</EmptyState>
       ) : (

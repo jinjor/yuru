@@ -45,212 +45,212 @@
       "renders": 418
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {
-      "commits": 30,
-      "renders": 600
+      "commits": 26,
+      "renders": 582
     },
     "edit-mode.test.ts › 削除済みファイルは編集に入れず、保存でも復活しない": {
-      "commits": 24,
-      "renders": 480
+      "commits": 23,
+      "renders": 478
     },
     "edit-mode.test.ts › 種類が不明なバイナリファイルは編集時に拒否する": {
-      "commits": 30,
-      "renders": 573
+      "commits": 27,
+      "renders": 554
     },
     "edit-mode.test.ts › 編集モードでも Cmd+F で文字列を検索できる": {
-      "commits": 31,
-      "renders": 645
+      "commits": 29,
+      "renders": 630
     },
     "edit-mode.test.ts › 編集モードで編集するとディスクへ自動保存され、ガターと overview ruler に変更行が出る": {
-      "commits": 31,
-      "renders": 549
+      "commits": 29,
+      "renders": 548
     },
     "edit-mode.test.ts › 編集モードは worktree の再表示時に非表示中のファイル更新を読み直す": {
-      "commits": 53,
-      "renders": 1303
+      "commits": 52,
+      "renders": 1278
     },
     "error-log.test.ts › エラーログ: 導線から一覧を開け、報告されたエラーが連続まとめ付きで表示される": {
       "commits": 10,
       "renders": 74
     },
     "explorer-panels.test.ts › Changed dirs で変更ファイルのディレクトリだけを展開し Collapse all で閉じる": {
-      "commits": 24,
-      "renders": 484
+      "commits": 21,
+      "renders": 464
     },
     "explorer-panels.test.ts › Changes タブで変更ファイルと未追跡ファイルを表示し diff を開く": {
-      "commits": 28,
-      "renders": 559
+      "commits": 36,
+      "renders": 789
     },
     "explorer-panels.test.ts › Changes タブは staged と unstaged を別セクションで表示し、それぞれの diff と行数を出す": {
-      "commits": 27,
-      "renders": 585
+      "commits": 23,
+      "renders": 571
     },
     "explorer-panels.test.ts › Changes タブは削除ファイルを D として表示し diff を開く": {
       "commits": 20,
-      "renders": 460
+      "renders": 450
     },
     "explorer-panels.test.ts › Changes タブは変更が無いと No changes を表示する": {
       "commits": 15,
       "renders": 310
     },
     "explorer-panels.test.ts › Files / Search から開いた差分でも Reviewed を切り替えられる": {
-      "commits": 35,
-      "renders": 884
+      "commits": 37,
+      "renders": 904
     },
     "explorer-panels.test.ts › Files が hidden の間に追加されたファイルを古い directory cache から reveal できる": {
-      "commits": 36,
-      "renders": 817
+      "commits": 39,
+      "renders": 835
     },
     "explorer-panels.test.ts › Files タブで追跡ファイルを表示しクリックしたファイルをプレビューする": {
-      "commits": 27,
-      "renders": 565
+      "commits": 26,
+      "renders": 558
     },
     "explorer-panels.test.ts › Files タブには選択中 worktree のファイルだけが出る": {
-      "commits": 54,
-      "renders": 1416
+      "commits": 53,
+      "renders": 1396
     },
     "explorer-panels.test.ts › HTML プレビューは相対 CSS / JavaScript を読み込み Yuru 本体から隔離する": {
-      "commits": 24,
-      "renders": 533
+      "commits": 23,
+      "renders": 518
     },
     "explorer-panels.test.ts › Markdown プレビューの内容が変わらない定期更新では選択中の文字列を維持する": {
-      "commits": 24,
-      "renders": 473
+      "commits": 23,
+      "renders": 477
     },
-    "explorer-panels.test.ts › Markdown プレビューは frontmatter を変更表示付きのメタ情報として表示する": {
-      "commits": 24,
-      "renders": 470
+    "explorer-panels.test.ts › Markdown プレビューは frontmatter をメタ情報として表示する": {
+      "commits": 25,
+      "renders": 497
     },
     "explorer-panels.test.ts › Yuru API の review mark / unmark で Changes の Reviewed 状態をまとめて更新できる": {
       "commits": 33,
-      "renders": 705
+      "renders": 700
     },
     "explorer-panels.test.ts › default branch が master でも Committed の Reviewed は commit 後と再起動後に残る": {
-      "commits": 73,
-      "renders": 1580
+      "commits": 77,
+      "renders": 1597
     },
     "explorer-panels.test.ts › default branch が無ければ Committed に明示する": {
-      "commits": 15,
-      "renders": 308
+      "commits": 13,
+      "renders": 292
     },
     "explorer-panels.test.ts › gitignore されたファイルのプレビューも書き換えに追従する": {
-      "commits": 27,
-      "renders": 542
+      "commits": 28,
+      "renders": 543
     },
     "explorer-panels.test.ts › origin/main が local main より新しいときは origin/main を基準にして Committed を表示する": {
-      "commits": 27,
-      "renders": 674
+      "commits": 29,
+      "renders": 710
     },
     "explorer-panels.test.ts › 開いたファイルを Files ツリーで展開して表示し、手動の展開と collapse を尊重する": {
-      "commits": 48,
-      "renders": 2746
+      "commits": 47,
+      "renders": 2740
     },
     "file-drag.test.ts › Files のファイルとディレクトリ、Changes のファイルを Terminal にドロップすると相対パスを貼り付ける": {
       "commits": 27,
       "renders": 461
     },
     "html-preview.test.ts › Changes の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 21,
-      "renders": 448
+      "commits": 24,
+      "renders": 502
     },
     "html-preview.test.ts › Files の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 21,
-      "renders": 514
+      "commits": 29,
+      "renders": 606
     },
     "html-preview.test.ts › HTML の自動処理・偽クリック・通常のボタンから外部ブラウザを起動させない": {
-      "commits": 22,
-      "renders": 476
+      "commits": 21,
+      "renders": 475
     },
     "html-preview.test.ts › Search の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 26,
-      "renders": 519
+      "commits": 28,
+      "renders": 585
     },
     "html-preview.test.ts › 相対リンクで移動した HTML でもリンク操作を確認し、非表示後の自動起動を止める": {
       "commits": 35,
-      "renders": 835
+      "renders": 848
     },
     "image-preview.test.ts › 変更した画像は前後を同じ倍率で並べてプレビューする": {
-      "commits": 21,
-      "renders": 444
+      "commits": 20,
+      "renders": 446
     },
     "image-preview.test.ts › 追加された画像と worktree の画像は 1 枚で表示する": {
-      "commits": 28,
-      "renders": 633
+      "commits": 40,
+      "renders": 830
     },
     "image-preview.test.ts › 開いている間に画像が書き換わったら表示も追従する": {
-      "commits": 24,
-      "renders": 459
+      "commits": 23,
+      "renders": 471
     },
     "layout.test.ts › Changes パネルのリサイズで幅が変わる": {
       "commits": 22,
-      "renders": 527
+      "renders": 547
     },
     "layout.test.ts › HTML プレビューの上までドラッグしても分割を動かせ、離せば止まる": {
       "commits": 28,
-      "renders": 615
+      "renders": 619
     },
     "layout.test.ts › topic が多い時も左ペインの repo 一覧をスクロールできる": {
-      "commits": 9,
-      "renders": 697
+      "commits": 7,
+      "renders": 611
     },
     "layout.test.ts › サイドバーのリサイズで幅が clamp 範囲内で変わる": {
       "commits": 15,
-      "renders": 233
+      "renders": 235
     },
     "layout.test.ts › プレビュー分割のリサイズで preview の高さが変わる": {
-      "commits": 29,
-      "renders": 559
+      "commits": 24,
+      "renders": 561
     },
     "layout.test.ts › ラベルは本当に入らなくなるまで残る": {
       "commits": 20,
-      "renders": 511
+      "renders": 531
     },
     "layout.test.ts › ラベルを落としても件数は残り、入らなくなって初めて件数も落ちる": {
-      "commits": 22,
-      "renders": 578
+      "commits": 24,
+      "renders": 618
     },
     "layout.test.ts › 初期表示ではターミナルの幅を保ったまま右ペインが広い": {
-      "commits": 15,
-      "renders": 302
+      "commits": 13,
+      "renders": 294
     },
     "layout.test.ts › 右ペインを最小まで縮めても 3 つのタブがはみ出さない": {
       "commits": 22,
-      "renders": 527
+      "renders": 547
     },
     "media-preview.test.ts › 変更した音声は前後を並べ、長さとサイズで比べられる": {
-      "commits": 19,
-      "renders": 430
+      "commits": 20,
+      "renders": 448
     },
     "media-preview.test.ts › 追加された音声と worktree の音声は 1 面で表示する": {
-      "commits": 29,
-      "renders": 636
+      "commits": 41,
+      "renders": 834
     },
     "media-preview.test.ts › 開いている間に音声が書き換わったら表示も追従する": {
-      "commits": 22,
-      "renders": 442
+      "commits": 24,
+      "renders": 463
     },
     "pdf-preview.test.ts › Changes から PDF を内蔵ビューアで開く": {
-      "commits": 18,
-      "renders": 427
+      "commits": 19,
+      "renders": 447
     },
     "pdf-preview.test.ts › Files から PDF を内蔵ビューアで開く": {
-      "commits": 25,
-      "renders": 534
+      "commits": 24,
+      "renders": 551
     },
     "pdf-preview.test.ts › PDF のスクリプト・通信・画面遷移を拒否し、表示終了後は読み取り許可を解放する": {
-      "commits": 22,
+      "commits": 20,
       "renders": 497
     },
     "pdf-preview.test.ts › PDF の更新に追従し、削除された PDF は元の版を表示する": {
-      "commits": 29,
-      "renders": 589
+      "commits": 28,
+      "renders": 599
     },
     "pdf-preview.test.ts › Search から PDF を内蔵ビューアで開く": {
-      "commits": 23,
-      "renders": 450
+      "commits": 25,
+      "renders": 488
     },
     "pdf-preview.test.ts › 大きすぎる PDF は読み込む前に理由を表示する": {
-      "commits": 21,
-      "renders": 441
+      "commits": 20,
+      "renders": 444
     },
     "plan-usage-shutdown.test.ts › SIGTERM waits for the plan usage process to exit": {
       "commits": 0,
@@ -261,28 +261,28 @@
       "renders": 0
     },
     "preview-find.test.ts › Markdown プレビューを Cmd+F で検索できる": {
-      "commits": 35,
-      "renders": 631
+      "commits": 32,
+      "renders": 607
     },
     "preview-find.test.ts › ファイル内検索は Preview・View・Edit のすべてで大文字と小文字の区別を切り替えられる": {
       "commits": 50,
-      "renders": 890
+      "renders": 876
     },
     "preview-find.test.ts › 一致が数万件ある Markdown でも検索できる": {
-      "commits": 26,
-      "renders": 555
+      "commits": 29,
+      "renders": 544
     },
     "preview-find.test.ts › 閲覧モードのファイル内検索も Cmd+F で使える": {
-      "commits": 25,
-      "renders": 543
+      "commits": 24,
+      "renders": 522
     },
     "preview-routing.test.ts › SVG は画像プレビューとテキストの閲覧・編集を切り替えられる": {
-      "commits": 31,
-      "renders": 537
+      "commits": 29,
+      "renders": 530
     },
     "preview-routing.test.ts › 画像・音声・PDF はテキスト差分 API を呼ばずに表示する": {
       "commits": 45,
-      "renders": 885
+      "renders": 895
     },
     "repo-list.test.ts › repo を掴んで動かしている間は配下のカードの操作が発火しない": {
       "commits": 15,

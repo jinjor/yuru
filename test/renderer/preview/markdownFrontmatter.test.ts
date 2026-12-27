@@ -33,7 +33,7 @@ config:
   assert.doesNotMatch(html, /<h2>/);
 });
 
-test("frontmatter token は元の行範囲を持ち、変更クラスを描画する", () => {
+test("frontmatter token は元の行範囲を持つ", () => {
   const md = createMarkdownIt();
   const env = {};
   const tokens = md.parse(
@@ -49,10 +49,6 @@ Body
 
   assert.equal(frontmatter.type, "frontmatter");
   assert.deepEqual(frontmatter.map, [0, 3]);
-  frontmatter.attrJoin("class", "md-changed");
-
-  const html = md.renderer.render(tokens, md.options, env);
-  assert.match(html, /class="md-frontmatter md-changed"/);
 });
 
 test("HTML に見える frontmatter の値をエスケープする", () => {

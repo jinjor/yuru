@@ -77,10 +77,11 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       } else {
         await window.getByPlaceholder("Search code").fill("HTML link preview");
         await codeSearch(window).getByRole("option", { name: "HTML link preview" }).click();
-        await window.getByRole("button", { name: "Preview", exact: true }).click();
       }
 
       await expectPreviewPath(window, "index.html");
+      // 差分のある HTML は既定で閲覧モード (テキスト差分) で開くので、プレビューへ切り替える。
+      await window.getByRole("button", { name: "Preview", exact: true }).click();
       const preview = window.getByTitle(/^Preview of /).contentFrame();
       await expect(
         preview.getByRole("heading", { level: 1, name: "HTML link preview" }),

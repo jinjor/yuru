@@ -2,30 +2,30 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { getPreviewInfo } from "../../../src/renderer/preview/previewInfo.ts";
 
-test("テキストとして扱うプレビューには SVG も含む", () => {
-  for (const [file, kind] of [
-    ["docs/README.md", "markdown"],
-    ["README.MARKDOWN", "markdown"],
-    ["index.html", "html"],
-    ["docs/page.HTM", "html"],
-    ["assets/logo.SVG", "image"],
-  ]) {
-    assert.deepEqual(getPreviewInfo(file), { kind, isBinary: false });
+test("テキストとして扱うプレビューの差分対応と種別を返す", () => {
+  for (const [file, kind, supportsDiff] of [
+    ["docs/README.md", "markdown", false],
+    ["README.MARKDOWN", "markdown", false],
+    ["index.html", "html", false],
+    ["docs/page.HTM", "html", false],
+    ["assets/logo.SVG", "image", true],
+  ] as const) {
+    assert.deepEqual(getPreviewInfo(file), { kind, isBinary: false, supportsDiff });
   }
 });
 
-test("画像・音声・動画・PDF の表示方式をファイル名の拡張子から選ぶ", () => {
-  for (const [file, kind] of [
-    ["assets/icon.png", "image"],
-    ["assets/Photo.JPG", "image"],
-    ["assets/theme.mp3", "audio"],
-    ["assets/Intro.WAV", "audio"],
-    ["docs/demo.mp4", "video"],
-    ["docs/capture.mov", "video"],
-    ["dir/日本語.PDF", "pdf"],
-    ["/tmp/a.pdf", "pdf"],
-  ]) {
-    assert.deepEqual(getPreviewInfo(file), { kind, isBinary: true });
+test("画像・音声・動画・PDF の表示方式と差分対応を拡張子から選ぶ", () => {
+  for (const [file, kind, supportsDiff] of [
+    ["assets/icon.png", "image", true],
+    ["assets/Photo.JPG", "image", true],
+    ["assets/theme.mp3", "audio", true],
+    ["assets/Intro.WAV", "audio", true],
+    ["docs/demo.mp4", "video", true],
+    ["docs/capture.mov", "video", true],
+    ["dir/日本語.PDF", "pdf", false],
+    ["/tmp/a.pdf", "pdf", false],
+  ] as const) {
+    assert.deepEqual(getPreviewInfo(file), { kind, isBinary: true, supportsDiff });
   }
 });
 
@@ -47,6 +47,6 @@ test("未知の形式・拡張子なし・dotfile はテキストの表示先に
     "file.__proto__",
     "dir/",
   ]) {
-    assert.deepEqual(getPreviewInfo(file), { kind: null, isBinary: false });
+    assert.deepEqual(getPreviewInfo(file), { kind: null, isBinary: false, supportsDiff: false });
   }
 });

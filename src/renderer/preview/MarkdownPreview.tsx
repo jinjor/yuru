@@ -1,7 +1,6 @@
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Highlighter } from "shiki";
 import { FindBar, type FindState } from "./FindBar";
-import type { DiffHunk } from "./diffHunks";
 import { getHighlighter } from "./highlight";
 import { findTextRanges } from "./markdownFind";
 import { renderMarkdown } from "./markdownRender";
@@ -14,19 +13,17 @@ const activeMatchHighlightName = "markdown-find-active";
 
 interface MarkdownPreviewProps {
   content: string;
-  // 現在の内容と元の内容の差分。追加された行を含むブロックと削除箇所に印を付けるのに使う。
-  hunks: readonly DiffHunk[];
 }
 
-export function MarkdownPreview({ content, hunks }: MarkdownPreviewProps) {
+export function MarkdownPreview({ content }: MarkdownPreviewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const highlighter = useHighlighter();
   // 内容が同じ間は同じオブジェクトを渡す。React は渡されたオブジェクトが変わるたびに innerHTML を
   // 入れ直すので、毎回作ると検索が作った Range (テキストノードを指す) が毎描画で壊れる。
   const renderedHtml = useMemo(
-    () => ({ __html: renderMarkdown(content, hunks, highlighter) }),
-    [content, hunks, highlighter],
+    () => ({ __html: renderMarkdown(content, highlighter) }),
+    [content, highlighter],
   );
   const [find, setFind] = useState<FindState | null>(null);
   const [matches, setMatches] = useState<Range[]>([]);

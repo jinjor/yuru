@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GitChangeScope, GitDiffScope, WorktreeGitState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import { isExternalPath } from "./previewSelection";
-import type { FileViewMode } from "./fileViewMode";
+import { getDefaultFileViewMode, type FileViewMode } from "./fileViewMode";
 import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../lib/EmptyState";
 import { invoke } from "../lib/ipc";
@@ -58,7 +58,10 @@ export function CodePanel({
   // 編集モードも対象外 (worktree 内のファイルだけ書き込みを許す)。
   const isExternal = isExternalPath(path);
   const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
-  const gitState = useLiveWhile(needsGitState, "changes:gitState", worktreeId).value;
+  const gitStateLive = useLiveWhile(needsGitState, "changes:gitState", worktreeId);
+  const gitState = gitStateLive.value;
+  // Files 経由のときは gitState が届くまで差分の有無が確定しない。
+  const isScopeResolved = isExternal || scope !== undefined || !gitStateLive.loading;
   const resolvedScope: GitChangeScope | null = isExternal
     ? null
     : (scope ?? resolvePreviewScope(gitState, path));
@@ -80,17 +83,35 @@ export function CodePanel({
     reviewScope !== null && (fileReview ? fileReview.reviewable : fileReviewLive.loading)
       ? (fileReview?.reviewed ?? false)
       : undefined;
-  // 描画できるファイルはプレビューを既定にし、それ以外は閲覧を既定にする。
-  const { kind: previewKind, isBinary: isBinaryPreview } = getPreviewInfo(path);
+  const previewInfo = getPreviewInfo(path);
+  const { kind: previewKind, isBinary: isBinaryPreview } = previewInfo;
   const hasRenderedPreview = previewKind !== null;
-  const [mode, setMode] = useState<FileViewMode>(hasRenderedPreview ? "preview" : "view");
+  const selectionKey = JSON.stringify([worktreeId, path, scope ?? null]);
+  const defaultMode = getDefaultFileViewMode(previewInfo, resolvedScope !== null);
+  const [modeState, setModeState] = useState<{
+    selectionKey: string;
+    mode: FileViewMode;
+    resolved: boolean;
+  }>(() => ({
+    selectionKey,
+    mode: defaultMode,
+    resolved: isScopeResolved,
+  }));
 
-  // ファイルが変わったら既定モードに戻す。
-  const [prevPath, setPrevPath] = useState(path);
-  if (path !== prevPath) {
-    setPrevPath(path);
-    setMode(hasRenderedPreview ? "preview" : "view");
+  // 選択が変わったら既定モードに戻す。Files 経由で gitState の到着を待っていた場合は、
+  // 差分の有無が確定した時点で既定モードを確定する (手動で切り替えた後は上書きしない)。
+  let currentModeState = modeState;
+  if (modeState.selectionKey !== selectionKey) {
+    currentModeState = { selectionKey, mode: defaultMode, resolved: isScopeResolved };
+    setModeState(currentModeState);
+  } else if (!modeState.resolved && isScopeResolved) {
+    currentModeState = { selectionKey, mode: defaultMode, resolved: true };
+    setModeState(currentModeState);
   }
+  const mode = currentModeState.mode;
+  const handleModeChange = (nextMode: FileViewMode): void => {
+    setModeState({ selectionKey, mode: nextMode, resolved: true });
+  };
 
   // staged 差分は index を見ているので、作業ツリーを編集する編集モードには入れない。
   // (unstaged / Files から開いた時は current 側が作業ツリーなので編集に入れる)。実在チェックは
@@ -104,7 +125,6 @@ export function CodePanel({
         : scope === "staged"
           ? "Switch to the unstaged diff to edit"
           : undefined;
-  const selectionKey = JSON.stringify([worktreeId, path, scope]);
   const targetProps = { path, scope: resolvedScope ?? undefined, worktreeId };
 
   return (
@@ -114,7 +134,7 @@ export function CodePanel({
         path={path}
         baseBranch={fileReview?.baseBranch}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         showPreview={hasRenderedPreview}
         canEdit={!editDisabledReason}
         editDisabledReason={editDisabledReason}
@@ -137,7 +157,9 @@ export function CodePanel({
         onClose={onClose}
       />
       <div className={styles.codePanelBody}>
-        {mode === "edit" && !editDisabledReason ? (
+        {!currentModeState.resolved ? (
+          <EmptyState>Loading...</EmptyState>
+        ) : mode === "edit" && !editDisabledReason ? (
           <EditModeEditor key={path} worktreeId={worktreeId} path={path} />
         ) : mode === "preview" && previewKind === "image" ? (
           <ImagePreview key={selectionKey} {...targetProps} />

@@ -184,11 +184,17 @@ test("Changes タブで変更ファイルと未追跡ファイルを表示し di
 
     await window.getByRole("option", { name: "README.md" }).click();
     await expectPreviewPath(window, "README.md");
-    // markdown は既定でプレビューモードになるので、diff を見るために閲覧モードへ切り替える。
-    await window
-      .getByRole("group", { name: "View mode" })
-      .getByTitle("View", { exact: true })
-      .click();
+    // 差分のある Markdown は既定で閲覧モード (テキスト差分) で開く。
+    await expect(
+      window.getByRole("group", { name: "View mode" }).getByTitle("View", { exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(window.getByRole("deletion")).toContainText("# original");
+    await expect(window.getByRole("insertion")).toContainText("# changed");
+
+    // Files タブからでも差分のある Markdown は閲覧モード (テキスト差分) で開き、
+    // 差分がない Markdown はプレビューモードで開く。
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "README.md", exact: true }).click();
     await expect(window.getByRole("deletion")).toContainText("# original");
     await expect(window.getByRole("insertion")).toContainText("# changed");
 
@@ -222,6 +228,10 @@ test("Markdown プレビューの内容が変わらない定期更新では選�
     await openMainTerminal(window);
 
     await window.getByRole("option", { name: "README.md" }).click();
+    await window
+      .getByRole("group", { name: "View mode" })
+      .getByTitle("Preview", { exact: true })
+      .click();
     const paragraph = codePanel(window)
       .getByRole("document", { name: "Markdown preview" })
       .getByText("copy this text", { exact: true });
@@ -245,21 +255,11 @@ test("Markdown プレビューの内容が変わらない定期更新では選�
   }
 });
 
-test("Markdown プレビューは frontmatter を変更表示付きのメタ情報として表示する", async () => {
+test("Markdown プレビューは frontmatter をメタ情報として表示する", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context, {
-      "README.md": `---
-title: Before
-tags:
-  - docs
----
-
-# Heading
-`,
-    });
-    await writeFiles(repoDir, {
       "README.md": `---
 title: After
 tags:
@@ -276,7 +276,8 @@ tags:
     const window = launched.window;
     await openMainTerminal(window);
 
-    await window.getByRole("option", { name: "README.md" }).click();
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "README.md", exact: true }).click();
 
     const document = codePanel(window).getByRole("document", { name: "Markdown preview" });
     const frontmatter = document.getByRole("region", { name: "Frontmatter" });
@@ -285,8 +286,6 @@ tags:
     await expect(frontmatter.getByRole("row", { name: /title/ })).toContainText("After");
     await expect(frontmatter.getByRole("row", { name: /tags/ })).toContainText("docs");
     await expect(frontmatter.getByRole("row", { name: /tags/ })).toContainText("preview");
-    // 描画した Markdown の class は CSS Modules の外 (markdown-it が出す HTML) にある。
-    await expect(frontmatter).toHaveClass(/md-changed/);
     await expect(document.getByRole("heading", { level: 1, name: "Heading" })).toBeVisible();
     await expect(document.getByRole("heading", { level: 2 })).toHaveCount(0);
   } finally {
@@ -601,15 +600,9 @@ test("Changes タブは staged と unstaged を別セクションで表示し、
     await expect(stagedReadme.getByText("+1-1", { exact: true })).toBeVisible();
     await expect(unstagedSection.getByRole("option", { name: "app.ts" })).toContainText("M");
 
-    // Staged の行は HEAD ↔ index の diff を出す
+    // Staged の行は HEAD ↔ index の diff を出す (差分のある Markdown は既定で閲覧モードになる)
     await stagedReadme.click();
     await expectPreviewPath(window, "README.md");
-    // markdown は既定でプレビューモードになるので、diff を見るために閲覧モードへ切り替える。
-    // (unstaged 行へ移ってもパスが同じなのでモードは維持される)
-    await window
-      .getByRole("group", { name: "View mode" })
-      .getByTitle("View", { exact: true })
-      .click();
     await expect(window.getByRole("deletion")).toContainText("# original");
     await expect(window.getByRole("insertion")).toContainText("# staged");
     await expect(codePanel(window).getByText("+1-1", { exact: true })).toBeVisible();
