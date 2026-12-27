@@ -14,14 +14,11 @@
 |---|---|---|---|---|
 | F76 | feature | Bookmarks | ターミナルでクリックした worktree 外のファイルをブックマークする | 個人用のタスクなど worktree 外のファイルを後から見返したいが、会話が流れたり Yuru を再起動したりすると見失う |
 | B12 | bug | Sessions / Worktree Context | Claude の resume で worktree の作業指示が引き継がれない | `--append-system-prompt` の指示が保存されないため、resume すると Claude が repo root で作業してしまう。詳細: docs/backlog-details/B12-resume-worktree-context.md |
-| B16 | bug | Changes / Diff | Committed の diff を正確にする | commit 済みの変更を正しい差分でレビューしたい |
-| F74 | feature | Dependencies | ライブラリの GitHub Issue / PR を長期にわたって監視する | 依存ライブラリのバグ修正や機能追加を把握したい |
 | P35 | polish | Files / Preview | 変更ファイルの表示中の読み直しを、ファイル単位の git 呼び出しで済ませる | 巨大モノレポで変更ファイルを開いている間の負荷を減らしたい。scope なしの表示は 3 秒ごとの読み直しのたびに、rename 元を探すため repo 全体に `git diff --name-status HEAD` をかけている。rename 元が要るのは新規追加 (A) に見えるファイルだけで、変更 (M) なら元の名前は同じ |
 | F87 | feature | App / Notifications | `yuru://` のリンクと Yuru 自身の通知から、Yuru の特定の場所を開く | エージェントからの通知やリンクをクリックして、Yuru の見たい場所をすぐに開きたい。osascript の通知はクリックしてもスクリプトエディタが開くだけ。詳細: docs/backlog-details/F87-open-from-links-and-notifications.md |
 | F88 | feature | Browser | Web ブラウジング | |
 | F89 | feature | Files / Code | TS コードジャンプ | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
-| B21 | bug | Changes | Changes のリスト表示がなかなか反映されない | |
 | P45 | polish | Code / Comments | コードコメントのポリシーを決めて整理する | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
 
@@ -29,6 +26,7 @@
 
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
+| F74 | feature | Dependencies | ライブラリの GitHub Issue / PR を長期にわたって監視する | 依存ライブラリのバグ修正や機能追加を把握したい |
 | P40 | polish | Code / Review | 各ファイルに、使う側から何を隠しているかの定義を置き、エージェントが勝手に動かせないようにする | エージェントがモジュールの責務を考えず、lint を避けるためだけに隠すべき詳細を外に出してしまう (例: 1e96eae の前の版で、端末の終了コードの意味と生の出力を Sessions に渡した)。差分を見るレビューでは before と after のどちらが正しいか区別できず、「責務を直した」で通ってしまう。定義を動かすときはエスカレーションして、人か上位の存在が判断する。仕組みは未定 (案: 定義を先頭のコメントに書き、そのハッシュをロックファイルに記録して lint で照らし、ロックファイルへの書き込みを Claude Code と Codex の権限で禁じる) |
 | P41 | investigate | Code / Types | brand type の導入を検討する | 対象はコード全域。一番解決したいのは worktree の path: Worktrees が返す正規化済みの path と、外から来た正規化前の path が、どちらも `string` で見分けにくい。sessions は Worktrees が返した path を文字列のまま比べる (4571b92) ので、正規化前の path を渡すと一致しない。案: 外部入力を確かめたら `WorktreePath` 型になる |
 | I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | 気持ちとしては「待たないほう」だが、並び替え問題に類する問題の一般解が見つかってから。詳細: docs/backlog-details/I24-live-update-wait-policy.md |
