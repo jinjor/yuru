@@ -52,7 +52,7 @@ function isCommandNotFound(error: unknown, detail?: string): boolean {
   );
 }
 
-export function toAppError(error: unknown, options?: { command?: string }): AppError {
+export function formatAppError(error: unknown, options?: { command?: string }): AppError {
   const detail = errorDetail(error);
 
   if (detail === "Invalid path") {

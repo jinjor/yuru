@@ -30,6 +30,9 @@ const noRepos: RepoListItem[] = [];
 const noTopics: TopicListItem[] = [];
 
 const DEFAULT_LAYOUT: LayoutState = { sidebarWidth: 390, explorerWidth: 375, codePanelRatio: 0.6 };
+const MIN_PANE_WIDTH_PX = 220;
+const MIN_CENTER_COLUMN_WIDTH_PX = 520;
+const MIN_EMPTY_CENTER_COLUMN_WIDTH_PX = 640;
 
 // 選んでいたものが無くなったときの次の選択。topic なら同じ repo の topic、別の repo の topic、
 // どちらも無ければ最初の repo の main。
@@ -137,13 +140,19 @@ export function App() {
         event.preventDefault();
         const startX = event.clientX;
         const startWidth = layoutRef.current.explorerWidth;
-        // 中央の列に 520px を残せるところまで、右ペインを広げられる。
-        const maxWidth = Math.max(220, centerColumnWidth + startWidth - 520);
+        const maxWidth = Math.max(
+          MIN_PANE_WIDTH_PX,
+          centerColumnWidth + startWidth - MIN_CENTER_COLUMN_WIDTH_PX,
+        );
         runPointerDrag(
           "col-resize",
           (moveEvent) => {
             updateLayout({
-              explorerWidth: clamp(startWidth - (moveEvent.clientX - startX), 220, maxWidth),
+              explorerWidth: clamp(
+                startWidth - (moveEvent.clientX - startX),
+                MIN_PANE_WIDTH_PX,
+                maxWidth,
+              ),
             });
           },
           saveLayout,
@@ -183,10 +192,16 @@ export function App() {
       runPointerDrag(
         "col-resize",
         (moveEvent) => {
-          const reservedViewWidth = selection ? 520 : 640;
-          const maxWidth = Math.max(220, appWidth - reservedViewWidth);
+          const reservedViewWidth = selection
+            ? MIN_CENTER_COLUMN_WIDTH_PX
+            : MIN_EMPTY_CENTER_COLUMN_WIDTH_PX;
+          const maxWidth = Math.max(MIN_PANE_WIDTH_PX, appWidth - reservedViewWidth);
           updateLayout({
-            sidebarWidth: clamp(startWidth + moveEvent.clientX - startX, 220, maxWidth),
+            sidebarWidth: clamp(
+              startWidth + moveEvent.clientX - startX,
+              MIN_PANE_WIDTH_PX,
+              maxWidth,
+            ),
           });
         },
         saveLayout,

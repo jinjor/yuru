@@ -33,8 +33,8 @@ export async function loadClaudePlanUsage(command: ResolvedCommand): Promise<Pla
   }
   return {
     state: "ok",
-    fiveHour: toWindow(rateLimits.five_hour),
-    weekly: toWindow(rateLimits.seven_day),
+    fiveHour: parseUsageWindow(rateLimits.five_hour),
+    weekly: parseUsageWindow(rateLimits.seven_day),
   };
 }
 
@@ -102,7 +102,7 @@ async function isLoggedIn(command: ResolvedCommand): Promise<boolean> {
   return status.loggedIn;
 }
 
-function toWindow(raw: unknown): PlanUsageWindow | null {
+function parseUsageWindow(raw: unknown): PlanUsageWindow | null {
   // その枠を返さないときは null が入る。Claude は 5 時間枠と週枠の両方を返すが、
   // 枠の有無は provider 側の都合なので、無い形も受け入れる。
   if (raw === null || raw === undefined) {
@@ -113,11 +113,11 @@ function toWindow(raw: unknown): PlanUsageWindow | null {
   }
   return {
     usedPercent: raw.utilization,
-    resetsAt: typeof raw.resets_at === "string" ? toEpochMs(raw.resets_at) : null,
+    resetsAt: typeof raw.resets_at === "string" ? parseEpochMs(raw.resets_at) : null,
   };
 }
 
-function toEpochMs(value: string): number | null {
+function parseEpochMs(value: string): number | null {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }

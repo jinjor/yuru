@@ -49,12 +49,12 @@ function loadRepoEntries(metadata: JsonObject): JsonObject[] {
 
 // 保存データに末尾スラッシュなどの表記揺れが残っていても、読み込み時に path.resolve で揃える
 // ことで、以降の文字列比較で実在するパスを取り違えない。
-function toRepoMetadata(entry: JsonObject): RepoMetadata {
+function parseRepoMetadata(entry: JsonObject): RepoMetadata {
   return { id: String(entry.id), repoPath: path.resolve(String(entry.repoPath)) };
 }
 
 export function loadRepoMetadata(): RepoMetadata[] {
-  return loadRepoEntries(loadMetadataObject()).map(toRepoMetadata);
+  return loadRepoEntries(loadMetadataObject()).map(parseRepoMetadata);
 }
 
 // repo の並びや顔ぶれを書き換える。update は今の repo を受け取り、残す repo の ID を並べて返す。
@@ -62,7 +62,7 @@ export function saveRepoMetadata(update: (repos: readonly RepoMetadata[]) => str
   const metadata = loadMetadataObject();
   const entries = loadRepoEntries(metadata);
   const entriesById = new Map(entries.map((entry) => [String(entry.id), entry]));
-  const repoIds = update(entries.map(toRepoMetadata));
+  const repoIds = update(entries.map(parseRepoMetadata));
   writeJsonFile(getMetadataPath(), {
     ...metadata,
     repos: repoIds.flatMap((repoId) => entriesById.get(repoId) ?? []),

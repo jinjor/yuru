@@ -2,7 +2,7 @@ import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState 
 import { flushSync } from "react-dom";
 import type { GitPathState } from "../../shared/changes";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
-import { toRootRelativePath } from "../lib/filePath";
+import { resolveRootRelativePath } from "../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
 import type { FileTreeHandle } from "./FileTreeList";
 import { WorktreeFileTree } from "./WorktreeFileTree";
@@ -20,7 +20,7 @@ interface FilesPaneProps {
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
-  pastePathBase: string;
+  terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FilesPaneHandle>;
   worktreeId: string;
@@ -35,7 +35,7 @@ export function FilesPane({
   height,
   narrow,
   onPreviewSelectionChange,
-  pastePathBase,
+  terminalDropPathPrefix,
   previewSelection,
   ref,
   worktreeId,
@@ -55,7 +55,9 @@ export function FilesPane({
       showDirectory(path: string): void {
         if (isExternalPath(path)) {
           const relativePath =
-            externalDirectoryPath === null ? null : toRootRelativePath(externalDirectoryPath, path);
+            externalDirectoryPath === null
+              ? null
+              : resolveRootRelativePath(externalDirectoryPath, path);
           if (relativePath === null) {
             setExternalDirectoryPath(path);
             return;
@@ -93,7 +95,7 @@ export function FilesPane({
           height={height}
           narrow={narrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
-          pastePathBase={pastePathBase}
+          terminalDropPathPrefix={terminalDropPathPrefix}
           previewSelection={previewSelection}
           ref={worktreeTreeRef}
           worktreeId={worktreeId}

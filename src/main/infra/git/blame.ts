@@ -8,7 +8,7 @@ interface GitBlameCommit {
   oid: string;
   author: string;
   // UNIX エポックからのミリ秒
-  authorTime: number;
+  authorTimeMs: number;
   summary: string;
   // shallow clone で履歴が切れている commit。ここに割り当てられた行が本当はどこで入ったかは、
   // この clone からは分からない (境界より古い行がすべてこの commit のものとして出る)。
@@ -17,7 +17,7 @@ interface GitBlameCommit {
 
 interface GitBlame {
   // 行番号 - 1 で引く。null は未コミットの行。
-  lines: (number | null)[];
+  commitIndexByLine: (number | null)[];
   commits: GitBlameCommit[];
 }
 
@@ -34,7 +34,7 @@ type PorcelainCommit = Omit<GitBlameCommit, "historyTruncated">;
 // その commit が初めて出たときだけ `<key> <value>` の情報行が続き、最後に TAB で始まる
 // 行の中身が来る。header は最終版の行の順に来る。
 function parseBlamePorcelain(output: string): {
-  lines: GitBlame["lines"];
+  commitIndexByLine: GitBlame["commitIndexByLine"];
   commits: PorcelainCommit[];
 } {
   const rows = output.split("\n");
@@ -86,14 +86,14 @@ function parseBlamePorcelain(output: string): {
       commits.push({
         oid,
         author: fields.get("author") ?? "",
-        authorTime: authorTime * 1000,
+        authorTimeMs: authorTime * 1000,
         summary: fields.get("summary") ?? "",
       });
       commitIndexByOid.set(oid, commitIndex);
     }
     lines.push(commitIndex);
   }
-  return { lines, commits };
+  return { commitIndexByLine: lines, commits };
 }
 
 // 指定された内容に対する blame。標準入力から渡し、HEAD からの履歴で blame する。
@@ -104,7 +104,10 @@ export async function getGitBlame(
   content: Buffer,
 ): Promise<GitBlame> {
   if (!(await isBlameTarget(cwd, filePath))) {
-    return { lines: Array.from({ length: countLines(content) }, () => null), commits: [] };
+    return {
+      commitIndexByLine: Array.from({ length: countLines(content) }, () => null),
+      commits: [],
+    };
   }
 
   const [output, shallowOids] = await Promise.all([
@@ -113,9 +116,9 @@ export async function getGitBlame(
     }),
     readShallowOids(cwd),
   ]);
-  const { lines, commits } = parseBlamePorcelain(output);
+  const { commitIndexByLine, commits } = parseBlamePorcelain(output);
   return {
-    lines,
+    commitIndexByLine,
     commits: commits.map((commit) => ({
       ...commit,
       historyTruncated: shallowOids.has(commit.oid),

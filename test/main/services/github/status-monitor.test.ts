@@ -197,14 +197,15 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
 
   gitHubStatusMonitor.start();
   await flush();
-  assert.equal(gitHubStatusMonitor.get(target)?.status.number, 1);
+  const initialEntry = gitHubStatusMonitor.get(target);
+  assert.equal(initialEntry.kind === "found" ? initialEntry.item.status.number : null, 1);
 
   watched = [];
   vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
 
-  assert.equal(gitHubStatusMonitor.get(target), undefined);
+  assert.deepEqual(gitHubStatusMonitor.get(target), { kind: "pending" });
 });
 
 test("取得に失敗した対象は前回値のまま残し、失敗を知らせる", async (t) => {
@@ -237,13 +238,15 @@ test("取得に失敗した対象は前回値のまま残し、失敗を知ら�
 
   vi.advanceTimersByTime(10_000);
   await flush();
-  assert.equal(gitHubStatusMonitor.get(target)?.status.number, 1);
+  const afterFailure = gitHubStatusMonitor.get(target);
+  assert.equal(afterFailure.kind === "found" ? afterFailure.item.status.number : null, 1);
 
   vi.advanceTimersByTime(10_000);
   await flush();
   gitHubStatusMonitor.stop();
 
-  assert.equal(gitHubStatusMonitor.get(target)?.status.number, 1);
+  const afterPartial = gitHubStatusMonitor.get(target);
+  assert.equal(afterPartial.kind === "found" ? afterPartial.item.status.number : null, 1);
   assert.deepEqual(changes, [["jinjor/yuru#1"], []]);
   assert.deepEqual(failures, [queryFailure, partialFailure]);
 });

@@ -11,7 +11,7 @@ import {
   type TreeStatus,
 } from "../lib/gitStatus";
 import { Button } from "../lib/Button";
-import { toAbsolutePath } from "../lib/filePath";
+import { resolveAbsolutePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../lib/ipc";
 import styles from "./files.module.css";
@@ -29,7 +29,7 @@ interface WorktreeFileTreeProps {
   narrow: boolean;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
-  pastePathBase: string;
+  terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
   worktreeId: string;
@@ -44,7 +44,7 @@ export function WorktreeFileTree({
   height,
   narrow,
   onPreviewSelectionChange,
-  pastePathBase,
+  terminalDropPathPrefix,
   previewSelection,
   ref,
   worktreeId,
@@ -97,8 +97,8 @@ export function WorktreeFileTree({
         const status = treeStatus(treeStatusByPath.get(node.path));
         const isIgnored = isIgnoredPath(node.path, treeIgnoredPaths);
         return {
-          absolutePath: toAbsolutePath(worktreePath, node.path),
-          description: isIgnored ? "Ignored" : undefined,
+          absolutePath: resolveAbsolutePath(worktreePath, node.path),
+          ariaDescription: isIgnored ? "Ignored" : undefined,
           isSelected: previewPath === node.path,
           nameClassName: `${status ? TREE_STATUS_CLASSES[status] : ""} ${isIgnored ? styles.ignored : ""} ${isTestFile(node.path) ? styles.testFile : ""}`,
           onContextMenu: (event) => {
@@ -106,7 +106,7 @@ export function WorktreeFileTree({
             void invoke("worktreeFiles:showPathMenu", worktreeId, node.path);
           },
           onFileClick: () => onPreviewSelectionChange({ path: node.path }),
-          pastePath: pastePathBase + node.path,
+          pastePath: terminalDropPathPrefix + node.path,
         };
       }}
       selectedPath={previewPath && !isExternalPath(previewPath) ? previewPath : null}

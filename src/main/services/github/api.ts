@@ -191,7 +191,7 @@ function buildGitHubItemsQuery(
   return `query { ${repositories.join(" ")} }`;
 }
 
-function toFetchedItem(node: unknown): FetchedGitHubItem | null {
+function parseFetchedGitHubItem(node: unknown): FetchedGitHubItem | null {
   if (typeof node !== "object" || node === null) {
     return null;
   }
@@ -289,7 +289,7 @@ function parseGitHubItemsResponse(
         target.kind === "branch"
           ? ((alias as { nodes?: unknown })?.nodes as unknown[] | undefined)?.[0]
           : alias;
-      result.set(gitHubTargetKey(target), toFetchedItem(node ?? null));
+      result.set(gitHubTargetKey(target), parseFetchedGitHubItem(node ?? null));
     }
   }
   return result;
@@ -362,7 +362,7 @@ function parsePullRequestsContainingCommitResponse(raw: string): PullRequestSumm
 
   const pullRequests: PullRequestSummary[] = [];
   for (const node of nodes) {
-    const fetched = toFetchedItem(node);
+    const fetched = parseFetchedGitHubItem(node);
     if (fetched?.status.kind !== "pr") {
       continue;
     }
@@ -440,7 +440,7 @@ function graphqlFailure(error: Error | null): GitHubApiError {
 // 最後に作られた PR を返すが、branch 名は使い回されるので、昔の同名 branch の PR が返ることがある。
 // open / draft は同じ branch への push で更新されるので名前が同じなら十分。merged / closed は、
 // PR の head が branch の今の head と同じときだけ、その branch の PR とみなす。
-export function toBranchPullRequest(
+export function selectBranchPullRequest(
   fetched: FetchedGitHubItem | null,
   headSha: string,
 ): GitHubPullRequest | null {

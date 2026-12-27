@@ -1650,16 +1650,19 @@ export const rules = [
   },
   {
     id: "function-names",
-    rule: "関数・メソッドの名前を Of・For で終えない (pullRequestOf、contentTypeFor など)。",
+    rule: "関数・メソッドの名前を Of・For で終えず、to・from で始めない (pullRequestOf、contentTypeFor、toAppError、fromPrompt など)。",
     reason:
-      "「〜の X」だけの名前は、何をする関数かを言っていない。呼び出しを読むたびに、引数まで読んで意味を補うことになる。",
-    fix: "何をするかを動詞で始める (getPullRequest、getContentType など)。",
+      "「〜の X」や「〜へ / 〜から」だけの名前は、何をする関数かを言っていない。呼び出しを読むたびに、引数や中身まで読んで意味を補うことになる。",
+    fix: "何をするかを動詞で始める (getPullRequest、getContentType、formatAppError、parsePrompt など)。",
     check(project) {
       const violations = [];
       const isFunction = (node) =>
         node?.type === "FunctionExpression" || node?.type === "ArrowFunctionExpression";
       for (const { file, parseResult } of project.files) {
         visitNodes(parseResult.program, (node) => {
+          if (node.type === "MethodDefinition" && node.override) {
+            return;
+          }
           const key =
             node.type === "FunctionDeclaration"
               ? node.id
@@ -1673,7 +1676,10 @@ export const rules = [
                         node.typeAnnotation?.typeAnnotation.type === "TSFunctionType")
                     ? node.key
                     : null;
-          if (key?.type === "Identifier" && /[a-z0-9](Of|For)$/.test(key.name)) {
+          if (
+            key?.type === "Identifier" &&
+            (/[a-z0-9](Of|For)$/.test(key.name) || /^(to|from)[A-Z]/.test(key.name))
+          ) {
             violations.push({ file, detail: `names ${key.name}` });
           }
         });

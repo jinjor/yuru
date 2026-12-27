@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import {
-  exhaustedUntil,
+  getRateLimitExhaustion,
   isRateLimitResetDue,
   nextResetDelayMs,
 } from "../../../../src/main/services/rate-limit/window.ts";
@@ -20,35 +20,44 @@ function window(usedPercent: number, resetsAt: number | null = null): PlanUsageW
 }
 
 test("a provider below every limit is not exhausted", () => {
-  assert.equal(exhaustedUntil(ok({ fiveHour: window(99), weekly: window(40) })), undefined);
+  assert.deepEqual(getRateLimitExhaustion(ok({ fiveHour: window(99), weekly: window(40) })), {
+    kind: "available",
+  });
 });
 
 test("waits for the last of the exhausted windows to reset", () => {
   // どちらか 1 つでも埋まっていればリクエストは通らない。
-  assert.equal(
-    exhaustedUntil(ok({ fiveHour: window(100, 10_000), weekly: window(100, 90_000) })),
-    90_000,
+  assert.deepEqual(
+    getRateLimitExhaustion(ok({ fiveHour: window(100, 10_000), weekly: window(100, 90_000) })),
+    { kind: "exhausted", resetsAt: 90_000 },
   );
 });
 
 test("ignores the reset time of a window that is not exhausted", () => {
-  assert.equal(
-    exhaustedUntil(ok({ fiveHour: window(100, 10_000), weekly: window(40, 90_000) })),
-    10_000,
+  assert.deepEqual(
+    getRateLimitExhaustion(ok({ fiveHour: window(100, 10_000), weekly: window(40, 90_000) })),
+    { kind: "exhausted", resetsAt: 10_000 },
   );
 });
 
 test("reports an exhausted window with no reset time as unknown", () => {
-  assert.equal(exhaustedUntil(ok({ weekly: window(100, null) })), null);
+  assert.deepEqual(getRateLimitExhaustion(ok({ weekly: window(100, null) })), {
+    kind: "exhausted",
+    resetsAt: null,
+  });
 });
 
 test("a provider that reports no usage is not exhausted", () => {
-  assert.equal(exhaustedUntil({ provider: "claude", state: "logged-out" }), undefined);
+  assert.deepEqual(getRateLimitExhaustion({ provider: "claude", state: "logged-out" }), {
+    kind: "available",
+  });
 });
 
 test("does not treat lower utilization as a reset before the scheduled time", () => {
   const resetsAt = 90_000;
-  assert.equal(exhaustedUntil(ok({ fiveHour: window(98, resetsAt) })), undefined);
+  assert.deepEqual(getRateLimitExhaustion(ok({ fiveHour: window(98, resetsAt) })), {
+    kind: "available",
+  });
   assert.equal(isRateLimitResetDue(resetsAt, 89_999), false);
 });
 

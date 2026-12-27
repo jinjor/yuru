@@ -1,5 +1,5 @@
 import type { AppErrorNotice, AppErrorSeverity } from "../../../shared/errors.js";
-import { toAppError, type AppError } from "./app-error.js";
+import { formatAppError, type AppError } from "./app-error.js";
 
 const MAX_ERRORS = 25;
 
@@ -27,8 +27,8 @@ export class Errors {
   }
 
   // 起きたエラーを、利用者に見せる形にする。
-  toAppError(error: unknown, options?: { command?: string }): AppError {
-    return toAppError(error, options);
+  formatAppError(error: unknown, options?: { command?: string }): AppError {
+    return formatAppError(error, options);
   }
 
   listErrorNotices(): AppErrorNotice[] {

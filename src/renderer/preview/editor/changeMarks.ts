@@ -11,7 +11,7 @@ export interface ChangeMark {
 // 差分のかたまりを、エディタのガターに出す行単位のマークに変換する。追加を含むかたまりは緑の
 // 追加行だけで示して赤マークは出さない (同じ行に緑と赤を重ねない)。削除だけのかたまりは削除跡の
 // 位置に赤マークを出す。
-export function toChangeMarks(hunks: readonly DiffHunk[]): ChangeMark[] {
+export function buildChangeMarks(hunks: readonly DiffHunk[]): ChangeMark[] {
   const marks: ChangeMark[] = [];
   for (const hunk of hunks) {
     if (hunk.addedCount > 0) {

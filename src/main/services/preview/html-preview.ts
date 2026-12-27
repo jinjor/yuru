@@ -161,7 +161,7 @@ export async function readExternalHtmlContent(absolutePath: string): Promise<str
 }
 
 // 取得済みの worktree バッファを HTML テキストへ変換する。不在・バイナリなら null。
-export function toHtmlContent(buffer: Buffer | null): string | null {
+export function decodeHtmlContent(buffer: Buffer | null): string | null {
   if (buffer === null || isBinaryContent(buffer)) {
     return null;
   }

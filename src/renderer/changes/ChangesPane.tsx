@@ -17,7 +17,7 @@ interface ChangesPaneProps {
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   // ターミナルへドロップしたときに貼るパスの頭。session は repo のルートで動くので、
   // worktree の相対パスの前に repo のルートから worktree までのパスを付ける。
-  pastePathBase: string;
+  terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   worktreeId: string;
 }
@@ -25,7 +25,7 @@ interface ChangesPaneProps {
 export function ChangesPane({
   gitState,
   onPreviewSelectionChange,
-  pastePathBase,
+  terminalDropPathPrefix,
   previewSelection,
   worktreeId,
 }: ChangesPaneProps) {
@@ -66,7 +66,7 @@ export function ChangesPane({
         <ChangeSectionView
           section={conflictedSection}
           onPreviewSelectionChange={onPreviewSelectionChange}
-          pastePathBase={pastePathBase}
+          terminalDropPathPrefix={terminalDropPathPrefix}
           previewSelection={previewSelection}
           worktreeId={worktreeId}
         />
@@ -87,7 +87,7 @@ export function ChangesPane({
           expanded={section.key !== "committed" || isCommittedExpanded}
           onExpandedChange={section.key === "committed" ? setIsCommittedExpanded : undefined}
           onPreviewSelectionChange={onPreviewSelectionChange}
-          pastePathBase={pastePathBase}
+          terminalDropPathPrefix={terminalDropPathPrefix}
           previewSelection={previewSelection}
           worktreeId={worktreeId}
         />
@@ -102,7 +102,7 @@ function ChangeSectionView({
   expanded = true,
   onExpandedChange,
   onPreviewSelectionChange,
-  pastePathBase,
+  terminalDropPathPrefix,
   previewSelection,
   worktreeId,
 }: {
@@ -111,7 +111,7 @@ function ChangeSectionView({
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
-  pastePathBase: string;
+  terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   worktreeId: string;
 }) {
@@ -177,7 +177,7 @@ function ChangeSectionView({
                 beginPastePathDrag(
                   event.dataTransfer,
                   event.currentTarget,
-                  pastePathBase + file.path,
+                  terminalDropPathPrefix + file.path,
                 )
               }
               onClick={() => onPreviewSelectionChange({ path: file.path, scope })}

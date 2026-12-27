@@ -4,7 +4,7 @@ import type { RepoListItem } from "../../../../src/shared/worktrees.ts";
 import type { StoredTopic } from "../../../../src/main/services/topics/index.ts";
 import {
   listUnlinkedWorktrees,
-  toTopicWorktrees,
+  buildTopicWorktrees,
 } from "../../../../src/main/services/topics/topic-worktrees.ts";
 
 function repo(id: string, repoPath: string, taskNames: string[]): RepoListItem {
@@ -42,8 +42,8 @@ function topic(worktrees: StoredTopic["worktrees"]): StoredTopic {
 
 const repoList = [repo("app", "/repos/app", ["fix-a", "fix-b"]), repo("lib", "/repos/lib", ["x"])];
 
-test("toTopicWorktrees は main を先頭に、紐づく worktree を紐づけた順に返し、別 repo には repo 名を付ける", () => {
-  const worktrees = toTopicWorktrees(
+test("buildTopicWorktrees は main を先頭に、紐づく worktree を紐づけた順に返し、別 repo には repo 名を付ける", () => {
+  const worktrees = buildTopicWorktrees(
     topic([
       { worktreePath: "/repos/app/.yuru/worktrees/fix-b", createdByTopic: true },
       { worktreePath: "/repos/lib/.yuru/worktrees/x", createdByTopic: false },
@@ -69,15 +69,15 @@ test("toTopicWorktrees は main を先頭に、紐づく worktree を紐づけ�
   );
 });
 
-test("toTopicWorktrees は Git から消えた worktree を出さず、repo が無ければ空", () => {
+test("buildTopicWorktrees は Git から消えた worktree を出さず、repo が無ければ空", () => {
   assert.deepEqual(
-    toTopicWorktrees(
+    buildTopicWorktrees(
       topic([{ worktreePath: "/repos/app/.yuru/worktrees/gone", createdByTopic: true }]),
       repoList,
     ).map((worktree) => worktree.label),
     ["main"],
   );
-  assert.deepEqual(toTopicWorktrees(topic([]), [repo("lib", "/repos/lib", [])]), []);
+  assert.deepEqual(buildTopicWorktrees(topic([]), [repo("lib", "/repos/lib", [])]), []);
 });
 
 test("listUnlinkedWorktrees はどの topic にも紐づかない main 以外の worktree を返す", () => {

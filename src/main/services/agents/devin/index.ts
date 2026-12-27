@@ -47,7 +47,7 @@ function detectActivityState(
 
 // devin は worktree コンテキストと、USER_REQUEST_PREFIX 以降のユーザー指示をまとめた
 // 全体を最初のユーザーメッセージとして受け取る。
-function toFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
+function buildFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
   return initialPrompt === undefined
     ? contextPrompt
     : `${contextPrompt}\n\n${USER_REQUEST_PREFIX}${initialPrompt}`;
@@ -154,7 +154,7 @@ export const agent: Agent = {
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
-    args.push("--", toFirstUserMessage(prompt, context.initialPrompt));
+    args.push("--", buildFirstUserMessage(prompt, context.initialPrompt));
     const launch = { cwd: context.repoPath, args };
     const existingSessionIds = withDevinStore((db) => listSessionIds(db), new Set<string>());
     return {

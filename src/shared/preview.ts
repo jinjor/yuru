@@ -17,7 +17,7 @@ export interface GitBlameCommit {
   oid: string;
   author: string;
   // UNIX エポックからのミリ秒
-  authorTime: number;
+  authorTimeMs: number;
   summary: string;
   // shallow clone で履歴が切れている commit。ここに割り当てられた行が本当はどこで入ったかは、
   // この clone からは分からない (境界より古い行がすべてこの commit のものとして出る)。
@@ -28,7 +28,7 @@ export interface GitBlameCommit {
 export interface GitBlame {
   // 表示側の行ごとに、その行を入れた commit (commits の添字)。null は未コミットの行。
   // 行番号 - 1 で引く。
-  lines: (number | null)[];
+  commitIndexByLine: (number | null)[];
   commits: GitBlameCommit[];
 }
 

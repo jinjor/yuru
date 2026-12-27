@@ -23,6 +23,11 @@ interface MainTerminalPanelProps {
   findExtraLinks: ExtraTerminalLinkFinder;
 }
 
+type TerminalSelection =
+  | { kind: "initial" }
+  | { kind: "home" }
+  | { kind: "terminal"; terminalRuntimeId: TerminalRuntimeId };
+
 const noTerminals: TerminalRuntimeId[] = [];
 
 // main のターミナルの欄。repo のルートで開いた素のターミナルをタブで切り替える。
@@ -35,10 +40,7 @@ export function MainTerminalPanel({
   const showErrorToast = useErrorToast();
   const liveTerminals = useLive("sessions:mainTerminals", repoId).value;
   const terminals = liveTerminals ?? noTerminals;
-  // undefined は初期状態 (まだ手動選択していない)。既存ターミナルがあれば先頭を選ぶ。
-  const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] = useState<
-    TerminalRuntimeId | null | undefined
-  >(undefined);
+  const [selection, setSelection] = useState<TerminalSelection>({ kind: "initial" });
 
   const isOpeningRef = useRef(false);
   const openMainTerminal = useCallback(async (): Promise<void> => {
@@ -52,7 +54,7 @@ export function MainTerminalPanel({
         showErrorToast(result.error.message, result.error.detail);
         return;
       }
-      setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
+      setSelection({ kind: "terminal", terminalRuntimeId: result.data.terminalRuntimeId });
     } finally {
       isOpeningRef.current = false;
     }
@@ -71,18 +73,25 @@ export function MainTerminalPanel({
     }
   }, [liveTerminals, openMainTerminal]);
 
+  const selectedTerminalRuntimeId =
+    selection.kind === "initial"
+      ? (liveTerminals?.[0] ?? null)
+      : selection.kind === "home"
+        ? null
+        : selection.terminalRuntimeId;
+
   return (
     <TerminalPanel
       tabs={terminals.map((terminalRuntimeId) => ({
         terminalRuntimeId,
         label: "Terminal",
       }))}
-      selectedTerminalRuntimeId={
-        selectedTerminalRuntimeId === undefined
-          ? (liveTerminals?.[0] ?? null)
-          : selectedTerminalRuntimeId
+      selectedTerminalRuntimeId={selectedTerminalRuntimeId}
+      onSelectTerminalRuntime={(terminalRuntimeId) =>
+        setSelection(
+          terminalRuntimeId === null ? { kind: "home" } : { kind: "terminal", terminalRuntimeId },
+        )
       }
-      onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
       renderTerminal={(terminalRuntimeId) => (
         <TerminalHost
           terminalRuntimeId={terminalRuntimeId}

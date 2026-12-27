@@ -21,8 +21,8 @@ export interface ChangesSnapshot {
   worktreePath: string;
   // 画面に送るのと同じ git の状態。
   gitState: WorktreeGitState;
-  // committed changes の取得に失敗した場合は undefined、base branch が見つからなかった場合は null。
-  base: GitBaseBranch | null | undefined;
+  // base branch が見つからなかった場合または committed changes の取得に失敗した場合は null。
+  base: GitBaseBranch | null;
   committedEntries: readonly RawDiffEntry[];
   // HEAD の commit。まだ commit が無い repo では null。
   headSha: string | null;
@@ -166,7 +166,7 @@ export class Changes {
       snapshot: {
         worktreePath,
         gitState,
-        base: committed ? committed.base : undefined,
+        base: committed?.base ?? null,
         committedEntries: committed?.entries ?? [],
         headSha,
       },
@@ -178,7 +178,7 @@ export class Changes {
       return await loadGitPathStates(worktreePath);
     } catch (error) {
       // 3 秒ポーリングで呼ばれるため、失敗は警告として記録しつつ Changes は空表示にする。
-      this.errors.recordAppWarning(this.errors.toAppError(error, { command: "git" }));
+      this.errors.recordAppWarning(this.errors.formatAppError(error, { command: "git" }));
       return [];
     }
   }
@@ -187,7 +187,7 @@ export class Changes {
     try {
       return await loadCommittedChanges(worktreePath);
     } catch (error) {
-      this.errors.recordAppError(this.errors.toAppError(error, { command: "git" }));
+      this.errors.recordAppError(this.errors.formatAppError(error, { command: "git" }));
       return null;
     }
   }
@@ -196,7 +196,7 @@ export class Changes {
     try {
       return await getHeadSha(worktreePath);
     } catch (error) {
-      this.errors.recordAppError(this.errors.toAppError(error, { command: "git" }));
+      this.errors.recordAppError(this.errors.formatAppError(error, { command: "git" }));
       return null;
     }
   }

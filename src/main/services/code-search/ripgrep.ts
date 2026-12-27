@@ -206,7 +206,7 @@ function parseJsonLine(line: string): ParsedCodeSearchMatch | null {
   const matchMessage = message as RipgrepMatchMessage;
   return {
     path: matchMessage.data.path.text,
-    match: toCodeSearchMatch(matchMessage),
+    match: parseCodeSearchMatch(matchMessage),
   };
 }
 
@@ -223,7 +223,7 @@ function appendSearchMatch(
   }
 }
 
-function toCodeSearchMatch(message: RipgrepMatchMessage): CodeSearchMatch {
+function parseCodeSearchMatch(message: RipgrepMatchMessage): CodeSearchMatch {
   const lineText = message.data.lines.text;
   if (lineText === undefined) {
     throw new Error("Code search does not support non-UTF-8 search results.");
@@ -231,7 +231,7 @@ function toCodeSearchMatch(message: RipgrepMatchMessage): CodeSearchMatch {
 
   const line = trimLineEnding(lineText);
   const fullLineRanges = message.data.submatches.map((range) =>
-    toStringRange(line, range.start, range.end),
+    convertByteRangeToUtf16(line, range.start, range.end),
   );
   const preview = buildPreviewLine(line, fullLineRanges);
   return {
@@ -281,7 +281,11 @@ function trimLineEnding(line: string): string {
   return line.replace(/\r?\n$/, "");
 }
 
-function toStringRange(line: string, startByte: number, endByte: number): CodeSearchRange {
+function convertByteRangeToUtf16(
+  line: string,
+  startByte: number,
+  endByte: number,
+): CodeSearchRange {
   return {
     start: byteOffsetToStringIndex(line, startByte),
     end: byteOffsetToStringIndex(line, endByte),

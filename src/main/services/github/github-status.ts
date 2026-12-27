@@ -1,11 +1,6 @@
 import type { GitHubPullRequest } from "../../../shared/github.js";
-import {
-  gitHubTargetKey,
-  toBranchPullRequest,
-  type FetchedGitHubItem,
-  type GitHubTarget,
-} from "./api.js";
-import { GitHubStatusMonitor } from "./status-monitor.js";
+import { gitHubTargetKey, selectBranchPullRequest, type GitHubTarget } from "./api.js";
+import { GitHubStatusMonitor, type GitHubStatusEntry } from "./status-monitor.js";
 
 // 巡回を頼んだもの。setTargets で巡回する対象を差し替え、dispose で頼むのをやめる。
 export interface GitHubSubscription {
@@ -45,7 +40,7 @@ export class GitHubStatus {
       setTargets: (targets) => {
         subscriber.targets = targets;
         // まだ取っていない対象は、次の巡回を待たずに取りに行く。
-        if (targets.some((target) => this.gitHubStatusMonitor.get(target) === undefined)) {
+        if (targets.some((target) => this.gitHubStatusMonitor.get(target).kind === "pending")) {
           this.gitHubStatusMonitor.refresh();
         }
       },
@@ -64,17 +59,14 @@ export class GitHubStatus {
     this.gitHubStatusMonitor.stop();
   }
 
-  // 最後に取れた値。undefined は「まだ取っていない」、null は「その対象が無い」。
-  get(target: GitHubTarget): FetchedGitHubItem | null | undefined {
+  get(target: GitHubTarget): GitHubStatusEntry {
     return this.gitHubStatusMonitor.get(target);
   }
 
   // その branch の、その head での PR。まだ取っていなければ null。
   getPullRequest(repoSlug: string, branch: string, headSha: string): GitHubPullRequest | null {
-    return toBranchPullRequest(
-      this.gitHubStatusMonitor.get({ kind: "branch", repoSlug, branch }) ?? null,
-      headSha,
-    );
+    const entry = this.gitHubStatusMonitor.get({ kind: "branch", repoSlug, branch });
+    return selectBranchPullRequest(entry.kind === "found" ? entry.item : null, headSha);
   }
 
   private notifyChanged(changedKeys: ReadonlySet<string>): void {

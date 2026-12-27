@@ -23,8 +23,8 @@ export async function getPreviewDiffDocument(
   sources: DiffSources,
 ): Promise<PreviewDiffDocument> {
   const [originalSide, currentSide] = await Promise.all([
-    toPreviewSide(cwd, sources.original),
-    toPreviewSide(cwd, sources.current),
+    buildPreviewSide(cwd, sources.original),
+    buildPreviewSide(cwd, sources.current),
   ]);
   return { path: filePath, original: originalSide, current: currentSide };
 }
@@ -46,7 +46,10 @@ export async function getPreviewFileDocument(
   return { path: absolutePath, original: side, current: side };
 }
 
-async function toPreviewSide(cwd: string, source: DiffSource | null): Promise<PreviewSide | null> {
+async function buildPreviewSide(
+  cwd: string,
+  source: DiffSource | null,
+): Promise<PreviewSide | null> {
   const stat = await statDiffSource(cwd, source);
   if (source === null || stat === null) {
     return null;

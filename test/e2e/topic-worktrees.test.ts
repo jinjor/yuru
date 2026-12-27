@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity";
+import { buildWorktreeId } from "../../src/main/services/worktrees/worktree-identity";
 import { createFakeAgentBin, fakeAgentEnv } from "./fake-agents";
 import {
   addBookmarkFromModal,
@@ -284,7 +284,7 @@ test("worktree の PR の状態を右ペインのバッジと topic カードの
     await topicCard(window, "PRs").click();
     await expect(worktreeRow(window, "with-pr")).toBeVisible();
 
-    const worktreeId = toWorktreeId(repoId, worktreePath);
+    const worktreeId = buildWorktreeId(repoId, worktreePath);
     const url = "http://127.0.0.1:1/pull/74";
     const states = [
       [{ state: "open", isApproved: false }, "Open #74"],

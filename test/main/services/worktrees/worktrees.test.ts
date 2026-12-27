@@ -61,7 +61,7 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { toWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
+const { buildWorktreeId } = await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function makeRepoListItem(
   repoId: string,
@@ -75,7 +75,7 @@ function makeRepoListItem(
     repoPath,
     githubRepoSlug: "owner/repo",
     mainWorktree: {
-      worktreeId: toWorktreeId(repoId, repoPath),
+      worktreeId: buildWorktreeId(repoId, repoPath),
       worktreePath: repoPath,
       name: path.basename(repoPath),
       branch: "main",
@@ -84,7 +84,7 @@ function makeRepoListItem(
     },
     taskWorktrees: [
       {
-        worktreeId: toWorktreeId(repoId, taskWorktreePath),
+        worktreeId: buildWorktreeId(repoId, taskWorktreePath),
         worktreePath: taskWorktreePath,
         name: path.basename(taskWorktreePath),
         branch,
@@ -138,8 +138,8 @@ test("listRepos は PR 監視対象を更新し、branch か headSha が変わ�
   const repoPath = path.join(tempDir, "repo-a");
   const wt1 = path.join(repoPath, ".yuru", "worktrees", "feat-1");
   const wt2 = path.join(repoPath, ".yuru", "worktrees", "feat-2");
-  const wt1Id = toWorktreeId("repo-a", wt1);
-  const wt2Id = toWorktreeId("repo-a", wt2);
+  const wt1Id = buildWorktreeId("repo-a", wt1);
+  const wt2Id = buildWorktreeId("repo-a", wt2);
 
   const { worktrees, gitHub, pullRequestChanges } = createHarness();
   const getPullRequestSpy = vi
@@ -204,7 +204,7 @@ test("listRepos は PR 監視対象を更新し、branch か headSha が変わ�
 test("並行する listRepos で古い読み込みが後から終わっても最新の repoList を上書きしない", async () => {
   const repoPath = path.join(tempDir, "repo-race");
   const wt = path.join(repoPath, ".yuru", "worktrees", "feat");
-  const wtId = toWorktreeId("repo-race", wt);
+  const wtId = buildWorktreeId("repo-race", wt);
 
   const { worktrees, gitHub } = createHarness();
   const getPullRequestSpy = vi
@@ -240,7 +240,7 @@ test("findWorktreeRepo は worktreeId が持つ repoId から repo を解決す�
   const { worktrees } = createHarness();
 
   // worktree path にコロンが含まれても repoId だけを取り出す。
-  const worktreeId = toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task:1");
+  const worktreeId = buildWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task:1");
 
   assert.deepEqual(worktrees.findWorktreeRepo(worktreeId), repos[1]);
 });
@@ -252,7 +252,7 @@ test("findWorktreeRepo は未登録の repo と worktreeId でない文字列に
   );
   const { worktrees } = createHarness();
 
-  assert.equal(worktrees.findWorktreeRepo(toWorktreeId("repo-b", "/repos/b")), null);
+  assert.equal(worktrees.findWorktreeRepo(buildWorktreeId("repo-b", "/repos/b")), null);
   assert.equal(worktrees.findWorktreeRepo("/repos/a"), null);
 });
 
@@ -282,7 +282,7 @@ test("findWorktreeId は Git worktree 一覧から path の worktree を探し�
 
   const worktreeId = await worktrees.findWorktreeId("/repos/b/.yuru/worktrees/task-b/../task-b");
 
-  assert.equal(worktreeId, toWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task-b"));
+  assert.equal(worktreeId, buildWorktreeId("repo-b", "/repos/b/.yuru/worktrees/task-b"));
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"], ["/repos/b"]]);
 });
 
@@ -305,7 +305,7 @@ test("findWorktreeId は repo のルートなら Git に問い合わせずに ma
   );
   const { worktrees } = createHarness();
 
-  assert.equal(await worktrees.findWorktreeId("/repos/a/"), toWorktreeId("repo-a", "/repos/a"));
+  assert.equal(await worktrees.findWorktreeId("/repos/a/"), buildWorktreeId("repo-a", "/repos/a"));
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, []);
 });
 
@@ -328,13 +328,13 @@ test("findWorktreeId は利用できない登録 repo を読み飛ばす", async
 
   const worktreeId = await worktrees.findWorktreeId("/repos/a/.yuru/worktrees/task-a");
 
-  assert.equal(worktreeId, toWorktreeId("repo-a", "/repos/a/.yuru/worktrees/task-a"));
+  assert.equal(worktreeId, buildWorktreeId("repo-a", "/repos/a/.yuru/worktrees/task-a"));
   assert.deepEqual(vi.mocked(listWorktrees).mock.calls, [["/repos/a"]]);
 });
 
 test("executeRemoval は削除の失敗や早期 return でも一覧を再取得する", async () => {
   const taskPath = "/repos/a/.yuru/worktrees/task-a";
-  const taskId = toWorktreeId("repo-a", taskPath);
+  const taskId = buildWorktreeId("repo-a", taskPath);
   fs.writeFileSync(
     metadataPath,
     JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),
@@ -358,7 +358,7 @@ test("executeRemoval は削除の失敗や早期 return でも一覧を再取得
 
 test("executeRemoval は onRemoved リスナーが失敗しても残りの掃除と一覧再取得を実行する", async () => {
   const taskPath = "/repos/a/.yuru/worktrees/task-a";
-  const taskId = toWorktreeId("repo-a", taskPath);
+  const taskId = buildWorktreeId("repo-a", taskPath);
   fs.writeFileSync(
     metadataPath,
     JSON.stringify({ repos: [{ id: "repo-a", repoPath: "/repos/a" }], taskWorktrees: [] }),

@@ -69,13 +69,13 @@ export class Bookmarks {
   }
 
   listTopicBookmarks(topicId: string): Bookmark[] {
-    return loadBookmarks(topicId).map((bookmark) => this.toView(bookmark));
+    return loadBookmarks(topicId).map((bookmark) => this.buildBookmarkView(bookmark));
   }
 
   // ターミナルでクリックされた URL や、入力欄に入れた URL・worktree の外のファイルの絶対パスを
   // ブックマークに登録する。
   async addBookmark(topicId: string, url: string): Promise<Result<void, BookmarkError>> {
-    const bookmark = this.toNewBookmark(url);
+    const bookmark = this.createBookmark(url);
     if (!bookmark) {
       return fail({ kind: "invalid-url", url });
     }
@@ -93,15 +93,15 @@ export class Bookmarks {
   }
 
   // 絶対パス (先頭の "~/" も含む) はファイル、それ以外は外部ブラウザで開ける URL。どちらでもなければ null。
-  private toNewBookmark(url: string): Bookmark | null {
-    const expanded = expandHomePath(url);
+  private createBookmark(urlOrPath: string): Bookmark | null {
+    const expanded = expandHomePath(urlOrPath);
     if (path.isAbsolute(expanded)) {
       const filePath = path.resolve(expanded);
       return { url: filePath, title: path.basename(filePath), kind: "file" };
     }
-    const parsedUrl = URL.canParse(url) ? new URL(url) : null;
+    const parsedUrl = URL.canParse(urlOrPath) ? new URL(urlOrPath) : null;
     return parsedUrl && this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)
-      ? { url, title: url }
+      ? { url: urlOrPath, title: urlOrPath }
       : null;
   }
 
@@ -164,7 +164,7 @@ export class Bookmarks {
     try {
       bookmarksByTopic = loadAllBookmarks();
     } catch (error) {
-      this.errors.recordAppWarning(this.errors.toAppError(error));
+      this.errors.recordAppWarning(this.errors.formatAppError(error));
       return;
     }
     this.gitHubItems.setTargets(
@@ -177,9 +177,10 @@ export class Bookmarks {
   // 保存されている Bookmark に、main 側だけで分かる揮発値 (GitHub の状態とタイトル、リネーム
   // 可否、画像の実体パス) を載せて renderer に渡す形にする。GitHub の Issue / PR のタイトルは
   // 保存せず、まだ取れていなければ URL を出す。
-  private toView(bookmark: Bookmark): Bookmark {
+  private buildBookmarkView(bookmark: Bookmark): Bookmark {
     const target = this.gitHub.parseItemUrl(bookmark.url);
-    const fetched = target ? this.gitHubStatus.get(target) : null;
+    const entry = target ? this.gitHubStatus.get(target) : null;
+    const fetched = entry?.kind === "found" ? entry.item : null;
     const imagePath = bookmark.kind === "image" ? bookmarkImagePath(bookmark.url) : null;
     return {
       ...bookmark,
@@ -206,7 +207,7 @@ export class Bookmarks {
               this.dependencies.notifyChanged(topicId);
             }
           } catch (error) {
-            this.errors.recordAppWarning(this.errors.toAppError(error));
+            this.errors.recordAppWarning(this.errors.formatAppError(error));
           }
         }),
     );
@@ -218,7 +219,7 @@ function deleteImageFile(url: string, errors: Errors): void {
   try {
     deleteBookmarkImage(url);
   } catch (error) {
-    errors.recordAppWarning(errors.toAppError(error));
+    errors.recordAppWarning(errors.formatAppError(error));
   }
 }
 

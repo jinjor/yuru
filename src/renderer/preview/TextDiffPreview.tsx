@@ -176,7 +176,7 @@ function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions):
       }
       setDetails((current) => {
         const byOid = new Map(current?.fileKey === fileKey ? current.byOid : []);
-        byOid.set(oid, { message: undefined, pullRequests: undefined });
+        byOid.set(oid, { message: null, pullRequests: null });
         return { fileKey, byOid };
       });
       void invoke("preview:commitMessage", worktreeId, oid).then((result) => {

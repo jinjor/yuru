@@ -25,6 +25,7 @@ export interface ResolvedWorktreePathLink extends ResolvedPathLink {
 
 const AbsolutePath = Type.String();
 const RelativePath = Type.String();
+const FileContent = Type.String();
 
 export const worktreeFilesContract = {
   invokes: {
@@ -53,7 +54,7 @@ export const worktreeFilesContract = {
       result: Type.Unsafe<void>({}),
     },
     "worktreeFiles:write": {
-      args: Type.Tuple([WorktreeId, FilePath, Type.String() /* content */]),
+      args: Type.Tuple([WorktreeId, FilePath, FileContent]),
       result: Type.Unsafe<void>({}),
     },
   },

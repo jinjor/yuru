@@ -18,7 +18,7 @@ export class GitHub {
     this.gitHubStatus = new GitHubStatus({
       // 巡回は利用者の操作と関係なく動くので、失敗は警告に残し、次の巡回でやり直す。
       onFailed: (error) => {
-        errors.recordAppWarning(errors.toAppError(error));
+        errors.recordAppWarning(errors.formatAppError(error));
       },
     });
   }

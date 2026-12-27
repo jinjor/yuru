@@ -24,7 +24,7 @@ const {
   normalizeWorktreeFilePaths,
   resolveReviewTargets,
   saveFileReviewRecords,
-  toFileReviewState,
+  buildFileReviewState,
 } = await import("../../../../src/main/services/review/review-state.ts");
 
 async function getReviewState(dir: string) {
@@ -564,7 +564,7 @@ test("rebase で fork 元の対象 file が変わればレビューは外れる"
   assert.equal(state.committedFiles.find((file) => file.path === "app.txt")?.reviewed, false);
 });
 
-test("toFileReviewState は、開いた scope の Changes の行から行数と Reviewed を引く", () => {
+test("buildFileReviewState は、開いた scope の Changes の行から行数と Reviewed を引く", () => {
   const pathStates = [
     {
       path: "both.ts",
@@ -610,29 +610,29 @@ test("toFileReviewState は、開いた scope の Changes の行から行数と 
     unstaged: ["both.ts"],
   };
 
-  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "committed"), {
+  assert.deepEqual(buildFileReviewState(gitState, reviewState, "both.ts", "committed"), {
     baseBranch: "main",
     lineStat: { added: 5, deleted: 0 },
     reviewable: true,
     reviewed: true,
   });
-  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "staged"), {
+  assert.deepEqual(buildFileReviewState(gitState, reviewState, "both.ts", "staged"), {
     lineStat: { added: 1, deleted: 0 },
     reviewable: true,
     reviewed: false,
   });
-  assert.deepEqual(toFileReviewState(gitState, reviewState, "both.ts", "unstaged"), {
+  assert.deepEqual(buildFileReviewState(gitState, reviewState, "both.ts", "unstaged"), {
     lineStat: { added: 2, deleted: 0 },
     reviewable: true,
     reviewed: true,
   });
   // その scope に差分がなければ、チェックを出さない。
   assert.equal(
-    toFileReviewState(gitState, reviewState, "conflict.ts", "unstaged").reviewable,
+    buildFileReviewState(gitState, reviewState, "conflict.ts", "unstaged").reviewable,
     false,
   );
   // base branch が不明なら、Reviewed 済みかは分からない。
-  assert.equal(toFileReviewState(gitState, null, "both.ts", "staged").reviewed, null);
+  assert.equal(buildFileReviewState(gitState, null, "both.ts", "staged").reviewed, null);
 });
 
 test("repo の下に作った worktree (未追跡の入れ子のリポジトリ) があってもレビューの状態を出せる", async () => {

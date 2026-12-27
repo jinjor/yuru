@@ -50,7 +50,7 @@ function parseIsoTimestamp(raw: unknown): number {
 
 const sessionLogWatcher = new SessionLogWatcher(parseAntigravityPreviewMessageEntry);
 
-function toFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
+function buildFirstUserMessage(contextPrompt: string, initialPrompt: string | undefined): string {
   return initialPrompt === undefined
     ? contextPrompt
     : `${contextPrompt}\n\n${USER_REQUEST_PREFIX}${initialPrompt}`;
@@ -185,7 +185,7 @@ export const agent: Agent = {
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }
-    args.push("--prompt-interactive", toFirstUserMessage(prompt, context.initialPrompt));
+    args.push("--prompt-interactive", buildFirstUserMessage(prompt, context.initialPrompt));
     const launch = { cwd: context.repoPath, args };
     const existingSessionIds = withAntigravityStore((db) => listSessionIds(db), new Set<string>());
     return {

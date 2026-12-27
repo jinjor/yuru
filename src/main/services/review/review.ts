@@ -13,7 +13,7 @@ import {
   normalizeWorktreeFilePaths,
   resolveReviewTargets,
   saveFileReviewRecords,
-  toFileReviewState,
+  buildFileReviewState,
   type UnreviewableReason,
 } from "./review-state.js";
 import { removeFileReviews, setFileReview, setFileReviews } from "./store.js";
@@ -102,7 +102,7 @@ export class Review {
       return null;
     }
     const reviewState = await this.computeReviewStateOnce(worktreeId, snapshot);
-    return toFileReviewState(snapshot.gitState, reviewState, filePath, scope);
+    return buildFileReviewState(snapshot.gitState, reviewState, filePath, scope);
   }
 
   async setFileReviewed(
@@ -239,7 +239,7 @@ export class Review {
       return cached.state;
     }
     const state = computeReviewState(snapshot).catch((error: unknown) => {
-      this.errors.recordAppError(this.errors.toAppError(error, { command: "git" }));
+      this.errors.recordAppError(this.errors.formatAppError(error, { command: "git" }));
       return null;
     });
     this.reviewStates.set(worktreeId, { snapshot, state });

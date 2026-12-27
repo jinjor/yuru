@@ -47,7 +47,7 @@ export class CodeSearch {
       if (isCodeSearchCancelledError(error)) {
         return ok(createEmptyCodeSearchResult(query, CODE_SEARCH_RESULT_LIMIT));
       }
-      const appError = this.errors.toAppError(error, { command: "rg" });
+      const appError = this.errors.formatAppError(error, { command: "rg" });
       return fail({ kind: "search-failed", message: appError.message, detail: appError.detail });
     } finally {
       if (this.activeSearches.get(worktreeId) === controller) {

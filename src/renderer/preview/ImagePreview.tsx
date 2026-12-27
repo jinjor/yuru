@@ -49,7 +49,7 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
     }
     let cancelled = false;
     // 自然サイズは <img> に読ませて測る。両側そろってから出して、表示後の寸法変化を避ける。
-    void Promise.all([toLayer(document.original), toLayer(document.current)]).then(
+    void Promise.all([loadImageLayer(document.original), loadImageLayer(document.current)]).then(
       ([original, current]) => {
         if (!cancelled) {
           setMeasured({ subscriptionKey, original, current });
@@ -157,7 +157,7 @@ function ImageSideView({
   );
 }
 
-async function toLayer(image: PreviewSide | null): Promise<ImageLayer | null> {
+async function loadImageLayer(image: PreviewSide | null): Promise<ImageLayer | null> {
   if (image === null) {
     return null;
   }

@@ -26,6 +26,8 @@ import { yuruUpdateContract } from "./yuru-update.js";
 // だけのスキーマ (Type.Unsafe) で、検査には使わない。main は自分が送るものを検査しない。
 
 const SubscriptionId = Type.String();
+const Channel = Type.String();
+const Visible = Type.Boolean();
 
 // invoke は renderer から main への要求で、main の返事を待つ。
 export const invokes = {
@@ -47,7 +49,7 @@ export const invokes = {
   ...yuruUpdateContract.invokes,
   // 値の購読を始める・やめる。どの channel があるかは、購読の配管が確かめる。
   "live:subscribe": {
-    args: Type.Tuple([SubscriptionId, Type.String() /* channel */, Type.Array(Type.Unknown())]),
+    args: Type.Tuple([SubscriptionId, Channel, Type.Array(Type.Unknown())]),
     result: Type.Unsafe<void>({}),
   },
   "live:unsubscribe": {
@@ -63,7 +65,7 @@ export const sends = {
   ...terminalRuntimesContract.sends,
   // 画面が見えているか。macOS では、ほかのウィンドウに覆われたときも見えていない。
   "window:reportVisibility": {
-    args: Type.Tuple([Type.Boolean() /* visible */]),
+    args: Type.Tuple([Visible]),
   },
 } satisfies Record<string, { args: TSchema }>;
 

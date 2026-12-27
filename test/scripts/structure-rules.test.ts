@@ -593,25 +593,33 @@ test("service どうしの import が、型と shared の契約も含めて循�
   ]);
 });
 
-test("関数・メソッドの名前が Of・For で終わると違反にする", (t) => {
+test("関数・メソッドの名前が Of・For で終わるか、to・from で始まると違反にする (override は許す)", (t) => {
   const root = createSourceTree(t, {
     "main/names.ts": [
       "export function pullRequestOf(id: string): string { return id; }",
       "export const contentTypeFor = (path: string): string => path;",
-      "export class Window { previewFrameUrlOf(): null { return null; } waitFor(): void {} }",
+      "export function toAppError(error: unknown): unknown { return error; }",
+      "export const fromPrompt = (text: string): string => text;",
+      "export class Base { toDOM(): void {} }",
+      "export class Window extends Base { previewFrameUrlOf(): null { return null; } waitFor(): void {} override toDOM(): void {} }",
       "export interface Source { sourceOf(topic: string): string; load: () => void }",
       "export function getPullRequest(id: string): string { return id; }",
       "export function getHeadCommittedAt(): number { return 0; }",
+      "export function togglePanel(): void {}",
       "export const lastOf = 1;",
+      "export const toMax = 2;",
       "",
     ].join("\n"),
   });
 
   assert.deepEqual(violationsOf(root, "function-names"), [
     "main/names.ts: names contentTypeFor",
+    "main/names.ts: names fromPrompt",
     "main/names.ts: names previewFrameUrlOf",
     "main/names.ts: names pullRequestOf",
     "main/names.ts: names sourceOf",
+    "main/names.ts: names toAppError",
+    "main/names.ts: names toDOM",
     "main/names.ts: names waitFor",
   ]);
 });

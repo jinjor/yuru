@@ -13,10 +13,14 @@ export interface AppErrorNotice {
   timestamp: number;
 }
 
+const ErrorId = Type.String();
+const ErrorMessage = Type.String();
+const ErrorDetail = Type.Union([Type.String(), Type.Null()]);
+
 export const errorsContract = {
   invokes: {
     "errors:dismiss": {
-      args: Type.Tuple([Type.String() /* id */]),
+      args: Type.Tuple([ErrorId]),
       result: Type.Unsafe<void>({}),
     },
     "errors:clear": {
@@ -26,7 +30,7 @@ export const errorsContract = {
   },
   sends: {
     "errors:reportRenderer": {
-      args: Type.Tuple([Type.String() /* message */, Type.Union([Type.String(), Type.Null()])]),
+      args: Type.Tuple([ErrorMessage, ErrorDetail]),
     },
   },
   channels: {

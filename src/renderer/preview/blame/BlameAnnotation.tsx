@@ -16,10 +16,9 @@ export type BlameLoad =
   | { status: "ready"; blame: GitBlame | null }
   | { status: "failed" };
 
-// カードの中身。undefined は取得中、null は取れなかったこと。
 export interface CommitDetails {
-  message: string | null | undefined;
-  pullRequests: PullRequestSummary[] | null | undefined;
+  message: string | null;
+  pullRequests: PullRequestSummary[] | null;
 }
 
 interface BlameAnnotationProps {
@@ -56,7 +55,7 @@ export function BlameAnnotation({
   }
 
   // 末尾の改行の後ろの行は、git の数え方では行ではないので blame に無い。
-  const commitIndex = load.blame.lines[lineNumber - 1];
+  const commitIndex = load.blame.commitIndexByLine[lineNumber - 1];
   if (commitIndex === undefined) {
     return null;
   }
@@ -101,11 +100,10 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
   // 相対時刻は、注記が出た時点を基準にする。
   const [shownAt] = useState(() => Date.now());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 待っている切り替えが済んだ後に、カードが開いているか。
-  const willBeOpenRef = useRef(false);
+  const scheduledCardOpenRef = useRef(false);
 
   const setCardOpenLater = (open: boolean, delayMs: number): void => {
-    willBeOpenRef.current = open;
+    scheduledCardOpenRef.current = open;
     if (timerRef.current) {
       clearTimeout(timerRef.current);
     }
@@ -132,13 +130,13 @@ function CommitAnnotation({ commit, details, onOpenCard }: CommitAnnotationProps
       role="note"
       aria-label="Blame"
       onMouseMove={() => {
-        if (!willBeOpenRef.current) {
+        if (!scheduledCardOpenRef.current) {
           setCardOpenLater(true, CARD_OPEN_DELAY_MS);
         }
       }}
       onMouseLeave={() => setCardOpenLater(false, CARD_CLOSE_DELAY_MS)}
     >
-      {commit.author}, {formatRelativeTime(commit.authorTime, shownAt)} • {commit.summary}
+      {commit.author}, {formatRelativeTime(commit.authorTimeMs, shownAt)} • {commit.summary}
       {isCardOpen && <CommitDetailsCard commit={commit} details={details} />}
     </span>
   );
@@ -177,7 +175,7 @@ function CommitDetailsCard({
       <div className={styles.commitDetailsCardMessage}>{message}</div>
       <div className={styles.commitDetailsCardMeta}>
         <span>{commit.author}</span>
-        <span>{new Date(commit.authorTime).toLocaleString()}</span>
+        <span>{new Date(commit.authorTimeMs).toLocaleString()}</span>
         <span className={styles.commitDetailsCardOid}>{commit.oid.slice(0, 7)}</span>
       </div>
       {pullRequests && pullRequests.length > 0 && (

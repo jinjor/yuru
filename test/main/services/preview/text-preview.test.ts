@@ -12,13 +12,13 @@ import {
 } from "../../../../src/main/services/changes/diff-source.ts";
 import {
   getFileDocument,
-  toGitDiffDocument,
+  buildGitDiffDocument,
 } from "../../../../src/main/services/preview/text-preview.ts";
 
 async function loadGitDiffDocument(cwd: string, filePath: string, scope?: GitDiffScope) {
   const sources = await resolveDiffSources(cwd, filePath, scope ?? null);
   const buffers = await readDiffBuffers(cwd, sources);
-  return toGitDiffDocument(filePath, buffers);
+  return buildGitDiffDocument(filePath, buffers);
 }
 
 function cleanGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -53,7 +53,7 @@ function setDefaultBranch(dir: string, branch: string): void {
   git(["symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${branch}`], dir);
 }
 
-test("toGitDiffDocument は空ファイル ('') と削除ファイル (null) を区別する", async (t) => {
+test("buildGitDiffDocument は空ファイル ('') と削除ファイル (null) を区別する", async (t) => {
   const dir = makeRepo(t);
   fs.writeFileSync(path.join(dir, "empty.txt"), "");
   fs.writeFileSync(path.join(dir, "deleted.txt"), "line1\nline2\n");
@@ -90,7 +90,7 @@ test("staged 表示の current は index 内容、編集 seed は作業ツリー
   assert.equal(unstagedDoc.currentContent, "v3\n");
 });
 
-test("toGitDiffDocument は新規追加ファイルの original を null にする", async (t) => {
+test("buildGitDiffDocument は新規追加ファイルの original を null にする", async (t) => {
   const dir = makeRepo(t);
   fs.writeFileSync(path.join(dir, "seed.txt"), "seed\n");
   commitAll(dir, "init");

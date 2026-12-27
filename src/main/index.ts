@@ -251,8 +251,8 @@ const live = new Live<ChannelTypes>(
   },
   { refreshOnReturn: saveEnergy },
   {
-    recordError: (error) => errors.recordAppError(errors.toAppError(error)),
-    recordWarning: (error) => errors.recordAppWarning(errors.toAppError(error)),
+    recordError: (error) => errors.recordAppError(errors.formatAppError(error)),
+    recordWarning: (error) => errors.recordAppWarning(errors.formatAppError(error)),
   },
 );
 
@@ -404,7 +404,7 @@ app.whenReady().then(async () => {
   try {
     await agents.installYuruSkill(yuruSkillSourcePath);
   } catch (error) {
-    const appError = errors.toAppError(error);
+    const appError = errors.formatAppError(error);
     errors.recordAppWarning({
       ...appError,
       message: "Yuru skill could not be installed.",
@@ -435,10 +435,10 @@ app.whenReady().then(async () => {
         "review.mark": (args) => review.markFilesReviewed(args),
         "review.unmark": (args) => review.unmarkFilesReviewed(args),
       }),
-      onError: (error) => errors.recordAppError(errors.toAppError(error)),
+      onError: (error) => errors.recordAppError(errors.formatAppError(error)),
     });
   } catch (error) {
-    const appError = errors.toAppError(error);
+    const appError = errors.formatAppError(error);
     errors.recordAppWarning({
       ...appError,
       message: "Yuru API could not start.",
@@ -450,7 +450,7 @@ app.whenReady().then(async () => {
 
   worktrees.startWatching();
   registerIpcHandlers({ invoke: invokes, send: sends }, ipcHandlers(), acceptsSender, (error) =>
-    errors.recordAppError(errors.toAppError(error)),
+    errors.recordAppError(errors.formatAppError(error)),
   );
 
   // フォーカスは、ウィンドウのイベントだけで知る。renderer の focus / blur は、iframe に

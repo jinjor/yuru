@@ -77,7 +77,7 @@ interface FileTreeRowOptions {
   // 実体のパス。Finder などアプリの外へファイルをドロップしたときに、これをコピーさせる。
   absolutePath: string;
   // 読み上げ用の、行の状態の説明 (例: Ignored)。色分けで見せている状態を言葉でも伝える。
-  description?: string;
+  ariaDescription?: string;
   isSelected: boolean;
   // 名前の色分けなど、呼び出し側が名前に足す見た目。
   nameClassName?: string;
@@ -265,7 +265,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
   const { finishReveal, revealRequest, toggle } = context;
   const {
     absolutePath,
-    description,
+    ariaDescription,
     isSelected,
     nameClassName,
     onContextMenu,
@@ -295,7 +295,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
       aria-level={depth + 1}
       aria-selected={isSelected}
       aria-expanded={isDirectory ? isOpen : undefined}
-      aria-description={description}
+      aria-description={ariaDescription}
       draggable
       onContextMenu={onContextMenu}
       onDragEnd={(event) => endPastePathDrag(event.currentTarget)}

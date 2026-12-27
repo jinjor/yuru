@@ -221,7 +221,7 @@ export function ReorderItem({ id, children, draggingClassName }: ReorderItemProp
     };
   }, []);
 
-  const itemState = toItemState(view, id);
+  const itemState = getItemDragState(view, id);
   const itemContext = useMemo<ReorderItemContextValue>(
     () => ({ startDrag, registerHandle }),
     [startDrag, registerHandle],
@@ -237,7 +237,7 @@ export function ReorderItem({ id, children, draggingClassName }: ReorderItemProp
           itemState === "dragging" ? `${styles.dragging} ${draggingClassName ?? ""}` : "",
           itemState === "shift" ? styles.shift : "",
         ].join(" ")}
-        style={toItemStyle(view, id)}
+        style={buildItemDragStyle(view, id)}
         onPointerDown={(event) => {
           if (handleCountRef.current > 0) {
             return;
@@ -330,21 +330,21 @@ function runReorderDrag({
   // 自動スクロールした時の両方から呼ぶ。
   const applyPointer = (activeSession: DragSession, pointerPosition: number): void => {
     activeSession.pointerPosition = pointerPosition;
-    const offset = toOffset(activeSession);
+    const offset = computeDragOffset(activeSession);
     activeSession.targetIndex = resolveTargetIndex(
       activeSession.metrics,
       activeSession.fromIndex,
       activeSession.slotSize,
       offset,
     );
-    onViewChange((previous) => toNextView(previous, activeSession, itemId, offset));
+    onViewChange((previous) => computeNextView(previous, activeSession, itemId, offset));
   };
 
   const step = (): void => {
     if (!session) {
       return;
     }
-    autoScroll(session, toOffset(session));
+    autoScroll(session, computeDragOffset(session));
     applyPointer(session, session.pointerPosition);
     session.frameId = requestAnimationFrame(step);
   };
@@ -409,7 +409,7 @@ function runReorderDrag({
   return stop;
 }
 
-function toNextView(
+function computeNextView(
   previous: DragView | null,
   session: DragSession,
   itemId: string,
@@ -441,14 +441,14 @@ function suppressNextClick(): void {
 }
 
 // ドラッグ中の、項目を包む要素の状態。掴んでいる項目は dragging、どく側は shift。
-function toItemState(view: DragView | null, itemId: string): "dragging" | "shift" | undefined {
+function getItemDragState(view: DragView | null, itemId: string): "dragging" | "shift" | undefined {
   if (!view) {
     return undefined;
   }
   return itemId === view.itemId ? "dragging" : "shift";
 }
 
-function toItemStyle(view: DragView | null, itemId: string): CSSProperties | undefined {
+function buildItemDragStyle(view: DragView | null, itemId: string): CSSProperties | undefined {
   if (!view) {
     return undefined;
   }
@@ -459,11 +459,11 @@ function toItemStyle(view: DragView | null, itemId: string): CSSProperties | und
   if (index < 0) {
     return undefined;
   }
-  return { transform: view.axis.translate(toShift(view, index)) };
+  return { transform: view.axis.translate(computeItemShift(view, index)) };
 }
 
 // 掴んだ項目が抜けた場所と落ちる場所の間にある項目だけが 1 スロット分ずれる。
-function toShift(view: DragView, index: number): number {
+function computeItemShift(view: DragView, index: number): number {
   if (view.fromIndex < index && index <= view.targetIndex) {
     return -view.slotSize;
   }
@@ -524,7 +524,7 @@ function startSession(
     itemIds,
     metrics,
     fromIndex,
-    slotSize: toSlotSize(metrics, fromIndex),
+    slotSize: computeSlotSize(metrics, fromIndex),
     // 掴んだ項目は自分の入れ物から出られない。
     minOffset: first.start - dragged.start,
     maxOffset: last.start + last.size - dragged.size - dragged.start,
@@ -540,7 +540,7 @@ function startSession(
 
 // 掴んだ項目を抜くと詰まる幅。隣との隙間を含むので、項目の大きさがばらばらでも
 // 間にある項目はどれもちょうどこの分だけずれる。
-function toSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): number {
+function computeSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): number {
   const dragged = metrics[fromIndex];
   const next = metrics[fromIndex + 1];
   if (next) {
@@ -550,7 +550,7 @@ function toSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: number): 
   return dragged.start + dragged.size - (previous.start + previous.size);
 }
 
-function toOffset(session: DragSession): number {
+function computeDragOffset(session: DragSession): number {
   const scroll = session.scrollContainer ? session.axis.scroll(session.scrollContainer) : 0;
   const pointerContentPosition = session.pointerPosition - session.containerStart + scroll;
   return clamp(
@@ -600,18 +600,21 @@ function autoScroll(session: DragSession, offset: number): void {
   const scroll = session.axis.scroll(container);
   // 掴んだ項目がその方向の端に達していたら、行き止まりなのでスクロールもしない。
   if (distanceFromStart < AUTO_SCROLL_ZONE_PX && offset > session.minOffset) {
-    session.axis.setScroll(container, Math.max(0, scroll - toAutoScrollSpeed(distanceFromStart)));
+    session.axis.setScroll(
+      container,
+      Math.max(0, scroll - computeAutoScrollSpeed(distanceFromStart)),
+    );
     return;
   }
   if (distanceFromEnd < AUTO_SCROLL_ZONE_PX && offset < session.maxOffset) {
     session.axis.setScroll(
       container,
-      Math.min(maxScroll, scroll + toAutoScrollSpeed(distanceFromEnd)),
+      Math.min(maxScroll, scroll + computeAutoScrollSpeed(distanceFromEnd)),
     );
   }
 }
 
-function toAutoScrollSpeed(distance: number): number {
+function computeAutoScrollSpeed(distance: number): number {
   return (
     AUTO_SCROLL_MAX_SPEED_PX * clamp((AUTO_SCROLL_ZONE_PX - distance) / AUTO_SCROLL_ZONE_PX, 0, 1)
   );

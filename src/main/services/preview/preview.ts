@@ -23,10 +23,10 @@ import {
   HtmlPreviewGrants,
   readExternalHtmlContent,
   resolveHtmlPreviewEntry,
-  toHtmlContent,
+  decodeHtmlContent,
 } from "./html-preview.js";
 import { PDF_PREVIEW_SCHEME, PDF_VIEWER_ORIGIN, PdfPreviewGrants } from "./pdf-preview.js";
-import { getFileDocument, toGitDiffDocument } from "./text-preview.js";
+import { getFileDocument, buildGitDiffDocument } from "./text-preview.js";
 
 interface WorktreePreviewWatcher {
   worktreeId: string;
@@ -49,7 +49,7 @@ interface BlameWatcher {
 }
 
 // blame を読み直すかを決める、そのファイルの Git の状態と HEAD。
-function toBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): string {
+function buildBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string): string {
   return JSON.stringify([
     snapshot?.gitState.pathStates.find((entry) => entry.path === filePath) ?? null,
     snapshot?.headSha ?? null,
@@ -65,7 +65,7 @@ function previewChannelKey(
 }
 
 // Changes のスナップショット上で、このファイルが変更中または gitignore 配下にあるか。
-function isPathTrackedForPreview(
+function isPreviewAffectedBySnapshot(
   snapshot: ChangesSnapshot | null,
   filePath: string,
   scope: GitChangeScope | null,
@@ -129,7 +129,7 @@ export class Preview {
           status: response.status,
         });
       } catch (error) {
-        this.errors.recordAppError(this.errors.toAppError(error));
+        this.errors.recordAppError(this.errors.formatAppError(error));
         return new Response("HTML preview failed", {
           headers: {
             "Content-Security-Policy": HTML_PREVIEW_CSP,
@@ -242,7 +242,7 @@ export class Preview {
       return await getFileDocument(filePath);
     }
     const buffers = await this.changes.loadDiffBuffers(worktreePath, filePath, scope);
-    return toGitDiffDocument(filePath, buffers);
+    return buildGitDiffDocument(filePath, buffers);
   }
 
   async blameFile(
@@ -269,7 +269,7 @@ export class Preview {
     const watcher: BlameWatcher = {
       worktreeId,
       filePath,
-      sourceKey: toBlameSourceKey(this.changes.getCachedSnapshot(worktreeId), filePath),
+      sourceKey: buildBlameSourceKey(this.changes.getCachedSnapshot(worktreeId), filePath),
       invalidate,
     };
     this.blameWatchers.add(watcher);
@@ -328,7 +328,7 @@ export class Preview {
         ? readExternalHtmlContent(filePath)
         : this.changes
             .readCurrentDiffContent(worktreePath, filePath, scope)
-            .then((buffer) => toHtmlContent(buffer)),
+            .then((buffer) => decodeHtmlContent(buffer)),
     ]);
     if (!entry || content === null) {
       this.htmlPreviewGrants.clearChannelGrant(key, token);
@@ -349,7 +349,7 @@ export class Preview {
       return;
     }
     void this.externalUrl.openExternalUrl(parsed.href).catch((error: unknown) => {
-      this.errors.recordAppError(this.errors.toAppError(error));
+      this.errors.recordAppError(this.errors.formatAppError(error));
     });
   }
 
@@ -411,7 +411,7 @@ export class Preview {
       worktreeId,
       filePath,
       scope,
-      wasActive: isPathTrackedForPreview(
+      wasActive: isPreviewAffectedBySnapshot(
         this.changes.getCachedSnapshot(worktreeId),
         filePath,
         scope,
@@ -430,7 +430,7 @@ export class Preview {
       if (watcher.worktreeId !== worktreeId) {
         continue;
       }
-      const isActive = isPathTrackedForPreview(snapshot, watcher.filePath, watcher.scope);
+      const isActive = isPreviewAffectedBySnapshot(snapshot, watcher.filePath, watcher.scope);
       if (isActive || watcher.wasActive) {
         watcher.invalidate();
       }
@@ -444,7 +444,7 @@ export class Preview {
       if (watcher.worktreeId !== worktreeId) {
         continue;
       }
-      const sourceKey = toBlameSourceKey(snapshot, watcher.filePath);
+      const sourceKey = buildBlameSourceKey(snapshot, watcher.filePath);
       if (sourceKey !== watcher.sourceKey) {
         watcher.sourceKey = sourceKey;
         watcher.invalidate();
@@ -456,9 +456,9 @@ export class Preview {
     return URL.canParse(url) && new URL(url).protocol === `${HTML_PREVIEW_SCHEME}:`;
   }
 
-  // PDF のプレビューか、その中の内蔵ビューアのフレームか。frameUrls はフレームと、その親の URL。
-  private isPdfFrame(frameUrls: readonly string[]): boolean {
-    return frameUrls.some(
+  // PDF のプレビューか、その中の内蔵ビューアのフレームか。
+  private isPdfFrame(frameAndParentUrls: readonly string[]): boolean {
+    return frameAndParentUrls.some(
       (url) => url.startsWith(`${PDF_PREVIEW_SCHEME}:`) || url.startsWith(`${PDF_VIEWER_ORIGIN}/`),
     );
   }

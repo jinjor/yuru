@@ -29,10 +29,13 @@ export interface CodeSearchResult {
   truncated: boolean;
 }
 
+const Query = Type.String();
+const CaseSensitive = Type.Boolean();
+
 export const codeSearchContract = {
   invokes: {
     "codeSearch:search": {
-      args: Type.Tuple([WorktreeId, Type.String() /* query */, Type.Boolean() /* caseSensitive */]),
+      args: Type.Tuple([WorktreeId, Query, CaseSensitive]),
       result: Type.Unsafe<CodeSearchResult>({}),
       error: Type.Unsafe<CodeSearchError>({}),
     },

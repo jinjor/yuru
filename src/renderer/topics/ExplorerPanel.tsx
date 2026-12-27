@@ -100,7 +100,7 @@ interface ExplorerPanelProps {
   onActiveTabChange: (tab: ExplorerTab) => void;
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   // ターミナルへドロップしたときに貼るパスの頭 (repo のルートから worktree まで)。
-  pastePathBase: string;
+  terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
   worktreeId: string;
@@ -112,7 +112,7 @@ export function ExplorerPanel({
   activeTab,
   onActiveTabChange,
   onPreviewSelectionChange,
-  pastePathBase,
+  terminalDropPathPrefix,
   previewSelection,
   ref,
   worktreeId,
@@ -207,7 +207,7 @@ export function ExplorerPanel({
         <ChangesPane
           gitState={gitState}
           onPreviewSelectionChange={onPreviewSelectionChange}
-          pastePathBase={pastePathBase}
+          terminalDropPathPrefix={terminalDropPathPrefix}
           previewSelection={previewSelection}
           worktreeId={worktreeId}
         />
@@ -228,7 +228,7 @@ export function ExplorerPanel({
           height={contentHeight || 400}
           narrow={isNarrow}
           onPreviewSelectionChange={onPreviewSelectionChange}
-          pastePathBase={pastePathBase}
+          terminalDropPathPrefix={terminalDropPathPrefix}
           previewSelection={previewSelection}
           ref={filesPaneRef}
           worktreeId={worktreeId}

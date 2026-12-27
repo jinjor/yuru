@@ -29,7 +29,7 @@ const { loadRepos, saveRepoOrder } =
   await import("../../src/main/services/repos/repo-metadata.ts");
 const { loadRepoList } = await import("../../src/main/services/worktrees/repo-list.ts");
 const { Repos } = await import("../../src/main/services/repos/repos.ts");
-const { toWorktreeId } = await import("../../src/main/services/worktrees/worktree-identity.ts");
+const { buildWorktreeId } = await import("../../src/main/services/worktrees/worktree-identity.ts");
 
 function reset() {
   fs.rmSync(metadataPath, { force: true });
@@ -182,7 +182,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
       id: "repo-1",
       repoPath: repoA,
       mainWorktree: {
-        worktreeId: toWorktreeId("repo-1", repoA),
+        worktreeId: buildWorktreeId("repo-1", repoA),
         worktreePath: repoA,
         name: path.basename(repoA),
         branch: "main",
@@ -192,7 +192,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
       },
       taskWorktrees: [
         {
-          worktreeId: toWorktreeId("repo-1", taskA),
+          worktreeId: buildWorktreeId("repo-1", taskA),
           worktreePath: taskA,
           name: "task-a",
           branch: "task-a",
@@ -200,7 +200,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
           headCommittedAt: undefined,
         },
         {
-          worktreeId: toWorktreeId("repo-1", taskB),
+          worktreeId: buildWorktreeId("repo-1", taskB),
           worktreePath: taskB,
           name: "task-b",
           branch: "task-b",
@@ -208,7 +208,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
           headCommittedAt: undefined,
         },
         {
-          worktreeId: toWorktreeId("repo-1", gitOnly),
+          worktreeId: buildWorktreeId("repo-1", gitOnly),
           worktreePath: gitOnly,
           name: "git-only",
           branch: "git-only",
@@ -221,7 +221,7 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
       id: "repo-2",
       repoPath: repoB,
       mainWorktree: {
-        worktreeId: toWorktreeId("repo-2", repoB),
+        worktreeId: buildWorktreeId("repo-2", repoB),
         worktreePath: repoB,
         name: path.basename(repoB),
         branch: "main",
@@ -251,7 +251,7 @@ test("loadRepoList は main worktree を repo item に返す", async () => {
   vi.mocked(listWorktrees).mockImplementation(async () => []);
   const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
-  assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
+  assert.equal(result[0].mainWorktree.worktreeId, buildWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.worktreePath, repoPath);
   assert.equal(result[0].mainWorktree.branch, "main");
   assert.equal(result[0].mainWorktree.headCommittedAt, Date.parse(committedAt));
@@ -273,7 +273,7 @@ test("loadRepoList は detached HEAD の main worktree を branch null で返す
   vi.mocked(listWorktrees).mockImplementation(async () => []);
   const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
-  assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
+  assert.equal(result[0].mainWorktree.worktreeId, buildWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.branch, null);
   assert.match(result[0].mainWorktree.headSha ?? "", /^[0-9a-f]{40}$/);
   assert.equal(result[0].mainWorktree.isMainWorktree, true);
@@ -292,7 +292,7 @@ test("loadRepoList は HEAD がない main worktree も返す", async () => {
   vi.mocked(listWorktrees).mockImplementation(async () => []);
   const result = await loadRepoList(loadRepos(), noGitHubRepoSlug);
 
-  assert.equal(result[0].mainWorktree.worktreeId, toWorktreeId("repo-1", repoPath));
+  assert.equal(result[0].mainWorktree.worktreeId, buildWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.branch, "main");
   assert.equal(result[0].mainWorktree.headSha, null);
   assert.equal(result[0].mainWorktree.headCommittedAt, undefined);

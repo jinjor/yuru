@@ -76,7 +76,8 @@ test("頼んだ対象のうち変わったものだけを、頼んだものに�
 
   assert.deepEqual(branchChanges, [[branchTarget("main")]]);
   assert.deepEqual(numberChanges, [[numberTarget(1)]]);
-  assert.equal(gitHubStatus.get(numberTarget(1))?.title, "a");
+  const entry = gitHubStatus.get(numberTarget(1));
+  assert.equal(entry.kind === "found" ? entry.item.title : null, "a");
 });
 
 test("まだ取っていない対象を頼まれたら、次の巡回を待たずに取りに行く", async (t) => {
@@ -105,12 +106,12 @@ test("どの頼みにも入っていない対象は巡回から外し、手元�
   const subscription = gitHubStatus.subscribe(() => {});
   subscription.setTargets([numberTarget(1)]);
   gitHubStatus.start();
-  await waitFor(() => gitHubStatus.get(numberTarget(1)) !== undefined);
+  await waitFor(() => gitHubStatus.get(numberTarget(1)).kind !== "pending");
 
   subscription.dispose();
   gitHubStatus.subscribe(() => {}).setTargets([numberTarget(2)]);
   await waitFor(() => requested.length === 2);
 
   assert.deepEqual(requested[1], [gitHubTargetKey(numberTarget(2))]);
-  assert.equal(gitHubStatus.get(numberTarget(1)), undefined);
+  assert.deepEqual(gitHubStatus.get(numberTarget(1)), { kind: "pending" });
 });

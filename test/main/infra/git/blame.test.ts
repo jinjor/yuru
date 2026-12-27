@@ -83,7 +83,9 @@ function commitAll(dir: string, message: string, date?: string): string {
 // 行ごとの commit の summary。未コミットは null。
 function summaries(blame: GitBlame | null): (string | null)[] {
   assert.ok(blame);
-  return blame.lines.map((index) => (index === null ? null : blame.commits[index].summary));
+  return blame.commitIndexByLine.map((index) =>
+    index === null ? null : blame.commits[index].summary,
+  );
 }
 
 const OID_A = "a".repeat(40);
@@ -100,19 +102,19 @@ test("getGitBlame は行ごとに commit を割り当て、commit の作者・�
   assert.ok(blame);
 
   // 2 行目の first は、1 行目で出た commit なので git は情報行を省く。それでも同じ commit を指す。
-  assert.deepEqual(blame.lines, [0, 0, null, 1]);
+  assert.deepEqual(blame.commitIndexByLine, [0, 0, null, 1]);
   assert.deepEqual(blame.commits, [
     {
       oid: first,
       author: "Test",
-      authorTime: 1700000000 * 1000,
+      authorTimeMs: 1700000000 * 1000,
       summary: "first",
       historyTruncated: false,
     },
     {
       oid: second,
       author: "Test",
-      authorTime: 1700000100 * 1000,
+      authorTimeMs: 1700000100 * 1000,
       summary: "second",
       historyTruncated: false,
     },
@@ -189,7 +191,7 @@ test("getGitBlame は untracked のファイルとコミットの無い repo で
   fs.writeFileSync(path.join(dir, "a.txt"), "one\ntwo");
 
   assert.deepEqual(await blameForScope(dir, "a.txt", undefined), {
-    lines: [null, null],
+    commitIndexByLine: [null, null],
     commits: [],
   });
 
@@ -197,7 +199,7 @@ test("getGitBlame は untracked のファイルとコミットの無い repo で
   commitAll(dir, "first");
   fs.writeFileSync(path.join(dir, "untracked.txt"), "one\n");
   assert.deepEqual(await blameForScope(dir, "untracked.txt", undefined), {
-    lines: [null],
+    commitIndexByLine: [null],
     commits: [],
   });
 });

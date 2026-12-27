@@ -49,18 +49,20 @@ export interface RepoListItem {
   taskWorktrees: WorktreeListItem[];
 }
 
+const Force = Type.Boolean();
+
 export const worktreesContract = {
   invokes: {
     "worktrees:prepareRemoval": {
       args: Type.Tuple([
         WorktreeId,
-        Type.Boolean() /* force */,
+        Force,
         Type.Union([Type.Array(WorktreeProcessRef), Type.Null()]),
       ]),
       result: Type.Unsafe<WorktreeRemovalPreparationOutcome>({}),
     },
     "worktrees:executeRemoval": {
-      args: Type.Tuple([WorktreeId, Type.Boolean() /* force */]),
+      args: Type.Tuple([WorktreeId, Force]),
       result: Type.Unsafe<void>({}),
       error: Type.Unsafe<WorktreeRemovalError>({}),
     },

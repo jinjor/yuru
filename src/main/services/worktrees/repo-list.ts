@@ -8,7 +8,7 @@ import {
   isSupportedGitRepo,
 } from "../../infra/git/repo.js";
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
-import { toWorktreeId } from "./worktree-identity.js";
+import { buildWorktreeId } from "./worktree-identity.js";
 
 type GetGitHubRepoSlug = (repoPath: string) => Promise<string | null>;
 
@@ -54,8 +54,8 @@ export async function loadRepoList(
       id: repo.id,
       repoPath: repo.repoPath,
       ...(githubRepoSlug ? { githubRepoSlug } : {}),
-      mainWorktree: toWorktreeListItem(repo.id, mainWorktree, true),
-      taskWorktrees: gitWorktrees.map((gitWorktree) => toWorktreeListItem(repo.id, gitWorktree)),
+      mainWorktree: buildWorktreeListItem(repo.id, mainWorktree, true),
+      taskWorktrees: gitWorktrees.map((gitWorktree) => buildWorktreeListItem(repo.id, gitWorktree)),
     };
   });
 }
@@ -74,13 +74,13 @@ async function loadMainWorktree(repoPath: string): Promise<WorktreeListSource> {
   };
 }
 
-function toWorktreeListItem(
+function buildWorktreeListItem(
   repoId: string,
   gitWorktree: WorktreeListSource,
   isMainWorktree = false,
 ): WorktreeListItem {
   const item: WorktreeListItem = {
-    worktreeId: toWorktreeId(repoId, gitWorktree.path),
+    worktreeId: buildWorktreeId(repoId, gitWorktree.path),
     worktreePath: gitWorktree.path,
     name: path.basename(gitWorktree.path),
     branch: gitWorktree.branch,

@@ -56,6 +56,11 @@ function groupByRepoSlug(targets: readonly GitHubTarget[]): Map<string, GitHubTa
   return grouped;
 }
 
+export type GitHubStatusEntry =
+  | { kind: "pending" }
+  | { kind: "not-found" }
+  | { kind: "found"; item: FetchedGitHubItem };
+
 // GitHub の Issue / PR のステータスを、監視対象のぶんだけ新鮮に保つ。
 // 対象が Yuru の何に対応するかは知らず、「どの対象を見るか」だけを扱う。
 export class GitHubStatusMonitor {
@@ -100,9 +105,13 @@ export class GitHubStatusMonitor {
     void this.tick();
   }
 
-  // 最後に取れた値。undefined は「まだ取っていない」、null は「その対象が無い」。
-  get(target: GitHubTarget): FetchedGitHubItem | null | undefined {
-    return this.cache.get(gitHubTargetKey(target));
+  get(target: GitHubTarget): GitHubStatusEntry {
+    const key = gitHubTargetKey(target);
+    if (!this.cache.has(key)) {
+      return { kind: "pending" };
+    }
+    const item = this.cache.get(key) ?? null;
+    return item === null ? { kind: "not-found" } : { kind: "found", item };
   }
 
   private async tick(): Promise<void> {

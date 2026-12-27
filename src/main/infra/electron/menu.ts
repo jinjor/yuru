@@ -10,7 +10,7 @@ export type MenuItem =
   | { kind: "role"; role: MenuRole; label?: string }
   | { kind: "submenu"; label: string; submenu: readonly MenuItem[] };
 
-function toTemplate(items: readonly MenuItem[]): MenuItemConstructorOptions[] {
+function buildMenuTemplate(items: readonly MenuItem[]): MenuItemConstructorOptions[] {
   return items.map((item): MenuItemConstructorOptions => {
     switch (item.kind) {
       case "separator":
@@ -21,14 +21,14 @@ function toTemplate(items: readonly MenuItem[]): MenuItemConstructorOptions[] {
         return options;
       }
       case "submenu":
-        return { label: item.label, submenu: toTemplate(item.submenu) };
+        return { label: item.label, submenu: buildMenuTemplate(item.submenu) };
     }
   });
 }
 
 // items をメニューにして、マウスの位置に出す。
 export function popupMenu(items: readonly MenuItem[]): void {
-  Menu.buildFromTemplate(toTemplate(items)).popup();
+  Menu.buildFromTemplate(buildMenuTemplate(items)).popup();
 }
 
 let applicationMenuSet = false;
@@ -40,5 +40,5 @@ export function setApplicationMenu(items: readonly MenuItem[]): void {
     throw new Error("The application menu has already been set.");
   }
   applicationMenuSet = true;
-  Menu.setApplicationMenu(Menu.buildFromTemplate(toTemplate(items)));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate(items)));
 }

@@ -109,7 +109,7 @@ function findBucketWindow(buckets: readonly unknown[], window: string): PlanUsag
     }
     return {
       usedPercent: clampPercent((1 - bucket.remaining_fraction) * 100),
-      resetsAt: typeof bucket.reset_time === "string" ? toEpochMs(bucket.reset_time) : null,
+      resetsAt: typeof bucket.reset_time === "string" ? parseEpochMs(bucket.reset_time) : null,
     };
   }
   return null;
@@ -119,7 +119,7 @@ function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
-function toEpochMs(value: string): number | null {
+function parseEpochMs(value: string): number | null {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }

@@ -10,21 +10,20 @@ function planUsageWindows(usage: ProviderPlanUsage): PlanUsageWindow[] {
   return [usage.fiveHour, usage.weekly].flatMap((window) => (window === null ? [] : [window]));
 }
 
-// 使い切っている枠が最後にリセットされる時刻。1 つでも使い切っていればリクエストは
-// 通らないので、解消するのは全部リセットされた後になる。使い切っていなければ
-// undefined、使い切っているがリセット時刻を返さない枠がある場合は null を返す。
-export function exhaustedUntil(usage: ProviderPlanUsage): number | null | undefined {
+type RateLimitExhaustion = { kind: "available" } | { kind: "exhausted"; resetsAt: number | null };
+
+export function getRateLimitExhaustion(usage: ProviderPlanUsage): RateLimitExhaustion {
   const exhausted = planUsageWindows(usage).filter(
     (window) => window.usedPercent >= EXHAUSTED_PERCENT,
   );
   if (exhausted.length === 0) {
-    return undefined;
+    return { kind: "available" };
   }
   const resetsAt = exhausted.map((window) => window.resetsAt);
   if (resetsAt.includes(null)) {
-    return null;
+    return { kind: "exhausted", resetsAt: null };
   }
-  return Math.max(...resetsAt.map((at) => at ?? 0));
+  return { kind: "exhausted", resetsAt: Math.max(...resetsAt.map((at) => at ?? 0)) };
 }
 
 // 利用率はリセット前にも下がることがあるため、解除は provider が返した時刻だけで判定する。

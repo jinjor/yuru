@@ -12,7 +12,7 @@ function bufferToContent(buffer: Buffer | null, isBinary: boolean): string | nul
   return isBinary ? "" : buffer.toString("utf-8");
 }
 
-export function toGitDiffDocument(filePath: string, buffers: DiffBuffers): GitDiffDocument {
+export function buildGitDiffDocument(filePath: string, buffers: DiffBuffers): GitDiffDocument {
   const { originalBuffer, currentBuffer } = buffers;
   const isBinary = [originalBuffer, currentBuffer].some(
     (buffer) => buffer !== null && isBinaryContent(buffer),

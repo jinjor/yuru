@@ -59,6 +59,7 @@ type LiveUpdate = { kind: "value"; value: unknown } | { kind: "failed" };
 // 最後に送った内容が「失敗」であることを表す印。同じ失敗の連続送信を避けつつ、
 // 次に前回と同じ値へ回復したときは送り直せるようにする。
 const FAILED = Symbol("failed");
+type DeliveryMarker = string | typeof FAILED;
 
 // 同じ channel・params の購読をまとめたもの。読み直しは同時に 1 件だけ動かし、全員に送る。
 interface Feed {
@@ -67,9 +68,9 @@ interface Feed {
   source: AnyChannelSource;
   params: unknown[];
   // 購読の ID と、それぞれに最後に送った値 (JSON) または失敗の印。同じ状態は送り直さない。
-  subscribers: Map<string, string | typeof FAILED | undefined>;
+  lastMarkerBySubscription: Map<string, DeliveryMarker | undefined>;
   // 最後に全員へ配った結果。すでに動いているフィードへ合流した購読者には再読み込みせずこれを渡す。
-  lastDelivery: { marker: string | typeof FAILED; update: LiveUpdate } | null;
+  lastDelivery: { marker: DeliveryMarker; update: LiveUpdate } | null;
   // いま走っている読み直しループ。同じフィードでは同時に 1 本だけ動かす。
   activeLoad: Promise<void> | null;
   // 実行中に届いた次の読み直し要求。何度重なっても完了後にまとめて 1 回だけ読む。
@@ -127,7 +128,7 @@ export class Live<T extends Record<string, ChannelType>> {
     const key = JSON.stringify([channel, params]);
     const existing = this.feeds.get(key);
     const feed = existing ?? this.openFeed(key, channel, source, params);
-    feed.subscribers.set(subscriptionId, undefined);
+    feed.lastMarkerBySubscription.set(subscriptionId, undefined);
     this.feedBySubscription.set(subscriptionId, feed);
     if (!existing && feed.intervalMs !== null) {
       void this.poll(feed, true);
@@ -135,7 +136,7 @@ export class Live<T extends Record<string, ChannelType>> {
     }
     if (existing) {
       if (feed.lastDelivery && feed.lastDelivery.marker !== FAILED) {
-        feed.subscribers.set(subscriptionId, feed.lastDelivery.marker);
+        feed.lastMarkerBySubscription.set(subscriptionId, feed.lastDelivery.marker);
         this.send(subscriptionId, feed.lastDelivery.update);
         return;
       }
@@ -152,8 +153,8 @@ export class Live<T extends Record<string, ChannelType>> {
       return;
     }
     this.feedBySubscription.delete(subscriptionId);
-    feed.subscribers.delete(subscriptionId);
-    if (feed.subscribers.size > 0) {
+    feed.lastMarkerBySubscription.delete(subscriptionId);
+    if (feed.lastMarkerBySubscription.size > 0) {
       return;
     }
     this.feeds.delete(feed.key);
@@ -226,7 +227,7 @@ export class Live<T extends Record<string, ChannelType>> {
       channel,
       source,
       params,
-      subscribers: new Map(),
+      lastMarkerBySubscription: new Map(),
       lastDelivery: null,
       activeLoad: null,
       pendingCause: null,
@@ -331,9 +332,9 @@ export class Live<T extends Record<string, ChannelType>> {
       return;
     }
     feed.lastDelivery = { marker, update };
-    for (const [subscriptionId, lastSent] of feed.subscribers) {
+    for (const [subscriptionId, lastSent] of feed.lastMarkerBySubscription) {
       if (lastSent !== marker) {
-        feed.subscribers.set(subscriptionId, marker);
+        feed.lastMarkerBySubscription.set(subscriptionId, marker);
         this.send(subscriptionId, update);
       }
     }

@@ -15,9 +15,9 @@ export function sortTopicsByIds(
   topicIds: string[],
 ): TopicListItem[] {
   const orderByTopicId = new Map(topicIds.map((topicId, index) => [topicId, index]));
-  const toOrder = (topic: TopicListItem): number =>
+  const getSortOrder = (topic: TopicListItem): number =>
     orderByTopicId.get(topic.topicId) ?? topicIds.length;
   const repoTopics = topics.filter((topic) => topic.repoId === repoId);
-  const sorted = [...repoTopics].sort((a, b) => toOrder(a) - toOrder(b));
+  const sorted = [...repoTopics].sort((a, b) => getSortOrder(a) - getSortOrder(b));
   return [...topics.filter((topic) => topic.repoId !== repoId), ...sorted];
 }

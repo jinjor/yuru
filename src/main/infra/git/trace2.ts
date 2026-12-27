@@ -81,14 +81,13 @@ export async function watchWorktreeAdds(
   listener: WorktreeAddListener,
 ): Promise<WorktreeAddWatcher> {
   const socketPath = `/tmp/yuru-git-trace-${randomUUID()}.sock`;
-  // checkout を始めた `git worktree add` の sid と、作っている worktree。
-  const adds = new Map<string, string>();
+  const worktreePathByAddSid = new Map<string, string>();
   const connections = new Set<Socket>();
 
   function finishAdd(sid: string | null): void {
-    const worktreePath = sid === null ? undefined : adds.get(sid);
+    const worktreePath = sid === null ? undefined : worktreePathByAddSid.get(sid);
     if (sid !== null && worktreePath !== undefined) {
-      adds.delete(sid);
+      worktreePathByAddSid.delete(sid);
       listener.onAddFinished(worktreePath);
     }
   }
@@ -109,8 +108,8 @@ export async function watchWorktreeAdds(
     }
     const parent = gitProcess.sid === null ? null : parentSid(gitProcess.sid);
     if (parent !== null && gitProcess.worktree !== null && isWorktreeCheckout(gitProcess)) {
-      if (!adds.has(parent)) {
-        adds.set(parent, gitProcess.worktree);
+      if (!worktreePathByAddSid.has(parent)) {
+        worktreePathByAddSid.set(parent, gitProcess.worktree);
         listener.onCheckoutStarted(gitProcess.worktree);
       }
     }
@@ -155,7 +154,7 @@ export async function watchWorktreeAdds(
   return {
     endpoint: `af_unix:stream:${socketPath}`,
     stop: () => {
-      adds.clear();
+      worktreePathByAddSid.clear();
       for (const connection of connections) {
         connection.destroy();
       }

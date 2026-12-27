@@ -1,7 +1,7 @@
 // ルートのディレクトリからの相対パスと、絶対パスとの変換。パスの区切りは "/"。
 
 // absolutePath が rootPath の下にあれば rootPath からの相対パス (rootPath 自身は "")。外なら null。
-export function toRootRelativePath(rootPath: string, absolutePath: string): string | null {
+export function resolveRootRelativePath(rootPath: string, absolutePath: string): string | null {
   if (absolutePath === rootPath) {
     return "";
   }
@@ -9,7 +9,7 @@ export function toRootRelativePath(rootPath: string, absolutePath: string): stri
   return absolutePath.startsWith(prefix) ? absolutePath.slice(prefix.length) : null;
 }
 
-export function toAbsolutePath(rootPath: string, relativePath: string): string {
+export function resolveAbsolutePath(rootPath: string, relativePath: string): string {
   if (relativePath === "") {
     return rootPath;
   }

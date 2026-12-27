@@ -40,7 +40,7 @@ interface WorktreeChoice {
 
 // ターミナルへドロップしたときに貼るパスの頭。session は repo のルートで動くので、ルートの下の
 // worktree はルートからの相対パス、外の worktree は絶対パスにする。
-function toPastePathBase(rootPath: string, worktreePath: string): string {
+function buildTerminalDropPathPrefix(rootPath: string, worktreePath: string): string {
   if (worktreePath === rootPath) {
     return "";
   }
@@ -298,7 +298,10 @@ function TopicExplorer({
         activeTab={explorerTab}
         onActiveTabChange={onExplorerTabChange}
         onPreviewSelectionChange={onOpenSelection}
-        pastePathBase={toPastePathBase(rootPath, selectedWorktree.worktreePath)}
+        terminalDropPathPrefix={buildTerminalDropPathPrefix(
+          rootPath,
+          selectedWorktree.worktreePath,
+        )}
         previewSelection={explorerSelection}
         ref={explorerPanelRef}
         worktreeId={selectedWorktree.worktreeId}

@@ -60,7 +60,7 @@ const { GitHub } = await import("../../../../src/main/services/github/github.ts"
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Review } = await import("../../../../src/main/services/review/review.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
-const { toWorktreeId } =
+const { buildWorktreeId } =
   await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(worktreePath: string) {
@@ -100,7 +100,7 @@ afterAll(() => {
 
 test("初回の loadGitState と getReviewState が並列に走っても git status は 1 回だけ実行する", async () => {
   const worktreePath = path.join(tempDir, "wt-1");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const worktreeId = buildWorktreeId("repo-1", worktreePath);
   const { changes, review, reviewChangedEvents } = createHarness(worktreePath);
 
   const pathStates: GitPathState[] = [
@@ -134,7 +134,7 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
 
 test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged を通知し、setFileReviewed は Changes を再走査しない", async () => {
   const worktreePath = path.join(tempDir, "wt-2");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const worktreeId = buildWorktreeId("repo-1", worktreePath);
   const { changes, review, reviewChangedEvents } = createHarness(worktreePath);
 
   vi.mocked(loadGitPathStates).mockResolvedValue([]);
@@ -175,7 +175,7 @@ test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged �
 
 test("review:state と review:file は同じスナップショットの Reviewed 状態を使い回し、setFileReviewed の後は計算し直す", async () => {
   const worktreePath = path.join(tempDir, "wt-3");
-  const worktreeId = toWorktreeId("repo-1", worktreePath);
+  const worktreeId = buildWorktreeId("repo-1", worktreePath);
   const { changes, review } = createHarness(worktreePath);
 
   vi.mocked(loadGitPathStates).mockResolvedValue([

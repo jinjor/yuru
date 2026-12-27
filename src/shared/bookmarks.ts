@@ -30,6 +30,9 @@ export interface Bookmark {
   renamable?: boolean;
 }
 
+const DataUrl = Type.String();
+const BookmarkTitle = Type.String();
+
 export const bookmarksContract = {
   invokes: {
     // URL か、worktree の外のファイルの絶対パス。
@@ -40,7 +43,7 @@ export const bookmarksContract = {
     },
     // クリップボードから貼り付けた画像。dataUrl は FileReader が作る data:image/…;base64,… 形式。
     "bookmarks:addImage": {
-      args: Type.Tuple([TopicId, Type.String() /* dataUrl */]),
+      args: Type.Tuple([TopicId, DataUrl]),
       result: Type.Unsafe<void>({}),
       error: Type.Unsafe<BookmarkError>({}),
     },
@@ -49,7 +52,7 @@ export const bookmarksContract = {
       result: Type.Unsafe<void>({}),
     },
     "bookmarks:rename": {
-      args: Type.Tuple([TopicId, Url, Type.String() /* title */]),
+      args: Type.Tuple([TopicId, Url, BookmarkTitle]),
       result: Type.Unsafe<void>({}),
       error: Type.Unsafe<BookmarkError>({}),
     },

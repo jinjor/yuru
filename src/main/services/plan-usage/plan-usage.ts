@@ -54,7 +54,7 @@ export class PlanUsage {
         fetchedAt: Date.now(),
       };
     } catch (error) {
-      this.errors.recordAppWarning(this.errors.toAppError(error, { command: agent.command }));
+      this.errors.recordAppWarning(this.errors.formatAppError(error, { command: agent.command }));
       return { provider, state: "failed" };
     }
   }

@@ -3,7 +3,7 @@ import { ChevronsDownUp, Folder, X } from "lucide-react";
 import { isExternalPath, type PreviewSelection } from "../preview/previewSelection";
 import { Button } from "../lib/Button";
 import { IconButton } from "../lib/IconButton";
-import { splitDirectoryPath, toAbsolutePath, toRootRelativePath } from "../lib/filePath";
+import { splitDirectoryPath, resolveAbsolutePath, resolveRootRelativePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../lib/ipc";
 import styles from "./files.module.css";
@@ -68,7 +68,7 @@ export function ExternalDirectoryTree({
       ref={ref}
       rootPath={directoryPath}
       rowOptions={(node) => {
-        const absolutePath = toAbsolutePath(directoryPath, node.path);
+        const absolutePath = resolveAbsolutePath(directoryPath, node.path);
         return {
           absolutePath,
           isSelected: previewPath === absolutePath,
@@ -82,7 +82,7 @@ export function ExternalDirectoryTree({
       }}
       selectedPath={
         previewPath && isExternalPath(previewPath)
-          ? toRootRelativePath(directoryPath, previewPath)
+          ? resolveRootRelativePath(directoryPath, previewPath)
           : null
       }
     />

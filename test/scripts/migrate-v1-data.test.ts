@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, test } from "vitest";
 import { AgentId } from "../../src/shared/agents.ts";
-import { toWorktreeId } from "../../src/main/services/worktrees/worktree-identity.ts";
+import { buildWorktreeId } from "../../src/main/services/worktrees/worktree-identity.ts";
 
 const scriptPath = path.resolve("scripts/migrate-v1-data.mjs");
 const tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-migrate-v1-test-")));
@@ -112,7 +112,7 @@ test("v1 の worktree ごとに、v1 のカードの並びで topic を作り、
   )) {
     assert.equal(topic.repoId, "repo");
     assert.deepEqual(topic.worktrees, [{ worktreePath, createdByTopic: true }]);
-    assert.equal(topic.selectedWorktreeId, toWorktreeId("repo", worktreePath));
+    assert.equal(topic.selectedWorktreeId, buildWorktreeId("repo", worktreePath));
   }
   const [, firstTopic, secondTopic, directTopic] = topics;
   assert.deepEqual(

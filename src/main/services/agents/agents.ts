@@ -69,7 +69,7 @@ export class Agents {
     if (error === null) {
       this.installed = installed;
     } else {
-      this.errors.recordAppWarning(this.errors.toAppError(error, { command: "login shell" }));
+      this.errors.recordAppWarning(this.errors.formatAppError(error, { command: "login shell" }));
     }
     return installed;
   }

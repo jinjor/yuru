@@ -17,10 +17,12 @@ export interface FileReviewState {
   reviewed: boolean | null;
 }
 
+const Reviewed = Type.Boolean();
+
 export const reviewContract = {
   invokes: {
     "review:setFileReviewed": {
-      args: Type.Tuple([WorktreeId, FilePath, GitDiffScope, Type.Boolean() /* reviewed */]),
+      args: Type.Tuple([WorktreeId, FilePath, GitDiffScope, Reviewed]),
       result: Type.Unsafe<void>({}),
     },
   },

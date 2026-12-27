@@ -77,7 +77,7 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
         return;
       }
       const paths = resultDataOrNull(result) ?? [];
-      setCandidates(paths.map(toCandidate));
+      setCandidates(paths.map(createFileCandidate));
     });
     invoke("worktreeFiles:listRecent", worktreeId).then((result) => {
       if (cancelled) {
@@ -233,7 +233,7 @@ function renderHighlighted(
   return parts;
 }
 
-function toCandidate(filePath: string): FileCandidate {
+function createFileCandidate(filePath: string): FileCandidate {
   const lastSlash = filePath.lastIndexOf("/");
   if (lastSlash < 0) {
     return { path: filePath, basename: filePath, dir: "" };

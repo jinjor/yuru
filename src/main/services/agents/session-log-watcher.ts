@@ -34,11 +34,11 @@ export class SessionLogWatcher {
       log.preview = null;
       return null;
     }
-    if (result.tailEntry !== undefined) {
-      log.preview = result.tailEntry
+    if (result.kind === "tail") {
+      log.preview = result.entry
         ? {
-            lastMessage: normalizePreviewText(result.tailEntry.text),
-            timestamp: result.tailEntry.timestamp,
+            lastMessage: normalizePreviewText(result.entry.text),
+            timestamp: result.entry.timestamp,
           }
         : null;
       return log.preview;

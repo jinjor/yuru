@@ -226,7 +226,7 @@ export class TerminalRuntimes {
       // 止めた終了も知らせない。
       if (startupCommand && !killRequested && isAbnormalExit(exitCode, signal)) {
         this.services.errors.recordAppError(
-          this.services.errors.toAppError(
+          this.services.errors.formatAppError(
             createAbnormalAgentExitError(startupCommand, recentOutput, exitCode, signal),
           ),
         );

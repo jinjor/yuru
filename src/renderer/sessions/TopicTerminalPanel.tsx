@@ -14,7 +14,7 @@ import { TerminalPanel, type TerminalTab } from "../terminal-runtimes/TerminalPa
 import { RateLimitStopBar } from "./RateLimitStopBar";
 import { SessionProviderDot } from "./SessionProviderDot";
 import { TopicTerminalHome } from "./TopicTerminalHome";
-import { sortSessionsByIds, toSessionOrder } from "./sessionOrder";
+import { sortSessionsByIds, reorderSessionsByTabDrop } from "./sessionOrder";
 
 type StartResult = Result<StartedTerminalRuntime, { kind: "already-starting" } | UnexpectedError>;
 
@@ -113,7 +113,7 @@ export function TopicTerminalPanel({
       onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
       onReorderTabs={(tabSessionIds, movedSessionId) => {
         const sessionIds = (sessions ?? []).map((session) => session.sessionId);
-        reorderSessions(toSessionOrder(sessionIds, tabSessionIds, movedSessionId));
+        reorderSessions(reorderSessionsByTabDrop(sessionIds, tabSessionIds, movedSessionId));
       }}
       renderTerminal={(terminalRuntimeId) => (
         <>

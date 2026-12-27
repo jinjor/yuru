@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi, type TestContext } from "vitest";
 import { registerIpcHandlers } from "../../../../src/main/infra/electron/ipc.ts";
-import { toAppError } from "../../../../src/main/services/errors/app-error.ts";
+import { formatAppError } from "../../../../src/main/services/errors/app-error.ts";
 import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import { invokes, sends, type IpcHandlers } from "../../../../src/shared/ipc.ts";
 
@@ -33,7 +33,7 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
     { invoke: invokes, send: sends },
     handlers,
     (_name, event) => (event as unknown) === accepted,
-    (error) => errors.recordAppError(toAppError(error)),
+    (error) => errors.recordAppError(formatAppError(error)),
   );
   return errors;
 }

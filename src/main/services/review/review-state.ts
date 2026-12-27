@@ -161,7 +161,7 @@ function resolveFileScope(
 }
 
 // 1 ファイルの、その scope の差分とレビューの状態。Changes の段に並ぶ行から引く。
-export function toFileReviewState(
+export function buildFileReviewState(
   gitState: WorktreeGitState,
   reviewState: WorktreeReviewState | null,
   filePath: string,

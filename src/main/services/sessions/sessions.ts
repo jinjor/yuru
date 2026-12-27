@@ -21,7 +21,7 @@ import type {
 import type { StoredTopic, Topics } from "../topics/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import { createTerminalEnv } from "./terminal-env.js";
-import { toTopicNameFromPrompt } from "./topic-name.js";
+import { deriveTopicNameFromPrompt } from "./topic-name.js";
 
 interface SessionsEvents {
   // topic の session の表示状態が変わった。読み直した値を送り終えてから解決する。
@@ -160,7 +160,7 @@ export class Sessions {
       await this.events.topicSessionsChanged(topic.data.id);
       return ok({ topicId: topic.data.id, provider: request.provider });
     } catch (error) {
-      const appError = this.services.errors.toAppError(error, { command: agent.command });
+      const appError = this.services.errors.formatAppError(error, { command: agent.command });
       this.services.errors.recordAppError(appError);
       return fail(appError);
     }
@@ -238,7 +238,7 @@ export class Sessions {
     }
     const name =
       request.topicName?.trim() ||
-      toTopicNameFromPrompt(request.initialPrompt) ||
+      deriveTopicNameFromPrompt(request.initialPrompt) ||
       (request.worktreePath ? path.basename(request.worktreePath) : "New topic");
     const created = await this.services.topics.createTopic(repo.id, name);
     const topic = created.ok ? this.services.topics.findTopic(created.data.topicId) : null;
@@ -394,10 +394,9 @@ export class Sessions {
   // 始める (git で直接作った worktree が紐づかないだけ)。
   private async watchWorktreeAdds(topicId: string): Promise<WorktreeAddWatcher | null> {
     const recordWarning = (error: unknown): void => {
-      this.services.errors.recordAppWarning(this.services.errors.toAppError(error));
+      this.services.errors.recordAppWarning(this.services.errors.formatAppError(error));
     };
-    // Git が報告したパスごとの、紐づけた worktree のパス (紐づけなければ null)。
-    const linking = new Map<string, Promise<string | null>>();
+    const linkedWorktreePathByReportedPath = new Map<string, Promise<string | null>>();
     try {
       return await watchWorktreeAdds({
         onCheckoutStarted: (reportedPath) => {
@@ -407,11 +406,11 @@ export class Sessions {
               recordWarning(error);
               return null;
             });
-          linking.set(reportedPath, linked);
+          linkedWorktreePathByReportedPath.set(reportedPath, linked);
         },
         onAddFinished: (reportedPath) => {
-          const linked = linking.get(reportedPath);
-          linking.delete(reportedPath);
+          const linked = linkedWorktreePathByReportedPath.get(reportedPath);
+          linkedWorktreePathByReportedPath.delete(reportedPath);
           void linked
             ?.then((worktreePath) =>
               worktreePath === null
@@ -456,7 +455,7 @@ export class Sessions {
       // 初期化に失敗したプロセスは、失敗を知らせて runtime を手放す。
       if (this.services.terminalRuntimes.getInfos().has(terminalRuntimeId)) {
         this.services.errors.recordAppError(
-          this.services.errors.toAppError(error, { command: agent.command }),
+          this.services.errors.formatAppError(error, { command: agent.command }),
         );
         void this.services.terminalRuntimes.killTerminalRuntime(terminalRuntimeId);
       }

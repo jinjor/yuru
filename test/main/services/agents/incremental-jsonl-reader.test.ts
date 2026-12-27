@@ -17,11 +17,23 @@ test("追記されたJSONだけを返す", async (t) => {
   fs.writeFileSync(filePath, jsonl({ value: 1 }));
 
   const incrementalJsonlReader = new IncrementalJsonlReader(filePath);
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [{ value: 1 }], reset: false });
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [], reset: false });
+  assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
+    entries: [{ value: 1 }],
+    reset: false,
+  });
+  assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
+    entries: [],
+    reset: false,
+  });
 
   fs.appendFileSync(filePath, jsonl({ value: 2 }));
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [{ value: 2 }], reset: false });
+  assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
+    entries: [{ value: 2 }],
+    reset: false,
+  });
 });
 
 test("途中までの末尾recordは完成後に一度だけ返す", async (t) => {
@@ -33,13 +45,22 @@ test("途中までの末尾recordは完成後に一度だけ返す", async (t) =
   fs.writeFileSync(filePath, line.slice(0, splitAt));
 
   const incrementalJsonlReader = new IncrementalJsonlReader(filePath);
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [], reset: false });
+  assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
+    entries: [],
+    reset: false,
+  });
   fs.appendFileSync(filePath, line.slice(splitAt));
   assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
     entries: [{ value: "complete" }],
     reset: false,
   });
-  assert.deepEqual(await incrementalJsonlReader.read(), { entries: [], reset: false });
+  assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
+    entries: [],
+    reset: false,
+  });
 });
 
 test("file差し替え時は先頭から読み直してresetを返す", async (t) => {
@@ -55,6 +76,7 @@ test("file差し替え時は先頭から読み直してresetを返す", async (t
   fs.renameSync(replacementPath, filePath);
 
   assert.deepEqual(await incrementalJsonlReader.read(), {
+    kind: "entries",
     entries: [{ value: "replacement" }],
     reset: true,
   });

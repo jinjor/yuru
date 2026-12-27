@@ -115,7 +115,8 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
   bookmarks.listTopicBookmarks(topicId);
   await bookmarks.addBookmark(topicId, "https://example.com/other");
   await waitFor(
-    () => gitHubStatus.get({ kind: "number", repoSlug: "jinjor/yuru", number: 75 }) !== undefined,
+    () =>
+      gitHubStatus.get({ kind: "number", repoSlug: "jinjor/yuru", number: 75 }).kind !== "pending",
   );
   const listed = bookmarks.listTopicBookmarks(topicId);
 

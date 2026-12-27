@@ -15,7 +15,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { computeDiffHunks } from "../diffHunks";
-import { toChangeMarks, type ChangeKind, type ChangeMark } from "./changeMarks";
+import { buildChangeMarks, type ChangeKind, type ChangeMark } from "./changeMarks";
 import { createOverviewRulerElement, type OverviewRulerMark } from "../../lib/OverviewRuler";
 import styles from "./CodeEditor.module.css";
 
@@ -98,7 +98,7 @@ function computeMarks(original: string, doc: Text): ChangeMark[] {
   for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber++) {
     currentLines.push(doc.line(lineNumber).text);
   }
-  return toChangeMarks(computeDiffHunks(originalLines, currentLines).hunks);
+  return buildChangeMarks(computeDiffHunks(originalLines, currentLines).hunks);
 }
 
 class ChangeMarker extends GutterMarker {

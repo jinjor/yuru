@@ -144,7 +144,7 @@ export class WorktreeFiles {
   watchDirectory(rootPath: string, relativePath: string, onChange: () => void): () => void {
     assertAbsoluteTreeRoot(rootPath);
     return watchTreeDirectory(rootPath, relativePath, onChange, (error) => {
-      this.errors.recordAppWarning(this.errors.toAppError(error));
+      this.errors.recordAppWarning(this.errors.formatAppError(error));
     });
   }
 }

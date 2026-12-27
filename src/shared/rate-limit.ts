@@ -12,10 +12,12 @@ export interface RateLimitStop {
   continueWhenReset: boolean;
 }
 
+const ContinueWhenReset = Type.Boolean();
+
 export const rateLimitContract = {
   invokes: {
     "rateLimit:setContinueWhenReset": {
-      args: Type.Tuple([TerminalRuntimeId, Type.Boolean() /* continueWhenReset */]),
+      args: Type.Tuple([TerminalRuntimeId, ContinueWhenReset]),
       result: Type.Unsafe<void>({}),
     },
   },

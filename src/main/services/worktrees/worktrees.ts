@@ -3,7 +3,7 @@ import type { Repos } from "../repos/index.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepoList } from "./repo-list.js";
 import { WorktreeWatcher } from "./watcher.js";
-import { toRepoId, toWorktreeId, toWorktreePathKey } from "./worktree-identity.js";
+import { extractRepoId, buildWorktreeId, normalizeWorktreePathKey } from "./worktree-identity.js";
 import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import {
   isWorktreeDirty,
@@ -109,26 +109,30 @@ export class Worktrees {
   // worktree の repo。worktree ID は repo の ID を含むので、Git に問い合わせずに引ける。repo が
   // 登録されていなければ null。
   findWorktreeRepo(worktreeId: string): RepoMetadata | null {
-    const repoId = toRepoId(worktreeId);
+    const repoId = extractRepoId(worktreeId);
     return repoId ? this.repos.findById(repoId) : null;
   }
 
   // path にある worktree の ID。repo のルート (main) か、登録された repo ごとに Git の worktree
   // 一覧を読んで探す。どの repo の worktree でもなければ null。
   async findWorktreeId(worktreePath: string): Promise<string | null> {
-    const worktreePathKey = toWorktreePathKey(worktreePath);
+    const worktreePathKey = normalizeWorktreePathKey(worktreePath);
     const repos = this.repos.listRepos();
-    const mainRepo = repos.find((repo) => toWorktreePathKey(repo.repoPath) === worktreePathKey);
+    const mainRepo = repos.find(
+      (repo) => normalizeWorktreePathKey(repo.repoPath) === worktreePathKey,
+    );
     if (mainRepo) {
-      return toWorktreeId(mainRepo.id, worktreePathKey);
+      return buildWorktreeId(mainRepo.id, worktreePathKey);
     }
     for (const repo of repos) {
       if (!(await isSupportedGitRepo(repo.repoPath))) {
         continue;
       }
       const worktrees = await listWorktrees(repo.repoPath);
-      if (worktrees.some((worktree) => toWorktreePathKey(worktree.path) === worktreePathKey)) {
-        return toWorktreeId(repo.id, worktreePathKey);
+      if (
+        worktrees.some((worktree) => normalizeWorktreePathKey(worktree.path) === worktreePathKey)
+      ) {
+        return buildWorktreeId(repo.id, worktreePathKey);
       }
     }
     return null;
@@ -192,14 +196,15 @@ export class Worktrees {
       ),
     );
     if (previous) {
-      const toHeadKey = (worktree: WorktreeListItem) => `${worktree.branch}\0${worktree.headSha}`;
+      const buildHeadKey = (worktree: WorktreeListItem) =>
+        `${worktree.branch}\0${worktree.headSha}`;
       const previousHeads = new Map(
         previous
           .flatMap((repo) => repo.taskWorktrees)
-          .map((worktree) => [worktree.worktreeId, toHeadKey(worktree)]),
+          .map((worktree) => [worktree.worktreeId, buildHeadKey(worktree)]),
       );
       for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
-        if (previousHeads.get(worktree.worktreeId) !== toHeadKey(worktree)) {
+        if (previousHeads.get(worktree.worktreeId) !== buildHeadKey(worktree)) {
           this.dependencies.pullRequestChanged(worktree.worktreeId);
         }
       }
@@ -374,7 +379,7 @@ export class Worktrees {
       }
     }
     for (const error of errors.slice(1)) {
-      this.errors.recordAppError(this.errors.toAppError(error));
+      this.errors.recordAppError(this.errors.formatAppError(error));
     }
     if (errors.length > 0) {
       throw errors[0];
@@ -387,7 +392,7 @@ export class Worktrees {
     );
   }
 
-  // worktree の repo と Git の位置。worktreePath は toWorktreePathKey で正規化してあり、同じ
+  // worktree の repo と Git の位置。worktreePath は normalizeWorktreePathKey で正規化してあり、同じ
   // worktree なら、どこから引いても同じ文字列になる。削除の知らせで渡す path も同じ。
   private async findWorktree(worktreeId: string): Promise<{
     repoId: string;
@@ -397,12 +402,12 @@ export class Worktrees {
     headSha: string | null;
     locked: boolean;
   } | null> {
-    const repoId = toRepoId(worktreeId);
+    const repoId = extractRepoId(worktreeId);
     const repo = repoId ? this.repos.findById(repoId) : null;
     if (!repo || !(await isSupportedGitRepo(repo.repoPath))) {
       return null;
     }
-    if (toWorktreeId(repo.id, repo.repoPath) === worktreeId) {
+    if (buildWorktreeId(repo.id, repo.repoPath) === worktreeId) {
       const [branch, headSha] = await Promise.all([
         getCurrentBranch(repo.repoPath),
         getHeadSha(repo.repoPath),
@@ -410,7 +415,7 @@ export class Worktrees {
       return {
         repoId: repo.id,
         repoPath: repo.repoPath,
-        worktreePath: toWorktreePathKey(repo.repoPath),
+        worktreePath: normalizeWorktreePathKey(repo.repoPath),
         branch,
         headSha,
         // main worktree は git の仕様上ロックできない
@@ -418,14 +423,14 @@ export class Worktrees {
       };
     }
     const worktrees = await listWorktrees(repo.repoPath);
-    const worktree = worktrees.find((entry) => toWorktreeId(repo.id, entry.path) === worktreeId);
+    const worktree = worktrees.find((entry) => buildWorktreeId(repo.id, entry.path) === worktreeId);
     if (!worktree) {
       return null;
     }
     return {
       repoId: repo.id,
       repoPath: repo.repoPath,
-      worktreePath: toWorktreePathKey(worktree.path),
+      worktreePath: normalizeWorktreePathKey(worktree.path),
       branch: worktree.branch,
       headSha: worktree.headSha,
       locked: worktree.locked,

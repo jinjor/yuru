@@ -4,7 +4,7 @@ import type { TopicSessionItem } from "../../shared/sessions";
 // できない。落とした場所の左隣のタブを目印にして、全体の並びでもそのタブの直後へ移す。左端に
 // 落とした時は目印がいないので全体の先頭へ移す。こうすると、タブで見えている session の相対順は
 // ドラッグしたとおりになり、動かした 1 件を除いて、タブに出ていない session の相対順も変わらない。
-export function toSessionOrder(
+export function reorderSessionsByTabDrop(
   sessionIds: readonly string[],
   tabSessionIds: readonly string[],
   movedSessionId: string,
@@ -22,7 +22,7 @@ export function sortSessionsByIds(
   sessionIds: readonly string[],
 ): TopicSessionItem[] {
   const orderById = new Map(sessionIds.map((sessionId, index) => [sessionId, index]));
-  const toOrder = (session: TopicSessionItem): number =>
+  const getSortOrder = (session: TopicSessionItem): number =>
     orderById.get(session.sessionId) ?? sessionIds.length;
-  return [...sessions].sort((a, b) => toOrder(a) - toOrder(b));
+  return [...sessions].sort((a, b) => getSortOrder(a) - getSortOrder(b));
 }

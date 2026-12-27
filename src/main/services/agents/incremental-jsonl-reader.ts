@@ -8,14 +8,9 @@ interface FileCursor {
   mtimeMs: number;
 }
 
-interface IncrementalJsonlReadResult<T = unknown> {
-  entries: unknown[];
-  reset: boolean;
-  // tailParser 指定時の初回・reset 読み取りでは、末尾から遡って最初に受理された
-  // record が入る。この場合 entries は空で、カーソルは末尾の完全な行の直後
-  // (completeByteOffset) に置かれる。tailParser なしの読み取りでは省略される。
-  tailEntry?: T | null;
-}
+type IncrementalJsonlReadResult<T = unknown> =
+  | { kind: "tail"; reset: boolean; entry: T | null }
+  | { kind: "entries"; reset: boolean; entries: unknown[] };
 
 export class IncrementalJsonlReader {
   private cursor: FileCursor | null = null;
@@ -67,7 +62,7 @@ export class IncrementalJsonlReader {
             fileId,
             mtimeMs: stat.mtimeMs,
           };
-          return { entries: [], reset, tailEntry: latest.entry };
+          return { kind: "tail", reset, entry: latest.entry };
         }
         cursor = {
           byteOffset: 0,
@@ -79,7 +74,7 @@ export class IncrementalJsonlReader {
       cursor.byteOffset = nextByteOffset;
       cursor.mtimeMs = stat.mtimeMs;
       this.cursor = cursor;
-      return { entries, reset };
+      return { kind: "entries", reset, entries };
     } finally {
       await handle.close();
     }

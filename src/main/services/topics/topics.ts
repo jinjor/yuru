@@ -32,7 +32,7 @@ import {
   reorderStoredTopics,
   unlinkStoredWorktree,
 } from "./topic-records.js";
-import { toTopicWorktrees } from "./topic-worktrees.js";
+import { buildTopicWorktrees } from "./topic-worktrees.js";
 import { UnlinkedWorktreeMonitor } from "./unlinked-worktree-monitor.js";
 
 interface TopicsDependencies {
@@ -190,7 +190,7 @@ export class Topics {
 
   async listTopicWorktrees(topicId: string): Promise<TopicWorktree[]> {
     const topic = this.findTopic(topicId);
-    return topic ? toTopicWorktrees(topic, await this.loadRepoList()) : [];
+    return topic ? buildTopicWorktrees(topic, await this.loadRepoList()) : [];
   }
 
   // topic の worktree の PR を状態ごとに数える。repo のルート (main) の PR は数えない。
@@ -248,7 +248,7 @@ export class Topics {
       try {
         await this.services.worktrees.executeRemoval(target.worktreeId, true);
       } catch (error) {
-        this.services.errors.recordAppError(this.services.errors.toAppError(error));
+        this.services.errors.recordAppError(this.services.errors.formatAppError(error));
       }
     }
     updateTopicsFile((stored) => removeStoredTopic(stored, topicId));

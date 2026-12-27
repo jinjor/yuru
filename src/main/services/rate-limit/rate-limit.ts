@@ -4,7 +4,7 @@ import type { RateLimitStop } from "../../../shared/rate-limit.js";
 import type { Agents } from "../agents/index.js";
 import type { PlanUsage } from "../plan-usage/index.js";
 import type { TerminalRuntimes } from "../terminal-runtimes/index.js";
-import { exhaustedUntil, isRateLimitResetDue, nextResetDelayMs } from "./window.js";
+import { getRateLimitExhaustion, isRateLimitResetDue, nextResetDelayMs } from "./window.js";
 
 // rate limit で断られたリクエストの続きを促す入力。直前のリクエストは agent 側の
 // 記録に残っているので、何をするかは伝え直さない。
@@ -26,11 +26,11 @@ function collectExhaustedProviders(
     if (usage.state !== "ok") {
       continue;
     }
-    const until = exhaustedUntil(usage);
+    const exhaustion = getRateLimitExhaustion(usage);
     // 過ぎたリセット時刻と 100% の組み合わせは、provider 側の表示が遅れている状態。
     // 古い停止を作り直さず、未来のリセットか時刻不明の停止だけを新規検出に使う。
-    if (until !== undefined && !isRateLimitResetDue(until, now)) {
-      resetsAtByProvider.set(usage.provider, until);
+    if (exhaustion.kind === "exhausted" && !isRateLimitResetDue(exhaustion.resetsAt, now)) {
+      resetsAtByProvider.set(usage.provider, exhaustion.resetsAt);
     }
   }
   return resetsAtByProvider;

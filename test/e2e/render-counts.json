@@ -1,24 +1,24 @@
 {
   "tests": {
     "blame.test.ts › クリックした場所に注記が出ても、マウスを動かすまでカードは開かない": {
-      "commits": 30,
-      "renders": 543
+      "commits": 32,
+      "renders": 567
     },
     "blame.test.ts › ファイルの中身を変えずに commit を作り直すと、blame を取り直す": {
       "commits": 29,
-      "renders": 529
+      "renders": 544
     },
     "blame.test.ts › 注記が行に入りきらなくても、行は折り返さず右端で切れる": {
       "commits": 27,
-      "renders": 521
+      "renders": 533
     },
     "blame.test.ts › 行指定で開くとその行の blame が出て、別の行をクリックしても強調表示は動かない": {
-      "commits": 23,
-      "renders": 436
+      "commits": 26,
+      "renders": 498
     },
     "blame.test.ts › 閲覧モードで行をクリックすると行末に blame が出て、ホバーでコミットの詳細が開く": {
-      "commits": 34,
-      "renders": 601
+      "commits": 37,
+      "renders": 645
     },
     "bookmarks.test.ts › Bookmarks は件数を出し、見出しクリックでたためる": {
       "commits": 42,

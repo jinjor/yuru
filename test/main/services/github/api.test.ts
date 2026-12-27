@@ -11,7 +11,7 @@ import {
   getGitHubRepoSlug,
   gitHubTargetKey,
   parseGitHubItemUrl,
-  toBranchPullRequest,
+  selectBranchPullRequest,
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
@@ -351,22 +351,22 @@ function fetchedPullRequest(
   };
 }
 
-test("toBranchPullRequest は open/draft を head の一致に関わらずその branch の PR とみなす", () => {
+test("selectBranchPullRequest は open/draft を head の一致に関わらずその branch の PR とみなす", () => {
   const fetched = fetchedPullRequest("open", "sha-x");
-  assert.deepEqual(toBranchPullRequest(fetched, "sha-y"), fetched.status);
+  assert.deepEqual(selectBranchPullRequest(fetched, "sha-y"), fetched.status);
 });
 
-test("toBranchPullRequest は merged/closed を head が一致するときだけその branch の PR とみなす", () => {
+test("selectBranchPullRequest は merged/closed を head が一致するときだけその branch の PR とみなす", () => {
   const merged = fetchedPullRequest("merged", "sha-a");
-  assert.deepEqual(toBranchPullRequest(merged, "sha-a"), merged.status);
-  assert.equal(toBranchPullRequest(merged, "sha-b"), null);
-  assert.equal(toBranchPullRequest(fetchedPullRequest("closed", "sha-a"), "sha-b"), null);
+  assert.deepEqual(selectBranchPullRequest(merged, "sha-a"), merged.status);
+  assert.equal(selectBranchPullRequest(merged, "sha-b"), null);
+  assert.equal(selectBranchPullRequest(fetchedPullRequest("closed", "sha-a"), "sha-b"), null);
 });
 
-test("toBranchPullRequest は PR なしと issue を null にする", () => {
-  assert.equal(toBranchPullRequest(null, "sha-a"), null);
+test("selectBranchPullRequest は PR なしと issue を null にする", () => {
+  assert.equal(selectBranchPullRequest(null, "sha-a"), null);
   assert.equal(
-    toBranchPullRequest(
+    selectBranchPullRequest(
       {
         status: { kind: "issue", number: 71, state: "open", url: "https://example.com/71" },
         title: "Something broke",

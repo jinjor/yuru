@@ -2,7 +2,7 @@
 // したもの。プロンプトが無いか空なら null。
 const TOPIC_NAME_MAX_LENGTH = 40;
 
-export function toTopicNameFromPrompt(prompt: string | undefined): string | null {
+export function deriveTopicNameFromPrompt(prompt: string | undefined): string | null {
   const firstLine = prompt
     ?.split(/\r?\n/)
     .map((line) => line.trim())

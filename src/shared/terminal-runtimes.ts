@@ -7,6 +7,8 @@ export type AgentActivityState = "working" | "waiting";
 
 // pty に書き込むバイト列。JSON Schema にはバイト列の型が無いので、オブジェクトであることだけを確かめる。
 const Bytes = Type.Unsafe<Uint8Array>({ type: "object" });
+const TerminalCols = Type.Number();
+const TerminalRows = Type.Number();
 
 export const terminalRuntimesContract = {
   invokes: {
@@ -37,7 +39,7 @@ export const terminalRuntimesContract = {
       args: Type.Tuple([TerminalRuntimeId, Bytes]),
     },
     "terminalRuntimes:resizePty": {
-      args: Type.Tuple([TerminalRuntimeId, Type.Number() /* cols */, Type.Number() /* rows */]),
+      args: Type.Tuple([TerminalRuntimeId, TerminalCols, TerminalRows]),
     },
   },
 };
