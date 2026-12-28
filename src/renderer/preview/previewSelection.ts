@@ -6,7 +6,6 @@ export interface PreviewSelection {
   scope?: GitChangeScope;
 }
 
-// 開くときに見せる行。同じ行を開き直したときもスクロールするよう、開くたびに別のオブジェクトを渡す。
 export interface ScrollTarget {
   line?: number;
 }

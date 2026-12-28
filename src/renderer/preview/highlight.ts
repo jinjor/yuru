@@ -111,7 +111,6 @@ function detectLanguage(filePath: string): BundledLanguage | null {
 
 export interface TokenizedLine {
   tokens: ThemedToken[];
-  // 定義ジャンプの対象のファイルのときだけ入る。
   symbols?: CodeSymbolRange[];
 }
 
@@ -125,10 +124,13 @@ export async function tokenizeCode(
   }
   const lines = await highlightLines(code, filePath, fileSize, { includeScopes: true });
   return lines.map(({ tokens }) => ({
-    // scope は大きいので、起点を集めたら捨てる。
-    tokens: tokens.map((token) => ({ ...token, explanation: undefined })),
+    tokens: stripTokenExplanations(tokens),
     symbols: collectCodeSymbols(tokens),
   }));
+}
+
+function stripTokenExplanations(tokens: readonly ThemedToken[]): ThemedToken[] {
+  return tokens.map((token) => ({ ...token, explanation: undefined }));
 }
 
 async function highlightLines(

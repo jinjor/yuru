@@ -21,7 +21,6 @@ interface ChildProcessOptions {
   timeoutMs?: number;
 }
 
-// 標準入出力を 3 つともパイプでつないだ子プロセス。
 export type PipedChildProcess = ChildProcessWithoutNullStreams;
 
 interface RunResult {

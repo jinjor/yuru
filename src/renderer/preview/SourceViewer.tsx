@@ -12,7 +12,6 @@ export interface SourceLine {
   tokens: ThemedToken[];
   lineNumber?: number;
   diff?: "added" | "deleted";
-  // 定義ジャンプの起点にできる範囲。対象外のファイルや削除行には無い。
   symbols?: readonly CodeSymbolRange[];
 }
 
@@ -27,7 +26,6 @@ interface SourceViewerProps {
   focusedLine?: number;
   onFocusLine?: (lineNumber: number) => void;
   focusedLineEnd?: ReactNode;
-  // 定義ジャンプの対象のファイルでだけ渡す。
   navigationTarget?: CodeNavigationTarget;
 }
 

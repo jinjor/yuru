@@ -23,14 +23,11 @@ import {
 import styles from "./preview.module.css";
 
 const LINK_HIGHLIGHT_NAME = "code-symbol-link";
-// Cmd+C や Cmd+F のようなショートカットの途中で、解析サーバーを起動しないための短い待ち。
 const HOVER_RESOLVE_DELAY_MS = 100;
 
-// 表示中のファイルと、問い合わせの答えの使い方。
 export interface CodeNavigationTarget {
   worktreeId: string;
   path: string;
-  // 画面に出している本文。
   content: string;
   onOpenLocation: (location: CodeLocation) => void;
   onFindReferences: (origin: CodeNavigationOrigin) => void;
@@ -38,11 +35,8 @@ export interface CodeNavigationTarget {
 
 interface CodeNavigationSurfaceProps {
   lines: readonly SurfaceLine[];
-  // 対象外のファイルでは渡さない。渡さなければ、ただの入れ物になる。
   target?: CodeNavigationTarget;
-  // 開いている場所。変わったら、待っている答えを捨てる。
   scrollTarget: ScrollTarget;
-  // 定義ジャンプにならなかった、普通のクリック。
   onClick: (event: MouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
 }
@@ -61,8 +55,6 @@ interface HoverSource {
   content: string;
 }
 
-// コードの行を並べる入れ物。Cmd を押しながら指している識別子に定義があるときだけ下線を引き、
-// クリックで定義へ移る。
 export function CodeNavigationSurface({
   lines,
   target,
@@ -83,8 +75,6 @@ export function CodeNavigationSurface({
     scrollTarget,
   );
 
-  // 答えやメニューを待っている、最後の操作。別の場所を操作したり、別のファイルや画面へ
-  // 移ったりしたら進めて、古い答えで画面を動かさない。
   const operationIdRef = useRef(0);
   useEffect(
     () => () => {
@@ -100,7 +90,7 @@ export function CodeNavigationSurface({
       onClick(event);
       return;
     }
-    const symbol = locateSymbol(event.currentTarget, lines, toPointerPosition(event))?.symbol;
+    const symbol = locateSymbol(event.currentTarget, lines, readPointerPosition(event))?.symbol;
     if (!symbol || window.getSelection()?.isCollapsed === false) {
       return;
     }
@@ -112,7 +102,7 @@ export function CodeNavigationSurface({
       return;
     }
     clearHover();
-    const origin = toOrigin(target.path, target.content, symbol);
+    const origin = buildNavigationOrigin(target.path, target.content, symbol);
     void invoke("codeNavigation:findDefinition", target.worktreeId, origin).then((result) => {
       const location = resultDataOrNull(result);
       if (location && operationIdRef.current === operationId) {
@@ -127,10 +117,10 @@ export function CodeNavigationSurface({
     }
     event.preventDefault();
     const operationId = ++operationIdRef.current;
-    const symbol = locateSymbol(event.currentTarget, lines, toPointerPosition(event))?.symbol;
+    const symbol = locateSymbol(event.currentTarget, lines, readPointerPosition(event))?.symbol;
     void invoke("codeNavigation:showCodeMenu", symbol !== undefined).then((result) => {
       if (symbol && resultDataOrNull(result) && operationIdRef.current === operationId) {
-        target.onFindReferences(toOrigin(target.path, target.content, symbol));
+        target.onFindReferences(buildNavigationOrigin(target.path, target.content, symbol));
       }
     });
   };
@@ -142,7 +132,7 @@ export function CodeNavigationSurface({
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onMouseMove={(event) => {
-        pointerRef.current = toPointerPosition(event);
+        pointerRef.current = readPointerPosition(event);
         updateLink(event.metaKey);
       }}
       onMouseLeave={() => {
@@ -155,7 +145,6 @@ export function CodeNavigationSurface({
   );
 }
 
-// Cmd を押しながら指している識別子に定義があるかを問い合わせ、飛べるときだけ下線を引く。
 function useHoverDefinition(
   surfaceRef: RefObject<HTMLDivElement | null>,
   pointerRef: RefObject<PointerPosition | null>,
@@ -211,7 +200,7 @@ function useHoverDefinition(
       };
       query.timer = setTimeout(() => {
         query.timer = null;
-        const origin = toOrigin(activeSource.path, activeSource.content, query.symbol);
+        const origin = buildNavigationOrigin(activeSource.path, activeSource.content, query.symbol);
         void invoke("codeNavigation:findDefinition", activeSource.worktreeId, origin).then(
           (result) => {
             if (hoverStateRef.current.active?.id !== id) {
@@ -298,7 +287,7 @@ function useLinkHighlight(linkRange: Range | null): void {
   }, [linkRange]);
 }
 
-function toPointerPosition(event: MouseEvent): PointerPosition {
+function readPointerPosition(event: MouseEvent): PointerPosition {
   return { x: event.clientX, y: event.clientY };
 }
 
@@ -307,15 +296,15 @@ function isSameSymbol(a: CodeSymbol | null, b: CodeSymbol | null): boolean {
     a !== null &&
     b !== null &&
     a.lineNumber === b.lineNumber &&
-    a.column === b.column &&
+    a.utf16Column === b.utf16Column &&
     a.name === b.name
   );
 }
 
-function toOrigin(
+function buildNavigationOrigin(
   path: string,
   content: string,
-  { lineNumber, column, name }: CodeSymbol,
+  { lineNumber, utf16Column, name }: CodeSymbol,
 ): CodeNavigationOrigin {
-  return { path, content, line: lineNumber, column, symbolName: name };
+  return { path, content, lineNumber, utf16Column, symbolName: name };
 }

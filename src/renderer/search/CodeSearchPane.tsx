@@ -140,7 +140,6 @@ export function CodeSearchPane({
     };
   }, [worktreeId]);
 
-  // キーで選んだ行を見せる。effect にすると、画面に戻っただけのときにもスクロールしてしまう。
   const moveSelection = (index: number): void => {
     setSelectedIndex(index);
     listRef.current

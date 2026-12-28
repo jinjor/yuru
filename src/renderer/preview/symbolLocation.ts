@@ -1,21 +1,16 @@
 import type { CodeSymbolRange } from "./codeSymbols";
 import styles from "./preview.module.css";
 
-// 文字の高さは行の高さより小さい。行の間に隙間なく反応するよう、上下に足す分。
 const LINE_GAP_PX = 4;
 
-// 画面の行 1 つ。children の行と、同じ順・同じ数で渡す。
 export interface SurfaceLine {
-  // 表示側の行番号。削除行のように持たない行は、起点にならない。
   lineNumber?: number;
   symbols?: readonly CodeSymbolRange[];
 }
 
-// 起点にする識別子か import のパス。
 export interface CodeSymbol {
   lineNumber: number;
-  // 行の先頭からの位置。UTF-16 で数える。
-  column: number;
+  utf16Column: number;
   name: string;
 }
 
@@ -24,7 +19,6 @@ export interface PointerPosition {
   y: number;
 }
 
-// 行番号のある行の、コードの部分。行番号の欄・削除行・行末に添えたものの上なら null。
 export function findCodeCell(element: Element): { cell: Element; row: Element } | null {
   const cell = element.closest(`.${styles.sourceCode}`);
   const row = element.closest(`.${styles.sourceLine}`);
@@ -39,7 +33,6 @@ export function findCodeCell(element: Element): { cell: Element; row: Element } 
   return { cell, row };
 }
 
-// ポインタの下の識別子か import のパスと、その DOM の範囲。surface の子は lines と同じ順に並ぶ行。
 export function locateSymbol(
   surface: Element,
   lines: readonly SurfaceLine[],
@@ -55,24 +48,21 @@ export function locateSymbol(
   if (line?.lineNumber === undefined) {
     return null;
   }
-  // 検索の強調などで要素が分かれていても、行の先頭からの文字数で数えれば位置はずれない。
   const before = document.createRange();
   before.setStart(code.cell, 0);
   before.setEnd(caret.offsetNode, caret.offset);
   const column = before.toString().length;
   const symbol = line.symbols?.find(({ start, end }) => start <= column && column <= end);
   const range = symbol && createTextRange(code.cell, symbol);
-  // 行の余白を指していても、いちばん近い文字の位置が返る。実際に文字の上にあるかを確かめる。
   if (!symbol || !range || !isPointInRange(range, { x, y })) {
     return null;
   }
   return {
-    symbol: { lineNumber: line.lineNumber, column: symbol.start, name: range.toString() },
+    symbol: { lineNumber: line.lineNumber, utf16Column: symbol.start, name: range.toString() },
     range,
   };
 }
 
-// root の中の文字を通しで数えた位置から、DOM の範囲を作る。
 function createTextRange(root: Element, { start, end }: CodeSymbolRange): Range | null {
   const range = document.createRange();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

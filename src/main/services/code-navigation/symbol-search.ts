@@ -18,7 +18,6 @@ type Position = FileRange["range"]["start"];
 interface SymbolSearchTarget {
   languageServer: LanguageServer;
   language: Language;
-  // シンボリックリンクをたどった、worktree の実体のパス。サーバーが返すパスと同じ形。
   worktreePath: string;
   origin: CodeNavigationOrigin;
   signal: AbortSignal;
@@ -30,11 +29,9 @@ interface ReferenceSearchOutcome {
   truncated: boolean;
 }
 
-// 起点のシンボルの定義。複数あれば先頭。起点そのものが定義のときと、画面から開けない場所に
-// あるときは null。
 export async function searchDefinition(target: SymbolSearchTarget): Promise<FileRange | null> {
   const definitions = await findResolvedDefinitions(target);
-  const originPoint = toOriginPoint(target);
+  const originPoint = buildOriginPoint(target);
   if (definitions.some((definition) => containsPosition(definition, originPoint))) {
     return null;
   }
@@ -46,13 +43,12 @@ export async function searchDefinition(target: SymbolSearchTarget): Promise<File
   return resolvedPath ? { ...first, path: resolvedPath } : null;
 }
 
-// 起点のシンボルを使っている箇所。宣言している箇所は含めない。
 export async function searchReferences(
   target: SymbolSearchTarget,
 ): Promise<ReferenceSearchOutcome> {
   const { language, languageServer, worktreePath, origin, signal } = target;
-  const originPoint = toOriginPoint(target);
-  const originDocument = toOriginDocument(target);
+  const originPoint = buildOriginPoint(target);
+  const originDocument = buildOriginDocument(target);
   const sourceTexts = new SourceTexts(originPoint.path, origin.content);
 
   const [firstDefinition] = await findResolvedDefinitions(target);
@@ -79,8 +75,6 @@ export async function searchReferences(
       })
     : { documents: [], truncated: false };
 
-  // 別名で取り込んだ名前から探すと、サーバーは別名の側の参照しか返さないことがあるので、
-  // 定義からも探す。範囲が空なのは定義がファイルそのもののときで、そこにシンボルは無い。
   const startPoints =
     definition && !isEmptyRange(definition) && !containsPosition(definition, originPoint)
       ? [originPoint, { path: definition.path, position: definition.range.start }]
@@ -112,15 +106,15 @@ interface Point {
   position: Position;
 }
 
-function toOriginPoint({ worktreePath, origin }: SymbolSearchTarget): Point {
+function buildOriginPoint({ worktreePath, origin }: SymbolSearchTarget): Point {
   return {
     path: path.resolve(worktreePath, origin.path),
-    position: { line: origin.line - 1, character: origin.column },
+    position: { line: origin.lineNumber - 1, character: origin.utf16Column },
   };
 }
 
-function toOriginDocument(target: SymbolSearchTarget): OpenDocument {
-  const { path: originPath } = toOriginPoint(target);
+function buildOriginDocument(target: SymbolSearchTarget): OpenDocument {
+  const { path: originPath } = buildOriginPoint(target);
   return {
     path: originPath,
     languageId: target.language.getLanguageId(originPath),
@@ -128,15 +122,13 @@ function toOriginDocument(target: SymbolSearchTarget): OpenDocument {
   };
 }
 
-// 同じファイルの取り込みの宣言が返ることがある (省略記法のプロパティなど) ので、その先まで
-// たどる。自分自身を定義に含む箇所に着いたら、そこが定義。
 async function findResolvedDefinitions(target: SymbolSearchTarget): Promise<FileRange[]> {
-  const originPoint = toOriginPoint(target);
+  const originPoint = buildOriginPoint(target);
   const findDefinitions = (position: Position): Promise<FileRange[]> =>
     target.languageServer.findDefinitions({
       path: originPoint.path,
       position,
-      documents: [toOriginDocument(target)],
+      documents: [buildOriginDocument(target)],
       signal: target.signal,
       timeoutMs: DEFINITION_TIMEOUT_MS,
     });
@@ -160,7 +152,6 @@ async function findResolvedDefinitions(target: SymbolSearchTarget): Promise<File
   return isDefinition ? definitions : next;
 }
 
-// シンボリックリンクをたどった実体が worktree 内のソースなら、その実体パス。対象外なら null。
 async function resolveWorktreeSourcePath(
   target: SymbolSearchTarget,
   filePath: string,
@@ -217,7 +208,6 @@ function sortUniqueRanges(ranges: readonly FileRange[]): FileRange[] {
   );
 }
 
-// 起点は画面に出している本文を使うので、同じファイルが範囲に入っていても起点の方を残す。
 function mergeDocuments(
   originDocument: OpenDocument,
   documents: readonly OpenDocument[],

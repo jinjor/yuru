@@ -230,7 +230,6 @@
       word-break: break-all;
     }
 
-    /* 行末に添える blame の注記。コードではないので、リンクのカーソルを出さない。 */
     .sourceLineEnd {
       cursor: auto;
     }
@@ -408,7 +407,6 @@
     }
   }
 
-  /* Cmd を押している間の、定義へ移れる識別子。DOM を書き換えずに塗るので ::highlight() で指定する。 */
   ::highlight(code-symbol-link) {
     text-decoration: underline;
   }

@@ -7,14 +7,9 @@ import { findFilesContainingNames } from "./candidate-files.js";
 import { getTypescriptLanguageId } from "./language-id.js";
 
 const CONFIG_FILE_NAME = "tsconfig.json";
-
-// 一度に開く候補プロジェクトの代表ファイルの上限。
 const MAX_OPEN_PROJECTS = 30;
-
 const IDENTIFIER = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
 
-// サーバーは、まだ一度も開かれていない独立した tsconfig.json は自動で読み込まない。
-// 名前が書かれているファイルが見つかったプロジェクトごとに代表ファイルを 1 つ開いておく。
 export async function selectReferenceScope({
   worktreePath,
   originPath,
@@ -35,9 +30,6 @@ export async function selectReferenceScope({
   return { documents, truncated: omittedProject };
 }
 
-// 同じ tsconfig.json に属するファイルは 1 つ開けばプロジェクト全体が読み込まれるため、
-// tsconfig.json ごとに先頭の 1 ファイルだけを代表として選ぶ。tsconfig.json の無いファイルは
-// それぞれ個別に扱う。
 async function pickRepresentativeFiles(
   worktreePath: string,
   filePaths: readonly string[],

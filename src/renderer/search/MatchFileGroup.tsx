@@ -4,7 +4,6 @@ import type { PreviewSelection } from "../preview/previewSelection";
 import { invoke } from "../lib/ipc";
 import styles from "./MatchFileGroup.module.css";
 
-// 一覧の 1 行。index は、ファイルをまたいで上から数えた位置。
 export interface IndexedMatch {
   index: number;
   match: CodeSearchMatch;
@@ -13,18 +12,15 @@ export interface IndexedMatch {
 interface MatchFileGroupProps {
   filePath: string;
   matches: readonly IndexedMatch[];
-  // 狭くてディレクトリを出せない。
   narrow: boolean;
   onMatchClick: (match: IndexedMatch) => void;
   onMatchHover?: (match: IndexedMatch) => void;
-  // 渡すと、開いている行の項目を目立たせる。
   previewSelection?: PreviewSelection | null;
   selectedIndex: number | null;
   showLineNumbers?: boolean;
   worktreeId: string;
 }
 
-// 1 つのファイルの中で見つかった箇所。ファイル名の下に、行の抜粋を並べる。
 export function MatchFileGroup({
   filePath,
   matches,

@@ -290,6 +290,18 @@ test("参照の一覧から続けて開き、閉じると元の検索に戻る",
     await expect(codeLine(window, 2)).toBeInViewport();
     await expect(options).toHaveCount(3);
 
+    // Edit モード中に同じファイルの行を選び直すと View モードへ戻って該当行へ移動する
+    await codePanel(window)
+      .getByRole("group", { name: "View mode" })
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+    await expect(codeLine(window, 64)).toHaveCount(0);
+    await options.nth(2).click();
+    await expect(codeLine(window, 64)).toHaveAttribute("aria-current", "true");
+    await expect(codeLine(window, 64)).toBeInViewport();
+    await options.nth(0).click();
+    await expect(codeLine(window, 2)).toHaveAttribute("aria-current", "true");
+
     await referencesPane(window).getByRole("button", { name: "Close references" }).click();
     await expect(referencesPane(window)).toHaveCount(0);
     await expect(window.getByPlaceholder("Search code")).toHaveValue("filler");
@@ -407,8 +419,14 @@ test("アプリを終了すると解析サーバーも終わる", async () => {
     await openMainTerminal(window);
     await openFile(window, "src", "app.ts");
     const appPid = app.process().pid ?? 0;
-    // ファイルを見るだけでは起動しない
+    // ファイルを見るだけ、また識別子上で Cmd+F などのショートカットを押しただけでは起動しない
     expect(languageServerPids(appPid)).toEqual([]);
+    const { x, y } = await locateText(codeLine(window, 2), "target");
+    await window.mouse.move(x, y);
+    await window.keyboard.press("Meta+F");
+    await window.waitForTimeout(200);
+    expect(languageServerPids(appPid)).toEqual([]);
+    await window.keyboard.press("Escape");
 
     await commandClick(window, codeLine(window, 2), "target");
     await expectPreviewPath(window, "src/lib.ts");

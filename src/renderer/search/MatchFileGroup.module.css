@@ -4,8 +4,6 @@
       border-top: 1px solid var(--border);
     }
 
-    /* ここまで狭いとディレクトリは省略記号しか出せないので、まるごと落とす
-       (フルパスは行の tooltip に残る)。 */
     &.narrow .matchFileDir {
       display: none;
     }

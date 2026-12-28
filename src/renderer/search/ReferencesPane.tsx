@@ -21,7 +21,6 @@ interface ReferencesPaneProps {
   worktreeId: string;
 }
 
-// 1 つのシンボルの参照の一覧。項目を開いても閉じず、続けて辿れるようにする。
 export function ReferencesPane({
   load,
   narrow,

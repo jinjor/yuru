@@ -9,11 +9,10 @@ interface RunningServer {
   languageServer: LanguageServer;
 }
 
-// 解析サーバーの置き場所。使うのは 1 つだけで、別の言語や場所のものが要るときは入れ替える。
-// しばらく使わなければ止める。
 export class LanguageServerSlot {
   private readonly idleTimeoutMs: number;
   private running: RunningServer | null = null;
+  private readonly stopping = new Set<Promise<void>>();
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private isClosed = false;
 
@@ -21,8 +20,6 @@ export class LanguageServerSlot {
     this.idleTimeoutMs = idleTimeoutMs;
   }
 
-  // rootPath を開いたサーバーを、無ければ起動して返す。利用者の操作のたびに呼び、使わなく
-  // なってからの時間はここから数える。
   acquire(language: Language, rootPath: string): LanguageServer {
     if (this.isClosed) {
       throw new LanguageServerStoppedError();
@@ -42,10 +39,10 @@ export class LanguageServerSlot {
     return this.running.languageServer;
   }
 
-  // 動いているサーバーを止め、以後は起動しない。
   async close(): Promise<void> {
     this.isClosed = true;
     await this.stopRunning();
+    await Promise.all(this.stopping);
   }
 
   private async stopRunning(): Promise<void> {
@@ -55,7 +52,14 @@ export class LanguageServerSlot {
     }
     const running = this.running;
     this.running = null;
-    await running?.languageServer.stop();
+    if (!running) {
+      return;
+    }
+    const task = running.languageServer.stop().finally(() => {
+      this.stopping.delete(task);
+    });
+    this.stopping.add(task);
+    await task;
   }
 
   private restartIdleTimer(): void {

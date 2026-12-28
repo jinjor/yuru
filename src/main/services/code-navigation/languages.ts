@@ -13,7 +13,6 @@ const languageByExtension: Record<(typeof CODE_NAVIGATION_EXTENSIONS)[number], L
   cts: typescriptLanguage,
 };
 
-// 対象外のファイルなら null。
 export function findLanguage(filePath: CodeNavigationOrigin["path"]): Language | null {
   const extension = path.extname(filePath).slice(1).toLowerCase();
   const supported = CODE_NAVIGATION_EXTENSIONS.find((candidate) => candidate === extension);

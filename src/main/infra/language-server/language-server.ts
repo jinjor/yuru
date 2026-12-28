@@ -26,16 +26,13 @@ import {
 import { killAndWait, spawnChildProcess, type PipedChildProcess } from "../exec.js";
 import { FileChangeLog } from "./file-change-log.js";
 
-// 落ちた理由として伝える標準エラー出力の、末尾の長さ。
 const ERROR_OUTPUT_MAX_CHARS = 2_000;
 
-// ファイルの中の範囲。行と文字は 0 始まりで、文字は UTF-16 で数える。
 export interface FileRange {
   path: string;
   range: Range;
 }
 
-// ディスクの中身の代わりに使わせる本文。
 export interface OpenDocument {
   path: string;
   languageId: string;
@@ -45,12 +42,9 @@ export interface OpenDocument {
 export interface LanguageServerCommand {
   command: string;
   args: string[];
-  // サーバーが workspace/configuration で尋ねる設定。どの section にも同じものを返す。
   settings: unknown;
 }
 
-// 1 回の問い合わせ。documents は、問い合わせの時点で開いておく本文のすべて。前の問い合わせで
-// 開いたものは、ここに無ければ閉じる。
 interface PositionQuery {
   documents: readonly OpenDocument[];
   path: string;
@@ -59,7 +53,6 @@ interface PositionQuery {
   timeoutMs: number;
 }
 
-// こちらの都合で止めたサーバーに、問い合わせが残っていた。
 export class LanguageServerStoppedError extends Error {
   constructor() {
     super("The language server was stopped.");
@@ -67,14 +60,11 @@ export class LanguageServerStoppedError extends Error {
   }
 }
 
-// rootPath を開いた、LSP の言語サーバー 1 つ。作ると起動し、stop を呼ぶか落ちるまで動き続ける。
-// rootPath の下のファイルが外で変わったことは、次の問い合わせの前に知らせる。
 export class LanguageServer {
   private readonly child: PipedChildProcess;
   private readonly connection: ProtocolConnection;
   private readonly fileChangeLog: FileChangeLog;
   private readonly initialized: Promise<void>;
-  // サーバーが使えなくなったら、その理由で失敗する。成功はしない。
   private readonly terminated: Promise<never>;
   private rejectTerminated: (reason: Error) => void = () => {};
   private hasTerminated = false;
@@ -82,12 +72,10 @@ export class LanguageServer {
   private activeQueryCount = 0;
 
   constructor(command: LanguageServerCommand, rootPath: string) {
-    // 起動の途中の変更を取りこぼさないよう、監視を先に始める。
     this.fileChangeLog = new FileChangeLog(rootPath);
     this.terminated = new Promise((_, reject) => {
       this.rejectTerminated = reject;
     });
-    // 問い合わせが無い間に落ちたことは、次に使うときに hasTerminated で分かる。
     this.terminated.catch(() => {});
     this.child = spawnChildProcess(command.command, command.args, {
       cwd: rootPath,
@@ -104,38 +92,33 @@ export class LanguageServer {
 
   async findDefinitions(query: PositionQuery): Promise<FileRange[]> {
     const result = await this.runQuery(query, (token) =>
-      this.connection.sendRequest(DefinitionRequest.type, toPositionParams(query), token),
+      this.connection.sendRequest(DefinitionRequest.type, buildPositionParams(query), token),
     );
     const definitions = result === null ? [] : Array.isArray(result) ? result : [result];
     return definitions.flatMap((definition) =>
       LocationLink.is(definition)
-        ? toFileRange(definition.targetUri, definition.targetSelectionRange)
-        : toFileRange(definition.uri, definition.range),
+        ? parseLocalFileRange(definition.targetUri, definition.targetSelectionRange)
+        : parseLocalFileRange(definition.uri, definition.range),
     );
   }
 
-  // includeDeclaration なら、宣言している箇所も含める。
   async findReferences(query: PositionQuery, includeDeclaration: boolean): Promise<FileRange[]> {
     const locations = await this.runQuery(query, (token) =>
       this.connection.sendRequest(
         ReferencesRequest.type,
-        { ...toPositionParams(query), context: { includeDeclaration } },
+        { ...buildPositionParams(query), context: { includeDeclaration } },
         token,
       ),
     );
-    return (locations ?? []).flatMap(({ uri, range }) => toFileRange(uri, range));
+    return (locations ?? []).flatMap(({ uri, range }) => parseLocalFileRange(uri, range));
   }
 
-  // 次の問い合わせには使えないか。落ちているか、外の変更を伝えきれなくなっているとき。
-  // 答えを待っている問い合わせがある間は、それを捨てないよう使い続ける。
   needsReplacement(): boolean {
     return (
       this.hasTerminated || (this.activeQueryCount === 0 && this.fileChangeLog.hasMissedChanges())
     );
   }
 
-  // 止めて、プロセスが終わるまで待つ。答えを待っている問い合わせは、すぐに
-  // LanguageServerStoppedError で失敗する。
   async stop(): Promise<void> {
     this.terminate(new LanguageServerStoppedError());
     await killAndWait(this.child);
@@ -155,11 +138,9 @@ export class LanguageServer {
         rejectWhenAborted(signal),
         this.initialized.then(() => {
           signal.throwIfAborted();
-          // ここから送り終えるまで待ちを挟まない。ほかの問い合わせと重なっても、サーバーは
-          // それぞれの documents を開いた状態で問い合わせを受け取る。
-          this.notifyFileChanges();
-          this.replaceOpenDocuments(query.documents);
-          return send(cancellation.token);
+          return this.sendRequestWithSyncedDocuments(query.documents, () =>
+            send(cancellation.token),
+          );
         }),
       ]);
     } catch (error) {
@@ -167,7 +148,6 @@ export class LanguageServer {
         cancellation.cancel();
       }
       if (timeout.aborted && !query.signal.aborted) {
-        // 答えなくなったサーバーは、次の問い合わせにも答えない見込みが高いので使い続けない。
         void this.stop();
         throw new Error(`The language server did not respond within ${query.timeoutMs}ms.`);
       }
@@ -177,13 +157,21 @@ export class LanguageServer {
     }
   }
 
+  private sendRequestWithSyncedDocuments<T>(
+    documents: readonly OpenDocument[],
+    send: () => Promise<T>,
+  ): Promise<T> {
+    this.notifyFileChanges();
+    this.replaceOpenDocuments(documents);
+    return send();
+  }
+
   private async initialize(settings: unknown, rootPath: string): Promise<void> {
     this.connection.onRequest(ConfigurationRequest.type, ({ items }) => items.map(() => settings));
-    // 外の変更はどの種類も知らせるので、サーバーが何を監視したいかは覚えない。
     this.connection.onRequest(RegistrationRequest.type, () => {});
     this.connection.onRequest(UnregistrationRequest.type, () => {});
     this.connection.listen();
-    const rootUri = toFileUri(rootPath);
+    const rootUri = formatFileUri(rootPath);
     await this.connection.sendRequest(InitializeRequest.type, {
       processId: process.pid,
       rootUri,
@@ -207,7 +195,6 @@ export class LanguageServer {
       errorOutput = (errorOutput + chunk.toString("utf-8")).slice(-ERROR_OUTPUT_MAX_CHARS);
     });
     this.child.once("error", (error) => this.terminate(error));
-    // 書きかけのまま止めたときにも起きる。受け取り手がいないと、アプリごと落ちてしまう。
     this.child.stdin.on("error", (error) => this.terminate(error));
     this.child.once("close", (code, signal) => {
       const reason = signal ? `was terminated by ${signal}` : `exited with code ${code}`;
@@ -225,7 +212,6 @@ export class LanguageServer {
     this.connection.dispose();
   }
 
-  // 書き込めなくなったサーバーは、もう使えないものとして扱う。
   private terminateOnFailure(sending: Promise<void>): void {
     sending.catch((error: unknown) =>
       this.terminate(error instanceof Error ? error : new Error(String(error))),
@@ -240,7 +226,7 @@ export class LanguageServer {
     this.terminateOnFailure(
       this.connection.sendNotification(DidChangeWatchedFilesNotification.type, {
         changes: changes.map((change): FileEvent => ({
-          uri: toFileUri(change.path),
+          uri: formatFileUri(change.path),
           type: change.kind === "deleted" ? FileChangeType.Deleted : FileChangeType.Changed,
         })),
       }),
@@ -261,7 +247,7 @@ export class LanguageServer {
       this.terminateOnFailure(
         this.connection.sendNotification(DidOpenTextDocumentNotification.type, {
           textDocument: {
-            uri: toFileUri(document.path),
+            uri: formatFileUri(document.path),
             languageId: document.languageId,
             version: 1,
             text: document.text,
@@ -280,23 +266,22 @@ export class LanguageServer {
     this.openDocuments.delete(documentPath);
     this.terminateOnFailure(
       this.connection.sendNotification(DidCloseTextDocumentNotification.type, {
-        textDocument: { uri: toFileUri(documentPath) },
+        textDocument: { uri: formatFileUri(documentPath) },
       }),
     );
   }
 }
 
-function toFileUri(filePath: string): string {
+function formatFileUri(filePath: string): string {
   return pathToFileURL(filePath).href;
 }
 
-// サーバーの中にしか無いもの (同梱の型定義など、file: でない URI) は、開けないので除く。
-function toFileRange(uri: string, range: Range): FileRange[] {
+function parseLocalFileRange(uri: string, range: Range): FileRange[] {
   return uri.startsWith("file:") ? [{ path: fileURLToPath(uri), range }] : [];
 }
 
-function toPositionParams(query: PositionQuery): TextDocumentPositionParams {
-  return { textDocument: { uri: toFileUri(query.path) }, position: query.position };
+function buildPositionParams(query: PositionQuery): TextDocumentPositionParams {
+  return { textDocument: { uri: formatFileUri(query.path) }, position: query.position };
 }
 
 function rejectWhenAborted(signal: AbortSignal): Promise<never> {

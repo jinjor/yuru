@@ -2,7 +2,6 @@ const EXCERPT_MAX_CHARS = 160;
 const EXCERPT_PREFIX = "...";
 const EXCERPT_SUFFIX = "...";
 
-// 行の中の範囲。UTF-16 の文字位置で、end は含まない。
 interface LineRange {
   start: number;
   end: number;
@@ -13,8 +12,6 @@ interface LineExcerpt {
   ranges: LineRange[];
 }
 
-// 一覧に 1 行で出せるよう、行を最初の範囲の周辺だけに切り詰める。範囲も切り詰めた後の位置にする。
-// contextBefore は、最初の範囲の前に残す文字数。
 export function excerptLine(
   line: string,
   ranges: readonly LineRange[],

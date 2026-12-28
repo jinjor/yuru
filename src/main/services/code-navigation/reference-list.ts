@@ -6,17 +6,14 @@ import { excerptLine } from "../../infra/line-excerpt.js";
 import type { SourceTexts } from "./source-texts.js";
 
 const REFERENCE_LIMIT = 500;
-// 行番号も並ぶ狭い一覧で、識別子が右に隠れない長さにする。
 const EXCERPT_CONTEXT_BEFORE = 16;
 
 interface FoundReferences {
-  // ファイルごとに続けて並んでいること。
   references: readonly FileRange[];
   truncated: boolean;
 }
 
-// 参照を、行の抜粋を付けてファイルごとにまとめる。
-export async function toCodeReferences(
+export async function buildCodeReferences(
   worktreePath: string,
   { references, truncated }: FoundReferences,
   sourceTexts: SourceTexts,
@@ -24,7 +21,7 @@ export async function toCodeReferences(
   const shown = references.slice(0, REFERENCE_LIMIT);
   const files: CodeSearchFileResult[] = [];
   for (const reference of shown) {
-    const relativePath = toRelativePath(worktreePath, reference.path);
+    const relativePath = formatRelativePath(worktreePath, reference.path);
     let file = files.at(-1);
     if (file?.path !== relativePath) {
       file = { path: relativePath, matches: [] };
@@ -45,7 +42,6 @@ export async function toCodeReferences(
   };
 }
 
-// 画面で使う、"/" 区切りの相対パス。
-export function toRelativePath(worktreePath: string, filePath: string): string {
+export function formatRelativePath(worktreePath: string, filePath: string): string {
   return path.relative(worktreePath, filePath).split(path.sep).join("/");
 }

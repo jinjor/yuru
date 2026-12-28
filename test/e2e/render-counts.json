@@ -45,31 +45,31 @@
       "renders": 421
     },
     "code-navigation.test.ts › Cmd+ホバーで識別子に下線を引き、Cmd+クリックで定義へ移る": {
-      "commits": 42,
-      "renders": 819
+      "commits": 44,
+      "renders": 910
     },
     "code-navigation.test.ts › Topic の worktree でも、その worktree の中で定義と参照を探す": {
-      "commits": 55,
-      "renders": 1554
+      "commits": 56,
+      "renders": 1564
     },
     "code-navigation.test.ts › import のパスから移り、検索の強調や同じ行への移り直しでもずれない": {
-      "commits": 48,
-      "renders": 1156
+      "commits": 50,
+      "renders": 1172
     },
     "code-navigation.test.ts › staged の差分では、その本文から探し、同じファイルの中では差分の表示を保つ": {
       "commits": 32,
-      "renders": 902
+      "renders": 899
     },
     "code-navigation.test.ts › アプリを終了すると解析サーバーも終わる": {
-      "commits": 29,
-      "renders": 781
+      "commits": 35,
+      "renders": 820
     },
     "code-navigation.test.ts › 参照の一覧から続けて開き、閉じると元の検索に戻る": {
-      "commits": 53,
-      "renders": 1558
+      "commits": 61,
+      "renders": 1825
     },
     "code-navigation.test.ts › 識別子の無いところでは参照検索を選べず、対象外のファイルではメニューを出さない": {
-      "commits": 39,
+      "commits": 40,
       "renders": 936
     },
     "edit-mode.test.ts › staged 差分では編集が無効で、unstaged からは作業ツリーを編集できる": {

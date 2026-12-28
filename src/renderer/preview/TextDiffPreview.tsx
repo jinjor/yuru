@@ -25,7 +25,6 @@ interface TextDiffPreviewProps {
   worktreeId: string;
 }
 
-// 分割した行と、その元の本文。画面に出ている行の位置は、この本文の中の位置として扱う。
 interface TokenizedDocument {
   lines: SourceLine[];
   content: string;

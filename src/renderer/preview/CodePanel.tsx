@@ -18,16 +18,13 @@ import styles from "./preview.module.css";
 
 interface CodePanelProps {
   onClose: () => void;
-  // コードの中の識別子を起点に参照を探す。scope は、起点のファイルを今と同じ表示で開き直すためのもの。
   onFindReferences: (origin: CodeNavigationOrigin, scope: GitChangeScope | undefined) => void;
   onSelectionChange: (selection: PreviewSelection) => void;
-  // scope は Changes pane から選んだ時だけ入る。なしは現在の作業状態から解決する。
   selection: PreviewSelection;
   worktreeId: string;
   worktreeLabel: string;
 }
 
-// 行を指定せずに開いたとき。選び直しても、見ている位置を動かさない。
 const NO_SCROLL_TARGET: ScrollTarget = {};
 
 function resolvePreviewScope(
@@ -53,13 +50,9 @@ interface ModeState {
   selectionKey: string;
   scrollTarget: ScrollTarget;
   mode: FileViewMode;
-  // 差分の有無が確定してから決めたモードか。
   resolved: boolean;
 }
 
-// 選択が変わったら既定モードに戻す。Files 経由で gitState の到着を待っていた場合は、
-// 差分の有無が確定した時点で既定モードを確定する (手動で切り替えた後は上書きしない)。
-// 編集モードは行を指定して開けないので、同じファイルの行を選び直したら閲覧に戻す。
 function resolveModeState(current: ModeState, defaults: ModeState): ModeState {
   if (current.selectionKey !== defaults.selectionKey || (!current.resolved && defaults.resolved)) {
     return defaults;
@@ -139,7 +132,6 @@ export function CodePanel({
         : scope === "staged"
           ? "Switch to the unstaged diff to edit"
           : undefined;
-  // 同じファイルの中の移動では、今の差分の表示を保つ。
   const openLocation = (location: CodeLocation): void => {
     onSelectionChange({
       path: location.path,

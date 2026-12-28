@@ -20,7 +20,7 @@ beforeEach(() => {
   recordAppWarning = vi.fn();
   codeNavigation = new CodeNavigation({
     errors: {
-      toAppError: (error: unknown) => ({ code: "unknown", message: String(error) }),
+      formatAppError: (error: unknown) => ({ code: "unknown", message: String(error) }),
       recordAppWarning,
     } as unknown as Errors,
     // worktree の ID に、そのままパスを使う。
@@ -59,7 +59,7 @@ function at(relativePath: string, code: string): CodeNavigationOrigin {
   const symbolName =
     /[\w$./@-]*$/.exec(content.slice(0, offset))?.[0] +
     (/^[\w$./@-]*/.exec(content.slice(offset))?.[0] ?? "");
-  return { path: relativePath, content, line: before.length, column, symbolName };
+  return { path: relativePath, content, lineNumber: before.length, utf16Column: column, symbolName };
 }
 
 // ディスクにあるファイルの、marker の直後の識別子を起点にする。
@@ -425,7 +425,7 @@ test("別の worktree を解析すると、前の解析サーバーは終わる"
     const root = path.join(worktreePath, name);
     const content = fs.readFileSync(path.join(root, "a.ts"), "utf-8");
     const line = content.split("\n").lastIndexOf("foo;") + 1;
-    return await codeNavigation.findDefinition(root, { path: "a.ts", content, line, column: 1, symbolName: "foo" });
+    return await codeNavigation.findDefinition(root, { path: "a.ts", content, lineNumber: line, utf16Column: 1, symbolName: "foo" });
   };
 
   assert.deepEqual(await inWorktree("one"), { path: "a.ts", lineNumber: 1 });

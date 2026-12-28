@@ -4,7 +4,6 @@ import { getRipgrepPath } from "../../../infra/ripgrep.js";
 
 const TYPESCRIPT_GLOB = "*.{ts,tsx,mts,cts}";
 
-// .gitignore で除かれていない TypeScript のファイルのうち、names のどれかを単語として含むもの。
 export async function findFilesContainingNames(
   worktreePath: string,
   names: readonly string[],
@@ -30,7 +29,6 @@ export async function findFilesContainingNames(
       worktreePath,
     );
   } catch (error) {
-    // 1 件も無いときの終了コード。
     if (isExitCode(error, 1)) {
       return [];
     }
