@@ -24,8 +24,12 @@ function buildMenuTemplate(items: readonly MenuItem[]): MenuItemConstructorOptio
   });
 }
 
-export function popupMenu(items: readonly MenuItem[]): void {
-  Menu.buildFromTemplate(buildMenuTemplate(items)).popup();
+// items をメニューにして、マウスの位置に出す。返す Promise は、メニューが閉じたら解決する。
+// 項目を選んで閉じたときは、その click が先に呼ばれる。
+export function popupMenu(items: readonly MenuItem[]): Promise<void> {
+  return new Promise((resolve) => {
+    Menu.buildFromTemplate(buildMenuTemplate(items)).popup({ callback: resolve });
+  });
 }
 
 let applicationMenuSet = false;

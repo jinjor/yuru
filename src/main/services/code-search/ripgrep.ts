@@ -5,9 +5,11 @@ import type {
   CodeSearchResult,
 } from "../../../shared/code-search.js";
 import { spawnChildProcess } from "../../infra/exec.js";
+import { excerptLine } from "../../infra/line-excerpt.js";
 import { getRipgrepPath } from "../../infra/ripgrep.js";
 
 export const CODE_SEARCH_RESULT_LIMIT = 500;
+const EXCERPT_CONTEXT_BEFORE = 48;
 
 interface RipgrepMatchMessage {
   type: "match";
@@ -26,11 +28,6 @@ interface ParsedCodeSearchMatch {
   path: string;
   match: CodeSearchMatch;
 }
-
-const SEARCH_PREVIEW_MAX_CHARS = 160;
-const SEARCH_PREVIEW_CONTEXT_BEFORE = 48;
-const SEARCH_PREVIEW_PREFIX = "...";
-const SEARCH_PREVIEW_SUFFIX = "...";
 
 class CodeSearchCancelledError extends Error {
   constructor() {
@@ -230,47 +227,11 @@ function parseCodeSearchMatch(message: RipgrepMatchMessage): CodeSearchMatch {
   const fullLineRanges = message.data.submatches.map((range) =>
     convertByteRangeToUtf16(line, range.start, range.end),
   );
-  const preview = buildPreviewLine(line, fullLineRanges);
+  const preview = excerptLine(line, fullLineRanges, EXCERPT_CONTEXT_BEFORE);
   return {
     lineNumber: message.data.line_number,
     line: preview.line,
     ranges: preview.ranges,
-  };
-}
-
-function buildPreviewLine(
-  line: string,
-  ranges: CodeSearchRange[],
-): { line: string; ranges: CodeSearchRange[] } {
-  if (ranges.length === 0) {
-    return {
-      line: line.trimStart().slice(0, SEARCH_PREVIEW_MAX_CHARS),
-      ranges: [],
-    };
-  }
-
-  const firstRange = ranges[0];
-  const sliceStart = Math.max(0, firstRange.start - SEARCH_PREVIEW_CONTEXT_BEFORE);
-  const sliceEnd = Math.min(
-    line.length,
-    Math.max(sliceStart + SEARCH_PREVIEW_MAX_CHARS, firstRange.end),
-  );
-  const prefix = sliceStart > 0 ? SEARCH_PREVIEW_PREFIX : "";
-  const suffix = sliceEnd < line.length ? SEARCH_PREVIEW_SUFFIX : "";
-  const previewText = line.slice(sliceStart, sliceEnd);
-  const rawTrimOffset = previewText.length - previewText.trimStart().length;
-  const trimOffset = Math.min(rawTrimOffset, firstRange.start - sliceStart);
-  const previewLine = `${prefix}${previewText.slice(trimOffset)}${suffix}`;
-  const previewOffset = sliceStart + trimOffset - prefix.length;
-
-  return {
-    line: previewLine,
-    ranges: ranges
-      .filter((range) => range.end > sliceStart && range.start < sliceEnd)
-      .map((range) => ({
-        start: Math.max(prefix.length, range.start - previewOffset),
-        end: Math.min(previewLine.length - suffix.length, range.end - previewOffset),
-      })),
   };
 }
 

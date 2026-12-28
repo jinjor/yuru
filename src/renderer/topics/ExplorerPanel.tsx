@@ -5,18 +5,22 @@ import {
   type RefObject,
   useCallback,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
 import { FileDiff, Folder, Search } from "lucide-react";
-import type { WorktreeGitState } from "../../shared/changes";
+import type { GitChangeScope, WorktreeGitState } from "../../shared/changes";
+import type { CodeNavigationOrigin } from "../../shared/code-navigation";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { useElementSize } from "../lib/useElementSize";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { ChangesPane } from "../changes/ChangesPane";
 import { FilesPane, type FilesPaneHandle } from "../files/FilesPane";
+import { invoke } from "../lib/ipc";
 import { CodeSearchPane } from "../search/CodeSearchPane";
+import { ReferencesPane, type ReferencesLoad } from "../search/ReferencesPane";
 import { PanelHeader } from "../lib/PanelHeader";
 import { Tab } from "../lib/Tab";
 import { useLive } from "../lib/useLive";
@@ -79,6 +83,48 @@ function noop(): void {}
 
 export interface ExplorerPanelHandle {
   showDirectory: (path: string) => void;
+  // Search タブに切り替えて、参照の一覧を出す。scope は、起点のファイルを開いている差分。
+  findReferences: (origin: CodeNavigationOrigin, scope: GitChangeScope | undefined) => void;
+}
+
+// 出している参照の一覧。探し直すたびに id を変える。
+interface ReferenceSearch {
+  id: number;
+  origin: CodeNavigationOrigin;
+  scope: GitChangeScope | undefined;
+  load: ReferencesLoad;
+}
+
+// 参照の一覧。閉じると null になり、隠していた検索がそのまま現れる。
+function useReferenceSearch(worktreeId: string): {
+  referenceSearch: ReferenceSearch | null;
+  startReferenceSearch: ExplorerPanelHandle["findReferences"];
+  closeReferences: () => void;
+} {
+  const [referenceSearch, setReferenceSearch] = useState<ReferenceSearch | null>(null);
+  const referenceSearchIdRef = useRef(0);
+  const closeReferences = useCallback((): void => {
+    setReferenceSearch(null);
+    void invoke("codeNavigation:cancelReferenceSearch");
+  }, []);
+  const startReferenceSearch = useCallback(
+    (origin: CodeNavigationOrigin, scope: GitChangeScope | undefined): void => {
+      const id = ++referenceSearchIdRef.current;
+      setReferenceSearch({ id, origin, scope, load: { status: "loading" } });
+      void invoke("codeNavigation:findReferences", worktreeId, origin).then((result) => {
+        const load: ReferencesLoad = result.ok
+          ? { status: "ready", references: result.data }
+          : { status: "failed", error: result.error };
+        // 待っている間に閉じたか、別の参照を探し始めていたら捨てる。
+        setReferenceSearch((current) => (current?.id === id ? { ...current, load } : current));
+      });
+    },
+    [worktreeId],
+  );
+  return useMemo(
+    () => ({ referenceSearch, startReferenceSearch, closeReferences }),
+    [referenceSearch, startReferenceSearch, closeReferences],
+  );
 }
 
 interface ExplorerPanelProps {
@@ -112,7 +158,11 @@ export function ExplorerPanel({
     },
     [onActiveTabChange],
   );
-  const showSearch = useCallback(() => selectTab("search"), [selectTab]);
+  const { referenceSearch, startReferenceSearch, closeReferences } = useReferenceSearch(worktreeId);
+  const showSearch = useCallback(() => {
+    closeReferences();
+    selectTab("search");
+  }, [closeReferences, selectTab]);
   const filesPaneRef = useRef<FilesPaneHandle>(null);
   useImperativeHandle(
     ref,
@@ -126,8 +176,12 @@ export function ExplorerPanel({
         }
         filesPaneRef.current.showDirectory(path);
       },
+      findReferences(origin, scope): void {
+        onActiveTabChange("search");
+        startReferenceSearch(origin, scope);
+      },
     }),
-    [onActiveTabChange],
+    [onActiveTabChange, startReferenceSearch],
   );
   useCommandShortcut({ key: "f", shift: true }, showSearch);
   const gitState = useLive("changes:gitState", worktreeId).value ?? noGitState;
@@ -191,7 +245,7 @@ export function ExplorerPanel({
           worktreeId={worktreeId}
         />
       </Activity>
-      <Activity mode={activeTab === "search" ? "visible" : "hidden"}>
+      <Activity mode={activeTab === "search" && !referenceSearch ? "visible" : "hidden"}>
         <CodeSearchPane
           focusRequest={searchFocusRequest}
           narrow={isNarrow}
@@ -199,6 +253,27 @@ export function ExplorerPanel({
           previewSelection={previewSelection}
           worktreeId={worktreeId}
         />
+      </Activity>
+      <Activity mode={activeTab === "search" ? "visible" : "hidden"}>
+        {referenceSearch && (
+          <ReferencesPane
+            key={referenceSearch.id}
+            load={referenceSearch.load}
+            narrow={isNarrow}
+            onClose={closeReferences}
+            onOpenLocation={(path, line) => {
+              const { origin, scope } = referenceSearch;
+              // 起点のファイルは、探したときに見ていた差分で開かないと行がずれる。
+              onPreviewSelectionChange({
+                path,
+                line,
+                scope: path === origin.path ? scope : undefined,
+              });
+            }}
+            symbolName={referenceSearch.origin.symbolName}
+            worktreeId={worktreeId}
+          />
+        )}
       </Activity>
       <Activity mode={activeTab === "files" ? "visible" : "hidden"}>
         <FilesPane

@@ -26,6 +26,7 @@ import { Layout, layoutHandlers, layoutChannels } from "./services/layout/index.
 import { Topics, topicsHandlers, topicsChannels } from "./services/topics/index.js";
 import { WorktreeFiles, filesHandlers, filesChannels } from "./services/worktree-files/index.js";
 import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
+import { CodeNavigation, codeNavigationHandlers } from "./services/code-navigation/index.js";
 import {
   invokes,
   sends,
@@ -134,6 +135,8 @@ const topics = new Topics(
 const layout = new Layout();
 
 const codeSearch = new CodeSearch({ errors, worktrees });
+
+const codeNavigation = new CodeNavigation({ errors, worktrees });
 
 const changes = new Changes({ errors, worktrees });
 
@@ -331,7 +334,7 @@ async function stopApplicationServices(): Promise<void> {
   planUsage.stopForShutdown();
   live.unsubscribeAll();
   gitHubStatus.stop();
-  await stopChildProcesses();
+  await Promise.all([codeNavigation.stopForShutdown(), stopChildProcesses()]);
   worktrees.stopWatching();
   try {
     await apiServer?.stop();
@@ -357,6 +360,7 @@ function ipcHandlers(): IpcHandlers {
     ...reviewHandlers(review),
     ...filesHandlers(worktreeFiles),
     ...searchHandlers(codeSearch),
+    ...codeNavigationHandlers(codeNavigation),
     ...previewHandlers(preview),
     ...errorsHandlers(errors),
     ...yuruUpdateHandlers(yuruUpdate),

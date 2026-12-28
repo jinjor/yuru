@@ -5,13 +5,13 @@ import type {
   CodeSearchError,
   CodeSearchFileResult,
   CodeSearchMatch,
-  CodeSearchRange,
 } from "../../shared/code-search";
 import type { UnexpectedError } from "../../shared/result";
 import type { PreviewSelection } from "../preview/previewSelection";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
 import { invoke } from "../lib/ipc";
+import { MatchFileGroup, type IndexedMatch } from "./MatchFileGroup";
 import styles from "./CodeSearchPane.module.css";
 
 interface CodeSearchPaneProps {
@@ -30,10 +30,7 @@ interface FlatSearchMatch {
 
 interface IndexedSearchFile {
   file: CodeSearchFileResult;
-  matches: Array<{
-    index: number;
-    match: CodeSearchMatch;
-  }>;
+  matches: IndexedMatch[];
 }
 
 interface SearchRows {
@@ -143,16 +140,13 @@ export function CodeSearchPane({
     };
   }, [worktreeId]);
 
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) {
-      return;
-    }
-    const selectedEl = list.querySelector<HTMLElement>(
-      `[data-code-search-index="${selectedIndex}"]`,
-    );
-    selectedEl?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex]);
+  // キーで選んだ行を見せる。effect にすると、画面に戻っただけのときにもスクロールしてしまう。
+  const moveSelection = (index: number): void => {
+    setSelectedIndex(index);
+    listRef.current
+      ?.querySelectorAll('[role="option"]')
+      [index]?.scrollIntoView({ block: "nearest" });
+  };
 
   const openSelectedMatch = (): void => {
     const selected = flatMatches[selectedIndex];
@@ -190,12 +184,12 @@ export function CodeSearchPane({
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, Math.max(flatMatches.length - 1, 0)));
+      moveSelection(Math.min(selectedIndex + 1, Math.max(flatMatches.length - 1, 0)));
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, 0));
+      moveSelection(Math.max(selectedIndex - 1, 0));
       return;
     }
     if (event.key === "Enter") {
@@ -205,11 +199,7 @@ export function CodeSearchPane({
   };
 
   return (
-    <div
-      className={`${styles.codeSearchPane}${narrow ? ` ${styles.narrow}` : ""}`}
-      role="search"
-      aria-label="Code search"
-    >
+    <div className={styles.codeSearchPane} role="search" aria-label="Code search">
       <CodeSearchInput
         caseSensitive={caseSensitive}
         inputRef={inputRef}
@@ -228,14 +218,15 @@ export function CodeSearchPane({
       />
       <div className={styles.codeSearchResults} ref={listRef} role="listbox" aria-label="Matches">
         {searchRows.files.map(({ file, matches }) => (
-          <CodeSearchFileGroup
+          <MatchFileGroup
             key={file.path}
-            file={file}
+            filePath={file.path}
             matches={matches}
-            onMatchClick={(match) => {
+            narrow={narrow}
+            onMatchClick={({ match }) => {
               onPreviewSelectionChange({ path: file.path, line: match.lineNumber });
             }}
-            onMatchHover={(index) => setSelectedIndex(index)}
+            onMatchHover={({ index }) => setSelectedIndex(index)}
             previewSelection={previewSelection}
             selectedIndex={selectedIndex}
             worktreeId={worktreeId}
@@ -336,92 +327,4 @@ function describeSearch({
     return "No results";
   }
   return truncated ? `Showing first ${limit} matches` : `${matchCount} matches`;
-}
-
-function CodeSearchFileGroup({
-  file,
-  matches,
-  onMatchClick,
-  onMatchHover,
-  previewSelection,
-  selectedIndex,
-  worktreeId,
-}: {
-  file: CodeSearchFileResult;
-  matches: IndexedSearchFile["matches"];
-  onMatchClick: (match: CodeSearchMatch) => void;
-  onMatchHover: (index: number) => void;
-  previewSelection: PreviewSelection | null;
-  selectedIndex: number;
-  worktreeId: string;
-}) {
-  return (
-    <section className={styles.codeSearchFileGroup} role="group" aria-label={file.path}>
-      <div
-        className={styles.codeSearchFileHeader}
-        title={file.path}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          void invoke("worktreeFiles:showPathMenu", worktreeId, file.path);
-        }}
-      >
-        <span className={styles.codeSearchFileName}>{basename(file.path)}</span>
-        <span className={styles.codeSearchFileDir}>{dirname(file.path)}</span>
-        <span className={styles.codeSearchFileCount}>{file.matches.length}</span>
-      </div>
-      {matches.map(({ index, match }) => (
-        <div
-          key={`${file.path}:${match.lineNumber}:${index}`}
-          className={`${styles.codeSearchMatchRow} ${selectedIndex === index ? styles.selected : ""} ${
-            previewSelection?.path === file.path && previewSelection?.line === match.lineNumber
-              ? styles.previewed
-              : ""
-          }`}
-          data-code-search-index={index}
-          role="option"
-          aria-selected={selectedIndex === index}
-          onClick={() => onMatchClick(match)}
-          onMouseMove={() => onMatchHover(index)}
-        >
-          <span className={styles.codeSearchLine}>
-            {renderHighlightedLine(match.line, match.ranges)}
-          </span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function renderHighlightedLine(line: string, ranges: CodeSearchRange[]): React.ReactNode {
-  if (ranges.length === 0) {
-    return line || " ";
-  }
-
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  ranges.forEach((range, index) => {
-    if (range.start > cursor) {
-      parts.push(line.slice(cursor, range.start));
-    }
-    parts.push(
-      <span key={index} className={styles.codeSearchHighlight}>
-        {line.slice(range.start, range.end)}
-      </span>,
-    );
-    cursor = range.end;
-  });
-  if (cursor < line.length) {
-    parts.push(line.slice(cursor));
-  }
-  return parts.length > 0 ? parts : " ";
-}
-
-function basename(filePath: string): string {
-  const index = filePath.lastIndexOf("/");
-  return index >= 0 ? filePath.slice(index + 1) : filePath;
-}
-
-function dirname(filePath: string): string {
-  const index = filePath.lastIndexOf("/");
-  return index >= 0 ? filePath.slice(0, index) : "";
 }

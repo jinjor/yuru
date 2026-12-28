@@ -165,10 +165,14 @@
       }
     }
 
-    .sourceViewerContent {
+    .codeNavigationSurface {
       display: table;
       min-width: 100%;
       border-collapse: collapse;
+
+      &.linked {
+        cursor: pointer;
+      }
     }
 
     .sourceLine {
@@ -224,6 +228,11 @@
       padding: 0 0 0 8px;
       white-space: pre-wrap;
       word-break: break-all;
+    }
+
+    /* 行末に添える blame の注記。コードではないので、リンクのカーソルを出さない。 */
+    .sourceLineEnd {
+      cursor: auto;
     }
 
     .htmlPreview,
@@ -397,5 +406,10 @@
         outline: 1px solid #ffd479;
       }
     }
+  }
+
+  /* Cmd を押している間の、定義へ移れる識別子。DOM を書き換えずに塗るので ::highlight() で指定する。 */
+  ::highlight(code-symbol-link) {
+    text-decoration: underline;
   }
 }

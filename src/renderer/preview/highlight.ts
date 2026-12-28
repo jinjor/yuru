@@ -1,4 +1,5 @@
 import type { BundledLanguage, Highlighter, ThemedToken } from "shiki";
+import { collectCodeSymbols, isCodeNavigationPath, type CodeSymbolRange } from "./codeSymbols";
 
 const theme = "dark-plus";
 
@@ -51,6 +52,7 @@ const extensionToLang: Record<string, BundledLanguage> = {
   jsx: "jsx",
   mjs: "javascript",
   mts: "typescript",
+  cts: "typescript",
   json: "json",
   json5: "json5",
   html: "html",
@@ -109,12 +111,31 @@ function detectLanguage(filePath: string): BundledLanguage | null {
 
 export interface TokenizedLine {
   tokens: ThemedToken[];
+  // 定義ジャンプの対象のファイルのときだけ入る。
+  symbols?: CodeSymbolRange[];
 }
 
 export async function tokenizeCode(
   code: string,
   filePath: string | null,
   fileSize: number | null,
+): Promise<TokenizedLine[]> {
+  if (!filePath || !isCodeNavigationPath(filePath)) {
+    return await highlightLines(code, filePath, fileSize);
+  }
+  const lines = await highlightLines(code, filePath, fileSize, { includeScopes: true });
+  return lines.map(({ tokens }) => ({
+    // scope は大きいので、起点を集めたら捨てる。
+    tokens: tokens.map((token) => ({ ...token, explanation: undefined })),
+    symbols: collectCodeSymbols(tokens),
+  }));
+}
+
+async function highlightLines(
+  code: string,
+  filePath: string | null,
+  fileSize: number | null,
+  { includeScopes = false } = {},
 ): Promise<TokenizedLine[]> {
   if (!filePath || (fileSize ?? 0) > 250_000) {
     return plainTokenize(code);
@@ -136,7 +157,11 @@ export async function tokenizeCode(
       }
     }
 
-    const result = highlighter.codeToTokens(code, { lang, theme });
+    const result = highlighter.codeToTokens(code, {
+      lang,
+      theme,
+      includeExplanation: includeScopes ? "scopeName" : false,
+    });
 
     return result.tokens.map((lineTokens) => ({ tokens: lineTokens }));
   } catch {

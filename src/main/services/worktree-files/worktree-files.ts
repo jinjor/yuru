@@ -114,7 +114,7 @@ export class WorktreeFiles {
     if (!paths) {
       return;
     }
-    popupMenu(pathMenuItems(paths.absolutePath, paths.relativePath));
+    void popupMenu(pathMenuItems(paths.absolutePath, paths.relativePath));
   }
 
   private async resolveFilePaths(

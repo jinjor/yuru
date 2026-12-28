@@ -21,6 +21,9 @@ interface ChildProcessOptions {
   timeoutMs?: number;
 }
 
+// 標準入出力を 3 つともパイプでつないだ子プロセス。
+export type PipedChildProcess = ChildProcessWithoutNullStreams;
+
 interface RunResult {
   stdout: Buffer;
   error: Error | null;
@@ -188,7 +191,7 @@ export async function spawnDetachedProcess(
   child.unref();
 }
 
-function killAndWait(child: ChildProcess): Promise<void> {
+export function killAndWait(child: ChildProcess): Promise<void> {
   if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
     return Promise.resolve();
   }

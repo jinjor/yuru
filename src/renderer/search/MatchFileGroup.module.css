@@ -1,0 +1,108 @@
+@layer features {
+  .matchFileGroup {
+    & + & {
+      border-top: 1px solid var(--border);
+    }
+
+    /* ここまで狭いとディレクトリは省略記号しか出せないので、まるごと落とす
+       (フルパスは行の tooltip に残る)。 */
+    &.narrow .matchFileDir {
+      display: none;
+    }
+
+    .matchFileHeader {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      min-height: 30px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+    }
+
+    .matchFileName {
+      min-width: 0;
+      max-width: 58%;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .matchFileDir {
+      min-width: 0;
+      flex: 1;
+      color: var(--text-subtle);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .matchFileCount {
+      flex-shrink: 0;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      background: #222b39;
+    }
+
+    .matchRow {
+      width: 100%;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      color: var(--text);
+      cursor: pointer;
+
+      &:hover,
+      &.selected {
+        background: var(--bg-hover);
+      }
+
+      &.previewed {
+        background: var(--bg-selected);
+      }
+    }
+
+    .matchLineNumber {
+      flex-shrink: 0;
+      min-width: 4ch;
+      margin-right: 10px;
+      text-align: right;
+      color: var(--text-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .matchLine {
+      min-width: 0;
+      flex: 1;
+      color: #c4cddd;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: pre;
+    }
+
+    .matchHighlight {
+      color: #ffe08a;
+      background: #4c3916;
+      border-radius: 3px;
+    }
+  }
+}

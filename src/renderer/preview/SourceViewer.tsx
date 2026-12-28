@@ -1,14 +1,19 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import type { ThemedToken } from "shiki";
+import { CodeNavigationSurface, type CodeNavigationTarget } from "./CodeNavigationSurface";
+import type { CodeSymbolRange } from "./codeSymbols";
 import { FindBar, type FindState } from "./FindBar";
 import { OverviewRuler, type OverviewRulerMark } from "../lib/OverviewRuler";
+import type { ScrollTarget } from "./previewSelection";
 import styles from "./preview.module.css";
 
 export interface SourceLine {
   tokens: ThemedToken[];
   lineNumber?: number;
   diff?: "added" | "deleted";
+  // 定義ジャンプの起点にできる範囲。対象外のファイルや削除行には無い。
+  symbols?: readonly CodeSymbolRange[];
 }
 
 const DIFF_CLASSES: Record<NonNullable<SourceLine["diff"]>, string> = {
@@ -18,18 +23,21 @@ const DIFF_CLASSES: Record<NonNullable<SourceLine["diff"]>, string> = {
 
 interface SourceViewerProps {
   lines: SourceLine[];
-  scrollToLine?: number;
+  scrollTarget: ScrollTarget;
   focusedLine?: number;
   onFocusLine?: (lineNumber: number) => void;
   focusedLineEnd?: ReactNode;
+  // 定義ジャンプの対象のファイルでだけ渡す。
+  navigationTarget?: CodeNavigationTarget;
 }
 
 export function SourceViewer({
   lines,
-  scrollToLine,
+  scrollTarget,
   focusedLine,
   onFocusLine,
   focusedLineEnd,
+  navigationTarget,
 }: SourceViewerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState<FindState | null>(null);
@@ -50,8 +58,8 @@ export function SourceViewer({
     if (!container) {
       return;
     }
-    const target = scrollToLine
-      ? container.querySelector(`[data-line="${scrollToLine}"]`)
+    const target = scrollTarget.line
+      ? container.querySelector(`[data-line="${scrollTarget.line}"]`)
       : container.querySelector('[role="insertion"], [role="deletion"]');
     if (target) {
       target.scrollIntoView({ block: "center" });
@@ -59,7 +67,7 @@ export function SourceViewer({
     }
     container.scrollTop = 0;
     container.scrollLeft = 0;
-  }, [lines, scrollToLine]);
+  }, [lines, scrollTarget]);
 
   const markers = computeDiffMarkers(lines);
 
@@ -78,12 +86,17 @@ export function SourceViewer({
     <div className={styles.sourceViewer}>
       <FindBar value={find} matchCount={matches.length} onChange={setFind} />
       <div ref={scrollRef} className={styles.sourceViewerScroll} role="code">
-        <div className={styles.sourceViewerContent} onClick={handleClick}>
+        <CodeNavigationSurface
+          lines={lines}
+          target={navigationTarget}
+          scrollTarget={scrollTarget}
+          onClick={handleClick}
+        >
           {lines.map((line, index) => (
             <SourceLineRow
               key={index}
               line={line}
-              highlighted={line.lineNumber === scrollToLine}
+              highlighted={line.lineNumber === scrollTarget.line}
               lineEnd={
                 line.lineNumber !== undefined && line.lineNumber === focusedLine
                   ? focusedLineEnd
@@ -94,7 +107,7 @@ export function SourceViewer({
               activeMatchRef={activeMatchRef}
             />
           ))}
-        </div>
+        </CodeNavigationSurface>
       </div>
       {markers.length > 0 && <OverviewRuler marks={markers} totalLines={lines.length} />}
     </div>
@@ -140,7 +153,7 @@ const SourceLineRow = memo(function SourceLineRow({
         }
       >
         {renderLineTokens(line.tokens, findMatches, activeFindMatch, activeMatchRef)}
-        {lineEnd}
+        {lineEnd && <span className={styles.sourceLineEnd}>{lineEnd}</span>}
         {line.tokens.length === 0 && "\n"}
       </span>
     </div>

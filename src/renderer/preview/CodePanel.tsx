@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { GitChangeScope, GitDiffScope, WorktreeGitState } from "../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
-import { isExternalPath } from "./previewSelection";
+import type { CodeLocation, CodeNavigationOrigin } from "../../shared/code-navigation";
+import { isExternalPath, type PreviewSelection, type ScrollTarget } from "./previewSelection";
 import { getDefaultFileViewMode, type FileViewMode } from "./fileViewMode";
 import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../lib/EmptyState";
@@ -16,13 +17,18 @@ import { PdfPreview } from "./PdfPreview";
 import styles from "./preview.module.css";
 
 interface CodePanelProps {
-  line?: number;
   onClose: () => void;
-  path: string;
-  scope?: GitChangeScope;
+  // コードの中の識別子を起点に参照を探す。scope は、起点のファイルを今と同じ表示で開き直すためのもの。
+  onFindReferences: (origin: CodeNavigationOrigin, scope: GitChangeScope | undefined) => void;
+  onSelectionChange: (selection: PreviewSelection) => void;
+  // scope は Changes pane から選んだ時だけ入る。なしは現在の作業状態から解決する。
+  selection: PreviewSelection;
   worktreeId: string;
   worktreeLabel: string;
 }
+
+// 行を指定せずに開いたとき。選び直しても、見ている位置を動かさない。
+const NO_SCROLL_TARGET: ScrollTarget = {};
 
 function resolvePreviewScope(
   gitState: WorktreeGitState | undefined,
@@ -43,14 +49,39 @@ function resolvePreviewScope(
   return null;
 }
 
+interface ModeState {
+  selectionKey: string;
+  scrollTarget: ScrollTarget;
+  mode: FileViewMode;
+  // 差分の有無が確定してから決めたモードか。
+  resolved: boolean;
+}
+
+// 選択が変わったら既定モードに戻す。Files 経由で gitState の到着を待っていた場合は、
+// 差分の有無が確定した時点で既定モードを確定する (手動で切り替えた後は上書きしない)。
+// 編集モードは行を指定して開けないので、同じファイルの行を選び直したら閲覧に戻す。
+function resolveModeState(current: ModeState, defaults: ModeState): ModeState {
+  if (current.selectionKey !== defaults.selectionKey || (!current.resolved && defaults.resolved)) {
+    return defaults;
+  }
+  if (current.scrollTarget === defaults.scrollTarget) {
+    return current;
+  }
+  const { scrollTarget } = defaults;
+  const leavesEdit = current.mode === "edit" && scrollTarget.line !== undefined;
+  return { ...current, scrollTarget, mode: leavesEdit ? "view" : current.mode };
+}
+
 export function CodePanel({
-  line,
   onClose,
-  path,
-  scope,
+  onFindReferences,
+  onSelectionChange,
+  selection,
   worktreeId,
   worktreeLabel,
 }: CodePanelProps) {
+  const { path, scope } = selection;
+  const scrollTarget: ScrollTarget = selection.line === undefined ? NO_SCROLL_TARGET : selection;
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
   const isExternal = isExternalPath(path);
   const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
@@ -83,27 +114,20 @@ export function CodePanel({
   const hasRenderedPreview = previewKind !== null;
   const selectionKey = JSON.stringify([worktreeId, path, scope ?? null]);
   const defaultMode = getDefaultFileViewMode(previewInfo, resolvedScope !== null);
-  const [modeState, setModeState] = useState<{
-    selectionKey: string;
-    mode: FileViewMode;
-    resolved: boolean;
-  }>(() => ({
+  const defaultModeState: ModeState = {
     selectionKey,
+    scrollTarget,
     mode: defaultMode,
     resolved: isScopeResolved,
-  }));
-
-  let currentModeState = modeState;
-  if (modeState.selectionKey !== selectionKey) {
-    currentModeState = { selectionKey, mode: defaultMode, resolved: isScopeResolved };
-    setModeState(currentModeState);
-  } else if (!modeState.resolved && isScopeResolved) {
-    currentModeState = { selectionKey, mode: defaultMode, resolved: true };
+  };
+  const [modeState, setModeState] = useState(defaultModeState);
+  const currentModeState = resolveModeState(modeState, defaultModeState);
+  if (currentModeState !== modeState) {
     setModeState(currentModeState);
   }
   const mode = currentModeState.mode;
   const handleModeChange = (nextMode: FileViewMode): void => {
-    setModeState({ selectionKey, mode: nextMode, resolved: true });
+    setModeState({ ...defaultModeState, mode: nextMode, resolved: true });
   };
 
   const editDisabledReason = isBinaryPreview
@@ -115,6 +139,14 @@ export function CodePanel({
         : scope === "staged"
           ? "Switch to the unstaged diff to edit"
           : undefined;
+  // 同じファイルの中の移動では、今の差分の表示を保つ。
+  const openLocation = (location: CodeLocation): void => {
+    onSelectionChange({
+      path: location.path,
+      line: location.lineNumber,
+      scope: location.path === path ? scope : undefined,
+    });
+  };
   const targetProps = { path, scope: resolvedScope ?? undefined, worktreeId };
 
   return (
@@ -162,7 +194,14 @@ export function CodePanel({
         ) : isBinaryPreview ? (
           <EmptyState>Binary preview is not available</EmptyState>
         ) : (
-          <TextDiffPreview key={selectionKey} {...targetProps} mode={mode} line={line} />
+          <TextDiffPreview
+            key={selectionKey}
+            {...targetProps}
+            mode={mode}
+            onFindReferences={(origin) => onFindReferences(origin, scope)}
+            onOpenLocation={openLocation}
+            scrollTarget={scrollTarget}
+          />
         )}
       </div>
     </section>

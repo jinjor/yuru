@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { diffArrays } from "diff";
 import { getPreviewInfo } from "./previewInfo";
 import type { GitChangeScope } from "../../shared/changes";
+import type { CodeLocation, CodeNavigationOrigin } from "../../shared/code-navigation";
+import { isCodeNavigationPath } from "./codeSymbols";
 import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./blame/BlameAnnotation";
-import { isExternalPath } from "./previewSelection";
+import { isExternalPath, type ScrollTarget } from "./previewSelection";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
@@ -15,28 +17,50 @@ import { MarkdownPreview } from "./MarkdownPreview";
 
 interface TextDiffPreviewProps {
   mode: FileViewMode;
-  line?: number;
+  onFindReferences: (origin: CodeNavigationOrigin) => void;
+  onOpenLocation: (location: CodeLocation) => void;
   path: string;
   scope?: GitChangeScope;
+  scrollTarget: ScrollTarget;
   worktreeId: string;
 }
 
-export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDiffPreviewProps) {
+// 分割した行と、その元の本文。画面に出ている行の位置は、この本文の中の位置として扱う。
+interface TokenizedDocument {
+  lines: SourceLine[];
+  content: string;
+}
+
+const EMPTY_DOCUMENT: TokenizedDocument = { lines: [], content: "" };
+
+export function TextDiffPreview({
+  mode,
+  onFindReferences,
+  onOpenLocation,
+  path,
+  scope,
+  scrollTarget,
+  worktreeId,
+}: TextDiffPreviewProps) {
   const diffLive = useLive("preview:diffDocument", worktreeId, path, scope ?? null);
   const diffDocument = diffLive.failed ? null : (diffLive.value ?? null);
   const isLoadingDiff = diffLive.loading;
-  const [tokenizedLines, setLines] = useState<SourceLine[]>([]);
-  const openedLocation = JSON.stringify([path, scope ?? null, line ?? null]);
-  const [clickedLine, setClickedLine] = useState<{ location: string; line: number } | null>(null);
-  const focusedLine = clickedLine?.location === openedLocation ? clickedLine.line : line;
-  const focusLine = (lineNumber: number): void => {
-    setClickedLine({ location: openedLocation, line: lineNumber });
-  };
+  const [tokenizedDocument, setTokenizedDocument] = useState(EMPTY_DOCUMENT);
+  const [clickedLine, setClickedLine] = useState<{
+    scope: GitChangeScope | undefined;
+    scrollTarget: ScrollTarget;
+    line: number;
+  } | null>(null);
+  const focusedLine =
+    clickedLine?.scope === scope && clickedLine?.scrollTarget === scrollTarget
+      ? clickedLine.line
+      : scrollTarget.line;
 
   const { kind: displayPreviewKind } = getPreviewInfo(path);
   const originalContent = diffDocument?.originalContent ?? null;
   const currentContent = diffDocument?.currentContent ?? null;
-  const lines = originalContent === null && currentContent === null ? [] : tokenizedLines;
+  const { lines, content: shownContent } =
+    originalContent === null && currentContent === null ? EMPTY_DOCUMENT : tokenizedDocument;
   const fileSize = diffDocument?.size ?? null;
   const isBinary = diffDocument?.isBinary ?? false;
 
@@ -65,6 +89,10 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
       : { status: "ready", blame: blameLive.value ?? null };
   const { commitDetails, requestCommitDetails } = useCommitDetails({ worktreeId, path, scope });
 
+  const focusLine = (lineNumber: number): void => {
+    setClickedLine({ scope, scrollTarget, line: lineNumber });
+  };
+
   useEffect(() => {
     let cancelled = false;
 
@@ -85,7 +113,10 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
 
       const originalLines = original.split("\n");
       const currentLines = current.split("\n");
-      setLines(computeDiffLines(originalTokenized, currentTokenized, originalLines, currentLines));
+      setTokenizedDocument({
+        lines: computeDiffLines(originalTokenized, currentTokenized, originalLines, currentLines),
+        content: current,
+      });
     });
 
     return () => {
@@ -104,7 +135,7 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
       ) : (
         <SourceViewer
           lines={lines}
-          scrollToLine={line}
+          scrollTarget={scrollTarget}
           focusedLine={canFocusLine ? focusedLine : undefined}
           onFocusLine={canFocusLine ? focusLine : undefined}
           focusedLineEnd={
@@ -116,6 +147,11 @@ export function TextDiffPreview({ mode, line, path, scope, worktreeId }: TextDif
                 lineNumber={focusedLine}
               />
             )
+          }
+          navigationTarget={
+            !isExternal && isCodeNavigationPath(path)
+              ? { worktreeId, path, content: shownContent, onOpenLocation, onFindReferences }
+              : undefined
           }
         />
       )}
@@ -215,6 +251,7 @@ function computeDiffLines(
             { content: currentLines[newLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
           ],
           lineNumber: newLineIndex + 1,
+          symbols: currentTokenized[newLineIndex]?.symbols,
           diff: "added",
         });
         newLineIndex++;
@@ -228,6 +265,7 @@ function computeDiffLines(
           { content: currentLines[newLineIndex] ?? "", color: "#d4d4d4", offset: 0 },
         ],
         lineNumber: newLineIndex + 1,
+        symbols: currentTokenized[newLineIndex]?.symbols,
       });
       oldLineIndex++;
       newLineIndex++;

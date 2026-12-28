@@ -176,10 +176,12 @@ function TopicViewContent({
           activeSelection &&
           selectedWorktree && (
             <CodePanel
-              path={activeSelection.path}
-              line={activeSelection.line}
-              scope={activeSelection.scope}
+              selection={activeSelection}
               onClose={closeOpenedFile}
+              onFindReferences={(origin, scope) =>
+                explorerPanelRef.current?.findReferences(origin, scope)
+              }
+              onSelectionChange={openSelection}
               worktreeId={selectedWorktree.worktreeId}
               worktreeLabel={selectedWorktree.label}
             />

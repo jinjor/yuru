@@ -3,6 +3,7 @@ import type { Result, UnexpectedError } from "./result.js";
 import { agentsContract } from "./agents.js";
 import { bookmarksContract } from "./bookmarks.js";
 import { changesContract } from "./changes.js";
+import { codeNavigationContract } from "./code-navigation.js";
 import { codeSearchContract } from "./code-search.js";
 import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
@@ -26,6 +27,7 @@ const Visible = Type.Boolean();
 export const invokes = {
   ...agentsContract.invokes,
   ...bookmarksContract.invokes,
+  ...codeNavigationContract.invokes,
   ...codeSearchContract.invokes,
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,

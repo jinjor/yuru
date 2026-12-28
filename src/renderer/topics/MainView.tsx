@@ -61,10 +61,12 @@ export const MainView = memo(function MainView({
         codePanel={
           previewSelection && (
             <CodePanel
-              path={previewSelection.path}
-              line={previewSelection.line}
-              scope={previewSelection.scope}
+              selection={previewSelection}
               onClose={closePreview}
+              onFindReferences={(origin, scope) =>
+                explorerPanelRef.current?.findReferences(origin, scope)
+              }
+              onSelectionChange={setPreviewSelection}
               worktreeId={worktreeId}
               worktreeLabel="main"
             />

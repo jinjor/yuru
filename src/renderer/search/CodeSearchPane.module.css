@@ -5,10 +5,6 @@
     display: flex;
     flex-direction: column;
 
-    &.narrow .codeSearchFileDir {
-      display: none;
-    }
-
     .codeSearchInput {
       padding: 10px 12px 8px;
     }
@@ -63,95 +59,6 @@
       min-height: 0;
       overflow: auto;
       border-top: 1px solid var(--border);
-    }
-
-    .codeSearchFileGroup + .codeSearchFileGroup {
-      border-top: 1px solid var(--border);
-    }
-
-    .codeSearchFileHeader {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      min-height: 30px;
-      padding: 7px 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--bg-panel);
-    }
-
-    .codeSearchFileName {
-      min-width: 0;
-      max-width: 58%;
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 650;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .codeSearchFileDir {
-      min-width: 0;
-      flex: 1;
-      color: var(--text-subtle);
-      font-size: 11px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .codeSearchFileCount {
-      flex-shrink: 0;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--text-muted);
-      background: #222b39;
-    }
-
-    .codeSearchMatchRow {
-      width: 100%;
-      min-height: 28px;
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      color: var(--text);
-      cursor: pointer;
-
-      &:hover,
-      &.selected {
-        background: var(--bg-hover);
-      }
-
-      &.previewed {
-        background: var(--bg-selected);
-      }
-    }
-
-    .codeSearchLine {
-      min-width: 0;
-      flex: 1;
-      color: #c4cddd;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.2;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: pre;
-    }
-
-    .codeSearchHighlight {
-      color: #ffe08a;
-      background: #4c3916;
-      border-radius: 3px;
     }
   }
 }

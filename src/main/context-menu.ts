@@ -5,5 +5,5 @@ export function showContextMenu(target: ContextMenuTarget): void {
   if (!target.isImage || !target.isMainFrame) {
     return;
   }
-  popupMenu([{ kind: "action", label: "Copy Image", click: target.copyImage }]);
+  void popupMenu([{ kind: "action", label: "Copy Image", click: target.copyImage }]);
 }
