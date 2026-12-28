@@ -59,6 +59,34 @@ test("buildMetricsReport は変化が無ければその旨を返す", () => {
   assert.equal(report.table, "指標に変化はありません。");
 });
 
+test("buildMetricsReport は渡された備考を行と表に載せ、悪化した指標に備考が無ければ記入を促す", () => {
+  const report = buildMetricsReport({
+    codeMetrics: {
+      before: { files: 1, functions: 1, lines: 2 },
+      after: { files: 2, functions: 2, lines: 1 },
+    },
+    execCounts: {
+      before: { tests: { "a.test.ts › t": { "git diff": 1 } } },
+      after: { tests: { "a.test.ts › t": { "git diff": 2 } } },
+    },
+    renderCounts: { before: null, after: null },
+    notes: { ファイル数: "新規追加", "E2E実行 / git diff": "差分の取得を追加" },
+  });
+
+  assert.deepEqual(
+    report.rows.map(({ label, note }) => [label, note]),
+    [
+      ["ファイル数", "新規追加"],
+      ["src の行数", ""],
+      ["関数の数", "（要記入）"],
+      ["外部コマンド合計", "（要記入）"],
+      ["git diff", "差分の取得を追加"],
+    ],
+  );
+  assert.match(report.table, /\| 新規追加 +\|/);
+  assertVerticalPipesAligned(report.table);
+});
+
 test("buildMetricsReport は min が無くても higherIsBetter な指標の増減を正しく良悪判定する", () => {
   const report = buildMetricsReport({
     codeMetrics: {

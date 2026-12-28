@@ -299,12 +299,7 @@ export function formatMetricsReportTable(rows) {
     return "指標に変化はありません。";
   }
   const header = ["区分", "指標", "変化", "備考"];
-  const cells = rows.map((row) => [
-    row.category,
-    row.label,
-    row.change,
-    row.worsened ? WORSENED_NOTE_PLACEHOLDER : "",
-  ]);
+  const cells = rows.map((row) => [row.category, row.label, row.change, row.note]);
   const allRows = [header, ...cells];
   const widths = [0, 1, 2].map((col) => Math.max(...allRows.map((row) => displayWidth(row[col]))));
   const noteWidth = Math.max(displayWidth(header[3]), ...cells.map((row) => displayWidth(row[3])));
@@ -325,11 +320,22 @@ export function formatMetricsReportTable(rows) {
   return lines.join("\n");
 }
 
-export function buildMetricsReport({ codeMetrics, execCounts, renderCounts }) {
+function findNote(row, notes) {
+  return (
+    notes[`${row.category} / ${row.label}`] ??
+    notes[row.label] ??
+    (row.worsened ? WORSENED_NOTE_PLACEHOLDER : "")
+  );
+}
+
+export function buildMetricsReport({ codeMetrics, execCounts, renderCounts, notes = {} }) {
   const code = collectCodeMetricsRows(codeMetrics?.before ?? null, codeMetrics?.after ?? null);
   const exec = collectExecCountRows(execCounts?.before ?? null, execCounts?.after ?? null);
   const render = collectRenderCountRows(renderCounts?.before ?? null, renderCounts?.after ?? null);
-  const rows = [...code.rows, ...exec.rows, ...render.rows];
+  const rows = [...code.rows, ...exec.rows, ...render.rows].map((row) => ({
+    ...row,
+    note: findNote(row, notes),
+  }));
   const hints = [...code.hints, ...exec.hints, ...render.hints];
   return {
     rows,
@@ -338,20 +344,23 @@ export function buildMetricsReport({ codeMetrics, execCounts, renderCounts }) {
   };
 }
 
-export function reportRepositoryMetrics(repoRoot, baseRef = "HEAD") {
+export function reportRepositoryMetrics(
+  repoRoot,
+  baseRef = "HEAD",
+  { headRef = null, notes = {} } = {},
+) {
+  const readsWorkingTree = headRef === null;
+  const readBoth = (relativePath) => ({
+    before: readJsonFromGit(repoRoot, baseRef, relativePath),
+    after: readsWorkingTree
+      ? readJsonFromWorktree(repoRoot, relativePath)
+      : readJsonFromGit(repoRoot, headRef, relativePath),
+  });
   return buildMetricsReport({
-    codeMetrics: {
-      before: readJsonFromGit(repoRoot, baseRef, CODE_METRICS_PATH),
-      after: readJsonFromWorktree(repoRoot, CODE_METRICS_PATH),
-    },
-    execCounts: {
-      before: readJsonFromGit(repoRoot, baseRef, EXEC_COUNTS_PATH),
-      after: readJsonFromWorktree(repoRoot, EXEC_COUNTS_PATH),
-    },
-    renderCounts: {
-      before: readJsonFromGit(repoRoot, baseRef, RENDER_COUNTS_PATH),
-      after: readJsonFromWorktree(repoRoot, RENDER_COUNTS_PATH),
-    },
+    codeMetrics: readBoth(CODE_METRICS_PATH),
+    execCounts: readBoth(EXEC_COUNTS_PATH),
+    renderCounts: readBoth(RENDER_COUNTS_PATH),
+    notes,
   });
 }
 
