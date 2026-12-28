@@ -37,6 +37,7 @@ export class FileChangeLog {
 
   // 前に取り出してから変わったファイルを取り出す。
   takeChanges(): FileChange[] {
+    this.hasMissedChanges();
     const changes = Array.from(this.pendingPaths, (changedPath): FileChange => {
       return { path: changedPath, kind: fs.existsSync(changedPath) ? "changed" : "deleted" };
     });

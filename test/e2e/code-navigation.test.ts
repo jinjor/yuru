@@ -207,7 +207,13 @@ test("Cmd+ホバーで識別子に下線を引き、Cmd+クリックで定義へ
       explorerPanel(window).getByRole("tab", { name: "Files", exact: true, selected: true }),
     ).toBeVisible();
 
-    // 定義そのものからは移らず、同じファイルの中へは移る
+    // 定義そのものには下線が付かず移らない。同じファイルの中へは移る
+    const definitionPos = await locateText(codeLine(window, 82), "target");
+    await window.mouse.move(definitionPos.x, definitionPos.y);
+    await window.keyboard.down("Meta");
+    await window.waitForTimeout(250);
+    expect(await linkedText(window)).toBeNull();
+    await window.keyboard.up("Meta");
     await commandClick(window, codeLine(window, 82), "target");
     await commandClick(window, codeLine(window, 83), "n;");
     await expectPreviewPath(window, "src/lib.ts");

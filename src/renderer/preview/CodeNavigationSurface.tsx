@@ -1,4 +1,13 @@
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { CodeLocation, CodeNavigationOrigin } from "../../shared/code-navigation";
 import { invoke } from "../lib/ipc";
 import { resultDataOrNull } from "../lib/result";
@@ -14,6 +23,8 @@ import {
 import styles from "./preview.module.css";
 
 const LINK_HIGHLIGHT_NAME = "code-symbol-link";
+// Cmd+C や Cmd+F のようなショートカットの途中で、解析サーバーを起動しないための短い待ち。
+const HOVER_RESOLVE_DELAY_MS = 100;
 
 // 表示中のファイルと、問い合わせの答えの使い方。
 export interface CodeNavigationTarget {
@@ -36,8 +47,22 @@ interface CodeNavigationSurfaceProps {
   children: ReactNode;
 }
 
-// コードの行を並べる入れ物。Cmd を押している間は、ポインタの下の識別子に下線を引き、クリックを
-// 定義ジャンプにする。
+interface HoverQuery {
+  symbol: CodeSymbol;
+  id: number;
+  timer: ReturnType<typeof setTimeout> | null;
+  state: "pending" | "resolved";
+  location: CodeLocation | null;
+}
+
+interface HoverSource {
+  worktreeId: string;
+  path: string;
+  content: string;
+}
+
+// コードの行を並べる入れ物。Cmd を押しながら指している識別子に定義があるときだけ下線を引き、
+// クリックで定義へ移る。
 export function CodeNavigationSurface({
   lines,
   target,
@@ -47,57 +72,16 @@ export function CodeNavigationSurface({
 }: CodeNavigationSurfaceProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<PointerPosition | null>(null);
-  const [linkRange, setLinkRange] = useState<Range | null>(null);
-  const isEnabled = target !== undefined;
-
-  const updateLink = useCallback(
-    (isCommandPressed: boolean): void => {
-      const surface = surfaceRef.current;
-      const pointer = pointerRef.current;
-      const next =
-        isEnabled && isCommandPressed && surface && pointer
-          ? (locateSymbol(surface, lines, pointer)?.range ?? null)
-          : null;
-      setLinkRange((current) => (isSameRange(current, next) ? current : next));
-    },
-    [isEnabled, lines],
+  const source = target
+    ? { worktreeId: target.worktreeId, path: target.path, content: target.content }
+    : null;
+  const { hasLink, clearHover, updateLink, getResolvedLocation } = useHoverDefinition(
+    surfaceRef,
+    pointerRef,
+    lines,
+    source,
+    scrollTarget,
   );
-
-  // Cmd はポインタを止めたままでも押される。
-  useEffect(() => {
-    if (!isEnabled) {
-      return;
-    }
-    const handleKey = (event: KeyboardEvent): void => {
-      if (event.key === "Meta") {
-        updateLink(event.type === "keydown");
-      }
-    };
-    // Cmd+Tab などで離れると、keyup は届かない。
-    const clearLink = (): void => setLinkRange(null);
-    window.addEventListener("keydown", handleKey);
-    window.addEventListener("keyup", handleKey);
-    window.addEventListener("blur", clearLink);
-    return () => {
-      window.removeEventListener("keydown", handleKey);
-      window.removeEventListener("keyup", handleKey);
-      window.removeEventListener("blur", clearLink);
-    };
-  }, [isEnabled, updateLink]);
-
-  // 行が変わると、下線を引いていた文字は別のものになる。
-  useEffect(() => () => setLinkRange(null), [lines]);
-
-  // 検索の強調と重ねられて、行を描き直さずに済むよう、DOM を変えずに塗る。
-  useEffect(() => {
-    if (!linkRange) {
-      return;
-    }
-    CSS.highlights.set(LINK_HIGHLIGHT_NAME, new Highlight(linkRange));
-    return () => {
-      CSS.highlights.delete(LINK_HIGHLIGHT_NAME);
-    };
-  }, [linkRange]);
 
   // 答えやメニューを待っている、最後の操作。別の場所を操作したり、別のファイルや画面へ
   // 移ったりしたら進めて、古い答えで画面を動かさない。
@@ -112,6 +96,7 @@ export function CodeNavigationSurface({
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     const operationId = ++operationIdRef.current;
     if (!target || !event.metaKey) {
+      clearHover();
       onClick(event);
       return;
     }
@@ -119,7 +104,15 @@ export function CodeNavigationSurface({
     if (!symbol || window.getSelection()?.isCollapsed === false) {
       return;
     }
-    const origin = toOrigin(target, symbol);
+    const cached = getResolvedLocation(symbol);
+    if (cached.resolved) {
+      if (cached.location) {
+        target.onOpenLocation(cached.location);
+      }
+      return;
+    }
+    clearHover();
+    const origin = toOrigin(target.path, target.content, symbol);
     void invoke("codeNavigation:findDefinition", target.worktreeId, origin).then((result) => {
       const location = resultDataOrNull(result);
       if (location && operationIdRef.current === operationId) {
@@ -137,7 +130,7 @@ export function CodeNavigationSurface({
     const symbol = locateSymbol(event.currentTarget, lines, toPointerPosition(event))?.symbol;
     void invoke("codeNavigation:showCodeMenu", symbol !== undefined).then((result) => {
       if (symbol && resultDataOrNull(result) && operationIdRef.current === operationId) {
-        target.onFindReferences(toOrigin(target, symbol));
+        target.onFindReferences(toOrigin(target.path, target.content, symbol));
       }
     });
   };
@@ -145,7 +138,7 @@ export function CodeNavigationSurface({
   return (
     <div
       ref={surfaceRef}
-      className={`${styles.codeNavigationSurface} ${linkRange ? styles.linked : ""}`}
+      className={`${styles.codeNavigationSurface} ${hasLink ? styles.linked : ""}`}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onMouseMove={(event) => {
@@ -154,7 +147,7 @@ export function CodeNavigationSurface({
       }}
       onMouseLeave={() => {
         pointerRef.current = null;
-        updateLink(false);
+        clearHover();
       }}
     >
       {children}
@@ -162,12 +155,166 @@ export function CodeNavigationSurface({
   );
 }
 
+// Cmd を押しながら指している識別子に定義があるかを問い合わせ、飛べるときだけ下線を引く。
+function useHoverDefinition(
+  surfaceRef: RefObject<HTMLDivElement | null>,
+  pointerRef: RefObject<PointerPosition | null>,
+  lines: readonly SurfaceLine[],
+  source: HoverSource | null,
+  scrollTarget: ScrollTarget,
+) {
+  const hoverStateRef = useRef<{ nextId: number; active: HoverQuery | null }>({
+    nextId: 0,
+    active: null,
+  });
+  const [linkRange, setLinkRange] = useState<Range | null>(null);
+  const worktreeId = source?.worktreeId;
+  const targetPath = source?.path;
+  const targetContent = source?.content;
+
+  const clearHover = useCallback((): void => {
+    const active = hoverStateRef.current.active;
+    if (active?.timer) {
+      clearTimeout(active.timer);
+    }
+    hoverStateRef.current.active = null;
+    setLinkRange((current) => (current === null ? current : null));
+  }, []);
+
+  const updateLink = useCallback(
+    (isCommandPressed: boolean): void => {
+      const surface = surfaceRef.current;
+      const pointer = pointerRef.current;
+      const activeSource =
+        worktreeId !== undefined && targetPath !== undefined && targetContent !== undefined
+          ? { worktreeId, path: targetPath, content: targetContent }
+          : null;
+      const pointed =
+        isCommandPressed && surface && pointer && activeSource
+          ? locateSymbol(surface, lines, pointer)
+          : null;
+      if (!activeSource || !pointed) {
+        clearHover();
+        return;
+      }
+      if (isSameSymbol(hoverStateRef.current.active?.symbol ?? null, pointed.symbol)) {
+        return;
+      }
+      clearHover();
+      const id = ++hoverStateRef.current.nextId;
+      const query: HoverQuery = {
+        symbol: pointed.symbol,
+        id,
+        timer: null,
+        state: "pending",
+        location: null,
+      };
+      query.timer = setTimeout(() => {
+        query.timer = null;
+        const origin = toOrigin(activeSource.path, activeSource.content, query.symbol);
+        void invoke("codeNavigation:findDefinition", activeSource.worktreeId, origin).then(
+          (result) => {
+            if (hoverStateRef.current.active?.id !== id) {
+              return;
+            }
+            const location = resultDataOrNull(result);
+            query.state = "resolved";
+            query.location = location;
+            const nextRange = location ? pointed.range : null;
+            setLinkRange((current) => (isSameRange(current, nextRange) ? current : nextRange));
+          },
+        );
+      }, HOVER_RESOLVE_DELAY_MS);
+      hoverStateRef.current.active = query;
+    },
+    [clearHover, lines, pointerRef, surfaceRef, targetContent, targetPath, worktreeId],
+  );
+
+  useCommandKeyHover(worktreeId !== undefined, updateLink, clearHover);
+  useEffect(
+    () => () => clearHover(),
+    [clearHover, lines, scrollTarget, targetContent, targetPath, worktreeId],
+  );
+  useLinkHighlight(linkRange);
+
+  const getResolvedLocation = useCallback(
+    (symbol: CodeSymbol): { resolved: boolean; location: CodeLocation | null } => {
+      const active = hoverStateRef.current.active;
+      return active?.state === "resolved" && isSameSymbol(active.symbol, symbol)
+        ? { resolved: true, location: active.location }
+        : { resolved: false, location: null };
+    },
+    [],
+  );
+
+  const hasLink = linkRange !== null;
+  return useMemo(
+    () => ({ hasLink, clearHover, updateLink, getResolvedLocation }),
+    [clearHover, getResolvedLocation, hasLink, updateLink],
+  );
+}
+
+function useCommandKeyHover(
+  isEnabled: boolean,
+  updateLink: (isCommandPressed: boolean) => void,
+  clearHover: () => void,
+): void {
+  useEffect(() => {
+    if (!isEnabled) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Meta") {
+        updateLink(true);
+      } else if (event.metaKey) {
+        clearHover();
+      }
+    };
+    const handleKeyUp = (event: KeyboardEvent): void => {
+      if (event.key === "Meta") {
+        clearHover();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", clearHover);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", clearHover);
+    };
+  }, [clearHover, isEnabled, updateLink]);
+}
+
+function useLinkHighlight(linkRange: Range | null): void {
+  useEffect(() => {
+    if (!linkRange) {
+      return;
+    }
+    CSS.highlights.set(LINK_HIGHLIGHT_NAME, new Highlight(linkRange));
+    return () => {
+      CSS.highlights.delete(LINK_HIGHLIGHT_NAME);
+    };
+  }, [linkRange]);
+}
+
 function toPointerPosition(event: MouseEvent): PointerPosition {
   return { x: event.clientX, y: event.clientY };
 }
 
+function isSameSymbol(a: CodeSymbol | null, b: CodeSymbol | null): boolean {
+  return (
+    a !== null &&
+    b !== null &&
+    a.lineNumber === b.lineNumber &&
+    a.column === b.column &&
+    a.name === b.name
+  );
+}
+
 function toOrigin(
-  { path, content }: CodeNavigationTarget,
+  path: string,
+  content: string,
   { lineNumber, column, name }: CodeSymbol,
 ): CodeNavigationOrigin {
   return { path, content, line: lineNumber, column, symbolName: name };
