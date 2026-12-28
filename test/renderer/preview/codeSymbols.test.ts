@@ -39,6 +39,10 @@ test("import と export のパスは、引用符を除いた全体を起点に�
     'import "./side";',
     'export * from "../x/y";',
     'export { c } from "pkg";',
+    'const lazy = import("./lazy");',
+    'const cjs = require("./cjs");',
+    'type Dyn = import("./dyn").Foo;',
+    'const ignored = notImport("./nope");',
     'export const d = "./not-a-path";',
     'export default "./neither";',
   ].join("\n");
@@ -48,6 +52,10 @@ test("import と export のパスは、引用符を除いた全体を起点に�
     ["./side"],
     ["../x/y"],
     ["c", "pkg"],
+    ["lazy", "./lazy"],
+    ["cjs", "require", "./cjs"],
+    ["Dyn", "./dyn", "Foo"],
+    ["ignored", "notImport"],
     ["d"],
     [],
   ]);

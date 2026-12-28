@@ -4,6 +4,7 @@ import {
   type Ref,
   type RefObject,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -103,15 +104,23 @@ function useReferenceSearch(worktreeId: string): {
 } {
   const [referenceSearch, setReferenceSearch] = useState<ReferenceSearch | null>(null);
   const referenceSearchIdRef = useRef(0);
+  const isSearchingRef = useRef(false);
   const closeReferences = useCallback((): void => {
     setReferenceSearch(null);
-    void invoke("codeNavigation:cancelReferenceSearch");
+    if (isSearchingRef.current) {
+      isSearchingRef.current = false;
+      void invoke("codeNavigation:cancelReferenceSearch");
+    }
   }, []);
   const startReferenceSearch = useCallback(
     (origin: CodeNavigationOrigin, scope: GitChangeScope | undefined): void => {
       const id = ++referenceSearchIdRef.current;
+      isSearchingRef.current = true;
       setReferenceSearch({ id, origin, scope, load: { status: "loading" } });
       void invoke("codeNavigation:findReferences", worktreeId, origin).then((result) => {
+        if (referenceSearchIdRef.current === id) {
+          isSearchingRef.current = false;
+        }
         const load: ReferencesLoad = result.ok
           ? { status: "ready", references: result.data }
           : { status: "failed", error: result.error };
@@ -120,6 +129,15 @@ function useReferenceSearch(worktreeId: string): {
       });
     },
     [worktreeId],
+  );
+  useEffect(
+    () => () => {
+      if (isSearchingRef.current) {
+        isSearchingRef.current = false;
+        void invoke("codeNavigation:cancelReferenceSearch");
+      }
+    },
+    [],
   );
   return useMemo(
     () => ({ referenceSearch, startReferenceSearch, closeReferences }),

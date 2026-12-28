@@ -3,19 +3,13 @@ import type {
   OpenDocument,
 } from "../../infra/language-server/language-server.js";
 
-// 参照検索で分かっている、対象のシンボルが現れる箇所。
-export interface SymbolMention {
-  path: string;
-  // その箇所に書かれている名前。別名で取り込まれていれば、元の名前と違う。
-  text: string;
-}
-
 export interface ReferenceScopeQuery {
   worktreePath: string;
   originPath: string;
   // 定義のあるファイル。見つからないか、worktree の外なら null。
   definitionPath: string | null;
-  mentions: readonly SymbolMention[];
+  // 探す対象の名前。別名で取り込まれていれば、起点と定義元の両方を含む。
+  symbolNames: readonly string[];
 }
 
 // 参照を漏れなく探すために、起点のファイルのほかに開いておくもの。
@@ -34,5 +28,6 @@ export interface Language {
   findServerRoot(worktreePath: string, filePath: string): Promise<string>;
   // 定義の結果のうち、画面から開いてよいものか。
   isSourcePath(relativePath: string): boolean;
-  selectReferenceScope(query: ReferenceScopeQuery): Promise<ReferenceScope>;
+  // まだ読み込まれていない別プロジェクトの参照を拾うための補助。不要な言語は省略する。
+  selectReferenceScope?(query: ReferenceScopeQuery): Promise<ReferenceScope>;
 }

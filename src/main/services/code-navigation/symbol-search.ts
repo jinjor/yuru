@@ -1,20 +1,17 @@
 import path from "path";
 import type { CodeNavigationOrigin } from "../../../shared/code-navigation.js";
+import { realpathExisting } from "../../infra/fs.js";
 import type {
   FileRange,
   LanguageServer,
   OpenDocument,
 } from "../../infra/language-server/language-server.js";
 import { isPathWithin } from "../../infra/path.js";
-import type { Language, ReferenceScope, SymbolMention } from "./language.js";
+import type { Language, ReferenceScope } from "./language.js";
 import { SourceTexts } from "./source-texts.js";
 
 const DEFINITION_TIMEOUT_MS = 30_000;
 const REFERENCES_TIMEOUT_MS = 60_000;
-
-// 別名をたどって範囲を広げ直す回数の上限。export し直すたびに名前を変えていても、これだけ
-// たどれば足りる。
-const MAX_SCOPE_ROUNDS = 4;
 
 type Position = FileRange["range"]["start"];
 
@@ -36,11 +33,17 @@ interface ReferenceSearchOutcome {
 // 起点のシンボルの定義。複数あれば先頭。起点そのものが定義のときと、画面から開けない場所に
 // あるときは null。
 export async function searchDefinition(target: SymbolSearchTarget): Promise<FileRange | null> {
-  const definition = await findFirstDefinition(target);
-  if (!definition || !isInWorktreeSource(target, definition.path)) {
+  const definitions = await findResolvedDefinitions(target);
+  const originPoint = toOriginPoint(target);
+  if (definitions.some((definition) => containsPosition(definition, originPoint))) {
     return null;
   }
-  return containsPosition(definition, toOriginPoint(target)) ? null : definition;
+  const [first] = definitions;
+  if (!first) {
+    return null;
+  }
+  const resolvedPath = await resolveWorktreeSourcePath(target, first.path);
+  return resolvedPath ? { ...first, path: resolvedPath } : null;
 }
 
 // 起点のシンボルを使っている箇所。宣言している箇所は含めない。
@@ -52,9 +55,30 @@ export async function searchReferences(
   const originDocument = toOriginDocument(target);
   const sourceTexts = new SourceTexts(originPoint.path, origin.content);
 
-  const firstDefinition = await findFirstDefinition(target);
+  const [firstDefinition] = await findResolvedDefinitions(target);
+  const resolvedDefinitionPath =
+    firstDefinition && (await resolveWorktreeSourcePath(target, firstDefinition.path));
   const definition =
-    firstDefinition && isInWorktreeSource(target, firstDefinition.path) ? firstDefinition : null;
+    firstDefinition && resolvedDefinitionPath
+      ? { ...firstDefinition, path: resolvedDefinitionPath }
+      : null;
+
+  const symbolNames = Array.from(
+    new Set([
+      origin.symbolName,
+      ...(definition ? [await sourceTexts.getRangeText(definition)] : []),
+    ]),
+  );
+  signal.throwIfAborted();
+  const scope: ReferenceScope = language.selectReferenceScope
+    ? await language.selectReferenceScope({
+        worktreePath,
+        originPath: originPoint.path,
+        definitionPath: definition?.path ?? null,
+        symbolNames,
+      })
+    : { documents: [], truncated: false };
+
   // 別名で取り込んだ名前から探すと、サーバーは別名の側の参照しか返さないことがあるので、
   // 定義からも探す。範囲が空なのは定義がファイルそのもののときで、そこにシンボルは無い。
   const startPoints =
@@ -62,51 +86,22 @@ export async function searchReferences(
       ? [originPoint, { path: definition.path, position: definition.range.start }]
       : [originPoint];
 
-  const findFromStartPoints = async (
-    scope: ReferenceScope,
-    includeDeclaration: boolean,
-  ): Promise<FileRange[]> => {
-    const results = await Promise.all(
-      startPoints.map((startPoint) =>
-        languageServer.findReferences(
-          {
-            ...startPoint,
-            documents: mergeDocuments(originDocument, scope.documents),
-            signal,
-            timeoutMs: REFERENCES_TIMEOUT_MS,
-          },
-          includeDeclaration,
-        ),
+  const results = await Promise.all(
+    startPoints.map((startPoint) =>
+      languageServer.findReferences(
+        {
+          ...startPoint,
+          documents: mergeDocuments(originDocument, scope.documents),
+          signal,
+          timeoutMs: REFERENCES_TIMEOUT_MS,
+        },
+        false,
       ),
-    );
-    return sortUniqueRanges(results.flat()).filter((range) =>
-      isInWorktreeSource(target, range.path),
-    );
-  };
-
-  let mentions: SymbolMention[] = [
-    { path: originPoint.path, text: origin.symbolName },
-    ...(definition ? await readMentions([definition], sourceTexts) : []),
-  ];
-  let scope: ReferenceScope = { documents: [], truncated: false };
-  for (let round = 0; round < MAX_SCOPE_ROUNDS; round++) {
-    signal.throwIfAborted();
-    const nextScope = await language.selectReferenceScope({
-      worktreePath,
-      originPath: originPoint.path,
-      definitionPath: definition?.path ?? null,
-      mentions,
-    });
-    if (round > 0 && hasSameDocuments(scope, nextScope)) {
-      break;
-    }
-    scope = nextScope;
-    // 見つかった箇所に新しい別名があれば、次の回でその名前を使うファイルまで広げる。
-    const foundRanges = await findFromStartPoints(scope, true);
-    mentions = [...mentions, ...(await readMentions(foundRanges, sourceTexts))];
-  }
+    ),
+  );
+  const resolved = await resolveWorktreeRanges(target, results.flat());
   return {
-    references: await findFromStartPoints(scope, false),
+    references: sortUniqueRanges(resolved),
     sourceTexts,
     truncated: scope.truncated,
   };
@@ -135,7 +130,7 @@ function toOriginDocument(target: SymbolSearchTarget): OpenDocument {
 
 // 同じファイルの取り込みの宣言が返ることがある (省略記法のプロパティなど) ので、その先まで
 // たどる。自分自身を定義に含む箇所に着いたら、そこが定義。
-async function findFirstDefinition(target: SymbolSearchTarget): Promise<FileRange | null> {
+async function findResolvedDefinitions(target: SymbolSearchTarget): Promise<FileRange[]> {
   const originPoint = toOriginPoint(target);
   const findDefinitions = (position: Position): Promise<FileRange[]> =>
     target.languageServer.findDefinitions({
@@ -145,12 +140,16 @@ async function findFirstDefinition(target: SymbolSearchTarget): Promise<FileRang
       signal: target.signal,
       timeoutMs: DEFINITION_TIMEOUT_MS,
     });
-  const [first] = await findDefinitions(originPoint.position);
-  if (!first) {
-    return null;
+  const definitions = await findDefinitions(originPoint.position);
+  if (
+    definitions.length === 0 ||
+    definitions.some((definition) => containsPosition(definition, originPoint))
+  ) {
+    return definitions;
   }
-  if (first.path !== originPoint.path || containsPosition(first, originPoint)) {
-    return first;
+  const [first] = definitions;
+  if (first.path !== originPoint.path) {
+    return definitions;
   }
   const next = await findDefinitions(first.range.start);
   const isDefinition =
@@ -158,14 +157,39 @@ async function findFirstDefinition(target: SymbolSearchTarget): Promise<FileRang
     next.some((range) =>
       containsPosition(range, { path: first.path, position: first.range.start }),
     );
-  return isDefinition ? first : next[0];
+  return isDefinition ? definitions : next;
 }
 
-function isInWorktreeSource(target: SymbolSearchTarget, filePath: string): boolean {
-  return (
-    isPathWithin(target.worktreePath, filePath) &&
-    target.language.isSourcePath(path.relative(target.worktreePath, filePath))
+// シンボリックリンクをたどった実体が worktree 内のソースなら、その実体パス。対象外なら null。
+async function resolveWorktreeSourcePath(
+  target: SymbolSearchTarget,
+  filePath: string,
+): Promise<string | null> {
+  const realPath = await realpathExisting(filePath);
+  if (!realPath || !isPathWithin(target.worktreePath, realPath)) {
+    return null;
+  }
+  return target.language.isSourcePath(path.relative(target.worktreePath, realPath))
+    ? realPath
+    : null;
+}
+
+async function resolveWorktreeRanges(
+  target: SymbolSearchTarget,
+  ranges: readonly FileRange[],
+): Promise<FileRange[]> {
+  const uniquePaths = Array.from(new Set(ranges.map((range) => range.path)));
+  const resolvedByPath = new Map(
+    await Promise.all(
+      uniquePaths.map(
+        async (filePath) => [filePath, await resolveWorktreeSourcePath(target, filePath)] as const,
+      ),
+    ),
   );
+  return ranges.flatMap((range) => {
+    const resolvedPath = resolvedByPath.get(range.path);
+    return resolvedPath ? [{ ...range, path: resolvedPath }] : [];
+  });
 }
 
 function comparePositions(a: Position, b: Position): number {
@@ -193,30 +217,10 @@ function sortUniqueRanges(ranges: readonly FileRange[]): FileRange[] {
   );
 }
 
-async function readMentions(
-  ranges: readonly FileRange[],
-  sourceTexts: SourceTexts,
-): Promise<SymbolMention[]> {
-  return await Promise.all(
-    ranges.map(async (range) => ({
-      path: range.path,
-      text: await sourceTexts.getRangeText(range),
-    })),
-  );
-}
-
 // 起点は画面に出している本文を使うので、同じファイルが範囲に入っていても起点の方を残す。
 function mergeDocuments(
   originDocument: OpenDocument,
   documents: readonly OpenDocument[],
 ): OpenDocument[] {
   return [originDocument, ...documents.filter((document) => document.path !== originDocument.path)];
-}
-
-function hasSameDocuments(a: ReferenceScope, b: ReferenceScope): boolean {
-  const paths = new Set(a.documents.map((document) => document.path));
-  return (
-    a.documents.length === b.documents.length &&
-    b.documents.every((document) => paths.has(document.path))
-  );
 }

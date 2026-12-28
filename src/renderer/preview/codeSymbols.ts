@@ -15,6 +15,7 @@ const WORDS = /[$\u200c\u200d\p{ID_Continue}]+/gu;
 const NON_SYMBOL_SCOPE =
   /^(?:comment|string|keyword|storage|constant\.(?:language|numeric|character)|punctuation|variable\.language|support\.type\.(?:primitive|builtin)|meta\.jsx\.children)\b/;
 const MODULE_SCOPE = /^meta\.(?:import|import-equals\.external|export)\.(?!default)/;
+const DYNAMIC_MODULE_PREFIX = /\b(?:import|require)\s*\(\s*["']$/;
 
 export function isCodeNavigationPath(filePath: string): boolean {
   const lowerCasePath = filePath.toLowerCase();
@@ -25,6 +26,7 @@ export function isCodeNavigationPath(filePath: string): boolean {
 // 識別子の形をした語をすべて起点にできるものとする。
 export function collectCodeSymbols(tokens: readonly ThemedToken[]): CodeSymbolRange[] {
   const symbols: CodeSymbolRange[] = [];
+  const lineText = tokens.map((token) => token.content).join("");
   let offset = 0;
   for (const token of tokens) {
     for (const { content, scopes } of token.explanation ?? [
@@ -35,7 +37,8 @@ export function collectCodeSymbols(tokens: readonly ThemedToken[]): CodeSymbolRa
         symbols.push(...findIdentifiers(content, offset));
       } else if (
         innermostScope.startsWith("string.quoted") &&
-        scopes.some(({ scopeName }) => MODULE_SCOPE.test(scopeName))
+        (scopes.some(({ scopeName }) => MODULE_SCOPE.test(scopeName)) ||
+          DYNAMIC_MODULE_PREFIX.test(lineText.slice(0, offset)))
       ) {
         symbols.push({ start: offset, end: offset + content.length });
       }

@@ -164,19 +164,62 @@ test("いろいろな取り込み方をした識別子から定義へ移る", as
   expect(recordAppWarning).not.toHaveBeenCalled();
 });
 
-test("定義そのもの・見つからないもの・node_modules や標準ライブラリの定義からは移らない", async () => {
-  writeFiles({
-    ...singleProject,
-    "node_modules/dep/package.json": { name: "dep", types: "index.d.ts" },
-    "node_modules/dep/index.d.ts": "export declare const dep: number;\n",
-    "src/a.ts": 'import { dep } from "dep";\nconst own = dep;\nown; [].map; missing;\n',
-  });
+test("定義そのもの・見つからないもの・node_modules や worktree 外の定義からは移らない", async () => {
+  const outsideDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "yuru-outside-")));
+  try {
+    const outsideFile = path.join(outsideDir, "secret.ts");
+    fs.writeFileSync(outsideFile, "export const secret = 1;\n");
+    writeFiles({
+      ...singleProject,
+      "node_modules/dep/package.json": { name: "dep", types: "index.d.ts" },
+      "node_modules/dep/index.d.ts": "export declare const dep: number;\n",
+      "src/a.ts": [
+        'import { dep } from "dep";',
+        'import { secret } from "./linked";',
+        "const own = dep;",
+        "own; secret; [].map; missing;",
+        "function over(a: string): void;",
+        "function over(a: number): void;",
+        "function over(_a: unknown): void {}",
+        "interface Split { a: 1 }",
+        "interface Split { b: 1 }",
+        "",
+      ].join("\n"),
+    });
+    fs.symlinkSync(outsideFile, path.join(worktreePath, "src/linked.ts"));
 
-  assert.equal(await define(onDisk("src/a.ts", "const o")), null);
-  assert.equal(await define(onDisk("src/a.ts", "own = d")), null);
-  assert.equal(await define(onDisk("src/a.ts", "[].m")), null);
-  assert.equal(await define(onDisk("src/a.ts", " miss")), null);
-  assert.equal(await define(onDisk("src/a.ts", "\no")), "src/a.ts:2");
+    const aCode = fs.readFileSync(path.join(worktreePath, "src/a.ts"), "utf-8");
+    assert.equal(await define(onDisk("src/a.ts", "const o")), null);
+    assert.equal(await define(onDisk("src/a.ts", "own = d")), null);
+    assert.equal(await define(onDisk("src/a.ts", "own; s")), null);
+    assert.equal(await define(onDisk("src/a.ts", "[].m")), null);
+    assert.equal(await define(onDisk("src/a.ts", " miss")), null);
+    assert.equal(
+      await define(at("src/a.ts", aCode.replace("function over(a: string)", "function o¦ver(a: string)"))),
+      null,
+    );
+    assert.equal(
+      await define(at("src/a.ts", aCode.replace("function over(a: number)", "function o¦ver(a: number)"))),
+      null,
+    );
+    assert.equal(
+      await define(
+        at("src/a.ts", aCode.replace("function over(_a: unknown)", "function o¦ver(_a: unknown)")),
+      ),
+      null,
+    );
+    assert.equal(
+      await define(at("src/a.ts", aCode.replace("interface Split { a", "interface S¦plit { a"))),
+      null,
+    );
+    assert.equal(
+      await define(at("src/a.ts", aCode.replace("interface Split { b", "interface S¦plit { b"))),
+      null,
+    );
+    assert.equal(await define(onDisk("src/a.ts", "\no")), "src/a.ts:3");
+  } finally {
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
 });
 
 test("ディスクと違う本文を渡すと、その本文の位置から探し、ほかのファイルは作業ツリーを見る", async () => {
@@ -314,6 +357,22 @@ test("Project References のモノレポで、別名や default export をたど
     await define(onDisk("packages/aliased/src/index.ts", "\nb")),
     "packages/core/src/index.ts:1",
   );
+});
+
+test("モノレポで package.json に依存を書かない相対 import の参照も落とさない", async () => {
+  writeFiles({
+    "package.json": { name: "root", private: true },
+    "packages/shared/package.json": { name: "@m/shared" },
+    "packages/shared/tsconfig.json": {
+      compilerOptions: { types: [], module: "esnext", moduleResolution: "bundler" },
+    },
+    "packages/shared/index.ts": "export function helper() { return 1; }\n",
+    "scripts/check.ts": 'import { helper } from "../packages/shared/index";\nhelper();\n',
+  });
+
+  assert.deepEqual((await refer(onDisk("packages/shared/index.ts", "function h"))).references, [
+    "scripts/check.ts:2 helper",
+  ]);
 });
 
 test("import のパスからは、そのモジュールを取り込んでいる箇所を探す", async () => {

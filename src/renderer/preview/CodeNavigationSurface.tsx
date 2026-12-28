@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { CodeLocation, CodeNavigationOrigin } from "../../shared/code-navigation";
 import { invoke } from "../lib/ipc";
 import { resultDataOrNull } from "../lib/result";
@@ -50,15 +50,18 @@ export function CodeNavigationSurface({
   const [linkRange, setLinkRange] = useState<Range | null>(null);
   const isEnabled = target !== undefined;
 
-  const updateLink = (isCommandPressed: boolean): void => {
-    const surface = surfaceRef.current;
-    const pointer = pointerRef.current;
-    const next =
-      isEnabled && isCommandPressed && surface && pointer
-        ? (locateSymbol(surface, lines, pointer)?.range ?? null)
-        : null;
-    setLinkRange((current) => (isSameRange(current, next) ? current : next));
-  };
+  const updateLink = useCallback(
+    (isCommandPressed: boolean): void => {
+      const surface = surfaceRef.current;
+      const pointer = pointerRef.current;
+      const next =
+        isEnabled && isCommandPressed && surface && pointer
+          ? (locateSymbol(surface, lines, pointer)?.range ?? null)
+          : null;
+      setLinkRange((current) => (isSameRange(current, next) ? current : next));
+    },
+    [isEnabled, lines],
+  );
 
   // Cmd はポインタを止めたままでも押される。
   useEffect(() => {
@@ -80,7 +83,7 @@ export function CodeNavigationSurface({
       window.removeEventListener("keyup", handleKey);
       window.removeEventListener("blur", clearLink);
     };
-  });
+  }, [isEnabled, updateLink]);
 
   // 行が変わると、下線を引いていた文字は別のものになる。
   useEffect(() => () => setLinkRange(null), [lines]);
