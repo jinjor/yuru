@@ -17,7 +17,6 @@
 | P35 | polish | Files / Preview | 変更ファイルの表示中の読み直しを、ファイル単位の git 呼び出しで済ませる | 巨大モノレポで変更ファイルを開いている間の負荷を減らしたい。scope なしの表示は 3 秒ごとの読み直しのたびに、rename 元を探すため repo 全体に `git diff --name-status HEAD` をかけている。rename 元が要るのは新規追加 (A) に見えるファイルだけで、変更 (M) なら元の名前は同じ |
 | F87 | feature | App / Notifications | `yuru://` のリンクと Yuru 自身の通知から、Yuru の特定の場所を開く | エージェントからの通知やリンクをクリックして、Yuru の見たい場所をすぐに開きたい。osascript の通知はクリックしてもスクリプトエディタが開くだけ。詳細: docs/backlog-details/F87-open-from-links-and-notifications.md |
 | F88 | feature | Browser | Web ブラウジング | |
-| F89 | feature | Files / Code | TS コードジャンプ | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
 | F99 | feature | Files / Code | コードパネルで開いた場所の履歴を戻れるようにする | 定義ジャンプやファイル検索などで別ファイルへ移動したあと、元のファイルや行へ戻るのに探し直す必要がある |
