@@ -18,11 +18,7 @@ let connected = false;
 let sending = false;
 let unconfirmed = false;
 
-const terminalView = new TerminalView(viewport, (data) => {
-  if (connected) {
-    void connection?.send({ kind: "scroll", data });
-  }
-});
+const terminalView = new TerminalView(viewport);
 
 function getElement<T extends HTMLElement>(id: string, type: abstract new () => T): T {
   const element = document.getElementById(id);
@@ -50,12 +46,6 @@ function setConnected(value: boolean): void {
   escapeButton.disabled = !value;
 }
 
-function fitTerminal(): { cols: number; rows: number } {
-  const height =
-    document.documentElement.clientHeight - status.offsetHeight - composer.offsetHeight;
-  return terminalView.fit(height);
-}
-
 function followVisualViewport(): void {
   const visualViewport = window.visualViewport;
   if (!visualViewport) {
@@ -63,7 +53,7 @@ function followVisualViewport(): void {
   }
   app.style.height = `${visualViewport.height}px`;
   app.style.transform = `translateY(${visualViewport.offsetTop}px)`;
-  terminalView.revealContent();
+  terminalView.revealEnd();
 }
 
 async function send(message: MobileInput): Promise<boolean> {
@@ -98,7 +88,7 @@ async function submit(): Promise<void> {
 
 async function connect(): Promise<void> {
   const pairingKey = location.hash.slice(1);
-  const size = fitTerminal();
+  const size = terminalView.fit();
   let connectionId = CONNECTION_PATH.exec(location.pathname)?.[1] ?? null;
   if (pairingKey !== "") {
     connectionId = await pair({ pairingKey, size });
@@ -153,7 +143,7 @@ let fittedWidth = window.innerWidth;
 window.addEventListener("resize", () => {
   if (window.innerWidth !== fittedWidth) {
     fittedWidth = window.innerWidth;
-    connection?.resize(fitTerminal());
+    connection?.resize(terminalView.fit());
   }
 });
 

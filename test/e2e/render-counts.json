@@ -262,17 +262,13 @@
     },
     "mobile-terminals.test.ts › QR コードから開いたモバイルに履歴と新しい出力が出て、幅がモバイルに合い、取り戻すと Mac に戻る": {
       "commits": 33,
-      "renders": 492
+      "renders": 490
     },
     "mobile-terminals.test.ts › session や Yuru が終わると接続も QR コードも終わる": {
-      "commits": 35,
-      "renders": 545
+      "commits": 37,
+      "renders": 561
     },
     "mobile-terminals.test.ts › つながらない間の入力は送らずに残し、戻ると最新の画面になる": {
-      "commits": 28,
-      "renders": 454
-    },
-    "mobile-terminals.test.ts › モバイルで指を動かすと履歴をさかのぼれる": {
       "commits": 29,
       "renders": 467
     },
@@ -280,20 +276,28 @@
       "commits": 31,
       "renders": 483
     },
+    "mobile-terminals.test.ts › 全画面を描くエージェントでも会話を先頭まで読め、短い会話で入力欄との間が大きく空かない": {
+      "commits": 30,
+      "renders": 473
+    },
     "mobile-terminals.test.ts › 同じ QR コードを 2 台で同時に開いても、つながるのは 1 台だけ": {
-      "commits": 29,
-      "renders": 467
+      "commits": 27,
+      "renders": 451
+    },
+    "mobile-terminals.test.ts › 履歴を先頭まで指で読め、はじくと離した後も流れ、読んでいる間は新しい出力で動かない": {
+      "commits": 31,
+      "renders": 505
     },
     "mobile-terminals.test.ts › 数字 1 文字はその数字だけ、空は Enter だけ、Esc ボタンは Esc だけを送る": {
       "commits": 29,
       "renders": 467
     },
     "mobile-terminals.test.ts › 日本語の変換を確定する Enter では送らず、次の Enter で送る": {
-      "commits": 29,
-      "renders": 467
+      "commits": 27,
+      "renders": 451
     },
     "mobile-terminals.test.ts › 複数の session を別々に操作でき、片方の終了や取り戻しがもう片方に影響しない": {
-      "commits": 40,
+      "commits": 41,
       "renders": 616
     },
     "mobile-terminals.test.ts › 送れたか分からないときは、つながり直しても警告と入力が残る": {
@@ -301,12 +305,12 @@
       "renders": 467
     },
     "mobile-terminals.test.ts › 遅れて届いた入力と、読み取っていない端末や書き換えた URL からの要求を受け付けない": {
-      "commits": 29,
-      "renders": 467
+      "commits": 26,
+      "renders": 446
     },
     "mobile-terminals.test.ts › 離れている間に取り戻すと、戻ってもつながり直さず、何も送れない": {
-      "commits": 27,
-      "renders": 452
+      "commits": 30,
+      "renders": 473
     },
     "pdf-preview.test.ts › Changes から PDF を内蔵ビューアで開く": {
       "commits": 21,

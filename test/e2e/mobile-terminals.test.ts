@@ -151,6 +151,37 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
   }, hidden);
 }
 
+async function createTouch(page: Page) {
+  const client = await page.context().newCDPSession(page);
+  const dispatch = async (type: "touchStart" | "touchMove" | "touchEnd", y: number | null) => {
+    await client.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y === null ? [] : [{ x: 200, y }],
+    });
+  };
+  const touch = {
+    start: (y: number) => dispatch("touchStart", y),
+    move: (y: number) => dispatch("touchMove", y),
+    end: () => dispatch("touchEnd", null),
+    async flick(from: number, to: number): Promise<void> {
+      await touch.start(from);
+      for (let step = 1; step <= 5; step += 1) {
+        await page.waitForTimeout(10);
+        await touch.move(from + ((to - from) * step) / 5);
+      }
+      await touch.end();
+    },
+  };
+  return touch;
+}
+
+function readScroll(page: Page): Promise<{ top: number; bottomGap: number }> {
+  return page.locator("#terminal").evaluate((element) => ({
+    top: element.scrollTop,
+    bottomGap: element.scrollHeight - element.clientHeight - element.scrollTop,
+  }));
+}
+
 function mobileStatus(page: Page): Locator {
   return page.getByRole("status");
 }
@@ -344,35 +375,60 @@ test("複数の session を別々に操作でき、片方の終了や取り戻�
   });
 });
 
-test("モバイルで指を動かすと履歴をさかのぼれる", async () => {
+test("履歴を先頭まで指で読め、はじくと離した後も流れ、読んでいる間は新しい出力で動かない", async () => {
   await withMobile(async (fixture) => {
     const { window } = fixture;
     await startSession(fixture);
     // 端末の 1 行入力は 1024 バイトまでなので、1 行を短くする。
-    const lines = Array.from({ length: 90 }, (_, index) => `R${index + 1}_`);
-    await typeLine(window, fakePrintCommand(lines.join("\r\n")));
-    await expect(terminal(window)).toContainText("R90_");
+    for (const start of [1, 91, 181]) {
+      const lines = Array.from({ length: 90 }, (_, index) => `R${start + index}_`);
+      await typeLine(window, fakePrintCommand(lines.join("\r\n")));
+      await expect(terminal(window)).toContainText(`R${start + 89}_`);
+    }
+    await typeLine(window, fakePrintLaterCommand("WHILE_READING\r\n".repeat(20), 8000));
     const page = await openOnMobile(fixture);
-    const rows = page.locator(".xterm-rows");
-    await expect(rows).toContainText("R90_");
+    await expect(page.getByText("R270_")).toBeInViewport();
+    await expect(page.getByText("R1_", { exact: true })).not.toBeInViewport();
+    expect((await readScroll(page)).bottomGap).toBeLessThanOrEqual(1);
 
-    const drag = async (): Promise<void> => {
-      const client = await page.context().newCDPSession(page);
-      const touch = (type: string, y: number | null) =>
-        client.send("Input.dispatchTouchEvent", {
-          type: type as "touchStart",
-          touchPoints: y === null ? [] : [{ x: 200, y }],
-        });
-      await touch("touchStart", 100);
-      for (let y = 150; y <= 550; y += 50) {
-        await touch("touchMove", y);
-      }
-      await touch("touchEnd", null);
-    };
+    const touch = await createTouch(page);
+    await touch.flick(150, 350);
+    const released = (await readScroll(page)).top;
+    await expect.poll(async () => (await readScroll(page)).top).toBeLessThan(released - 100);
     await expect(async () => {
-      await drag();
-      await expect(rows).toContainText("R1_", { timeout: 200 });
+      await touch.flick(150, 450);
+      expect((await readScroll(page)).top).toBe(0);
     }).toPass();
+    await expect(page.getByText("R1_", { exact: true })).toBeInViewport();
+
+    await expect(page.locator(".xterm-rows")).toContainText("WHILE_READING", { timeout: 15_000 });
+    expect((await readScroll(page)).top).toBe(0);
+  });
+});
+
+test("全画面を描くエージェントでも会話を先頭まで読め、短い会話で入力欄との間が大きく空かない", async () => {
+  await withMobile(async (fixture) => {
+    const { window } = fixture;
+    await startSession(fixture);
+    await typeLine(window, "full-screen 300");
+    await expect(terminal(window)).toContainText("R300_");
+    await expect(terminal(window)).not.toContainText("R1_");
+    const page = await openOnMobile(fixture);
+
+    await expect(page.getByText("R300_")).toBeInViewport();
+    await expect(page.getByText("INPUT")).toBeInViewport();
+    await expect(terminal(window).getByText("R300_")).toBeInViewport();
+    await expect(terminal(window).getByText("INPUT")).toBeInViewport();
+    const touch = await createTouch(page);
+    await expect(async () => {
+      await touch.flick(150, 450);
+      await expect(page.getByText("R1_", { exact: true })).toBeInViewport({ timeout: 200 });
+    }).toPass();
+
+    await takeBackButton(window).click();
+    await expect(controlBar(window)).toHaveCount(0);
+    await expect(terminal(window)).toContainText("R300_");
+    await expect(terminal(window)).not.toContainText("R1_");
   });
 });
 

@@ -14,6 +14,8 @@ import path from "node:path";
 //   print-later <ms> <base64>  <ms> ミリ秒後に、デコードした文字列を出力する
 //   record                      以降の入力を命令として受けず、届いたまま fake-agent-log.jsonl に残す。
 //                               端末の幅が変わるたびに WIDTH_<桁数> を出力する
+//   full-screen <n>             本物の CLI のように全画面を自分で描く。R1_〜R<n>_ のうち入る分を上から、
+//                               INPUT を下端に置き、余った行は空ける
 //   exit                        終わる
 // 起動と再開は、HOME の fake-agent-log.jsonl に 1 行ずつ残す。
 const FAKE_AGENT_SOURCE = String.raw`
@@ -171,6 +173,22 @@ process.stdout.on("resize", () => {
   }
 });
 
+function showFullScreen(count) {
+  const draw = () => {
+    const bodyRows = process.stdout.rows - 1;
+    const first = Math.max(count - bodyRows, 0) + 1;
+    const body = Array.from({ length: bodyRows }, (_, row) =>
+      first + row <= count ? "R" + (first + row) + "_" : "",
+    );
+    process.stdout.write(
+      [...body, "INPUT"].map((line, row) => "\x1b[" + (row + 1) + ";1H\x1b[2K" + line).join(""),
+    );
+  };
+  process.stdout.on("resize", draw);
+  process.stdout.write("\x1b[?1049h\x1b[?1000h\x1b[?1006h");
+  draw();
+}
+
 let pending = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -208,6 +226,8 @@ process.stdin.on("data", (chunk) => {
       recording = true;
       process.stdin.setRawMode(true);
       process.stdout.write("RECORDING\r\n");
+    } else if (command === "full-screen") {
+      showFullScreen(Number(rest[0]));
     } else if (command === "exit") {
       process.exit(0);
     }

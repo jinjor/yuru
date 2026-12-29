@@ -1146,7 +1146,7 @@
       "openssl": 1,
       "zsh": 1
     },
-    "mobile-terminals.test.ts › モバイルで指を動かすと履歴をさかのぼれる": {
+    "mobile-terminals.test.ts › 使った QR コードと閉じた QR コードでは開けない": {
       "agy": 1,
       "claude": 2,
       "codex": 1,
@@ -1163,7 +1163,7 @@
       "openssl": 1,
       "zsh": 1
     },
-    "mobile-terminals.test.ts › 使った QR コードと閉じた QR コードでは開けない": {
+    "mobile-terminals.test.ts › 全画面を描くエージェントでも会話を先頭まで読め、短い会話で入力欄との間が大きく空かない": {
       "agy": 1,
       "claude": 2,
       "codex": 1,
@@ -1194,6 +1194,23 @@
       "git status": 1,
       "git symbolic-ref": 2,
       "git worktree list": 1,
+      "openssl": 1,
+      "zsh": 1
+    },
+    "mobile-terminals.test.ts › 履歴を先頭まで指で読め、はじくと離した後も流れ、読んでいる間は新しい出力で動かない": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 16,
+      "git for-each-ref": 4,
+      "git merge-base": 4,
+      "git remote": 1,
+      "git rev-parse": 19,
+      "git show": 2,
+      "git status": 4,
+      "git symbolic-ref": 3,
+      "git worktree list": 2,
       "openssl": 1,
       "zsh": 1
     },

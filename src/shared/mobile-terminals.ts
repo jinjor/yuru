@@ -1,9 +1,11 @@
 import Type, { type Static } from "typebox";
 import { TerminalRuntimeId } from "./terminal-runtimes.js";
 
+export const MOBILE_ROWS = 1000;
+
 const TerminalSize = Type.Object({
   cols: Type.Integer({ minimum: 20, maximum: 500 }),
-  rows: Type.Integer({ minimum: 5, maximum: 300 }),
+  rows: Type.Integer({ minimum: 5, maximum: MOBILE_ROWS }),
 });
 export type TerminalSize = Static<typeof TerminalSize>;
 
@@ -53,10 +55,6 @@ const MobileInput = Type.Union([
     text: Type.String({ pattern: "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$" }),
   }),
   Type.Object({ kind: Type.Literal("escape") }),
-  Type.Object({
-    kind: Type.Literal("scroll"),
-    data: Type.String({ pattern: "^(\\u001b\\[<6[45];\\d+;\\d+M|\\u001b[O\\[][AB])+$" }),
-  }),
 ]);
 export type MobileInput = Static<typeof MobileInput>;
 

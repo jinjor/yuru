@@ -40,12 +40,22 @@ body {
 #terminal {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  touch-action: none;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .terminal-surface {
   margin: 0 4px;
+  overflow: hidden;
+
+  .xterm-screen {
+    height: auto !important;
+  }
+
+  .xterm-rows > :empty + :empty + :empty + :empty {
+    display: none;
+  }
 }
 
 #composer {

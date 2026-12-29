@@ -63,12 +63,28 @@
     }
 
     &.remote {
+      display: flex;
+      flex-direction: column-reverse;
       overflow: hidden;
       opacity: 0.7;
 
-      .terminal,
-      .terminal :global(.xterm) {
+      .terminal {
+        flex-shrink: 0;
         height: auto;
+        margin-bottom: auto;
+        overflow: hidden;
+
+        :global(.xterm) {
+          height: auto;
+        }
+
+        :global(.xterm-screen) {
+          height: auto !important;
+        }
+
+        :global(.xterm-rows) > :empty + :empty + :empty + :empty {
+          display: none;
+        }
       }
     }
   }

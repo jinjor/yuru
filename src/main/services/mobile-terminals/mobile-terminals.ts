@@ -227,10 +227,6 @@ export class MobileTerminals {
       writeKeys(ESCAPE);
       return;
     }
-    if (input.kind === "scroll") {
-      writeKeys(input.data);
-      return;
-    }
     const trimmedText = input.text.trim();
     if (trimmedText === "") {
       writeKeys(ENTER);
