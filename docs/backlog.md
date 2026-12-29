@@ -12,7 +12,6 @@
 
 | ID | Type | Area | Item | Why now |
 |---|---|---|---|---|
-| F76 | feature | Bookmarks | ターミナルでクリックした worktree 外のファイルをブックマークする | 個人用のタスクなど worktree 外のファイルを後から見返したいが、会話が流れたり Yuru を再起動したりすると見失う |
 | B12 | bug | Sessions / Worktree Context | Claude の resume で worktree の作業指示が引き継がれない | `--append-system-prompt` の指示が保存されないため、resume すると Claude が repo root で作業してしまう。詳細: docs/backlog-details/B12-resume-worktree-context.md |
 | P35 | polish | Files / Preview | 変更ファイルの表示中の読み直しを、ファイル単位の git 呼び出しで済ませる | 巨大モノレポで変更ファイルを開いている間の負荷を減らしたい。scope なしの表示は 3 秒ごとの読み直しのたびに、rename 元を探すため repo 全体に `git diff --name-status HEAD` をかけている。rename 元が要るのは新規追加 (A) に見えるファイルだけで、変更 (M) なら元の名前は同じ |
 | F87 | feature | App / Notifications | `yuru://` のリンクと Yuru 自身の通知から、Yuru の特定の場所を開く | エージェントからの通知やリンクをクリックして、Yuru の見たい場所をすぐに開きたい。osascript の通知はクリックしてもスクリプトエディタが開くだけ。詳細: docs/backlog-details/F87-open-from-links-and-notifications.md |
@@ -35,7 +34,6 @@
 | B20 | bug | API / Sessions | `yuru session create` が、session ができる前に「作成しました」と返す | agent を起動しただけで返すので、session ができないまま agent が終わっても、頼んだ側の agent に伝わらない。作業を渡せたかどうかを返したい。Claude 以外は今もこの動きで、Claude も仮登録方式に揃えると同じになる |
 | P37 | polish | Code / Lint | 名詞で始まる関数・メソッドの名前を lint で禁止する | `commitPullRequests` (commit を含む PR の一覧。c592fed で改名済み) のように、名詞の名前は何をするか分からず、動詞にも読めてしまう。最初の語が動詞の一覧に入っていることを lint で求める。動詞にも名詞にも読める語 (commit など) は一覧に入れない。2026-11-23 時点で 1216 個中 129 個が当たる (P39 の出来事を受け取る関数を含む): 値やパスを返す関数 (`claudeHistoryPath` → `get…`)、真偽を返す関数 (`sameDiffSource` → `is…`)、handlers を作る関数 (`filesHandlers` → `create…`)、その他 (`statExisting`, `withDevinStore` など) |
 | P39 | polish | Code / Naming | 出来事を受け取る関数の名前を `on…` に揃える | main の service に出来事を知らせるコールバックは、出来事の名前そのまま (`noticesChanged`, `repoListChanged` など)。renderer の props は `onWorktreeRemoved` のように `on…`。`on` は動詞ではないので、P37 の lint を入れるときは `on…` を通すか、これらを対象から外す |
-| F84 | feature | Bookmarks | ターミナルでクリックした worktree 外のディレクトリをブックマークする | ディレクトリとファイル名が別々に表示されるとファイルのパスはクリックできないので、ディレクトリから辿りたい。F76 と F83 が前提 |
 | F86 | feature | Sessions / Usage | モデルグループ別の usage 枠を表示する | Antigravity の Argon / Claude・GPT 枠や Claude のモデル別枠など、複数枠を持つ provider の残量を個別に確認したい |
 | F78 | feature | Changes / Review | コミット単位でレビュー | |
 | F79 | feature | Skills / Sessions | 作業終了を明示的に通知するスキル | |
