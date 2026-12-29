@@ -9,6 +9,7 @@ import type { Errors } from "../errors/index.js";
 import { isCursorPositionQuery, isCursorPositionReport } from "./cursor-position.js";
 import {
   createTerminalRuntime,
+  type PtySize,
   type SessionMonitorState,
   type StartedTerminal,
   type TerminalLaunchRequest,
@@ -19,6 +20,7 @@ import {
 } from "./runtime.js";
 import { createInteractiveShellLaunchCommand } from "./shell-launch.js";
 
+const INITIAL_SIZE: PtySize = { cols: 80, rows: 24 };
 const RECENT_OUTPUT_LIMIT = 4000;
 const ESCAPE = "\u001b";
 const CLEAR_LINE = "\u0015";
@@ -131,6 +133,7 @@ interface TerminalRuntimesEvents {
 }
 
 interface TerminalRuntimeListener {
+  onOutput?: (terminalRuntimeId: string, data: string) => void;
   onActivityOrPreviewChanged?: (info: TerminalRuntimeInfo) => void;
   onExited?: (terminalRuntimeId: string, info: TerminalRuntimeInfo) => void;
 }
@@ -159,8 +162,7 @@ export class TerminalRuntimes {
     const ptyTerminal = new PtyTerminal(launchCommand.command, launchCommand.args, {
       cwd: request.cwd,
       env: request.env,
-      cols: 80,
-      rows: 24,
+      ...INITIAL_SIZE,
     });
     let recentOutput = "";
 
@@ -172,6 +174,9 @@ export class TerminalRuntimes {
       }
       if (!isCursorPositionQuery(data) && !isReactingToInput(runtime)) {
         runtime.lastOutputAt = Date.now();
+      }
+      for (const listener of this.listeners) {
+        listener.onOutput?.(terminalRuntimeId, data);
       }
       const attachment = runtime.attachment;
       if (!attachment) {
@@ -213,7 +218,7 @@ export class TerminalRuntimes {
       }
     });
 
-    this.runtimes.set(terminalRuntimeId, createTerminalRuntime(ptyTerminal, info));
+    this.runtimes.set(terminalRuntimeId, createTerminalRuntime(ptyTerminal, info, INITIAL_SIZE));
     if (info.provider !== null) {
       this.ensureSessionMonitor();
     }
@@ -309,8 +314,38 @@ export class TerminalRuntimes {
   resizePty(terminalRuntimeId: string, cols: number, rows: number): void {
     const runtime = this.runtimes.get(terminalRuntimeId);
     if (runtime) {
-      runtime.ptyTerminal.resize(cols, rows);
+      runtime.localSize = { cols, rows };
+      if (!runtime.sizeOverridden) {
+        this.applyPtySize(runtime, runtime.localSize);
+      }
+    }
+  }
+
+  overridePtySize(terminalRuntimeId: string, size: PtySize): void {
+    const runtime = this.runtimes.get(terminalRuntimeId);
+    if (runtime) {
+      runtime.sizeOverridden = true;
+      this.applyPtySize(runtime, size);
+    }
+  }
+
+  restorePtySize(terminalRuntimeId: string): void {
+    const runtime = this.runtimes.get(terminalRuntimeId);
+    if (runtime) {
+      runtime.sizeOverridden = false;
+      this.applyPtySize(runtime, runtime.localSize);
+    }
+  }
+
+  async captureScreen(terminalRuntimeId: string): Promise<string> {
+    return (await this.runtimes.get(terminalRuntimeId)?.ptyTerminal.serializeScreen()) ?? "";
+  }
+
+  async submitInput(terminalRuntimeId: string, input: string): Promise<void> {
+    const runtime = this.runtimes.get(terminalRuntimeId);
+    if (runtime) {
       runtime.lastInputAt = Date.now();
+      await submitTerminalInput(this.createInputWriter(terminalRuntimeId, runtime), input);
     }
   }
 
@@ -319,13 +354,7 @@ export class TerminalRuntimes {
     if (!runtime) {
       return;
     }
-    const writer = {
-      write: (data: string) => {
-        if (this.runtimes.has(terminalRuntimeId)) {
-          runtime.ptyTerminal.write(data);
-        }
-      },
-    };
+    const writer = this.createInputWriter(terminalRuntimeId, runtime);
     runtime.lastInputAt = Date.now();
     writer.write(ESCAPE);
     await setTimeoutPromise(RESUME_KEY_SETTLE_MS);
@@ -347,6 +376,24 @@ export class TerminalRuntimes {
     this.runtimes.clear();
     this.stopSessionMonitor();
     await Promise.all(ptyTerminals.map((ptyTerminal) => killPtyAndWait(ptyTerminal)));
+  }
+
+  private applyPtySize(runtime: TerminalRuntime, { cols, rows }: PtySize): void {
+    runtime.ptyTerminal.resize(cols, rows);
+    runtime.lastInputAt = Date.now();
+  }
+
+  private createInputWriter(
+    terminalRuntimeId: string,
+    runtime: TerminalRuntime,
+  ): { write(data: string): void } {
+    return {
+      write: (data) => {
+        if (this.runtimes.has(terminalRuntimeId)) {
+          runtime.ptyTerminal.write(data);
+        }
+      },
+    };
   }
 
   private resolveActivityState(runtime: TerminalRuntime): AgentActivityState {

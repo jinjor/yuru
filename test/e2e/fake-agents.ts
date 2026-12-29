@@ -11,6 +11,9 @@ import path from "node:path";
 //   child <provider> <prompt>   yuru CLI で子 session を始める
 //   yuru <base64>               JSON 配列の引数で yuru CLI を動かす
 //   print <base64>              デコードした文字列を出力する (入力の echo と同じ文字列にしない)
+//   print-later <ms> <base64>  <ms> ミリ秒後に、デコードした文字列を出力する
+//   record                      以降の入力を命令として受けず、届いたまま fake-agent-log.jsonl に残す。
+//                               端末の幅が変わるたびに WIDTH_<桁数> を出力する
 //   exit                        終わる
 // 起動と再開は、HOME の fake-agent-log.jsonl に 1 行ずつ残す。
 const FAKE_AGENT_SOURCE = String.raw`
@@ -161,9 +164,20 @@ function runYuru(cliArgs) {
   process.stdout.write((result.stdout + result.stderr).replace(/\n/g, "\r\n"));
 }
 
+let recording = false;
+process.stdout.on("resize", () => {
+  if (recording) {
+    process.stdout.write("WIDTH_" + process.stdout.columns + "\r\n");
+  }
+});
+
 let pending = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
+  if (recording) {
+    log({ kind: "input", data: chunk });
+    return;
+  }
   pending += chunk;
   let newline;
   while ((newline = pending.search(/[\r\n]/)) !== -1) {
@@ -186,6 +200,14 @@ process.stdin.on("data", (chunk) => {
       runYuru(JSON.parse(Buffer.from(rest[0], "base64").toString("utf8")));
     } else if (command === "print") {
       process.stdout.write(Buffer.from(rest[0], "base64").toString("utf8") + "\r\n");
+    } else if (command === "print-later") {
+      setTimeout(() => {
+        process.stdout.write(Buffer.from(rest[1], "base64").toString("utf8") + "\r\n");
+      }, Number(rest[0]));
+    } else if (command === "record") {
+      recording = true;
+      process.stdin.setRawMode(true);
+      process.stdout.write("RECORDING\r\n");
     } else if (command === "exit") {
       process.exit(0);
     }
@@ -226,7 +248,13 @@ export interface FakeAgentLaunch {
   args: string[];
 }
 
-export async function readFakeAgentLaunches(home: string): Promise<FakeAgentLaunch[]> {
+interface FakeAgentInput {
+  kind: "input";
+  pid: number;
+  data: string;
+}
+
+async function readFakeAgentLog(home: string): Promise<Array<FakeAgentLaunch | FakeAgentInput>> {
   const logPath = path.join(home, "fake-agent-log.jsonl");
   if (!existsSync(logPath)) {
     return [];
@@ -234,12 +262,28 @@ export async function readFakeAgentLaunches(home: string): Promise<FakeAgentLaun
   return (await readFile(logPath, "utf8"))
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as FakeAgentLaunch);
+    .map((line) => JSON.parse(line) as FakeAgentLaunch | FakeAgentInput);
+}
+
+export async function readFakeAgentLaunches(home: string): Promise<FakeAgentLaunch[]> {
+  return (await readFakeAgentLog(home)).filter((entry) => entry.kind !== "input");
+}
+
+// record 中の agent に届いた入力を、つなげて返す。
+export async function readFakeAgentInput(home: string, pid: number): Promise<string> {
+  return (await readFakeAgentLog(home))
+    .flatMap((entry) => (entry.kind === "input" && entry.pid === pid ? [entry.data] : []))
+    .join("");
 }
 
 // fake の agent に、text をそのまま出力させる命令。
 export function fakePrintCommand(text: string): string {
   return `print ${Buffer.from(text, "utf8").toString("base64")}`;
+}
+
+// fake の agent に、delayMs ミリ秒後に text を出力させる命令。
+export function fakePrintLaterCommand(text: string, delayMs: number): string {
+  return `print-later ${delayMs} ${Buffer.from(text, "utf8").toString("base64")}`;
 }
 
 // fake の agent に、任意の引数で yuru CLI を実行させる命令。

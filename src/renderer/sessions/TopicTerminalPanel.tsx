@@ -10,6 +10,8 @@ import {
   type ExtraTerminalLinkFinder,
   type TerminalLinkPosition,
 } from "../terminal-runtimes/TerminalHost";
+import { MobileControl } from "../mobile-terminals/MobileControl";
+import { OpenOnMobileButton } from "../mobile-terminals/OpenOnMobileButton";
 import { TerminalPanel, type TerminalTab } from "../terminal-runtimes/TerminalPanel";
 import { RateLimitStopBar } from "./RateLimitStopBar";
 import { SessionProviderDot } from "./SessionProviderDot";
@@ -106,14 +108,23 @@ export function TopicTerminalPanel({
         const sessionIds = (sessions ?? []).map((session) => session.sessionId);
         reorderSessions(reorderSessionsByTabDrop(sessionIds, tabSessionIds, movedSessionId));
       }}
+      renderActions={(terminalRuntimeId) => (
+        <OpenOnMobileButton terminalRuntimeId={terminalRuntimeId} />
+      )}
       renderTerminal={(terminalRuntimeId) => (
         <>
           <RateLimitStopBar terminalRuntimeId={terminalRuntimeId} />
-          <TerminalHost
+          <MobileControl
             terminalRuntimeId={terminalRuntimeId}
-            onUrlActivate={onUrlActivate}
-            onPathLinkActivate={onPathLinkActivate}
-            findExtraLinks={findExtraLinks}
+            renderTerminal={(remoteSize) => (
+              <TerminalHost
+                terminalRuntimeId={terminalRuntimeId}
+                onUrlActivate={onUrlActivate}
+                onPathLinkActivate={onPathLinkActivate}
+                findExtraLinks={findExtraLinks}
+                remoteSize={remoteSize}
+              />
+            )}
           />
         </>
       )}

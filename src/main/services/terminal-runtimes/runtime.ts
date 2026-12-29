@@ -26,6 +26,13 @@ export interface TerminalRuntime {
   lastInputAt: number | null;
   monitor: SessionMonitorState;
   attachment: PtyAttachment | null;
+  localSize: PtySize;
+  sizeOverridden: boolean;
+}
+
+export interface PtySize {
+  cols: number;
+  rows: number;
 }
 
 interface PtyAttachment {
@@ -42,6 +49,7 @@ export interface SessionMonitorState {
 export function createTerminalRuntime(
   ptyTerminal: PtyTerminal,
   info: TerminalRuntimeInfo,
+  localSize: PtySize,
 ): TerminalRuntime {
   return {
     ptyTerminal,
@@ -50,6 +58,8 @@ export function createTerminalRuntime(
     lastInputAt: null,
     monitor: { activityState: "waiting", preview: null, checkingPreview: false },
     attachment: null,
+    localSize,
+    sizeOverridden: false,
   };
 }
 

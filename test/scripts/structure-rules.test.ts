@@ -368,9 +368,9 @@ test("外部ライブラリは決まったフォルダの中だけで import し
 
   assert.deepEqual(violationsOf(root, "library-boundaries"), [
     "main/services/sessions/screen.ts: imports @xterm/headless outside main/infra/terminal",
-    "renderer/App.tsx: imports @xterm/xterm outside renderer/terminal-runtimes",
+    "renderer/App.tsx: imports @xterm/xterm outside renderer/terminal-runtimes, mobile",
     "renderer/preview/PreviewPanel.tsx: imports @codemirror/view outside renderer/preview/editor",
-    "renderer/topics/TopicView.tsx: imports @xterm/xterm outside renderer/terminal-runtimes",
+    "renderer/topics/TopicView.tsx: imports @xterm/xterm outside renderer/terminal-runtimes, mobile",
     "renderer/topics/TopicView.tsx: imports diff outside renderer/preview",
     "renderer/topics/TopicView.tsx: imports unregistered package @org/unregistered",
     "renderer/topics/TopicView.tsx: imports unregistered package custom-lib",

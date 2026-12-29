@@ -32,7 +32,7 @@ const ignorePatterns = [
   /^\/install\.sh$/,
   /^\/scripts(?:$|\/)/,
   /^\/tsconfig\.json$/,
-  /^\/vite\.config\.mts$/,
+  /^\/vite(?:\.mobile)?\.config\.mts$/,
   /^\/AGENTS\.md$/,
   /^\/CLAUDE\.md$/,
   /^\/\.oxfmtrc\.json$/,

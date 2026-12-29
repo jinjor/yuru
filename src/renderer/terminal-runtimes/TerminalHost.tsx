@@ -25,6 +25,7 @@ export type { ExtraTerminalLink, ExtraTerminalLinkFinder, TerminalLinkPosition }
 
 interface TerminalHostProps extends TerminalLinkHandlers {
   terminalRuntimeId: TerminalRuntimeId;
+  remoteSize?: { cols: number; rows: number } | null;
 }
 
 interface TerminalInstance {
@@ -46,7 +47,11 @@ export function TerminalHost({
   onUrlActivate,
   onPathLinkActivate,
   findExtraLinks,
+  remoteSize = null,
 }: TerminalHostProps) {
+  const remoteCols = remoteSize?.cols ?? null;
+  const remoteRows = remoteSize?.rows ?? null;
+  const isRemote = remoteCols !== null && remoteRows !== null;
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<TerminalInstance | null>(null);
   const pasteDroppedPath = useCallback((path: string): void => {
@@ -67,6 +72,10 @@ export function TerminalHost({
     if (!terminalRef.current) {
       return;
     }
+    if (remoteCols !== null && remoteRows !== null) {
+      terminalRef.current.term.resize(remoteCols, remoteRows);
+      return;
+    }
 
     terminalRef.current.fitAddon.fit();
     send(
@@ -75,7 +84,7 @@ export function TerminalHost({
       terminalRef.current.term.cols,
       terminalRef.current.term.rows,
     );
-  }, [terminalRuntimeId]);
+  }, [remoteCols, remoteRows, terminalRuntimeId]);
 
   useEffect(() => {
     if (!containerRef.current) {
@@ -147,7 +156,9 @@ export function TerminalHost({
     });
 
     term.onResize(({ cols, rows }) => {
-      send("terminalRuntimes:resizePty", terminalRuntimeId, cols, rows);
+      if (!isRemote) {
+        send("terminalRuntimes:resizePty", terminalRuntimeId, cols, rows);
+      }
     });
 
     terminalRef.current = { term, fitAddon, container };
@@ -200,7 +211,7 @@ export function TerminalHost({
       term.dispose();
       container.remove();
     };
-  }, [fitTerminal, terminalRuntimeId]);
+  }, [fitTerminal, isRemote, terminalRuntimeId]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -219,7 +230,8 @@ export function TerminalHost({
   return (
     <div
       ref={containerRef}
-      className={`${styles.terminalHost} ${fileDropTarget.isDragOver ? styles.fileDropTarget : ""}`}
+      className={`${styles.terminalHost} ${isRemote ? styles.remote : ""} ${fileDropTarget.isDragOver ? styles.fileDropTarget : ""}`}
+      inert={isRemote}
       onDragEnter={fileDropTarget.onDragEnter}
       onDragLeave={fileDropTarget.onDragLeave}
       onDragOver={fileDropTarget.onDragOver}

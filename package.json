@@ -4,13 +4,13 @@
   "description": "Vibe Coding editor for Claude Code, Codex CLI, Devin CLI, and Antigravity CLI",
   "main": "dist/main/index.js",
   "scripts": {
-    "build": "npm run typecheck:renderer && tsc && vite build",
+    "build": "npm run typecheck:renderer && tsc && vite build && vite build --config vite.mobile.config.mts",
     "package:local": "node ./scripts/package-local-app.mjs",
     "run": "electron .",
     "app:restart": "./scripts/restart-app-macos.sh",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck:renderer": "tsc --noEmit -p src/renderer/tsconfig.json",
+    "typecheck:renderer": "tsc --noEmit -p src/renderer/tsconfig.json && tsc --noEmit -p src/mobile/tsconfig.json",
     "lint": "oxlint --deny-warnings src/ test/e2e/ && node scripts/check-structure.mjs src --todo scripts/structure-todo.json && node scripts/check-backlog.mjs",
     "metrics": "node scripts/code-metrics.mjs src --snapshot scripts/code-metrics-snapshot.json",
     "metrics:check": "node scripts/code-metrics.mjs src --check scripts/code-metrics-snapshot.json",
@@ -64,6 +64,7 @@
     "shiki": "^4.0.2",
     "typebox": "^1.4.6",
     "typescript": "^7.0.2",
+    "uqr": "^0.1.3",
     "vscode-languageserver-protocol": "^3.18.7",
     "yaml": "^2.9.0"
   },

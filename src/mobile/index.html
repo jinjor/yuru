@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yuru</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="status" role="status">Connecting…</div>
+      <div id="terminal"></div>
+      <form id="composer">
+        <input
+          id="input"
+          type="text"
+          aria-label="Reply"
+          placeholder="Reply"
+          enterkeyhint="send"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+        />
+        <button id="escape" type="button">Esc</button>
+      </form>
+    </main>
+    <script type="module" src="./index.ts"></script>
+  </body>
+</html>

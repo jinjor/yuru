@@ -63,6 +63,11 @@ import {
   createTerminalRuntimesHandlers,
 } from "./services/terminal-runtimes/index.js";
 import {
+  MobileTerminals,
+  createMobileTerminalsHandlers,
+  createMobileTerminalsChannels,
+} from "./services/mobile-terminals/index.js";
+import {
   YuruUpdate,
   createYuruUpdateHandlers,
   createYuruUpdateChannels,
@@ -81,6 +86,7 @@ import {
   startApiServer,
   type ApiServer,
 } from "./api/index.js";
+import { getYuruHome } from "./yuru-paths.js";
 
 delete process.env.GIT_TRACE2_EVENT;
 
@@ -215,6 +221,22 @@ const rateLimit = new RateLimit(
   { terminalRuntimes, planUsage, agents },
 );
 
+const mobileTerminals = new MobileTerminals(
+  {
+    onStateChanged: (terminalRuntimeId) => {
+      void live.invalidate(
+        "mobileTerminals:state",
+        (watchedTerminalRuntimeId) => watchedTerminalRuntimeId === terminalRuntimeId,
+      );
+    },
+  },
+  {
+    page: path.join(__dirname, "../mobile"),
+    certificate: path.join(getYuruHome(), "mobile"),
+  },
+  { terminalRuntimes, errors },
+);
+
 const bookmarks = new Bookmarks(
   {
     onBookmarksChanged: (topicId) => {
@@ -258,6 +280,7 @@ const live = new Live<ChannelTypes>(
     ...createBookmarkChannels(bookmarks),
     ...createSessionsChannels(sessions),
     ...createRateLimitChannels(rateLimit),
+    ...createMobileTerminalsChannels(mobileTerminals),
     ...createChangesChannels(changes, { saveEnergy }),
     ...createReviewChannels(review),
     ...createPreviewChannels(preview),
@@ -364,6 +387,7 @@ async function stopApplicationServices(): Promise<void> {
   } finally {
     apiServer = null;
     rateLimit.stopWatchingRateLimits();
+    await mobileTerminals.stopForShutdown();
     await terminalRuntimes.stopAllTerminalRuntimes();
     sessions.stopAllWorktreeAddWatchers();
   }
@@ -379,6 +403,7 @@ function createIpcHandlers(): IpcHandlers {
     ...createSessionsHandlers(sessions),
     ...createTerminalRuntimesHandlers(terminalRuntimes),
     ...createRateLimitHandlers(rateLimit),
+    ...createMobileTerminalsHandlers(mobileTerminals),
     ...createBookmarkHandlers(bookmarks),
     ...createReviewHandlers(review),
     ...createFilesHandlers(worktreeFiles),

@@ -8,6 +8,7 @@ import { codeSearchContract } from "./code-search.js";
 import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
 import { layoutContract } from "./layout.js";
+import { mobileTerminalsContract } from "./mobile-terminals.js";
 import { previewContract } from "./preview.js";
 import { rateLimitContract } from "./rate-limit.js";
 import { reposContract } from "./repos.js";
@@ -32,6 +33,7 @@ export const invokes = {
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,
   ...layoutContract.invokes,
+  ...mobileTerminalsContract.invokes,
   ...previewContract.invokes,
   ...rateLimitContract.invokes,
   ...reposContract.invokes,
@@ -66,6 +68,7 @@ export const channels = {
   ...changesContract.channels,
   ...errorsContract.channels,
   ...layoutContract.channels,
+  ...mobileTerminalsContract.channels,
   ...previewContract.channels,
   ...rateLimitContract.channels,
   ...reviewContract.channels,

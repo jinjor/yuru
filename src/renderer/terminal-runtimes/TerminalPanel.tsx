@@ -12,6 +12,7 @@ interface TerminalPanelProps {
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
   onReorderTabs?: (tabIds: string[], movedId: string) => void;
+  renderActions?: (terminalRuntimeId: TerminalRuntimeId) => ReactNode;
   renderTerminal: (terminalRuntimeId: TerminalRuntimeId) => ReactNode;
   renderHome: () => ReactNode;
 }
@@ -21,6 +22,7 @@ export function TerminalPanel({
   selectedTerminalRuntimeId,
   onSelectTerminalRuntime,
   onReorderTabs,
+  renderActions,
   renderTerminal,
   renderHome,
 }: TerminalPanelProps) {
@@ -66,6 +68,7 @@ export function TerminalPanel({
           }}
           onReorderTabs={onReorderTabs}
         />
+        {displayedTerminalRuntimeId && renderActions?.(displayedTerminalRuntimeId)}
       </PanelHeader>
       {displayedTerminalRuntimeId ? (
         <Fragment key={displayedTerminalRuntimeId}>
