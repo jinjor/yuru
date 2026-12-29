@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import { useErrorToast } from "../lib/ErrorToast";
 import type { Bookmark } from "../../shared/bookmarks";
+import type { ResolvedWorktreePathLink } from "../../shared/topics";
 import { GitHubBadge } from "../github/GitHubBadge";
 import { IconButton } from "../lib/IconButton";
 import { TextInput } from "../lib/TextInput";
@@ -14,7 +15,8 @@ import styles from "./BookmarksPane.module.css";
 const noBookmarks: Bookmark[] = [];
 
 interface BookmarksPaneProps {
-  onOpenPath: (path: string) => void;
+  onOpenImage: (path: string) => void;
+  onOpenTarget: (target: ResolvedWorktreePathLink) => void;
   topicId: string;
 }
 
@@ -59,7 +61,8 @@ function BookmarkRow({ bookmark, onOpen, onRemove, onStartRename }: BookmarkRowP
 }
 
 export const BookmarksPane = memo(function BookmarksPane({
-  onOpenPath,
+  onOpenImage,
+  onOpenTarget,
   topicId,
 }: BookmarksPaneProps) {
   const showErrorToast = useErrorToast();
@@ -95,23 +98,38 @@ export const BookmarksPane = memo(function BookmarksPane({
     setAdding(false);
   }, []);
 
+  const showOpenError = (url: string, reason: string): void => {
+    showErrorToast("Failed to open bookmark.", `${url}\n${reason}`);
+  };
+
+  const openPathBookmark = async (path: string): Promise<void> => {
+    const result = await invoke("topics:resolvePathLink", topicId, path);
+    if (!result.ok) {
+      showOpenError(path, result.error.detail ?? result.error.message);
+      return;
+    }
+    const [target] = result.data;
+    if (!target) {
+      showOpenError(path, "No file or directory at this path.");
+      return;
+    }
+    onOpenTarget(target);
+  };
+
   const openBookmark = (bookmark: Bookmark): void => {
     if (bookmark.kind === "image") {
       if (bookmark.imagePath) {
-        onOpenPath(bookmark.imagePath);
+        onOpenImage(bookmark.imagePath);
       }
       return;
     }
     if (bookmark.kind === "file") {
-      onOpenPath(bookmark.url);
+      void openPathBookmark(bookmark.url);
       return;
     }
     void invoke("externalUrl:open", bookmark.url).then((result) => {
       if (!result.ok) {
-        showErrorToast(
-          "Failed to open bookmark.",
-          `${bookmark.url}\n${result.error.detail ?? result.error.message}`,
-        );
+        showOpenError(bookmark.url, result.error.detail ?? result.error.message);
       }
     });
   };

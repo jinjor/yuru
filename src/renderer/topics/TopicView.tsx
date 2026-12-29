@@ -86,7 +86,7 @@ function TopicViewContent({
   );
 
   const openTarget = useCallback(
-    (worktreeId: string, kind: "file" | "directory", path: string, line?: number): void => {
+    ({ worktreeId, kind, path }: ResolvedWorktreePathLink, line?: number): void => {
       if (!isExternalPath(path)) {
         flushSync(() => switchWorktree(worktreeId));
       }
@@ -99,6 +99,16 @@ function TopicViewContent({
     [openFileInWorktree, switchWorktree],
   );
 
+  const openTerminalTarget = useCallback(
+    (target: ResolvedWorktreePathLink, line: number | undefined): void => {
+      if (isExternalPath(target.path)) {
+        void invoke("bookmarks:add", topicId, target.path);
+      }
+      openTarget(target, line);
+    },
+    [openTarget, topicId],
+  );
+
   const handlePathLinkActivate = useCallback(
     async (rawPath: string, line: number | undefined, position: TerminalLinkPosition) => {
       const result = await invoke("topics:resolvePathLink", topicId, rawPath);
@@ -107,13 +117,12 @@ function TopicViewContent({
         return;
       }
       if (targets.length === 1) {
-        const [target] = targets;
-        openTarget(target.worktreeId, target.kind, target.path, line);
+        openTerminalTarget(targets[0], line);
         return;
       }
       setChoice({ targets, line, position });
     },
-    [openTarget, topicId],
+    [openTerminalTarget, topicId],
   );
 
   const handleUrlActivate = useCallback(
@@ -133,7 +142,7 @@ function TopicViewContent({
     setChoice(null);
     const target = current.targets.find((candidate) => candidate.worktreeId === worktreeId);
     if (target) {
-      openTarget(target.worktreeId, target.kind, target.path, current.line);
+      openTerminalTarget(target, current.line);
     }
   };
 
@@ -156,7 +165,7 @@ function TopicViewContent({
       openFileInWorktree(selectedWorktreeId, selection);
     }
   };
-  const openBookmarkPath = useCallback(
+  const openBookmarkImage = useCallback(
     (path: string): void => {
       if (selectedWorktreeId) {
         openFileInWorktree(selectedWorktreeId, { path });
@@ -200,7 +209,11 @@ function TopicViewContent({
         rightColumn={
           selectedWorktree && (
             <>
-              <BookmarksPane topicId={topicId} onOpenPath={openBookmarkPath} />
+              <BookmarksPane
+                topicId={topicId}
+                onOpenImage={openBookmarkImage}
+                onOpenTarget={openTarget}
+              />
               <TopicExplorer
                 worktrees={worktrees ?? []}
                 selectedWorktree={selectedWorktree}

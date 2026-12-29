@@ -290,6 +290,61 @@ test("topic のターミナルの worktree の中を指すパスはその worktr
   }
 });
 
+test("topic のターミナルで worktree の外のパスをクリックしたときだけ、ブックマークに 1 度だけ加わる", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, { "README.md": "main readme\n" });
+    const outsideBase = await mkdtemp(path.join(tmpdir(), "yuru-e2e-link-bookmark-"));
+    context.addCleanupDir(outsideBase);
+    const notePath = path.join(outsideBase, "notes.md");
+    const logsDir = path.join(outsideBase, "logs");
+    await writeFile(notePath, "outside notes\n");
+    await mkdir(logsDir);
+    const launched = await launchTopicSession(context, repoDir);
+    app = launched.app;
+    const window = launched.window;
+    const items = bookmarkList(window).getByRole("listitem");
+
+    // コードパネルで端末が狭くなると、入力の echo が折り返して次の行のパスとつながる。閉じてから出力させる。
+    const closeCodePanel = () =>
+      codePanel(window).getByRole("button", { name: "Close code panel" }).click();
+
+    // 中のパスを開いても加わらない。
+    await clickTerminalRowStart(await printInAgent(window, `${repoDir}/README.md`), window);
+    await expectPreviewPath(window, "README.md");
+    await closeCodePanel();
+
+    await clickTerminalRowStart(await printInAgent(window, `${notePath}:1`), window);
+    await expect(codePanel(window)).toContainText("outside notes");
+    await expect(items).toHaveCount(1);
+    await expect(items.getByTitle(notePath, { exact: true })).toContainText("notes.md");
+    await closeCodePanel();
+
+    await clickTerminalRowStart(await printInAgent(window, `${logsDir}/`), window);
+    await expect(
+      visibleWorktreeView(window).getByRole("tree", { name: logsDir, exact: true }),
+    ).toBeVisible();
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(1).getByTitle(logsDir, { exact: true })).toContainText("logs");
+
+    // 名前を変えた後にもう一度クリックしても、増えず、並びも名前も変わらない。
+    await items.first().getByRole("button", { name: "Rename bookmark" }).click();
+    await window.keyboard.press("ControlOrMeta+a");
+    await window.keyboard.type("My notes");
+    await window.keyboard.press("Enter");
+    await expect(items.first()).toContainText("My notes");
+    await clickTerminalRowStart(await printInAgent(window, `${notePath}:1`), window);
+    await expectPreviewPath(window, notePath);
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText("My notes");
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
 test("topic のターミナルで ~/ で始まるファイルとディレクトリを開ける", async () => {
   test.setTimeout(60_000);
   const context = await createE2eContext();

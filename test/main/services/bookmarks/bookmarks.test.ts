@@ -152,6 +152,14 @@ test("絶対パスと ~/ で始まるパスは file のブックマークとし�
   ]);
 });
 
+test("名前の無いルートディレクトリは、パスを title にする", async () => {
+  const { topics, bookmarks } = createServices();
+  const topicId = await createTopic(topics);
+
+  await bookmarks.addBookmark(topicId, "/");
+  assert.deepEqual(loadBookmarks(topicId), [{ url: "/", title: "/", kind: "file" }]);
+});
+
 test("開けない URL や無くなった topic には登録しない", async () => {
   const { topics, bookmarks } = createServices();
   const topicId = await createTopic(topics);

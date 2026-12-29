@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from "playwright/test";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -11,10 +11,12 @@ import {
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
+  expectPreviewPath,
   launchWindow,
   registerRepo,
   seedTopics,
   topicCard,
+  visibleWorktreeView,
   worktreeRow,
   type E2eContext,
 } from "./helpers";
@@ -236,6 +238,88 @@ test("worktree の外のファイルを絶対パスでブックマークでき�
   } finally {
     await closeYuru(app);
     await rm(outsideDir, { recursive: true, force: true });
+    await context.cleanup();
+  }
+});
+
+test("パスのブックマークは、開いた時点でその場所にあるものに合わせて開き、無ければエラーだけを出す", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, {
+      "README.md": "main readme\n",
+      "docs/guide.md": "guide\n",
+    });
+    const feature = await createGitWorktree(context, repoDir, "feature");
+    await writeFile(path.join(feature, "README.md"), "feature readme\n");
+    const outsideBase = await mkdtemp(path.join(tmpdir(), "yuru-e2e-bookmark-"));
+    context.addCleanupDir(outsideBase);
+    const outsideDir = path.join(outsideBase, "outside");
+    await mkdir(outsideDir);
+    await writeFile(path.join(outsideDir, "inside-outside.md"), "x\n");
+    const changing = path.join(outsideBase, "changing");
+
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      {
+        repoId,
+        name: "Bookmarking",
+        worktrees: [{ worktreePath: feature, createdByTopic: true }],
+      },
+    ]);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    await topicCard(window, "Bookmarking").click();
+
+    const pane = bookmarksPane(window);
+    const view = visibleWorktreeView(window);
+    const open = async (target: string): Promise<void> => {
+      await pane.getByTitle(target, { exact: true }).click();
+    };
+    for (const target of [
+      path.join(feature, "README.md"),
+      path.join(repoDir, "docs"),
+      outsideDir,
+      changing,
+    ]) {
+      await addBookmarkFromModal(window, target);
+    }
+    await expect(pane.getByRole("listitem")).toHaveCount(4);
+
+    // worktree の中のファイルは External でなく、その worktree のファイルとして開く。
+    await worktreeRow(window, "main").click();
+    await open(path.join(feature, "README.md"));
+    await expectPreviewPath(window, "README.md");
+    await expect(codePanel(window).getByLabel(/^Worktree: /)).toHaveText("feature");
+    await expect(codePanel(window)).toContainText("feature readme");
+
+    // 存在しなければ、表示中のファイルもブックマークも変えない。
+    await open(changing);
+    await expect(window.getByRole("alert")).toContainText("Failed to open bookmark.");
+    await expect(window.getByRole("alert")).toContainText(changing);
+    await expectPreviewPath(window, "README.md");
+    await expect(pane.getByRole("listitem")).toHaveCount(4);
+
+    // worktree の外のディレクトリ。
+    await open(outsideDir);
+    await expect(view.getByRole("tree", { name: outsideDir, exact: true })).toBeVisible();
+    await expect(
+      view.getByRole("treeitem", { name: "inside-outside.md", exact: true }),
+    ).toBeVisible();
+
+    // worktree の中のディレクトリは、その worktree の Files で開く。
+    await open(path.join(repoDir, "docs"));
+    await expect(view.getByRole("tree", { name: outsideDir, exact: true })).toHaveCount(0);
+    await expect(view.getByRole("treeitem", { name: "guide.md", exact: true })).toBeVisible();
+
+    // 登録した後にできたファイル。
+    await writeFile(changing, "created later\n");
+    await open(changing);
+    await expect(codePanel(window).getByLabel("Worktree: External")).toBeVisible();
+    await expect(codePanel(window)).toContainText("created later");
+  } finally {
+    await closeYuru(app);
     await context.cleanup();
   }
 });

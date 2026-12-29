@@ -90,7 +90,7 @@ export class Bookmarks {
     const expanded = expandHomePath(urlOrPath);
     if (path.isAbsolute(expanded)) {
       const filePath = path.resolve(expanded);
-      return { url: filePath, title: path.basename(filePath), kind: "file" };
+      return { url: filePath, title: path.basename(filePath) || filePath, kind: "file" };
     }
     const parsedUrl = URL.canParse(urlOrPath) ? new URL(urlOrPath) : null;
     return parsedUrl && this.externalUrl.isExternalUrlProtocol(parsedUrl.protocol)

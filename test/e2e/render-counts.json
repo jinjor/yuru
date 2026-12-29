@@ -22,27 +22,31 @@
     },
     "bookmarks.test.ts › Bookmarks は件数を出し、見出しクリックでたためる": {
       "commits": 44,
-      "renders": 774
+      "renders": 782
     },
     "bookmarks.test.ts › worktree の外のファイルを絶対パスでブックマークでき、開くと External としてコードパネルに出る": {
       "commits": 35,
-      "renders": 622
+      "renders": 611
+    },
+    "bookmarks.test.ts › パスのブックマークは、開いた時点でその場所にあるものに合わせて開き、無ければエラーだけを出す": {
+      "commits": 77,
+      "renders": 1698
     },
     "bookmarks.test.ts › ブックマークは topic ごとに分かれ、同じ topic の worktree を切り替えても変わらない": {
       "commits": 40,
-      "renders": 1005
+      "renders": 1016
     },
     "bookmarks.test.ts › 入力欄に URL を入れて Enter でブックマークが増える": {
-      "commits": 29,
-      "renders": 516
+      "commits": 31,
+      "renders": 532
     },
     "bookmarks.test.ts › 入力欄に画像を貼り付けて Enter で画像のブックマークが増える": {
-      "commits": 31,
-      "renders": 586
+      "commits": 29,
+      "renders": 581
     },
     "bookmarks.test.ts › 貼り付けた画像は × で破棄でき、打ちかけの URL は消えない": {
-      "commits": 22,
-      "renders": 421
+      "commits": 21,
+      "renders": 416
     },
     "code-navigation.test.ts › Cmd+ホバーで識別子に下線を引き、Cmd+クリックで定義へ移る": {
       "commits": 44,
@@ -257,28 +261,28 @@
       "renders": 476
     },
     "pdf-preview.test.ts › Changes から PDF を内蔵ビューアで開く": {
-      "commits": 20,
-      "renders": 460
+      "commits": 21,
+      "renders": 463
     },
     "pdf-preview.test.ts › Files から PDF を内蔵ビューアで開く": {
-      "commits": 25,
-      "renders": 554
+      "commits": 26,
+      "renders": 567
     },
     "pdf-preview.test.ts › PDF のスクリプト・通信・画面遷移を拒否し、表示終了後は読み取り許可を解放する": {
-      "commits": 23,
-      "renders": 515
+      "commits": 21,
+      "renders": 509
     },
     "pdf-preview.test.ts › PDF の更新に追従し、削除された PDF は元の版を表示する": {
-      "commits": 28,
-      "renders": 601
+      "commits": 31,
+      "renders": 619
     },
     "pdf-preview.test.ts › Search から PDF を内蔵ビューアで開く": {
-      "commits": 23,
-      "renders": 476
+      "commits": 24,
+      "renders": 468
     },
     "pdf-preview.test.ts › 大きすぎる PDF は読み込む前に理由を表示する": {
-      "commits": 19,
-      "renders": 441
+      "commits": 21,
+      "renders": 457
     },
     "plan-usage-shutdown.test.ts › SIGTERM waits for the plan usage process to exit": {
       "commits": 0,
@@ -425,48 +429,52 @@
       "renders": 35
     },
     "terminal-links.test.ts › OSC 8 ハイパーリンクのクリックは確認ダイアログなしで shell.openExternal に流れる": {
-      "commits": 15,
-      "renders": 310
+      "commits": 13,
+      "renders": 294
     },
     "terminal-links.test.ts › TUI が文中から複数行に描画したファイルパスの先頭行からプレビューできる": {
-      "commits": 18,
-      "renders": 398
+      "commits": 21,
+      "renders": 414
     },
     "terminal-links.test.ts › main の素のターミナルの URL は開くだけで、どこにもブックマークしない": {
       "commits": 15,
       "renders": 310
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "commits": 4,
-      "renders": 35
+      "commits": 7,
+      "renders": 135
     },
     "terminal-links.test.ts › topic の session のターミナルで #番号をクリックすると GitHub の Issue / PR を開いて topic のブックマークに登録する": {
       "commits": 24,
-      "renders": 449
+      "renders": 458
     },
     "terminal-links.test.ts › topic の session のターミナルの全角括弧内の URL をクリックすると括弧や後続文を含めずに開いて topic のブックマークに登録する": {
       "commits": 24,
       "renders": 452
     },
+    "terminal-links.test.ts › topic のターミナルで worktree の外のパスをクリックしたときだけ、ブックマークに 1 度だけ加わる": {
+      "commits": 66,
+      "renders": 1357
+    },
     "terminal-links.test.ts › topic のターミナルで ~/ で始まるファイルとディレクトリを開ける": {
-      "commits": 34,
-      "renders": 681
+      "commits": 37,
+      "renders": 839
     },
     "terminal-links.test.ts › topic のターミナルの worktree の中を指すパスはその worktree で、外を指す絶対パスは External として開く": {
       "commits": 57,
-      "renders": 1251
+      "renders": 1274
     },
     "terminal-links.test.ts › topic のターミナルの相対パスは、1 つの worktree にしかなければそこで行番号付きで開き、複数にあれば選ばせる": {
-      "commits": 49,
-      "renders": 1178
+      "commits": 46,
+      "renders": 1148
     },
     "terminal-links.test.ts › ターミナルで worktree 外のディレクトリをクリックすると Files にそのディレクトリのツリーを一時的に表示する": {
-      "commits": 44,
-      "renders": 748
+      "commits": 46,
+      "renders": 764
     },
     "terminal-links.test.ts › ターミナルのディレクトリパスをクリックすると Files でそのディレクトリを開く": {
-      "commits": 35,
-      "renders": 697
+      "commits": 37,
+      "renders": 713
     },
     "terminal-mouse.test.ts › legacy マウス入力で表示切り替え後も TUI の選択・スクロールが動く": {
       "commits": 47,
@@ -509,24 +517,24 @@
       "renders": 600
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
-      "commits": 43,
-      "renders": 1199
+      "commits": 45,
+      "renders": 1211
     },
     "topic-view-keep-alive.test.ts › topic の表示状態は切り替えても保たれ、hidden 中の更新と session の終了に追従する": {
-      "commits": 119,
-      "renders": 3285
+      "commits": 128,
+      "renders": 3463
     },
     "topic-view-keep-alive.test.ts › 同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展開・検索語が残る": {
-      "commits": 37,
-      "renders": 863
+      "commits": 38,
+      "renders": 871
     },
     "topic-view-keep-alive.test.ts › 訪問済みの topic に外から始めた session は、表示中のタブを変えずにタブへ加わる": {
       "commits": 35,
-      "renders": 894
+      "renders": 902
     },
     "topic-view-memo.test.ts › App の無関係な state 更新では TopicView を再描画しない": {
-      "commits": 20,
-      "renders": 405
+      "commits": 22,
+      "renders": 421
     },
     "topic-worktrees.test.ts › External のファイルを開いたまま worktree を切り替えても、外のファイルの表示は残る": {
       "commits": 40,
