@@ -1956,6 +1956,26 @@ export const rules = [
     },
   },
   {
+    id: "no-japanese",
+    rule: "src 配下のソースファイル・CSS ファイルに日本語（ひらがな・カタカナ・漢字）を書かない。",
+    reason:
+      "UI の文言やエラーメッセージは英語で統一している。会話が日本語でも、コードや UI に日本語が紛れ込まないようにする。",
+    fix: "該当箇所の日本語を英語に書き換える。",
+    check(project) {
+      const japaneseCharacter = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+      const violations = [];
+      for (const { file, text } of [...project.files, ...project.cssFiles]) {
+        const lines = text.split("\n");
+        for (let index = 0; index < lines.length; index++) {
+          if (japaneseCharacter.test(lines[index])) {
+            violations.push({ file, detail: `contains Japanese text at line ${index + 1}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "no-cross-file-data-attribute",
     rule: "同じ data-* 属性を複数のファイルに跨って使わない。",
     reason: "data-* 属性の文字列は型検査が効かず、ファイルを跨ぐと暗黙の契約になる。",

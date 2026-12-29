@@ -504,6 +504,32 @@ test("ソースファイルと CSS ファイルのコメントをすべて違反
   ]);
 });
 
+test("ソースファイルと CSS ファイルの日本語を違反にし、英語と全角句読点だけの正規表現は許す", (t) => {
+  const root = createSourceTree(t, {
+    "main/a.ts": [
+      'export const ok = "Failed to open file";',
+      'export const ng = "ファイルを開けません";',
+      "export const punctuation = /[、。，．；：！？]/;",
+      "",
+    ].join("\n"),
+    "renderer/a/A.tsx":
+      'export function A() {\n  return <button title="閉じる">Close</button>;\n}\n',
+    "renderer/a/A.module.css": [
+      "@layer features {",
+      '  .a::after { content: "必須"; }',
+      '  .b::after { content: "Required"; }',
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "no-japanese"), [
+    "main/a.ts: contains Japanese text at line 2",
+    "renderer/a/A.module.css: contains Japanese text at line 2",
+    "renderer/a/A.tsx: contains Japanese text at line 2",
+  ]);
+});
+
 test("getter を違反にし、メソッドは許す", (t) => {
   const root = createSourceTree(t, {
     "main/a.ts":
