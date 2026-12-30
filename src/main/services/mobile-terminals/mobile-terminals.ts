@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
+import type { MobileTerminalState } from "../../../shared/mobile-terminals.js";
+import type { Result } from "../../../shared/result.js";
+import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
 import type {
   MobileInput,
   MobileInputRequest,
   MobilePairRequest,
-  MobileTerminalState,
   TerminalSize,
-} from "../../../shared/mobile-terminals.js";
-import type { Result } from "../../../shared/result.js";
-import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
+} from "../../../shared/web/mobile-terminals.js";
 import type { Errors } from "../errors/index.js";
 import type { TerminalRuntimes } from "../terminal-runtimes/index.js";
 import { loadCertificate } from "./certificate.js";

@@ -1,7 +1,7 @@
 import "@xterm/xterm/css/xterm.css";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
-import { MOBILE_ROWS, type TerminalSize } from "../shared/mobile-terminals";
+import { MOBILE_ROWS, type TerminalSize } from "../shared/web/mobile-terminals";
 
 const MIN_COLS = 20;
 

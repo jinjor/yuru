@@ -5,7 +5,7 @@ import type {
   MobilePairRequest,
   MobilePairResponse,
   TerminalSize,
-} from "../shared/mobile-terminals";
+} from "../shared/web/mobile-terminals";
 
 const RECONNECT_DELAY_MS = 1_000;
 const SILENCE_LIMIT_MS = 6_000;

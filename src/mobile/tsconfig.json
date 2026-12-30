@@ -1,4 +1,4 @@
 {
   "extends": "../renderer/tsconfig.json",
-  "include": ["./**/*", "../shared/**/*"]
+  "include": ["./**/*", "../shared/web/**/*"]
 }

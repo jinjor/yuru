@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { TerminalSize } from "../../../shared/mobile-terminals.js";
+import type { TerminalSize } from "../../../shared/web/mobile-terminals.js";
 import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
 import type { MobileOutputStream } from "./mobile-output-stream.js";
 import { isSameSecret } from "./secret.js";

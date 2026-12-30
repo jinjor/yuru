@@ -644,8 +644,38 @@ export const rules = [
     },
   },
   {
+    id: "web-shared-boundary",
+    rule: "mobile が shared から import できるのは shared/web だけ。shared/web も shared のほかのファイルを import しない。renderer・preload は shared/web を import しない。",
+    reason:
+      "shared 直下は Electron の IPC 契約、shared/web は Web（HTTP）の契約で通信経路が違う。混ぜるとブラウザ側が Electron IPC 契約に依存し、renderer 側も Web API 契約に直接結び付いてしまう。",
+    fix: "Web（HTTP）の契約は shared/web/<service>.ts に置き、mobile からはそれだけを使う。IPC 側でも必要な型は shared/<service>.ts から型として再公開する。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        for (const { target } of imports) {
+          if (!target || !isUnder(target, "shared")) {
+            continue;
+          }
+          if (
+            (isUnder(file, "mobile") || isUnder(file, "shared/web")) &&
+            !isUnder(target, "shared/web")
+          ) {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+          if (
+            (isUnder(file, "renderer") || isUnder(file, "preload")) &&
+            isUnder(target, "shared/web")
+          ) {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
     id: "shared-files",
-    rule: "shared のファイルは、契約を持つ service の名前にする (shared/worktree-files.ts など)。どの service のものでもないファイルは SHARED_COMMON_FILES に書く。",
+    rule: "shared のファイルは、契約を持つ service の名前にする (IPC 契約は shared/worktree-files.ts、Web 契約は shared/web/mobile-terminals.ts など)。どの service のものでもないファイルは SHARED_COMMON_FILES に書く。",
     reason:
       "契約の置き場所を service の名前から決められるようにする。service と関係のない名前のファイルがあると、契約を探すことになる。",
     fix: "その契約を持つ service の名前のファイルに移す。どの service のものでもないなら、scripts/structure-rules.mjs の SHARED_COMMON_FILES に足す。",
@@ -654,8 +684,13 @@ export const rules = [
       return project.files
         .filter(({ file }) => isUnder(file, "shared"))
         .filter(({ file }) => {
-          const name = file.split("/")[1].replace(/\.ts$/, "");
-          return !services.has(name) && !SHARED_COMMON_FILES.has(name);
+          const match = file.match(/^shared\/(?:web\/)?([^/]+)\.ts$/);
+          if (!match) {
+            return true;
+          }
+          const isWeb = isUnder(file, "shared/web");
+          const name = match[1];
+          return !services.has(name) && (isWeb || !SHARED_COMMON_FILES.has(name));
         })
         .map(({ file }) => ({ file, detail: "is not named after a service" }));
     },
@@ -1085,9 +1120,11 @@ export const rules = [
               violations.push({ file, detail: `imports ${target}` });
               continue;
             }
-            const sharedFile = target.match(/^shared\/([^/]+)\.ts$/)?.[1];
-            if (sharedFile && !SHARED_COMMON_FILES.has(sharedFile)) {
-              violations.push({ file, detail: `imports ${target}` });
+            if (isUnder(target, "shared")) {
+              const commonFile = target.match(/^shared\/([^/]+)\.ts$/)?.[1];
+              if (!commonFile || !SHARED_COMMON_FILES.has(commonFile)) {
+                violations.push({ file, detail: `imports ${target}` });
+              }
             }
           }
         }
@@ -1569,7 +1606,7 @@ export const rules = [
   },
   {
     id: "service-cycles",
-    rule: "service どうしの依存は循環しない。service A が B に依存するとは、A のファイル (main/services/A/・shared/A.ts) が B のファイルを import すること。型だけの import も数える。",
+    rule: "service どうしの依存は循環しない。service A が B に依存するとは、A のファイル (main/services/A/・shared/A.ts・shared/web/A.ts) が B のファイルを import すること。型だけの import も数える。",
     reason:
       "service どうしが互いを知ると、片方を読むのにもう片方も読むことになる。依存は一方向にそろえる。",
     fix: "相手を知る処理を、相手に依存している側の service に移す。依存されている側から知らせたいことは、相手が登録する口 (Worktrees.addRemovalListener など) を用意して、相手に登録してもらう。",
@@ -1577,7 +1614,8 @@ export const rules = [
       const services = serviceNames(project);
       const serviceOf = (file) => {
         const service =
-          file.match(/^main\/services\/([^/]+)\//)?.[1] ?? file.match(/^shared\/([^/]+)\.ts$/)?.[1];
+          file.match(/^main\/services\/([^/]+)\//)?.[1] ??
+          file.match(/^shared\/(?:web\/)?([^/]+)\.ts$/)?.[1];
         return service && services.has(service) ? service : null;
       };
       const dependencies = new Map([...services].map((service) => [service, new Set()]));

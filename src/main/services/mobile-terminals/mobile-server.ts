@@ -11,7 +11,7 @@ import {
   MobilePairRequest,
   type MobilePairResponse,
   type TerminalSize,
-} from "../../../shared/mobile-terminals.js";
+} from "../../../shared/web/mobile-terminals.js";
 import { isErrnoException } from "../../infra/errno.js";
 import type { MobileConnection } from "./mobile-connection.js";
 import { MobileOutputStream } from "./mobile-output-stream.js";

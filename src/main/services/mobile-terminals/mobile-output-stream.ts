@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import type { MobileOutputMessage } from "../../../shared/mobile-terminals.js";
+import type { MobileOutputMessage } from "../../../shared/web/mobile-terminals.js";
 
 const PING_INTERVAL_MS = 2_000;
 const MAX_UNSENT_BYTES = 8 * 1024 * 1024;

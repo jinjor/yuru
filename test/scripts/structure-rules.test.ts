@@ -246,18 +246,21 @@ test("main/infra から main のほかのディレクトリや service 固有の
       'import { read } from "../fs.js";',
       'import { id } from "../../worktree-identity.js";',
       'import type { X } from "../../../shared/changes.js";',
+      'import type { W } from "../../../shared/web/mobile-terminals.js";',
       'import type { Ok } from "../../../shared/result.js";',
-      "export const d = [read, id] as unknown as [X, Ok];",
+      "export const d = [read, id] as unknown as [X, W, Ok];",
       "",
     ].join("\n"),
     "main/worktree-identity.ts": "export const id = 1;\n",
     "shared/changes.ts": "export type X = number;\n",
+    "shared/web/mobile-terminals.ts": "export type W = number;\n",
     "shared/result.ts": "export type Ok = number;\n",
   });
 
   assert.deepEqual(violationsOf(root, "infra-isolation"), [
     "main/infra/git/diff.ts: imports main/worktree-identity.ts",
     "main/infra/git/diff.ts: imports shared/changes.ts",
+    "main/infra/git/diff.ts: imports shared/web/mobile-terminals.ts",
   ]);
 });
 
@@ -623,8 +626,11 @@ test("Yuru のクラスを入れる名前がクラス名で終わらないと違
 test("service どうしの import が、型と shared の契約も含めて循環すると違反にする", (t) => {
   const root = createSourceTree(t, {
     "shared/sessions.ts": "export type Session = { id: string };\n",
+    "shared/web/mobile-terminals.ts":
+      'import type { Session } from "../sessions.js";\nexport type M = Session;\n',
+    "main/services/mobile-terminals/index.ts": "export class MobileTerminals {}\n",
     "main/services/sessions/sessions.ts":
-      'import type { Worktrees } from "../worktrees/index.js";\nexport type S = Worktrees;\n',
+      'import type { Worktrees } from "../worktrees/index.js";\nimport type { M } from "../../../shared/web/mobile-terminals.js";\nexport type S = [Worktrees, M];\n',
     "main/services/worktrees/index.ts": "export class Worktrees {}\n",
     "main/services/worktrees/hooks.ts":
       'import type { Session } from "../../../shared/sessions.js";\nexport type H = Session;\n',
@@ -634,7 +640,9 @@ test("service どうしの import が、型と shared の契約も含めて循�
 
   assert.deepEqual(violationsOf(root, "service-cycles"), [
     "main/services/sessions/sessions.ts: imports main/services/worktrees/index.ts, but worktrees depends on sessions",
+    "main/services/sessions/sessions.ts: imports shared/web/mobile-terminals.ts, but mobile-terminals depends on sessions",
     "main/services/worktrees/hooks.ts: imports shared/sessions.ts, but sessions depends on worktrees",
+    "shared/web/mobile-terminals.ts: imports shared/sessions.ts, but sessions depends on mobile-terminals",
   ]);
 });
 
@@ -768,13 +776,44 @@ test("クラスの外から使われていない公開メソッドを違反に�
 test("shared のファイルが、service の名前でも共通のファイルでもなければ違反にする", (t) => {
   const root = createSourceTree(t, {
     "main/services/code-search/index.ts": "export const a = 1;\n",
+    "main/services/mobile-terminals/index.ts": "export const b = 1;\n",
     "shared/code-search.ts": "export const s = 1;\n",
+    "shared/web/mobile-terminals.ts": "export const w = 1;\n",
     "shared/ipc.ts": "export const i = 1;\n",
     "shared/misc.ts": "export const m = 1;\n",
+    "shared/web/ipc.ts": "export const wi = 1;\n",
+    "shared/web/misc.ts": "export const wm = 1;\n",
+    "shared/other/code-search.ts": "export const o = 1;\n",
   });
 
   assert.deepEqual(violationsOf(root, "shared-files"), [
     "shared/misc.ts: is not named after a service",
+    "shared/other/code-search.ts: is not named after a service",
+    "shared/web/ipc.ts: is not named after a service",
+    "shared/web/misc.ts: is not named after a service",
+  ]);
+});
+
+test("mobile と shared/web は shared/web だけを使い、renderer・preload は shared/web を使わない", (t) => {
+  const root = createSourceTree(t, {
+    "shared/ipc.ts": "export const ipc = 1;\n",
+    "shared/mobile-terminals.ts":
+      'import type { Size } from "./web/mobile-terminals.js";\nexport type State = { size: Size };\n',
+    "shared/web/mobile-terminals.ts":
+      'import { ipc } from "../ipc.js";\nexport type Size = { cols: number };\nexport const w = ipc;\n',
+    "mobile/index.ts":
+      'import type { Size } from "../shared/web/mobile-terminals.js";\nimport { ipc } from "../shared/ipc.js";\nexport const m = ipc as unknown as Size;\n',
+    "renderer/App.tsx":
+      'import type { State } from "../shared/mobile-terminals.js";\nimport type { Size } from "../shared/web/mobile-terminals.js";\nexport type R = [State, Size];\n',
+    "preload/index.ts":
+      'import type { Size } from "../shared/web/mobile-terminals.js";\nexport type P = Size;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "web-shared-boundary"), [
+    "mobile/index.ts: imports shared/ipc.ts",
+    "preload/index.ts: imports shared/web/mobile-terminals.ts",
+    "renderer/App.tsx: imports shared/web/mobile-terminals.ts",
+    "shared/web/mobile-terminals.ts: imports shared/ipc.ts",
   ]);
 });
 

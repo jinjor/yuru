@@ -1,5 +1,5 @@
 import "./mobile.css";
-import type { MobileInput } from "../shared/mobile-terminals";
+import type { MobileInput } from "../shared/web/mobile-terminals";
 import { Connection, pair } from "./connection";
 import { TerminalView } from "./terminalView";
 
