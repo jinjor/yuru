@@ -241,7 +241,7 @@ function listTagsByCommit() {
   for (const line of output.split("\n")) {
     const [name, peeled, direct] = line.split("\t");
     const hash = peeled || direct;
-    if (!name || !hash) {
+    if (!name || !hash || name.startsWith("build-")) {
       continue;
     }
     const list = map.get(hash) ?? [];
