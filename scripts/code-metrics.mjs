@@ -895,7 +895,7 @@ function measureNodes(program) {
   function visit(node) {
     if (node.type === "CallExpression") {
       const name = calleeName(node.callee);
-      if (name in hooks) {
+      if (Object.hasOwn(hooks, name)) {
         hooks[name] += 1;
       }
     } else if (node.type === "TSAnyKeyword") {

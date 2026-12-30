@@ -74,7 +74,9 @@ async function createSession(args) {
       ? process.env.YURU_TOPIC_ID || undefined
       : undefined;
   const repoPath =
-    topicId === undefined ? (explicitRepoPath ?? (process.env.YURU_REPO_PATH || undefined)) : undefined;
+    topicId === undefined
+      ? (explicitRepoPath ?? (process.env.YURU_REPO_PATH || undefined))
+      : undefined;
   if (!topicId && !repoPath) {
     fail("No session target is available. Pass --repo <absolute-repo-path>.");
   }
@@ -109,8 +111,7 @@ export async function sessionCommand(args) {
 
 const reviewMarkUsage =
   "Usage: yuru review mark --worktree <absolute-worktree-path> [--scope <committed|staged|unstaged>] <file...>";
-const reviewUnmarkUsage =
-  "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>";
+const reviewUnmarkUsage = "Usage: yuru review unmark --worktree <absolute-worktree-path> <file...>";
 const reviewScopes = new Set(["committed", "staged", "unstaged"]);
 
 function parseReviewArgs(args, action) {

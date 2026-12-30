@@ -358,7 +358,7 @@ const tip = document.getElementById("tip");
 function resolveRef(input) {
   const q = input.trim();
   if (!q) return -1;
-  const token = q.split(/\s+/)[0];
+  const token = q.split(/\\s+/)[0];
   for (let i = 0; i < TOTAL; i++) {
     const r = DATA.records[i];
     if ((r.tags || []).includes(token)) return i;

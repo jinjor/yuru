@@ -9,8 +9,7 @@ import { fail } from "./utils.mjs";
 
 const yuruHome = process.env.YURU_HOME ?? path.join(os.homedir(), ".yuru");
 const launcherPath = path.join(yuruHome, "bin", "yuru");
-export const appsDir =
-  process.env.YURU_APPLICATIONS_DIR ?? path.join(os.homedir(), "Applications");
+export const appsDir = process.env.YURU_APPLICATIONS_DIR ?? path.join(os.homedir(), "Applications");
 export const appPath = path.join(appsDir, "Yuru.app");
 const backupAppPath = path.join(appsDir, "Yuru.app.old");
 const APP_EXIT_TIMEOUT_MS = 60_000;

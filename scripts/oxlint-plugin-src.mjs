@@ -1,4 +1,4 @@
-// src 用の oxlint ルール。test/e2e には test/e2e/.oxlintrc.json の設定だけが効く。
+// src・scripts 用の oxlint ルール。test/e2e には test/e2e/.oxlintrc.json の設定だけが効く。
 
 export default {
   meta: { name: "yuru-src" },
