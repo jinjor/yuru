@@ -73,6 +73,7 @@ function reactLintDisables(comments) {
 function structureTodos(root) {
   const scriptsDir = path.join(path.dirname(root), "scripts");
   const todoPath = [
+    path.join(scriptsDir, "quality", "structure-todo.json"),
     path.join(scriptsDir, "structure-todo.json"),
     path.join(scriptsDir, "structure-baseline.json"),
   ].find((candidate) => fs.existsSync(candidate));
@@ -2151,7 +2152,7 @@ export const METRIC_DEFINITIONS = [
   {
     key: "structureTodos",
     label: "構造ルールの TODO",
-    intent: "scripts/structure-todo.json に残っている未修正の構造違反の数。0 件を目指す。",
+    intent: "scripts/quality/structure-todo.json に残っている未修正の構造違反の数。0 件を目指す。",
     read: (s) => s.structureTodos,
   },
   {

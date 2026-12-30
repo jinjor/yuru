@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ELECTRON_PACKAGE_DIR="$(cd "$ROOT_DIR" && node -p 'require("node:path").dirname(require.resolve("electron/package.json"))')"
 APP_BUNDLE="$ELECTRON_PACKAGE_DIR/dist/Electron.app"
 APP_PATTERN="Electron\\.app/Contents/MacOS/Electron $ROOT_DIR"
@@ -59,7 +59,7 @@ restart_app() {
     done <<<"$(find_running_pids)"
   fi
 
-  node "$ROOT_DIR/scripts/prune-renderer-build.mjs"
+  node "$ROOT_DIR/scripts/release/prune-renderer-build.mjs"
 
   # npm run はプロジェクトの .npmrc を含む有効な設定を小文字の環境変数として書き出す。
   # その起動コンテキストが対話ターミナルへ漏れないように消す。

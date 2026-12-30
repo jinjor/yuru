@@ -17,7 +17,7 @@ export default defineConfig({
           name: "node",
           include: ["test/**/*.test.ts"],
           exclude: [...notUnitTests, "test/**/*.browser.test.ts"],
-          setupFiles: ["./scripts/test-setup.mjs"],
+          setupFiles: ["./test/setup.mjs"],
           // 流すテストを、流すたびに型検査もする。消したファイルの import もここで落ちる。
           // 流していないテストや src の型エラーは、ここでは報告しない (src は build の tsc が見る)。
           typecheck: {

@@ -13,8 +13,7 @@ import { fileURLToPath } from "node:url";
 import { METRIC_DEFINITIONS, measure, summarize, toSnapshot } from "./code-metrics.mjs";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
-const SCRIPTS_DIR = path.dirname(THIS_FILE);
-const REPO_ROOT = path.dirname(SCRIPTS_DIR);
+const REPO_ROOT = path.resolve(path.dirname(THIS_FILE), "../..");
 
 function git(args) {
   return execFileSync("git", args, {
@@ -85,6 +84,7 @@ function measureCommitIntoCache(commit, cacheDir, tempDir) {
     commit.hash,
     "src",
     "test",
+    "scripts/quality/structure-todo.json",
     "scripts/structure-todo.json",
     "scripts/structure-baseline.json",
     "docs/backlog.md",

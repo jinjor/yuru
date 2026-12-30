@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { packageApp } from "./package-app.mjs";
-import { appsDir, ensureAppNotRunning, installApp } from "./yuru-cli/app-install.mjs";
+import { appsDir, ensureAppNotRunning, installApp } from "../yuru-cli/app-install.mjs";
 
 // この checkout から Yuru.app を作り、普段使いの Yuru.app を差し替える。
 // ふだんの更新は `yuru latest` で行う。これは push 前の変更を普段使いの Yuru として試したいときや、

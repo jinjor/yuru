@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
-import { findSiblingDirectoryCycles } from "../../scripts/check-structure.mjs";
+import { findSiblingDirectoryCycles } from "../../scripts/quality/check-structure.mjs";
 
-const checkStructureScript = path.resolve("scripts/check-structure.mjs");
+const checkStructureScript = path.resolve("scripts/quality/check-structure.mjs");
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-structure-"));

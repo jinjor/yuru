@@ -9,9 +9,9 @@ import {
   buildMetricsReport,
   displayWidth,
   reportRepositoryMetrics,
-} from "../../scripts/report-metrics.mjs";
+} from "../../scripts/quality/report-metrics.mjs";
 
-const scriptPath = path.resolve("scripts/report-metrics.mjs");
+const scriptPath = path.resolve("scripts/quality/report-metrics.mjs");
 
 // 各行の縦線 "|" が表示幅ベースで同じ列に揃っていることを確かめる。
 function assertVerticalPipesAligned(table: string): void {
@@ -240,10 +240,10 @@ test("CLI は HEAD とワークツリーのスナップショットを比較し�
   });
 
   runGit(["init", "-q", "-b", "main"], repoDir);
-  fs.mkdirSync(path.join(repoDir, "scripts"), { recursive: true });
+  fs.mkdirSync(path.join(repoDir, "scripts", "quality"), { recursive: true });
   fs.mkdirSync(path.join(repoDir, "test", "e2e"), { recursive: true });
   fs.writeFileSync(
-    path.join(repoDir, "scripts", "code-metrics-snapshot.json"),
+    path.join(repoDir, "scripts", "quality", "code-metrics-snapshot.json"),
     JSON.stringify({ lines: 100, functions: 10 }),
   );
   fs.writeFileSync(
@@ -258,7 +258,7 @@ test("CLI は HEAD とワークツリーのスナップショットを比較し�
   runGit(["commit", "-q", "-m", "initial"], repoDir);
 
   fs.writeFileSync(
-    path.join(repoDir, "scripts", "code-metrics-snapshot.json"),
+    path.join(repoDir, "scripts", "quality", "code-metrics-snapshot.json"),
     JSON.stringify({ lines: 90, functions: 10 }),
   );
   fs.writeFileSync(

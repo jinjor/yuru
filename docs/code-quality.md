@@ -38,5 +38,5 @@
 
 ## 定義の置き場所
 
-- 構造リントのルールと理由: `scripts/structure-rules.mjs`（未修正の残課題は `scripts/structure-todo.json`）
-- コード品質指標の定義と意図: `scripts/code-metrics.mjs`
+- 構造リントのルールと理由: `scripts/quality/structure-rules.mjs`（未修正の残課題は `scripts/quality/structure-todo.json`）、`scripts/` 向けルールは `scripts/quality/scripts-rules.mjs`
+- コード品質指標の定義と意図: `scripts/quality/code-metrics.mjs`

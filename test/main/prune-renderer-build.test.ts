@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { build } from "vite";
-import { pruneRendererBuild } from "../../scripts/prune-renderer-build.mjs";
+import { pruneRendererBuild } from "../../scripts/release/prune-renderer-build.mjs";
 
 function createRendererBuild() {
   const rendererDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-renderer-build-"));

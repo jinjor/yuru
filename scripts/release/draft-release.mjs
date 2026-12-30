@@ -49,7 +49,7 @@ function buildArchive(commit, workDir) {
   run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: sourceDir });
   run("npm", ["run", "build"], { cwd: sourceDir });
   const packageDir = path.join(workDir, "package");
-  run("node", ["scripts/package-app.mjs", packageDir], { cwd: sourceDir });
+  run("node", ["scripts/release/package-app.mjs", packageDir], { cwd: sourceDir });
   const appPath = path.join(packageDir, "Yuru-darwin-arm64", "Yuru.app");
   // 手元のファイルに付いた拡張属性 (com.apple.provenance など) は、配布物に入れない。
   run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", appPath, archivePath]);

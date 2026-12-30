@@ -9,7 +9,7 @@ import {
   measure,
   summarize,
   toSnapshot,
-} from "../../scripts/code-metrics.mjs";
+} from "../../scripts/quality/code-metrics.mjs";
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metrics-"));
@@ -459,13 +459,18 @@ test("React のルールを止めるコメントを数える", (t) => {
 test("構造ルールの TODO に載っている違反を数え、TODO が無ければ 0 とする", (t) => {
   const withTodo = createSourceTree(t, {
     "src/a.ts": "export const a = 1;\n",
-    "scripts/structure-todo.json": JSON.stringify({ first: ["x", "y"], second: ["z"] }),
+    "scripts/quality/structure-todo.json": JSON.stringify({ first: ["x", "y"], second: ["z"] }),
+  });
+  const withLegacyTodo = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+    "scripts/structure-todo.json": JSON.stringify({ first: ["x", "y"] }),
   });
   const withoutTodo = createSourceTree(t, {
     "src/a.ts": "export const a = 1;\n",
   });
 
   assert.equal(summarize(measure(path.join(withTodo, "src"))).structureTodos, 3);
+  assert.equal(summarize(measure(path.join(withLegacyTodo, "src"))).structureTodos, 2);
   assert.equal(summarize(measure(path.join(withoutTodo, "src"))).structureTodos, 0);
 });
 
@@ -702,8 +707,8 @@ test("スナップショットの差分は、変化した指標だけ意図つ�
   assert.doesNotMatch(formatted, /src の行数/);
 });
 
-test("scripts/code-metrics-snapshot.json が現在の src と一致している", () => {
-  const snapshotPath = path.resolve("scripts/code-metrics-snapshot.json");
+test("scripts/quality/code-metrics-snapshot.json が現在の src と一致している", () => {
+  const snapshotPath = path.resolve("scripts/quality/code-metrics-snapshot.json");
   const expected = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
   const actual = toSnapshot(summarize(measure(path.resolve("src"), [path.resolve("test")])));
   const diffs = diffSnapshots(expected, actual);
@@ -711,6 +716,6 @@ test("scripts/code-metrics-snapshot.json が現在の src と一致している"
   assert.equal(
     diffs.length,
     0,
-    `${formatSnapshotDiff(diffs)}\n\nscripts/code-metrics-snapshot.json が古くなっています。npm run metrics で更新してください。`,
+    `${formatSnapshotDiff(diffs)}\n\nscripts/quality/code-metrics-snapshot.json が古くなっています。npm run metrics で更新してください。`,
   );
 });

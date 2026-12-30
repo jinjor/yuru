@@ -60,7 +60,7 @@ export function pruneRendererBuild(rendererDir, options = {}) {
 
 const invokedPath = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
 if (invokedPath === import.meta.url) {
-  const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const rendererDir = path.join(repoDir, "dist", "renderer");
   const removedFiles = pruneRendererBuild(rendererDir);
   console.log(`Removed ${removedFiles.length} stale renderer file(s)`);

@@ -1,6 +1,6 @@
 name: Release
 
-# push した人の手元でビルドされ、下書きの Release に置かれた Yuru.app (scripts/draft-release.mjs) を、
+# push した人の手元でビルドされ、下書きの Release に置かれた Yuru.app (scripts/release/draft-release.mjs) を、
 # push された commit から作ったものだと確かめてから公開する。`yuru latest` はそれを取りに来る。
 # lint やテストは push 前に手元で済ませているので、ここでは走らせない。
 
@@ -12,8 +12,8 @@ on:
 permissions: {}
 
 env:
-  # asset の名前は scripts/draft-release.mjs、scripts/yuru-cli/release.mjs、install.sh に、
-  # tag の名前は scripts/draft-release.mjs に揃える。
+  # asset の名前は scripts/release/draft-release.mjs、scripts/yuru-cli/release.mjs、install.sh に、
+  # tag の名前は scripts/release/draft-release.mjs に揃える。
   ASSET: Yuru-darwin-arm64.zip
   TAG: build-${{ github.sha }}
 
@@ -78,7 +78,7 @@ jobs:
           path: ${{ runner.temp }}/draft
 
       - name: Verify
-        run: node scripts/verify-release.mjs "$RUNNER_TEMP/draft/$ASSET"
+        run: node scripts/release/verify-release.mjs "$RUNNER_TEMP/draft/$ASSET"
 
   publish:
     needs: [draft, verify]

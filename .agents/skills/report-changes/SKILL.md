@@ -11,7 +11,7 @@ description: 変更後に指標の差分を報告するときに使う。
 
 対象の worktree に移動して実行する。比較元は `main` との分岐点で、未コミットの変更も含めて比べる。
 
-1. `scripts/code-metrics-snapshot.json` が未更新なら `npm run metrics` を実行する。
+1. `scripts/quality/code-metrics-snapshot.json` が未更新なら `npm run metrics` を実行する。
 2. 指標の差分を確認する。
 
 ```sh
@@ -81,7 +81,7 @@ node .agents/skills/report-changes/scripts/generate.mjs
 
 ### 記述ルール
 
-- **`metricNotes`**: `scripts/report-metrics.mjs` の出力で悪化（`（要記入）`）となった指標にだけ、増えたファイル・関数・テストの名前を挙げて理由を書く。確かめていない理由は書かず「原因は未確認」とする。キーは `"指標名"` または `"区分 / 指標名"`。
+- **`metricNotes`**: `scripts/quality/report-metrics.mjs` の出力で悪化（`（要記入）`）となった指標にだけ、増えたファイル・関数・テストの名前を挙げて理由を書く。確かめていない理由は書かず「原因は未確認」とする。キーは `"指標名"` または `"区分 / 指標名"`。
 - **事実のみ書く**: シーケンスは必ず対象の実装ファイルを読んでから書き、推測で書かない。
 - **ノイズを削る**: `fs` / `path` / `errno` のような雑多なユーティリティや、他サービス内部の実装詳細、単純な `catch` 内のエラー整形などは省き、サービス間呼び出しと本質的な `infra` 呼び出し（LSP / git / electron / ripgrep 等）だけを残す。
 - **`infra` は 1 レーンにまとめる**: `lanes` には `"infra"` を 1 本だけ置き、`action` に `language-server.findDefinitions(...)` のように対象を明示する。

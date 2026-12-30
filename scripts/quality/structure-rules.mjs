@@ -678,7 +678,7 @@ export const rules = [
     rule: "shared のファイルは、契約を持つ service の名前にする (IPC 契約は shared/worktree-files.ts、Web 契約は shared/web/mobile-terminals.ts など)。どの service のものでもないファイルは SHARED_COMMON_FILES に書く。",
     reason:
       "契約の置き場所を service の名前から決められるようにする。service と関係のない名前のファイルがあると、契約を探すことになる。",
-    fix: "その契約を持つ service の名前のファイルに移す。どの service のものでもないなら、scripts/structure-rules.mjs の SHARED_COMMON_FILES に足す。",
+    fix: "その契約を持つ service の名前のファイルに移す。どの service のものでもないなら、scripts/quality/structure-rules.mjs の SHARED_COMMON_FILES に足す。",
     check(project) {
       const services = serviceNames(project);
       return project.files
@@ -1524,7 +1524,7 @@ export const rules = [
     rule: "Node 標準・汎用基盤（react・react-dom・lucide-react・typebox）・runtime-modules の対象以外の外部パッケージは、すべて LIBRARY_BOUNDARIES に担当フォルダを登録し、そのフォルダの中だけで import する（@xterm/xterm・@xterm/addon-fit は renderer/terminal-runtimes と mobile、@xterm/headless・@xterm/addon-serialize は main/infra/terminal、@codemirror/*・@lezer/*・codemirror-lang-hcl は renderer/preview/editor、shiki・diff・markdown-it・yaml は renderer/preview、vscode-languageserver-protocol は main/infra/language-server、uqr は renderer/mobile-terminals）。",
     reason:
       "用途が限られる外部ライブラリへの依存が複数の機能フォルダに散らばると、API の知識や置き換え・保守のコストが画面やサービス全体へ広がる。未登録のパッケージを禁止しておくことで、新しくライブラリを入れたときに境界を決めずに散らばるのも防ぐ。",
-    fix: "すでに担当フォルダがあるライブラリは、そのフォルダの公開コンポーネント・関数を通して使う。新しく導入した外部パッケージなら、用途が限られる場合は scripts/structure-rules.mjs の LIBRARY_BOUNDARIES に担当フォルダを登録し、アプリ全体で使う汎用基盤なら CORE_EXTERNAL_PACKAGES に追加する。",
+    fix: "すでに担当フォルダがあるライブラリは、そのフォルダの公開コンポーネント・関数を通して使う。新しく導入した外部パッケージなら、用途が限られる場合は scripts/quality/structure-rules.mjs の LIBRARY_BOUNDARIES に担当フォルダを登録し、アプリ全体で使う汎用基盤なら CORE_EXTERNAL_PACKAGES に追加する。",
     check(project) {
       const violations = [];
       const allowedDirectories = (pkg) => {

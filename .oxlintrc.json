@@ -1,6 +1,6 @@
 {
   "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
-  "jsPlugins": ["./scripts/oxlint-plugin-src.mjs"],
+  "jsPlugins": ["./scripts/quality/oxlint-plugin-src.mjs"],
   "rules": {
     "curly": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }],

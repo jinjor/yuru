@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { packager } from "@electron/packager";
 import { pruneRendererBuild } from "./prune-renderer-build.mjs";
 
-const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const packageVersion = JSON.parse(
   fs.readFileSync(path.join(repoDir, "package.json"), "utf8"),
 ).version;
@@ -116,7 +116,7 @@ export async function packageApp(outDir) {
 const invokedPath = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
 if (invokedPath === import.meta.url) {
   if (process.argv.length !== 3) {
-    throw new Error("Usage: node scripts/package-app.mjs <out-dir>");
+    throw new Error("Usage: node scripts/release/package-app.mjs <out-dir>");
   }
   console.log(await packageApp(path.resolve(process.argv[2])));
 }

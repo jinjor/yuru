@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 
-const pluginPath = path.resolve("scripts/oxlint-plugin-e2e.mjs");
+const pluginPath = path.resolve("scripts/quality/oxlint-plugin-e2e.mjs");
 const oxlintBin = path.resolve("node_modules/.bin/oxlint");
 
 // プラグインのルールだけを有効にした設定で、1 ファイルを lint して指摘の行を返す。

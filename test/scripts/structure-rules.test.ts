@@ -9,9 +9,9 @@ import {
   compareWithTodo,
   loadProject,
   toTodo,
-} from "../../scripts/structure-rules.mjs";
+} from "../../scripts/quality/structure-rules.mjs";
 
-const checkStructureScript = path.resolve("scripts/check-structure.mjs");
+const checkStructureScript = path.resolve("scripts/quality/check-structure.mjs");
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-rules-"));

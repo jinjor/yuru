@@ -10,7 +10,7 @@ refs=$(cat)
 # main に push するときだけ、配布する Yuru.app をビルドして下書きの Release に置く
 draft_release() {
   case "$refs" in
-    *" refs/heads/main "*) printf '%s\n' "$refs" | node scripts/draft-release.mjs ;;
+    *" refs/heads/main "*) printf '%s\n' "$refs" | node scripts/release/draft-release.mjs ;;
   esac
 }
 

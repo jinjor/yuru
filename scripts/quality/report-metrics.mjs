@@ -9,7 +9,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { diffSnapshots } from "./code-metrics.mjs";
 
-const CODE_METRICS_PATH = "scripts/code-metrics-snapshot.json";
+const CODE_METRICS_PATHS = [
+  "scripts/quality/code-metrics-snapshot.json",
+  "scripts/code-metrics-snapshot.json",
+];
 const EXEC_COUNTS_PATH = "test/e2e/exec-counts.json";
 const RENDER_COUNTS_PATH = "test/e2e/render-counts.json";
 
@@ -346,14 +349,26 @@ export function reportRepositoryMetrics(
   { headRef = null, notes = {} } = {},
 ) {
   const readsWorkingTree = headRef === null;
-  const readBoth = (relativePath) => ({
-    before: readJsonFromGit(repoRoot, baseRef, relativePath),
-    after: readsWorkingTree
-      ? readJsonFromWorktree(repoRoot, relativePath)
-      : readJsonFromGit(repoRoot, headRef, relativePath),
-  });
+  const readFirst = (reader, relativePaths) => {
+    for (const relativePath of relativePaths) {
+      const value = reader(relativePath);
+      if (value !== null) {
+        return value;
+      }
+    }
+    return null;
+  };
+  const readBoth = (relativePaths) => {
+    const paths = Array.isArray(relativePaths) ? relativePaths : [relativePaths];
+    return {
+      before: readFirst((relativePath) => readJsonFromGit(repoRoot, baseRef, relativePath), paths),
+      after: readsWorkingTree
+        ? readFirst((relativePath) => readJsonFromWorktree(repoRoot, relativePath), paths)
+        : readFirst((relativePath) => readJsonFromGit(repoRoot, headRef, relativePath), paths),
+    };
+  };
   return buildMetricsReport({
-    codeMetrics: readBoth(CODE_METRICS_PATH),
+    codeMetrics: readBoth(CODE_METRICS_PATHS),
     execCounts: readBoth(EXEC_COUNTS_PATH),
     renderCounts: readBoth(RENDER_COUNTS_PATH),
     notes,

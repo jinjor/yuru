@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { findAppDifferences } from "../../scripts/verify-release.mjs";
+import { findAppDifferences } from "../../scripts/release/verify-release.mjs";
 import { createApp, signApp } from "./yuru-app-fixture.js";
 
 let tempDir: string;
