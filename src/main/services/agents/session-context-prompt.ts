@@ -5,7 +5,7 @@ import { isErrnoException } from "../../infra/errno.js";
 import { getYuruHome } from "../../yuru-paths.js";
 
 const DEFAULT_SESSION_CONTEXT_PROMPT = [
-  "Yuru opened this session (Yuru session {sessionId}) for the topic '{topicName}'.",
+  "Yuru opened this session (Yuru session {sessionId}) for a topic.",
   "The working directory {repoPath} is the repository root, which other sessions may share.",
   "Before making changes that could conflict with other work, or changes meant for a pull request, create a dedicated worktree with `git worktree add` (for example under `.yuru/worktrees/<branch-name>`) and work there; Yuru links the worktree to this topic.",
   "When mentioning a file, use a path relative to its Git worktree when the intended worktree is unambiguous from context. Use an absolute path when the worktree is ambiguous or the file is outside any worktree.",
@@ -27,11 +27,10 @@ export async function loadSessionContextPrompt(context: SessionContext): Promise
   const template = await readTemplate();
   const values: Record<string, string> = {
     sessionId: context.sessionId,
-    topicName: context.topicName,
     repoPath: context.repoPath,
   };
   const prompt = template.replace(
-    /\{(sessionId|topicName|repoPath)\}/g,
+    /\{(sessionId|repoPath)\}/g,
     (_match, key: string) => values[key] ?? "",
   );
   return `${prompt.trim()} ${GITHUB_REFERENCE_PROMPT}`.trim();

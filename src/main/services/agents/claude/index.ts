@@ -216,7 +216,17 @@ export const agent: Agent = {
   async createResumeLaunch(session) {
     return {
       cwd: session.cwd,
-      args: ["--plugin-dir", getYuruPluginDir(), "--resume", session.agentSessionId],
+      args: [
+        "--plugin-dir",
+        getYuruPluginDir(),
+        "--resume",
+        session.agentSessionId,
+        "--append-system-prompt",
+        await loadSessionContextPrompt({
+          sessionId: session.sessionId,
+          repoPath: session.repoPath,
+        }),
+      ],
     };
   },
   async createSessionLaunch(context) {

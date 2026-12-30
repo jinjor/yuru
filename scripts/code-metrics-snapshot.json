@@ -3,7 +3,7 @@
   "unitModularity": 0.3402,
   "featureModularity": 0.7368,
   "files": 344,
-  "lines": 29467,
+  "lines": 29478,
   "functions": 1292,
   "cognitiveTotal": 4311,
   "cyclomaticTotal": 4635,

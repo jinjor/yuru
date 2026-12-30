@@ -137,7 +137,6 @@ function launchSession(workDir: string, sessionId: string) {
   return devinAgent.createSessionLaunch({
     sessionId,
     repoPath: workDir,
-    topicName: "topic",
   });
 }
 
@@ -207,7 +206,6 @@ test("createSessionLaunch は session context と初期依頼を最初の user m
   const request = await devinAgent.createSessionLaunch({
     sessionId: "session-1",
     repoPath,
-    topicName: "Fix CI",
     initialPrompt: "fix the flaky test",
     model: "swe-2-high",
   });
@@ -216,10 +214,7 @@ test("createSessionLaunch は session context と初期依頼を最初の user m
   assert.deepEqual(request.args.slice(0, 2), ["--model", "swe-2-high"]);
   assert.equal(request.args[2], "--");
   const firstMessage = request.args[3];
-  assert.match(
-    firstMessage,
-    /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/,
-  );
+  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for a topic\./);
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
@@ -227,7 +222,6 @@ test("createSessionLaunch は初期依頼が無ければ context だけを渡す
   const request = await devinAgent.createSessionLaunch({
     sessionId: "session-2",
     repoPath: tempDir,
-    topicName: "wt",
   });
 
   assert.equal(request.args.at(-2), "--");
@@ -237,8 +231,10 @@ test("createSessionLaunch は初期依頼が無ければ context だけを渡す
 test("createResumeLaunch は記録された cwd で --resume する", async () => {
   const request = await devinAgent.createResumeLaunch({
     provider: "devin",
+    sessionId: "session-1",
     agentSessionId: "calm-otter",
     cwd: "/some/dir",
+    repoPath: "/some/dir",
   });
 
   assert.equal(request.cwd, "/some/dir");

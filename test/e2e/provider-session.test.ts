@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type ElectronApplication, type Page } from "playwright/test";
+import { agent as claudeAgent } from "../../src/main/services/agents/claude/index";
 import {
   claudeConversationCount,
   claudeHasAssistantReply,
@@ -242,3 +244,77 @@ for (const provider of providers) {
     });
   });
 }
+
+function buildIsolatedClaudeEnv(home: string, yuruHome: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, YURU_HOME: yuruHome };
+  for (const name of claudeAgent.listParentSessionEnvNames()) {
+    if (typeof name === "string") {
+      delete env[name];
+    }
+  }
+  return env;
+}
+
+function runClaudeJson(
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  args: string[],
+): { session_id: string; result: string } {
+  const stdout = execFileSync("claude", [...args, "--tools", "", "--output-format", "json"], {
+    cwd,
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  return JSON.parse(stdout) as { session_id: string; result: string };
+}
+
+test("Claude は compact 後に resume しても事前プロンプトを引き継ぐ", async () => {
+  test.setTimeout(120_000);
+  const context = await createE2eContext();
+  const previousYuruHome = process.env.YURU_HOME;
+  process.env.YURU_HOME = context.tmpYuru;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    await seedClaudeHome(context.tmpHome, repoDir);
+    const env = buildIsolatedClaudeEnv(context.tmpHome, context.tmpYuru);
+    const sessionId = "b12-compact-resume-check";
+
+    const initialLaunch = await claudeAgent.createSessionLaunch({
+      sessionId,
+      repoPath: repoDir,
+    });
+    const created = runClaudeJson(initialLaunch.cwd, env, [
+      ...initialLaunch.args,
+      "-p",
+      "Reply with only the single word READY.",
+    ]);
+    expect(created.session_id).toBeTruthy();
+
+    // 初回リクエストで記録された system prompt のスナップショットを /compact で破棄させる。
+    // これにより、resume 時に --append-system-prompt を渡していない実装や Claude Code 側の
+    // 仕様変更で再注入が効かなくなった場合を検出できる。
+    runClaudeJson(repoDir, env, ["-p", "/compact", "--resume", created.session_id]);
+
+    const resumeLaunch = await claudeAgent.createResumeLaunch({
+      provider: "claude",
+      sessionId,
+      agentSessionId: created.session_id,
+      cwd: repoDir,
+      repoPath: repoDir,
+    });
+    const resumed = runClaudeJson(resumeLaunch.cwd, env, [
+      ...resumeLaunch.args,
+      "-p",
+      "What is the exact Yuru session ID in your system prompt? Reply with ONLY the ID or NONE.",
+    ]);
+    expect(resumed.result.trim()).toBe(sessionId);
+  } finally {
+    if (previousYuruHome === undefined) {
+      delete process.env.YURU_HOME;
+    } else {
+      process.env.YURU_HOME = previousYuruHome;
+    }
+    await context.cleanup();
+  }
+});

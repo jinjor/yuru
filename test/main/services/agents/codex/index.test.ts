@@ -102,7 +102,6 @@ function sessionContext(repoPath: string, extra: { initialPrompt?: string; model
   return {
     sessionId: "session-1",
     repoPath,
-    topicName: "Fix CI",
     ...extra,
   };
 }
@@ -145,8 +144,10 @@ test("resume は session の記録場所 (target.cwd) で起動する", async ()
   assert.deepEqual(
     await codexAgent.createResumeLaunch({
       provider: "codex",
+      sessionId: "session-1",
       agentSessionId: "codex-resume",
       cwd: worktreePath,
+      repoPath: path.join(tempDir, "repo"),
     }),
     {
       cwd: worktreePath,

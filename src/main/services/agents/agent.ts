@@ -43,15 +43,16 @@ export interface SessionLaunch extends Launch {
 export interface SessionContext {
   sessionId: string;
   repoPath: string;
-  topicName: string;
   initialPrompt?: string;
   model?: string;
 }
 
 interface ResumeSessionTarget {
   provider: AgentId;
+  sessionId: string;
   agentSessionId: string;
   cwd: string;
+  repoPath: string;
 }
 
 export type PlanUsage =

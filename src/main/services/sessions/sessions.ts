@@ -229,7 +229,6 @@ export class Sessions {
     const launch = await agent.createSessionLaunch({
       sessionId,
       repoPath: repo.repoPath,
-      topicName: topic.name,
       ...options,
     });
     this.services.topics.updateTopicSessions(topic.id, (sessions) => [
@@ -294,8 +293,10 @@ export class Sessions {
       }
       const launch = await agent.createResumeLaunch({
         provider: session.provider,
+        sessionId: session.sessionId,
         agentSessionId: session.agentSessionId,
         cwd: session.cwd,
+        repoPath: repo.repoPath,
       });
       const { terminalRuntimeId } = await this.startProviderTerminal(
         agent,

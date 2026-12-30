@@ -127,7 +127,6 @@ function launchSession(workDir: string, sessionId: string) {
   return antigravityAgent.createSessionLaunch({
     sessionId,
     repoPath: workDir,
-    topicName: "topic",
   });
 }
 
@@ -151,7 +150,6 @@ test("createSessionLaunch は session context と初期依頼を --prompt-intera
   const request = await antigravityAgent.createSessionLaunch({
     sessionId: "session-1",
     repoPath,
-    topicName: "Fix CI",
     initialPrompt: "fix the flaky test",
     model: "gemini-4-neon-high",
   });
@@ -163,10 +161,7 @@ test("createSessionLaunch は session context と初期依頼を --prompt-intera
     "--prompt-interactive",
   ]);
   const firstMessage = request.args[3];
-  assert.match(
-    firstMessage,
-    /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/,
-  );
+  assert.match(firstMessage, /Yuru opened this session \(Yuru session session-1\) for a topic\./);
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
@@ -174,7 +169,6 @@ test("createSessionLaunch は初期依頼が無ければ context だけを渡す
   const request = await antigravityAgent.createSessionLaunch({
     sessionId: "session-2",
     repoPath: tempDir,
-    topicName: "wt",
   });
 
   assert.equal(request.args[0], "--prompt-interactive");
@@ -184,8 +178,10 @@ test("createSessionLaunch は初期依頼が無ければ context だけを渡す
 test("createResumeLaunch は記録された cwd で --conversation する", async () => {
   const request = await antigravityAgent.createResumeLaunch({
     provider: "antigravity",
+    sessionId: "session-1",
     agentSessionId: "179e671e-e740-4340-a70b-b72acd06ac7f",
     cwd: "/some/dir",
+    repoPath: "/some/dir",
   });
 
   assert.equal(request.cwd, "/some/dir");
