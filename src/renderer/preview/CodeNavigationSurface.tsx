@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { CodeLocation, CodeNavigationOrigin } from "../../shared/code-navigation";
 import { invoke } from "../lib/ipc";
-import { resultDataOrNull } from "../lib/result";
+import { getResultDataOrNull } from "../lib/result";
 import type { ScrollTarget } from "./previewSelection";
 import {
   findCodeCell,
@@ -104,7 +104,7 @@ export function CodeNavigationSurface({
     clearHover();
     const origin = buildNavigationOrigin(target.path, target.content, symbol);
     void invoke("codeNavigation:findDefinition", target.worktreeId, origin).then((result) => {
-      const location = resultDataOrNull(result);
+      const location = getResultDataOrNull(result);
       if (location && operationIdRef.current === operationId) {
         target.onOpenLocation(location);
       }
@@ -119,7 +119,7 @@ export function CodeNavigationSurface({
     const operationId = ++operationIdRef.current;
     const symbol = locateSymbol(event.currentTarget, lines, readPointerPosition(event))?.symbol;
     void invoke("codeNavigation:showCodeMenu", symbol !== undefined).then((result) => {
-      if (symbol && resultDataOrNull(result) && operationIdRef.current === operationId) {
+      if (symbol && getResultDataOrNull(result) && operationIdRef.current === operationId) {
         target.onFindReferences(buildNavigationOrigin(target.path, target.content, symbol));
       }
     });
@@ -206,7 +206,7 @@ function useHoverDefinition(
             if (hoverStateRef.current.active?.id !== id) {
               return;
             }
-            const location = resultDataOrNull(result);
+            const location = getResultDataOrNull(result);
             query.state = "resolved";
             query.location = location;
             const nextRange = location ? pointed.range : null;

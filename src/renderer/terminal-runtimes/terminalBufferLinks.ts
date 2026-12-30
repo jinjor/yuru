@@ -110,14 +110,17 @@ function getBufferPosition(
     ) {
       return {
         bufferLineNumber: segment.bufferLineNumber,
-        cellIndex: stringIndexToCellIndex(segment.line, stringIndex - segment.joinedStartIndex),
+        cellIndex: convertStringIndexToCellIndex(
+          segment.line,
+          stringIndex - segment.joinedStartIndex,
+        ),
       };
     }
   }
   throw new Error(`Terminal link string index ${stringIndex} is outside its wrapped line`);
 }
 
-function stringIndexToCellIndex(line: IBufferLine, stringIndex: number): number {
+function convertStringIndexToCellIndex(line: IBufferLine, stringIndex: number): number {
   let cellIndex = 0;
   let currentStringIndex = 0;
   while (currentStringIndex < stringIndex) {
@@ -282,11 +285,11 @@ function getPathFragmentAtLineEnd(
   return {
     bufferLineNumber: lineIndex + 1,
     text: match[0],
-    startCellIndex: stringIndexToCellIndex(line, match.index),
-    endCellIndex: stringIndexToCellIndex(line, match.index + match[0].length),
+    startCellIndex: convertStringIndexToCellIndex(line, match.index),
+    endCellIndex: convertStringIndexToCellIndex(line, match.index + match[0].length),
     continuationIndent:
       prefix.length > 0 && prefix.trim().length === 0
-        ? stringIndexToCellIndex(line, prefix.length)
+        ? convertStringIndexToCellIndex(line, prefix.length)
         : undefined,
   };
 }

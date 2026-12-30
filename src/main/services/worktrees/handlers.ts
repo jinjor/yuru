@@ -3,7 +3,7 @@ import type { Worktrees } from "./worktrees.js";
 
 type WorktreesIpcName = "worktrees:prepareRemoval" | "worktrees:executeRemoval";
 
-export function worktreesHandlers(worktrees: Worktrees): {
+export function createWorktreesHandlers(worktrees: Worktrees): {
   [K in WorktreesIpcName]: IpcHandler<K>;
 } {
   return {

@@ -11,7 +11,7 @@ import type {
 import type { RepoListItem } from "../../../shared/worktrees.js";
 import type { ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
 import type { Result } from "../../../shared/result.js";
-import { realpathExisting, statExisting } from "../../infra/fs.js";
+import { resolveExistingRealPath, statExisting } from "../../infra/fs.js";
 import { isWorktreeDirty } from "../../infra/git/worktree.js";
 import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
@@ -36,7 +36,7 @@ import { buildTopicWorktrees } from "./topic-worktrees.js";
 import { UnlinkedWorktreeMonitor } from "./unlinked-worktree-monitor.js";
 
 interface TopicsDependencies {
-  topicsChanged(): Promise<void>;
+  onTopicsChanged(): Promise<void>;
 }
 
 interface TopicCloseListener {
@@ -72,14 +72,14 @@ export class Topics {
     });
     services.worktrees.addRepoListListener((repoList) => {
       this.unlinkedWorktreeMonitor.observeRepoList(repoList);
-      void this.dependencies.topicsChanged();
+      void this.dependencies.onTopicsChanged();
     });
     services.worktrees.addRemovalListener({
       onRemoved: (_worktreeId, worktreePath) => {
         if (
           updateTopicsFile((stored) => unlinkStoredWorktree(stored, path.resolve(worktreePath)))
         ) {
-          void this.dependencies.topicsChanged();
+          void this.dependencies.onTopicsChanged();
         }
       },
     });
@@ -132,7 +132,7 @@ export class Topics {
       });
       return true;
     });
-    await this.dependencies.topicsChanged();
+    await this.dependencies.onTopicsChanged();
     return ok({ topicId });
   }
 
@@ -151,13 +151,13 @@ export class Topics {
     if (!found) {
       return fail({ kind: "topic-not-found" });
     }
-    await this.dependencies.topicsChanged();
+    await this.dependencies.onTopicsChanged();
     return ok(undefined);
   }
 
   async reorderTopics(repoId: string, topicIds: string[]): Promise<void> {
     updateTopicsFile((stored) => reorderStoredTopics(stored, repoId, topicIds));
-    await this.dependencies.topicsChanged();
+    await this.dependencies.onTopicsChanged();
   }
 
   saveSelection(selection: SidebarSelection): void {
@@ -239,17 +239,17 @@ export class Topics {
     for (const listener of this.closeListeners) {
       listener.onClosed?.(topicId);
     }
-    await this.dependencies.topicsChanged();
+    await this.dependencies.onTopicsChanged();
   }
 
   async linkCreatedWorktree(topicId: string, reportedPath: string): Promise<string | null> {
-    const realPath = await realpathExisting(reportedPath);
+    const realPath = await resolveExistingRealPath(reportedPath);
     if (realPath === null) {
       return null;
     }
     const repoList = await this.services.worktrees.listRepos();
     for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
-      if ((await realpathExisting(worktree.worktreePath)) === realPath) {
+      if ((await resolveExistingRealPath(worktree.worktreePath)) === realPath) {
         this.linkWorktree(topicId, worktree.worktreePath, true);
         return worktree.worktreePath;
       }
@@ -262,7 +262,7 @@ export class Topics {
       return;
     }
     if (updateTopicsFile((stored) => unlinkStoredWorktree(stored, path.resolve(worktreePath)))) {
-      await this.dependencies.topicsChanged();
+      await this.dependencies.onTopicsChanged();
     }
   }
 
@@ -277,7 +277,7 @@ export class Topics {
       return linkStoredWorktree(topic, key, createdByTopic);
     });
     if (changed) {
-      void this.dependencies.topicsChanged();
+      void this.dependencies.onTopicsChanged();
     }
   }
 

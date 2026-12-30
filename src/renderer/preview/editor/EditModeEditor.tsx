@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { resultDataOrNull } from "../../lib/result";
+import { getResultDataOrNull } from "../../lib/result";
 import { CodeEditor } from "./CodeEditor";
 import { EmptyState } from "../../lib/EmptyState";
 import { invoke } from "../../lib/ipc";
@@ -30,7 +30,7 @@ export function EditModeEditor({ worktreeId, path }: EditModeEditorProps) {
       if (cancelled) {
         return;
       }
-      const diff = resultDataOrNull(diffResult);
+      const diff = getResultDataOrNull(diffResult);
       if (diff?.isBinary) {
         setState({ status: "binary" });
         return;

@@ -6,10 +6,10 @@ const appDataDir =
 const summariesDbPath = path.join(appDataDir, "conversation_summaries.db");
 const brainDir = path.join(appDataDir, "brain");
 
-export function antigravitySummariesDbPath(): string {
+export function getAntigravitySummariesDbPath(): string {
   return summariesDbPath;
 }
 
-export function antigravityTranscriptPath(conversationId: string): string {
+export function getAntigravityTranscriptPath(conversationId: string): string {
   return path.join(brainDir, conversationId, ".system_generated", "logs", "transcript.jsonl");
 }

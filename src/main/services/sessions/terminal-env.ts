@@ -23,7 +23,7 @@ export function createTerminalEnv(
   env.TERM = "xterm-256color";
   env.COLORTERM ??= "truecolor";
 
-  const names = agents.flatMap((agent) => agent.parentSessionEnvNames());
+  const names = agents.flatMap((agent) => agent.listParentSessionEnvNames());
   for (const key of Object.keys(env)) {
     if (names.some((name) => (typeof name === "string" ? name === key : name.test(key)))) {
       delete env[key];

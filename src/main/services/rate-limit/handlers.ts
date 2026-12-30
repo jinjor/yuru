@@ -3,7 +3,7 @@ import type { RateLimit } from "./rate-limit.js";
 
 type RateLimitIpcName = "rateLimit:setContinueWhenReset";
 
-export function rateLimitHandlers(rateLimit: RateLimit): {
+export function createRateLimitHandlers(rateLimit: RateLimit): {
   [K in RateLimitIpcName]: IpcHandler<K>;
 } {
   return {

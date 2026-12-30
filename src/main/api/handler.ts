@@ -3,7 +3,7 @@ import { Compile, type Validator } from "typebox/compile";
 import type { Result } from "../../shared/result.js";
 import { AgentId } from "../../shared/agents.js";
 import { GitDiffScope } from "../../shared/changes.js";
-import { invalidArguments } from "../infra/arguments.js";
+import { createInvalidArgumentsError } from "../infra/arguments.js";
 import { failApiRequest, type ApiRequestHandler } from "./protocol.js";
 
 const NonEmptyString = Type.String({ minLength: 1 });
@@ -91,7 +91,9 @@ export function createApiRequestHandler(handlers: ApiHandlers): ApiRequestHandle
       return failApiRequest(`Unknown command: ${request.command}`);
     }
     if (!validator.Check(request.args)) {
-      return failApiRequest(invalidArguments(request.command, validator, request.args).message);
+      return failApiRequest(
+        createInvalidArgumentsError(request.command, validator, request.args).message,
+      );
     }
     return handler(request.args as never);
   };

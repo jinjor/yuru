@@ -39,11 +39,11 @@ function createHarness(options: {
   resumed: Array<{ terminalRuntimeId: string; text: string }>;
   emitExit: (terminalRuntimeId: string) => void;
 } {
-  const errors = new Errors({ noticesChanged: () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
   const agents = new Agents({ errors });
   const planUsage = new PlanUsage({ errors, agents });
   const terminalRuntimes = new TerminalRuntimes(
-    { ptyData: () => {}, terminalRuntimeExited: () => {} },
+    { onPtyData: () => {}, onTerminalRuntimeExited: () => {} },
     { agents, errors },
   );
 
@@ -71,7 +71,7 @@ function createHarness(options: {
   }
 
   const rateLimit = new RateLimit(
-    { stopsChanged: () => {} },
+    { onStopsChanged: () => {} },
     { terminalRuntimes, planUsage, agents },
   );
   activeRateLimits.push(rateLimit);

@@ -8,11 +8,11 @@ import { loadRawDiff, type GitRawDiffLayer, type RawDiffEntry } from "../../infr
 import { isPathWithin } from "../../infra/path.js";
 import type { ChangesSnapshot, DiffBuffers } from "../changes/index.js";
 import {
-  baseOidForLayer,
-  blobOid,
-  committedOids,
+  resolveLayerBaseOid,
+  computeBlobOid,
+  getCommittedOids,
   MISSING_BLOB_OID,
-  rawEntryMap,
+  indexRawEntriesByPath,
 } from "./fingerprint.js";
 import { loadFileReviews, setFileReviews, type FileReviewRecord } from "./store.js";
 
@@ -37,7 +37,7 @@ function parseIndexOids(output: string): Map<string, string> {
   return result;
 }
 
-async function worktreeBlobOid(cwd: string, filePath: string): Promise<string> {
+async function computeWorktreeBlobOid(cwd: string, filePath: string): Promise<string> {
   let content: Buffer;
   try {
     content = await fs.promises.readFile(path.join(cwd, filePath));
@@ -50,7 +50,7 @@ async function worktreeBlobOid(cwd: string, filePath: string): Promise<string> {
     }
     throw error;
   }
-  return blobOid(content);
+  return computeBlobOid(content);
 }
 
 function isReviewed(
@@ -70,7 +70,7 @@ export async function computeReviewState(
   const cwd = snapshot.worktreePath;
   const reviews = loadFileReviews(cwd);
   const committed = snapshot.committedEntries.flatMap((entry) => {
-    const { baseOid, approvedOid } = committedOids(entry);
+    const { baseOid, approvedOid } = getCommittedOids(entry);
     return isReviewed(reviews.get(entry.path), baseOid, approvedOid) ? [entry.path] : [];
   });
 
@@ -95,12 +95,12 @@ export async function computeReviewState(
   ]);
 
   const indexOids = parseIndexOids(indexOutput);
-  const indexDiffByPath = rawEntryMap(indexEntries);
-  const worktreeDiffByPath = rawEntryMap(worktreeEntries);
+  const indexDiffByPath = indexRawEntriesByPath(indexEntries);
+  const worktreeDiffByPath = indexRawEntriesByPath(worktreeEntries);
   const worktreeOids = new Map(
     await Promise.all(
       workingPaths.map(
-        async (filePath) => [filePath, await worktreeBlobOid(cwd, filePath)] as const,
+        async (filePath) => [filePath, await computeWorktreeBlobOid(cwd, filePath)] as const,
       ),
     ),
   );
@@ -111,8 +111,8 @@ export async function computeReviewState(
     const record = reviews.get(filePath);
     const indexOid = indexOids.get(filePath) ?? MISSING_BLOB_OID;
     const worktreeOid = worktreeOids.get(filePath) ?? MISSING_BLOB_OID;
-    const stagedBaseOid = baseOidForLayer(filePath, indexOid, indexDiffByPath, false);
-    const unstagedBaseOid = baseOidForLayer(
+    const stagedBaseOid = resolveLayerBaseOid(filePath, indexOid, indexDiffByPath, false);
+    const unstagedBaseOid = resolveLayerBaseOid(
       filePath,
       worktreeOid,
       worktreeDiffByPath,
@@ -132,7 +132,7 @@ const ALL_REVIEW_SCOPES: readonly GitDiffScope[] = ["unstaged", "staged", "commi
 
 export type UnreviewableReason = "conflicted" | "no-changes";
 
-function filesInScope(gitState: WorktreeGitState, scope: GitDiffScope): readonly GitFileStatus[] {
+function getScopeFiles(gitState: WorktreeGitState, scope: GitDiffScope): readonly GitFileStatus[] {
   if (scope === "committed") {
     return gitState.committedChanges?.kind === "ready" ? gitState.committedChanges.files : [];
   }
@@ -150,7 +150,7 @@ function resolveFileScope(
     return { ok: false, reason: "conflicted" };
   }
   for (const scope of scopes) {
-    const file = filesInScope(gitState, scope).find((entry) => entry.path === filePath);
+    const file = getScopeFiles(gitState, scope).find((entry) => entry.path === filePath);
     if (file) {
       return { ok: true, scope, file };
     }
@@ -168,7 +168,7 @@ export function buildFileReviewState(
     scope === "committed" && gitState.committedChanges?.kind === "ready"
       ? gitState.committedChanges.baseBranch
       : undefined;
-  const file = filesInScope(gitState, scope).find((entry) => entry.path === filePath);
+  const file = getScopeFiles(gitState, scope).find((entry) => entry.path === filePath);
   return {
     ...(baseBranch ? { baseBranch } : {}),
     lineStat: file?.lineStat,
@@ -177,7 +177,7 @@ export function buildFileReviewState(
   };
 }
 
-export function layerForScope(scope: GitDiffScope): GitRawDiffLayer {
+export function getScopeLayer(scope: GitDiffScope): GitRawDiffLayer {
   return scope === "committed" ? "head" : scope === "staged" ? "index" : "worktree";
 }
 
@@ -192,14 +192,16 @@ export function saveFileReviewRecords(
   entries: readonly FileReviewRecordInput[],
   rawDiffByLayer: ReadonlyMap<GitRawDiffLayer, readonly RawDiffEntry[]>,
 ): void {
-  const diffMaps = new Map([...rawDiffByLayer].map(([layer, diff]) => [layer, rawEntryMap(diff)]));
+  const diffMaps = new Map(
+    [...rawDiffByLayer].map(([layer, diff]) => [layer, indexRawEntriesByPath(diff)]),
+  );
   const updates = new Map<string, FileReviewRecord>();
   for (const { filePath, layer, buffers } of entries) {
     const { originalBuffer, currentBuffer } = buffers;
-    const approvedOid = blobOid(currentBuffer);
+    const approvedOid = computeBlobOid(currentBuffer);
     const diffByPath = diffMaps.get(layer) ?? new Map<string, RawDiffEntry>();
     updates.set(filePath, {
-      baseOid: baseOidForLayer(
+      baseOid: resolveLayerBaseOid(
         filePath,
         approvedOid,
         diffByPath,

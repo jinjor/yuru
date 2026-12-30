@@ -32,15 +32,15 @@ import type { Errors } from "../errors/index.js";
 const WORKTREE_PROCESS_TERMINATION_GRACE_MS = 2000;
 const WORKTREE_PROCESS_POLL_INTERVAL_MS = 100;
 
-function branchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTarget | null {
+function buildBranchTarget(repo: RepoListItem, worktree: WorktreeListItem): GitHubTarget | null {
   return repo.githubRepoSlug && worktree.branch
     ? { kind: "branch", repoSlug: repo.githubRepoSlug, branch: worktree.branch }
     : null;
 }
 
 interface WorktreesDependencies {
-  notifyRepoListChanged(): Promise<void>;
-  pullRequestChanged(worktreeId: string): void;
+  onRepoListChanged(): Promise<void>;
+  onPullRequestChanged(worktreeId: string): void;
 }
 
 interface WorktreeRemovalListener {
@@ -71,7 +71,7 @@ export class Worktrees {
     this.gitHub = services.gitHub;
     this.gitHubStatus = services.gitHub.getGitHubStatus();
     this.branchPullRequests = this.gitHubStatus.subscribe((targets) => {
-      this.pullRequestsChanged(targets);
+      this.handlePullRequestsChanged(targets);
     });
   }
 
@@ -126,7 +126,7 @@ export class Worktrees {
     this.worktreeWatcher = new WorktreeWatcher();
     this.worktreeWatcher.onChange(() => {
       this.watchRepos();
-      void this.dependencies.notifyRepoListChanged();
+      void this.dependencies.onRepoListChanged();
     });
     this.watchRepos();
   }
@@ -166,7 +166,7 @@ export class Worktrees {
     this.repoList = repoList;
     this.branchPullRequests.setTargets(
       repoList.flatMap((repo) =>
-        repo.taskWorktrees.flatMap((worktree) => branchTarget(repo, worktree) ?? []),
+        repo.taskWorktrees.flatMap((worktree) => buildBranchTarget(repo, worktree) ?? []),
       ),
     );
     if (previous) {
@@ -179,7 +179,7 @@ export class Worktrees {
       );
       for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
         if (previousHeads.get(worktree.worktreeId) !== buildHeadKey(worktree)) {
-          this.dependencies.pullRequestChanged(worktree.worktreeId);
+          this.dependencies.onPullRequestChanged(worktree.worktreeId);
         }
       }
     }
@@ -189,7 +189,7 @@ export class Worktrees {
     return repoList;
   }
 
-  private pullRequestsChanged(targets: readonly GitHubTarget[]): void {
+  private handlePullRequestsChanged(targets: readonly GitHubTarget[]): void {
     for (const repo of this.repoList ?? []) {
       for (const worktree of repo.taskWorktrees) {
         const changed = targets.some(
@@ -199,7 +199,7 @@ export class Worktrees {
             target.branch === worktree.branch,
         );
         if (changed) {
-          this.dependencies.pullRequestChanged(worktree.worktreeId);
+          this.dependencies.onPullRequestChanged(worktree.worktreeId);
         }
       }
     }
@@ -278,7 +278,7 @@ export class Worktrees {
     try {
       return await this.runRemoval(worktreeId, force);
     } finally {
-      await this.dependencies.notifyRepoListChanged();
+      await this.dependencies.onRepoListChanged();
     }
   }
 

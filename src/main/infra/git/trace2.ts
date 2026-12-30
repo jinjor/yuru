@@ -51,7 +51,7 @@ function isWorktreeCheckout(gitProcess: GitProcess): boolean {
   );
 }
 
-function parentSid(sid: string): string | null {
+function getParentSid(sid: string): string | null {
   const separator = sid.lastIndexOf("/");
   return separator === -1 ? null : sid.slice(0, separator);
 }
@@ -85,7 +85,7 @@ export async function watchWorktreeAdds(
     } else {
       return;
     }
-    const parent = gitProcess.sid === null ? null : parentSid(gitProcess.sid);
+    const parent = gitProcess.sid === null ? null : getParentSid(gitProcess.sid);
     if (parent !== null && gitProcess.worktree !== null && isWorktreeCheckout(gitProcess)) {
       if (!worktreePathByAddSid.has(parent)) {
         worktreePathByAddSid.set(parent, gitProcess.worktree);

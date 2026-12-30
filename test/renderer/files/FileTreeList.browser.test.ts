@@ -57,11 +57,11 @@ function renderTree(mode: "visible" | "hidden") {
   return h(Activity, {
     mode,
     children: h(FileTreeList, {
-      header: () => null,
+      renderHeader: () => null,
       height: 240,
       label: "Files",
       rootPath: "/repo",
-      rowOptions: (node) => ({
+      getRowOptions: (node) => ({
         absolutePath: `/repo/${node.path}`,
         isSelected: false,
         onContextMenu: () => {},

@@ -4,7 +4,7 @@ import type { PreviewDiffDocument, PreviewSide } from "../../shared/preview";
 import { getPreviewInfo } from "./previewInfo";
 import { formatBytes, formatDuration } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
-import { previewFileUrl } from "./fileUrl";
+import { buildPreviewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
 import { DiffSide } from "./DiffSide";
 import styles from "./preview.module.css";
@@ -111,7 +111,7 @@ function MediaSideView({
   };
 
   const mediaProps = {
-    src: previewFileUrl(media),
+    src: buildPreviewFileUrl(media),
     controls: true,
     controlsList: "nodownload",
     preload: "metadata" as const,

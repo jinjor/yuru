@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { resultDataOrNull } from "../lib/result";
+import { getResultDataOrNull } from "../lib/result";
 import { useCommandShortcut } from "../lib/useCommandShortcut";
 import { Modal } from "../lib/Modal";
 import { TextInput } from "../lib/TextInput";
@@ -73,14 +73,14 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
       if (cancelled) {
         return;
       }
-      const paths = resultDataOrNull(result) ?? [];
+      const paths = getResultDataOrNull(result) ?? [];
       setCandidates(paths.map(createFileCandidate));
     });
     invoke("worktreeFiles:listRecent", worktreeId).then((result) => {
       if (cancelled) {
         return;
       }
-      setRecentPaths(resultDataOrNull(result) ?? []);
+      setRecentPaths(getResultDataOrNull(result) ?? []);
     });
     return () => {
       cancelled = true;
@@ -92,7 +92,7 @@ function FileSearchPalette({ onClose, onSelectFile, worktreeId }: FileSearchPale
       return [] as FileSearchResult[];
     }
     if (query.trim().length === 0) {
-      return recentResults(candidates, recentPaths);
+      return listRecentResults(candidates, recentPaths);
     }
     return scoreCandidates(candidates, query);
   }, [candidates, query, recentPaths]);
@@ -241,7 +241,7 @@ function createFileCandidate(filePath: string): FileCandidate {
   };
 }
 
-function recentResults(candidates: FileCandidate[], recentPaths: string[]): FileSearchResult[] {
+function listRecentResults(candidates: FileCandidate[], recentPaths: string[]): FileSearchResult[] {
   const candidatesByPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
   const results: FileSearchResult[] = [];
   for (const recentPath of recentPaths) {

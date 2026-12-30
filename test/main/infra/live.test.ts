@@ -291,7 +291,7 @@ test("enabled が false を返す購読は、最初の 1 回だけ読む", async
         calls += 1;
         return [];
       },
-      poll: { intervalMs: 3000, enabled: () => false },
+      poll: { intervalMs: 3000, isEnabled: () => false },
     },
   });
 

@@ -22,7 +22,7 @@ let agents: Agents;
 
 beforeEach(() => {
   vi.mocked(resolveCommandPaths).mockReset();
-  errors = new Errors({ noticesChanged: () => {} });
+  errors = new Errors({ onNoticesChanged: () => {} });
   agents = new Agents({ errors });
 });
 

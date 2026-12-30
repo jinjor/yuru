@@ -3,7 +3,7 @@ import type { GitChangeScope } from "../../shared/changes";
 import type { PreviewSide } from "../../shared/preview";
 import { formatBytes } from "../lib/format";
 import { EmptyState } from "../lib/EmptyState";
-import { previewFileUrl } from "./fileUrl";
+import { buildPreviewFileUrl } from "./fileUrl";
 import { useLive } from "../lib/useLive";
 import { DiffSide } from "./DiffSide";
 import styles from "./preview.module.css";
@@ -94,7 +94,7 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
     );
   }
 
-  const box = combinedSize(original, current);
+  const box = computeCombinedSize(original, current);
   return (
     <div className={styles.imagePreview}>
       <div className={styles.diffSideColumns}>
@@ -126,7 +126,7 @@ function ImageSideView({
         >
           <img
             className={styles.imageLayer}
-            src={previewFileUrl(layer.image)}
+            src={buildPreviewFileUrl(layer.image)}
             alt=""
             style={{
               width: `${(layer.size.width / box.width) * 100}%`,
@@ -136,7 +136,7 @@ function ImageSideView({
         </div>
       ) : (
         <div className={`${styles.imageStage} ${styles.auto}`}>
-          <img className={styles.imageAuto} src={previewFileUrl(layer.image)} alt="" />
+          <img className={styles.imageAuto} src={buildPreviewFileUrl(layer.image)} alt="" />
         </div>
       )}
     </DiffSide>
@@ -147,7 +147,7 @@ async function loadImageLayer(image: PreviewSide | null): Promise<ImageLayer | n
   if (image === null) {
     return null;
   }
-  return { image, size: await loadImageSize(previewFileUrl(image)) };
+  return { image, size: await loadImageSize(buildPreviewFileUrl(image)) };
 }
 
 function loadImageSize(url: string): Promise<ImageSize | null> {
@@ -165,7 +165,7 @@ function loadImageSize(url: string): Promise<ImageSize | null> {
   });
 }
 
-function combinedSize(original: ImageLayer, current: ImageLayer): ImageSize | null {
+function computeCombinedSize(original: ImageLayer, current: ImageLayer): ImageSize | null {
   if (original.size === null || current.size === null) {
     return null;
   }

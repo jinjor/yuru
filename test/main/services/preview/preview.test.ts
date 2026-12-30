@@ -40,7 +40,7 @@ function createPreviewHarness(worktreePath: string) {
   const worktrees = {
     resolveRoot: vi.fn(async () => worktreePath),
   };
-  const errors = new Errors({ noticesChanged: () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
   const externalUrl = new ExternalUrl();
   const preview = new Preview({
     errors,
@@ -175,7 +175,7 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   const { preview } = createPreviewHarness(dir);
 
   const detachHtml = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
-  const htmlGrant = await preview.htmlPreview("wt-1", "index.html", null);
+  const htmlGrant = await preview.loadHtmlPreview("wt-1", "index.html", null);
   assert.ok(htmlGrant);
   const htmlUrl = htmlGrant.url;
 
@@ -209,7 +209,7 @@ test("HTML / PDF プレビューのフレーム遷移判定と購読終了時の
   assert.equal(preview.isActiveHtmlPreviewUrl(htmlUrl), false);
 
   const detachPdf = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
-  const pdfOutcome = await preview.pdfPreview("wt-1", "doc.pdf", null);
+  const pdfOutcome = await preview.loadPdfPreview("wt-1", "doc.pdf", null);
   assert.equal(pdfOutcome.kind, "ready");
   const pdfUrl = pdfOutcome.grant.url;
 
@@ -267,13 +267,13 @@ test("古い HTML 読み込みが開き直し後に遅れて完了・不在を�
 
   // 1 回目の読み込みを保留したまま閉じ、同じファイルを開き直す
   const detachFirst = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
-  const firstLoad = preview.htmlPreview("wt-1", "index.html", null);
+  const firstLoad = preview.loadHtmlPreview("wt-1", "index.html", null);
   detachFirst();
 
   // 2 回目の読み込み (不在になる予定) を保留したまま、3 回目で最新 URL を確立する
   const detachReopened = preview.attachHtmlPreview("wt-1", "index.html", null, () => {});
-  const secondLoad = preview.htmlPreview("wt-1", "index.html", null);
-  const latestGrant = await preview.htmlPreview("wt-1", "index.html", null);
+  const secondLoad = preview.loadHtmlPreview("wt-1", "index.html", null);
+  const latestGrant = await preview.loadHtmlPreview("wt-1", "index.html", null);
   assert.ok(latestGrant);
   assert.equal(preview.isActiveHtmlPreviewUrl(latestGrant.url), true);
 
@@ -313,13 +313,13 @@ test("古い PDF 読み込みが開き直し後に遅れて完了・不在を返
 
   // 1 回目の読み込みを保留したまま閉じ、同じファイルを開き直す
   const detachFirst = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
-  const firstLoad = preview.pdfPreview("wt-1", "doc.pdf", null);
+  const firstLoad = preview.loadPdfPreview("wt-1", "doc.pdf", null);
   detachFirst();
 
   // 2 回目の読み込み (不在になる予定) を保留したまま、3 回目で最新 URL を確立する
   const detachReopened = preview.attachPdfPreview("wt-1", "doc.pdf", null, () => {});
-  const secondLoad = preview.pdfPreview("wt-1", "doc.pdf", null);
-  const latestOutcome = await preview.pdfPreview("wt-1", "doc.pdf", null);
+  const secondLoad = preview.loadPdfPreview("wt-1", "doc.pdf", null);
+  const latestOutcome = await preview.loadPdfPreview("wt-1", "doc.pdf", null);
   assert.equal(latestOutcome.kind, "ready");
   const latestUrl = latestOutcome.grant.url;
   assert.equal(

@@ -140,12 +140,12 @@ async function highlightLines(
   { includeScopes = false } = {},
 ): Promise<TokenizedLine[]> {
   if (!filePath || (fileSize ?? 0) > 250_000) {
-    return plainTokenize(code);
+    return tokenizePlain(code);
   }
 
   const lang = detectLanguage(filePath);
   if (!lang) {
-    return plainTokenize(code);
+    return tokenizePlain(code);
   }
 
   try {
@@ -155,7 +155,7 @@ async function highlightLines(
       try {
         await highlighter.loadLanguage(lang as Parameters<Highlighter["loadLanguage"]>[0]);
       } catch {
-        return plainTokenize(code);
+        return tokenizePlain(code);
       }
     }
 
@@ -167,11 +167,11 @@ async function highlightLines(
 
     return result.tokens.map((lineTokens) => ({ tokens: lineTokens }));
   } catch {
-    return plainTokenize(code);
+    return tokenizePlain(code);
   }
 }
 
-function plainTokenize(code: string): TokenizedLine[] {
+function tokenizePlain(code: string): TokenizedLine[] {
   return code.split("\n").map((line) => ({
     tokens: [{ content: line, color: "#d4d4d4", offset: 0 }],
   }));

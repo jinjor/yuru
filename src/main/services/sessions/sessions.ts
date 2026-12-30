@@ -24,8 +24,8 @@ import { createTerminalEnv } from "./terminal-env.js";
 import { deriveTopicNameFromPrompt } from "./topic-name.js";
 
 interface SessionsEvents {
-  topicSessionsChanged(topicId: string): Promise<void>;
-  mainTerminalsChanged(repoId: string): Promise<void>;
+  onTopicSessionsChanged(topicId: string): Promise<void>;
+  onMainTerminalsChanged(repoId: string): Promise<void>;
 }
 
 interface SessionsServices {
@@ -123,7 +123,7 @@ export class Sessions {
       });
       return { terminalRuntimeId };
     } finally {
-      await this.events.topicSessionsChanged(topicId);
+      await this.events.onTopicSessionsChanged(topicId);
     }
   }
 
@@ -147,7 +147,7 @@ export class Sessions {
         initialPrompt: request.initialPrompt,
         model: request.model,
       });
-      await this.events.topicSessionsChanged(topic.data.id);
+      await this.events.onTopicSessionsChanged(topic.data.id);
       return ok({ topicId: topic.data.id, provider: request.provider });
     } catch (error) {
       const appError = this.services.errors.formatAppError(error, { command: agent.command });
@@ -163,7 +163,7 @@ export class Sessions {
     try {
       return await this.resumeSession(topicId, sessionId);
     } finally {
-      await this.events.topicSessionsChanged(topicId);
+      await this.events.onTopicSessionsChanged(topicId);
     }
   }
 
@@ -174,7 +174,7 @@ export class Sessions {
     this.services.topics.updateTopicSessions(topicId, (sessions) =>
       sessions.filter((session) => session.sessionId !== sessionId),
     );
-    await this.events.topicSessionsChanged(topicId);
+    await this.events.onTopicSessionsChanged(topicId);
   }
 
   async reorderTopicSessions(topicId: string, sessionIds: string[]): Promise<void> {
@@ -185,7 +185,7 @@ export class Sessions {
         ? reordered
         : null;
     });
-    await this.events.topicSessionsChanged(topicId);
+    await this.events.onTopicSessionsChanged(topicId);
   }
 
   async openMainTerminal(repoId: string): Promise<StartedTerminalRuntime> {
@@ -203,7 +203,7 @@ export class Sessions {
         startedAt: Date.now(),
       },
     });
-    await this.events.mainTerminalsChanged(repoId);
+    await this.events.onMainTerminalsChanged(repoId);
     return { terminalRuntimeId };
   }
 
@@ -487,9 +487,9 @@ export class Sessions {
 
   private emitOwnerChanged(owner: TerminalRuntimeOwner): void {
     if (owner.kind === "session") {
-      void this.events.topicSessionsChanged(owner.topicId);
+      void this.events.onTopicSessionsChanged(owner.topicId);
     } else {
-      void this.events.mainTerminalsChanged(owner.repoId);
+      void this.events.onMainTerminalsChanged(owner.repoId);
     }
   }
 }

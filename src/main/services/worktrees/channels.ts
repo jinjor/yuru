@@ -4,7 +4,7 @@ import type { Worktrees } from "./worktrees.js";
 
 const REPO_LIST_REFRESH_INTERVAL_MS = 10_000;
 
-export function worktreesChannels(
+export function createWorktreesChannels(
   worktrees: Worktrees,
   options: { saveEnergy: boolean },
 ): {

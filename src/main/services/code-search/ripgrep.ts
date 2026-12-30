@@ -245,11 +245,11 @@ function convertByteRangeToUtf16(
   endByte: number,
 ): CodeSearchRange {
   return {
-    start: byteOffsetToStringIndex(line, startByte),
-    end: byteOffsetToStringIndex(line, endByte),
+    start: convertByteOffsetToStringIndex(line, startByte),
+    end: convertByteOffsetToStringIndex(line, endByte),
   };
 }
 
-function byteOffsetToStringIndex(text: string, byteOffset: number): number {
+function convertByteOffsetToStringIndex(text: string, byteOffset: number): number {
   return Buffer.from(text, "utf-8").subarray(0, byteOffset).toString("utf-8").length;
 }

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
 
-import { pathMenuItems } from "../../../../src/main/services/worktree-files/path-menu.ts";
+import { buildPathMenuItems } from "../../../../src/main/services/worktree-files/path-menu.ts";
 import { copyText } from "../../../../src/main/infra/electron/clipboard.ts";
 import { revealInFileManager } from "../../../../src/main/infra/electron/file-manager.ts";
 import type { MenuItem } from "../../../../src/main/infra/electron/menu.ts";
@@ -38,7 +38,7 @@ test("worktree 内のファイルは、相対パスと絶対パスのコピー�
   const absolutePath = path.join(dir, "a.txt");
   fs.writeFileSync(absolutePath, "");
 
-  const items = pathMenuItems(absolutePath, "a.txt");
+  const items = buildPathMenuItems(absolutePath, "a.txt");
   click(items, "Copy Relative Path");
   click(items, "Copy Absolute Path");
   revealItem(items).click();
@@ -50,7 +50,7 @@ test("worktree 内のファイルは、相対パスと絶対パスのコピー�
 });
 
 test("worktree 外のファイルには、相対パスのコピーを出さない", () => {
-  const items = pathMenuItems("/outside/a.txt", null);
+  const items = buildPathMenuItems("/outside/a.txt", null);
 
   assert.deepEqual(labels(items).slice(0, 2), ["Copy Absolute Path", "---"]);
 });
@@ -59,7 +59,7 @@ test("実体のないパスは、ファイルマネージャーでの表示を�
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-path-menu-"));
   t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  const items = pathMenuItems(path.join(dir, "deleted.txt"), "deleted.txt");
+  const items = buildPathMenuItems(path.join(dir, "deleted.txt"), "deleted.txt");
 
   assert.equal(revealItem(items).enabled, false);
 });

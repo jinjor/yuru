@@ -6,17 +6,17 @@ import { getYuruHome } from "../../yuru-paths.js";
 
 const layoutStateValidator = Compile(LayoutState);
 
-function storePath(): string {
+function getStorePath(): string {
   return path.join(getYuruHome(), "layout.json");
 }
 
 export class Layout {
   loadLayoutState(): LayoutState | null {
-    const value = readJsonFile(storePath());
+    const value = readJsonFile(getStorePath());
     return value !== null && layoutStateValidator.Check(value) ? value : null;
   }
 
   saveLayoutState(state: LayoutState): void {
-    writeJsonFile(storePath(), state);
+    writeJsonFile(getStorePath(), state);
   }
 }

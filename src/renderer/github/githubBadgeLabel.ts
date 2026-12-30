@@ -1,6 +1,6 @@
 import type { GitHubItem } from "../../shared/github";
 
-export function gitHubBadgeLabel(item: GitHubItem): string {
+export function getGitHubBadgeLabel(item: GitHubItem): string {
   if (item.kind === "issue") {
     return `${item.state === "open" ? "Open" : "Closed"} #${item.number}`;
   }

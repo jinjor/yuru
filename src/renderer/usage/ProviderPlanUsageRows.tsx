@@ -32,7 +32,11 @@ export function ProviderPlanUsageRows() {
         <span className={styles.providerPlanUsageCellLabel}>7d</span>
       </div>
       {usages.map((usage) => (
-        <div className={styles.providerPlanUsageRow} key={usage.provider} title={rowTitle(usage)}>
+        <div
+          className={styles.providerPlanUsageRow}
+          key={usage.provider}
+          title={getRowTitle(usage)}
+        >
           <span className={styles.providerPlanUsageProvider}>
             <ProviderDot provider={usage.provider} />
             {AGENT_LABELS[usage.provider]}
@@ -44,7 +48,7 @@ export function ProviderPlanUsageRows() {
             </>
           ) : (
             <span className={styles.providerPlanUsageUnavailable}>
-              {unavailableLabel(usage.state)}
+              {getUnavailableLabel(usage.state)}
             </span>
           )}
         </div>
@@ -77,7 +81,7 @@ function ProviderPlanUsageCell({ window, now }: { window: PlanUsageWindow | null
   );
 }
 
-function unavailableLabel(
+function getUnavailableLabel(
   state: "logged-out" | "no-plan-limits" | "unavailable" | "failed",
 ): string {
   switch (state) {
@@ -92,19 +96,19 @@ function unavailableLabel(
   }
 }
 
-function rowTitle(usage: ProviderPlanUsage): string {
+function getRowTitle(usage: ProviderPlanUsage): string {
   if (usage.state !== "ok") {
-    return `${AGENT_LABELS[usage.provider]} · ${unavailableLabel(usage.state)}`;
+    return `${AGENT_LABELS[usage.provider]} · ${getUnavailableLabel(usage.state)}`;
   }
   const parts = [
-    resetTitle("5h", usage.fiveHour),
-    resetTitle("7d", usage.weekly),
+    formatResetTitle("5h", usage.fiveHour),
+    formatResetTitle("7d", usage.weekly),
     `updated ${new Date(usage.fetchedAt).toLocaleTimeString()}`,
   ];
   return parts.filter((part) => part !== null).join(" · ");
 }
 
-function resetTitle(label: string, window: PlanUsageWindow | null): string | null {
+function formatResetTitle(label: string, window: PlanUsageWindow | null): string | null {
   if (!window || window.resetsAt === null) {
     return null;
   }

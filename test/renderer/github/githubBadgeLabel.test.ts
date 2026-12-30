@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { gitHubBadgeLabel } from "../../../src/renderer/github/githubBadgeLabel.ts";
+import { getGitHubBadgeLabel } from "../../../src/renderer/github/githubBadgeLabel.ts";
 import type { GitHubItem, GitHubPullRequest } from "../../../src/shared/github.ts";
 
 type GitHubIssue = Extract<GitHubItem, { kind: "issue" }>;
@@ -26,17 +26,17 @@ function issue(state: GitHubIssue["state"]): GitHubItem {
 }
 
 test("open PR は approval に応じて Approved または Open と表示する", () => {
-  assert.equal(gitHubBadgeLabel(pullRequest("open", true)), "Approved #42");
-  assert.equal(gitHubBadgeLabel(pullRequest("open", false)), "Open #42");
+  assert.equal(getGitHubBadgeLabel(pullRequest("open", true)), "Approved #42");
+  assert.equal(getGitHubBadgeLabel(pullRequest("open", false)), "Open #42");
 });
 
 test("draft/merged/closed は approval より PR state の表示を優先する", () => {
-  assert.equal(gitHubBadgeLabel(pullRequest("draft", true)), "Draft #42");
-  assert.equal(gitHubBadgeLabel(pullRequest("merged", true)), "Merged #42");
-  assert.equal(gitHubBadgeLabel(pullRequest("closed", true)), "Closed #42");
+  assert.equal(getGitHubBadgeLabel(pullRequest("draft", true)), "Draft #42");
+  assert.equal(getGitHubBadgeLabel(pullRequest("merged", true)), "Merged #42");
+  assert.equal(getGitHubBadgeLabel(pullRequest("closed", true)), "Closed #42");
 });
 
 test("issue は open / closed をそのまま表示する", () => {
-  assert.equal(gitHubBadgeLabel(issue("open")), "Open #7");
-  assert.equal(gitHubBadgeLabel(issue("closed")), "Closed #7");
+  assert.equal(getGitHubBadgeLabel(issue("open")), "Open #7");
+  assert.equal(getGitHubBadgeLabel(issue("closed")), "Closed #7");
 });

@@ -14,8 +14,8 @@ export function getCodexSessionsDir(): string {
   return codexSessionsDir;
 }
 
-export function codexSessionDateDirFromId(sessionId: string): string | null {
-  const timestamp = uuidV7Timestamp(sessionId);
+export function getCodexSessionDateDir(sessionId: string): string | null {
+  const timestamp = parseUuidV7Timestamp(sessionId);
   if (timestamp === null) {
     return null;
   }
@@ -28,7 +28,7 @@ export function codexSessionDateDirFromId(sessionId: string): string | null {
   );
 }
 
-function uuidV7Timestamp(sessionId: string): number | null {
+function parseUuidV7Timestamp(sessionId: string): number | null {
   if (!UUID_V7_PATTERN.test(sessionId)) {
     return null;
   }

@@ -1,7 +1,7 @@
 import { type MouseEvent as ReactMouseEvent } from "react";
 import { CircleDot, GitPullRequest } from "lucide-react";
 import type { GitHubItem } from "../../shared/github";
-import { gitHubBadgeLabel } from "./githubBadgeLabel";
+import { getGitHubBadgeLabel } from "./githubBadgeLabel";
 import styles from "./GitHubBadge.module.css";
 
 interface GitHubBadgeProps {
@@ -33,7 +33,7 @@ export function GitHubBadge({ item, onClick }: GitHubBadgeProps) {
         title={item.url}
       >
         <Icon size={11} strokeWidth={2} aria-hidden="true" />
-        {gitHubBadgeLabel(item)}
+        {getGitHubBadgeLabel(item)}
       </button>
     );
   }
@@ -41,7 +41,7 @@ export function GitHubBadge({ item, onClick }: GitHubBadgeProps) {
   return (
     <span className={className} title={item.url}>
       <Icon size={11} strokeWidth={2} aria-hidden="true" />
-      {gitHubBadgeLabel(item)}
+      {getGitHubBadgeLabel(item)}
     </span>
   );
 }

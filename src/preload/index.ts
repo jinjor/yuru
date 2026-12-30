@@ -7,12 +7,12 @@ const bridge: YuruBridge = {
     ipcRenderer.send(name, ...args);
   },
   on: (name, listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, ...args: unknown[]) => {
+    const handleEvent = (_event: Electron.IpcRendererEvent, ...args: unknown[]) => {
       (listener as (...args: unknown[]) => void)(...args);
     };
-    ipcRenderer.on(name, handler);
+    ipcRenderer.on(name, handleEvent);
     return () => {
-      ipcRenderer.removeListener(name, handler);
+      ipcRenderer.removeListener(name, handleEvent);
     };
   },
 };

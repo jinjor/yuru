@@ -2,7 +2,7 @@ import type { ChannelTypes } from "../../../shared/ipc.js";
 import type { ChannelSource } from "../../infra/live.js";
 import type { Topics } from "./topics.js";
 
-export function topicsChannels(topics: Topics): {
+export function createTopicsChannels(topics: Topics): {
   "topics:state": ChannelSource<ChannelTypes["topics:state"]>;
   "topics:worktrees": ChannelSource<ChannelTypes["topics:worktrees"]>;
   "topics:pullRequests": ChannelSource<ChannelTypes["topics:pullRequests"]>;

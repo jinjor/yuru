@@ -20,7 +20,7 @@ const { removeFileReviews, setFileReview } =
   await import("../../../../src/main/services/review/store.ts");
 const {
   computeReviewState,
-  layerForScope,
+  getScopeLayer,
   normalizeWorktreeFilePaths,
   resolveReviewTargets,
   saveFileReviewRecords,
@@ -124,7 +124,7 @@ async function setFileReviewed(
   if (!base) {
     throw new Error("Base branch is unknown.");
   }
-  const diffLayer = layerForScope(scope);
+  const diffLayer = getScopeLayer(scope);
   const [sources, rawDiff] = await Promise.all([
     resolveDiffSources(dir, filePath, scope, base),
     loadRawDiff(dir, base.mergeBase, diffLayer),

@@ -64,18 +64,18 @@ function createServices(repoPaths: string[]) {
       2,
     )}\n`,
   );
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
   const changes = new Changes({ errors, worktrees });
   const changedWorktreeIds: string[] = [];
   const review = new Review(
     {
-      reviewStateChanged: async (worktreeId) => {
+      onReviewStateChanged: async (worktreeId) => {
         changedWorktreeIds.push(worktreeId);
       },
     },

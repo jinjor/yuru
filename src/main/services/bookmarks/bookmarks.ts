@@ -5,7 +5,7 @@ import type { ExternalUrl } from "../external-url/index.js";
 import type { GitHub, GitHubStatus, GitHubSubscription } from "../github/index.js";
 import type { Topics } from "../topics/index.js";
 import {
-  bookmarkImagePath,
+  getBookmarkImagePath,
   deleteBookmarkImage,
   saveBookmarkImage,
   supportedImageFormatLabels,
@@ -25,8 +25,8 @@ import { fail, ok } from "../../result.js";
 import type { Errors } from "../errors/index.js";
 
 interface BookmarksDependencies {
-  notifyChanged(topicId: string): void;
-  notifyAllChanged(): void;
+  onBookmarksChanged(topicId: string): void;
+  onAllBookmarksChanged(): void;
 }
 
 export class Bookmarks {
@@ -54,7 +54,7 @@ export class Bookmarks {
     this.externalUrl = services.externalUrl;
     this.topics = services.topics;
     this.gitHubItems = this.gitHubStatus.subscribe(() => {
-      this.dependencies.notifyAllChanged();
+      this.dependencies.onAllBookmarksChanged();
     });
     this.watchGitHubItems();
     this.topics.addTopicCloseListener({
@@ -80,7 +80,7 @@ export class Bookmarks {
     if (added.length === 0) {
       return ok(undefined);
     }
-    this.dependencies.notifyChanged(topicId);
+    this.dependencies.onBookmarksChanged(topicId);
     this.watchGitHubItems();
     this.resolveTitles(topicId, added);
     return ok(undefined);
@@ -112,14 +112,14 @@ export class Bookmarks {
       deleteImageFile(url, this.errors);
       throw error;
     }
-    this.dependencies.notifyChanged(topicId);
+    this.dependencies.onBookmarksChanged(topicId);
     return ok(undefined);
   }
 
   removeBookmark(topicId: string, url: string): void {
     const removed = removeBookmark(topicId, url);
     deleteImages(removed ? [removed] : [], this.errors);
-    this.dependencies.notifyChanged(topicId);
+    this.dependencies.onBookmarksChanged(topicId);
     this.watchGitHubItems();
   }
 
@@ -137,14 +137,14 @@ export class Bookmarks {
     }
     const changed = updateBookmarkTitle(topicId, url, trimmedTitle);
     if (changed) {
-      this.dependencies.notifyChanged(topicId);
+      this.dependencies.onBookmarksChanged(topicId);
     }
     return ok(undefined);
   }
 
   private removeTopic(topicId: string): void {
     deleteImages(removeBookmarks(topicId), this.errors);
-    this.dependencies.notifyChanged(topicId);
+    this.dependencies.onBookmarksChanged(topicId);
     this.watchGitHubItems();
   }
 
@@ -167,7 +167,7 @@ export class Bookmarks {
     const target = this.gitHub.parseItemUrl(bookmark.url);
     const entry = target ? this.gitHubStatus.get(target) : null;
     const fetched = entry?.kind === "found" ? entry.item : null;
-    const imagePath = bookmark.kind === "image" ? bookmarkImagePath(bookmark.url) : null;
+    const imagePath = bookmark.kind === "image" ? getBookmarkImagePath(bookmark.url) : null;
     return {
       ...bookmark,
       ...(target ? { title: fetched?.title ?? bookmark.url } : {}),
@@ -188,7 +188,7 @@ export class Bookmarks {
           }
           try {
             if (updateBookmarkTitle(topicId, bookmark.url, title)) {
-              this.dependencies.notifyChanged(topicId);
+              this.dependencies.onBookmarksChanged(topicId);
             }
           } catch (error) {
             this.errors.recordAppWarning(this.errors.formatAppError(error));

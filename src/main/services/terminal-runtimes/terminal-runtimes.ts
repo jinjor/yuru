@@ -126,8 +126,8 @@ function isReactingToInput(runtime: TerminalRuntime): boolean {
 }
 
 interface TerminalRuntimesEvents {
-  ptyData(terminalRuntimeId: string, data: string): void;
-  terminalRuntimeExited(terminalRuntimeId: string): void;
+  onPtyData(terminalRuntimeId: string, data: string): void;
+  onTerminalRuntimeExited(terminalRuntimeId: string): void;
 }
 
 interface TerminalRuntimeListener {
@@ -181,7 +181,7 @@ export class TerminalRuntimes {
         attachment.pendingChunks.push(data);
         return;
       }
-      this.events.ptyData(terminalRuntimeId, data);
+      this.events.onPtyData(terminalRuntimeId, data);
     });
 
     ptyTerminal.onExit(({ exitCode, signal }) => {
@@ -207,7 +207,7 @@ export class TerminalRuntimes {
         return;
       }
       this.runtimes.delete(terminalRuntimeId);
-      this.events.terminalRuntimeExited(terminalRuntimeId);
+      this.events.onTerminalRuntimeExited(terminalRuntimeId);
       for (const listener of this.listeners) {
         listener.onExited?.(terminalRuntimeId, runtime.info);
       }
@@ -275,7 +275,7 @@ export class TerminalRuntimes {
     return runtime.ptyTerminal.serializeScreen();
   }
 
-  readyPty(terminalRuntimeId: string): void {
+  markPtyReady(terminalRuntimeId: string): void {
     const attachment = this.runtimes.get(terminalRuntimeId)?.attachment;
     if (!attachment) {
       return;
@@ -285,7 +285,7 @@ export class TerminalRuntimes {
     const pendingChunk = attachment.pendingChunks.join("");
     attachment.pendingChunks = [];
     if (pendingChunk) {
-      this.events.ptyData(terminalRuntimeId, pendingChunk);
+      this.events.onPtyData(terminalRuntimeId, pendingChunk);
     }
   }
 

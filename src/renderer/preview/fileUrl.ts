@@ -1,6 +1,6 @@
 import type { PreviewSide } from "../../shared/preview";
 
-export function previewFileUrl({ absolutePath, contentId }: PreviewSide): string {
+export function buildPreviewFileUrl({ absolutePath, contentId }: PreviewSide): string {
   const path = /^[a-z]:[\\/]|^\\\\/i.test(absolutePath)
     ? absolutePath.replaceAll("\\", "/")
     : absolutePath;

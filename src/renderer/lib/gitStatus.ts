@@ -1,6 +1,6 @@
 import type { GitPathState } from "../../shared/changes";
 
-function statusPriority(status: string): number {
+function getStatusPriority(status: string): number {
   switch (status) {
     case "!":
       return 4;
@@ -17,7 +17,7 @@ function statusPriority(status: string): number {
   }
 }
 
-export function statusColor(status: string): string {
+export function getStatusColor(status: string): string {
   switch (status) {
     case "M":
       return "#e2c08d";
@@ -34,7 +34,7 @@ export function statusColor(status: string): string {
   }
 }
 
-export function statusLabel(status: string): string {
+export function getStatusLabel(status: string): string {
   switch (status) {
     case "??":
       return "U";
@@ -45,7 +45,7 @@ export function statusLabel(status: string): string {
 
 export type TreeStatus = "modified" | "added" | "conflicted";
 
-export function treeStatus(status?: string): TreeStatus | null {
+export function getTreeStatus(status?: string): TreeStatus | null {
   switch (status) {
     case "M":
       return "modified";
@@ -60,7 +60,7 @@ export function treeStatus(status?: string): TreeStatus | null {
   }
 }
 
-function statusForTree(entry: GitPathState): string {
+function getTreeStatusCode(entry: GitPathState): string {
   if (entry.conflicted) {
     return "!";
   }
@@ -74,7 +74,7 @@ function statusForTree(entry: GitPathState): string {
     return "D";
   }
 
-  return statusPriority(entry.indexStatus) >= statusPriority(entry.worktreeStatus)
+  return getStatusPriority(entry.indexStatus) >= getStatusPriority(entry.worktreeStatus)
     ? entry.indexStatus
     : entry.worktreeStatus;
 }
@@ -83,7 +83,7 @@ export function buildTreeStatusMap(pathStates: readonly GitPathState[]): Map<str
   const statuses = new Map<string, string>();
 
   for (const entry of pathStates) {
-    const status = entry.ignored ? "" : statusForTree(entry);
+    const status = entry.ignored ? "" : getTreeStatusCode(entry);
     if (!status) {
       continue;
     }
@@ -92,7 +92,7 @@ export function buildTreeStatusMap(pathStates: readonly GitPathState[]): Map<str
     for (let i = 1; i <= segments.length; i++) {
       const nextPath = segments.slice(0, i).join("/");
       const existing = statuses.get(nextPath);
-      if (!existing || statusPriority(status) > statusPriority(existing)) {
+      if (!existing || getStatusPriority(status) > getStatusPriority(existing)) {
         statuses.set(nextPath, status);
       }
     }

@@ -20,10 +20,10 @@ export function createInteractiveShellLaunchCommand(
 }
 
 function buildShellExecCommand(command: string, args: readonly string[]): string {
-  return `exec ${[command, ...args].map(shellQuote).join(" ")}`;
+  return `exec ${[command, ...args].map(quoteShellArgument).join(" ")}`;
 }
 
-function shellQuote(value: string): string {
+function quoteShellArgument(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 

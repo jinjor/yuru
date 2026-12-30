@@ -64,11 +64,11 @@ const { buildWorktreeId } =
   await import("../../../../src/main/services/worktrees/worktree-identity.ts");
 
 function createHarness(worktreePath: string) {
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
   vi.spyOn(worktrees, "resolveRoot").mockResolvedValue(worktreePath);
@@ -77,7 +77,7 @@ function createHarness(worktreePath: string) {
   const reviewChangedEvents: string[] = [];
   const review = new Review(
     {
-      reviewStateChanged: async (worktreeId) => {
+      onReviewStateChanged: async (worktreeId) => {
         reviewChangedEvents.push(worktreeId);
       },
     },
@@ -128,11 +128,11 @@ test("初回の loadGitState と getReviewState が並列に走っても git sta
   assert.equal(vi.mocked(loadCommittedChanges).mock.calls.length, 1);
   assert.deepEqual(gitState.pathStates, pathStates);
   assert.deepEqual(reviewState, { committed: [], staged: [], unstaged: ["a.ts"] });
-  // 初回ロード時は reviewStateChanged を余計に鳴らさない。
+  // 初回ロード時は onReviewStateChanged を余計に鳴らさない。
   assert.deepEqual(reviewChangedEvents, []);
 });
 
-test("2 回目の loadGitState 完了で対象 worktree の reviewStateChanged を通知し、setFileReviewed は Changes を再走査しない", async () => {
+test("2 回目の loadGitState 完了で対象 worktree の onReviewStateChanged を通知し、setFileReviewed は Changes を再走査しない", async () => {
   const worktreePath = path.join(tempDir, "wt-2");
   const worktreeId = buildWorktreeId("repo-1", worktreePath);
   const { changes, review, reviewChangedEvents } = createHarness(worktreePath);

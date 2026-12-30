@@ -7,11 +7,11 @@ type PreviewIpcName =
   | "preview:findPullRequestsContainingCommit"
   | "preview:openExternal";
 
-export function previewHandlers(preview: Preview): { [K in PreviewIpcName]: IpcHandler<K> } {
+export function createPreviewHandlers(preview: Preview): { [K in PreviewIpcName]: IpcHandler<K> } {
   return {
     "preview:readDiffDocument": (worktreeId, filePath, scope) =>
-      preview.diffDocument(worktreeId, filePath, scope),
-    "preview:commitMessage": (worktreeId, oid) => preview.commitMessage(worktreeId, oid),
+      preview.loadDiffDocument(worktreeId, filePath, scope),
+    "preview:commitMessage": (worktreeId, oid) => preview.loadCommitMessage(worktreeId, oid),
     "preview:findPullRequestsContainingCommit": (worktreeId, oid) =>
       preview.findPullRequestsContainingCommit(worktreeId, oid),
     "preview:openExternal": (url) => {

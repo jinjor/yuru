@@ -3,7 +3,7 @@ import type { RepoMetadata } from "../../metadata.js";
 import { loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
 
 interface ReposDependencies {
-  repoListChanged(): Promise<void>;
+  onRepoListChanged(): Promise<void>;
 }
 
 export class Repos {
@@ -23,7 +23,7 @@ export class Repos {
 
   async reorderRepos(repoIds: string[]): Promise<void> {
     saveRepoOrder(repoIds);
-    await this.dependencies.repoListChanged();
+    await this.dependencies.onRepoListChanged();
   }
 
   async cleanupBroken(): Promise<RepoMetadata[]> {

@@ -2,7 +2,7 @@ import type { Readable, Writable } from "stream";
 import type { PlanUsageWindow } from "../agent.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
-import { withChildProcess } from "../../../infra/exec.js";
+import { runWithChildProcess } from "../../../infra/exec.js";
 import { readJsonLines } from "../../../infra/json-lines.js";
 import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
@@ -12,7 +12,7 @@ const WEEKLY_WINDOW_MINS = 10080;
 
 export async function loadCodexPlanUsage(command: ResolvedCommand): Promise<PlanUsage> {
   const options = { env: createCommandEnv(command), timeoutMs: TIMEOUT_MS };
-  return withChildProcess(command.path, ["app-server"], os.tmpdir(), options, async (child) => {
+  return runWithChildProcess(command.path, ["app-server"], os.tmpdir(), options, async (child) => {
     const appServerConnection = new AppServerConnection(child.stdin, child.stdout);
     await appServerConnection.request("initialize", {
       clientInfo: { name: "yuru", version: "0" },

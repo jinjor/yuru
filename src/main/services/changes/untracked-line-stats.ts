@@ -22,7 +22,7 @@ export async function getUntrackedLineStats(
   const next = new Map<string, CacheEntry>();
   const result = new Map<string, GitLineStat>();
 
-  await forEachWithConcurrency(relativePaths, READ_CONCURRENCY, async (relativePath) => {
+  await runWithConcurrency(relativePaths, READ_CONCURRENCY, async (relativePath) => {
     const absolutePath = path.join(cwd, relativePath);
     const stats = await statIfExists(absolutePath);
     if (!stats?.isFile()) {
@@ -92,7 +92,7 @@ async function statIfExists(filePath: string): Promise<fs.Stats | null> {
   }
 }
 
-async function forEachWithConcurrency<T>(
+async function runWithConcurrency<T>(
   items: readonly T[],
   limit: number,
   fn: (item: T) => Promise<void>,

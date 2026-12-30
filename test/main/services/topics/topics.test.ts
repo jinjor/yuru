@@ -42,17 +42,17 @@ let repoSequence = 0;
 let repoPath = "";
 
 function createHarness() {
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub: new GitHub({ errors }), errors },
   );
   const worktreeFiles = new WorktreeFiles({ errors, worktrees });
   let changes = 0;
   const topics = new Topics(
     {
-      topicsChanged: async () => {
+      onTopicsChanged: async () => {
         changes += 1;
       },
     },

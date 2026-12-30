@@ -7,12 +7,12 @@ const MANIFEST = {
   description: "Use Yuru to create task worktrees and start agent sessions.",
 };
 
-export function yuruPluginDir(): string {
+export function getYuruPluginDir(): string {
   return path.join(getYuruHome(), "plugin");
 }
 
 export async function installYuruPlugin(sourceSkillPath: string): Promise<void> {
-  const pluginDir = yuruPluginDir();
+  const pluginDir = getYuruPluginDir();
   const skillDir = path.join(pluginDir, "skills", "yuru");
   const manifestDir = path.join(pluginDir, ".claude-plugin");
   await Promise.all([

@@ -8,7 +8,7 @@ type SessionsIpcName =
   | "sessions:reorder"
   | "sessions:openMainTerminal";
 
-export function sessionsHandlers(sessions: Sessions): {
+export function createSessionsHandlers(sessions: Sessions): {
   [K in SessionsIpcName]: IpcHandler<K>;
 } {
   return {

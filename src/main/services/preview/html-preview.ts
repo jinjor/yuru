@@ -75,7 +75,7 @@ function getContentType(filePath: string): string {
   return contentTypes.get(path.extname(filePath).toLowerCase()) ?? "application/octet-stream";
 }
 
-function errorResponse(status: number, message: string): HtmlPreviewResponse {
+function createErrorResponse(status: number, message: string): HtmlPreviewResponse {
   return {
     body: Buffer.from(message),
     headers: {
@@ -250,22 +250,22 @@ export class HtmlPreviewGrants {
 
   async respond(requestUrl: string, method = "GET"): Promise<HtmlPreviewResponse> {
     if (method !== "GET") {
-      return errorResponse(405, "Method not allowed");
+      return createErrorResponse(405, "Method not allowed");
     }
 
     const url = new URL(requestUrl);
     if (url.protocol !== `${HTML_PREVIEW_SCHEME}:`) {
-      return errorResponse(404, "Not found");
+      return createErrorResponse(404, "Not found");
     }
     const grant = this.grants.get(url.hostname);
     if (!grant) {
-      return errorResponse(404, "Not found");
+      return createErrorResponse(404, "Not found");
     }
 
     const requestedPath = decodeRequestPath(url.pathname);
     const resolved = requestedPath ? resolveRelativePath(grant.root, requestedPath) : null;
     if (!resolved) {
-      return errorResponse(403, "Forbidden");
+      return createErrorResponse(403, "Forbidden");
     }
 
     let body: Buffer;
@@ -277,18 +277,18 @@ export class HtmlPreviewGrants {
         realPath = await fs.promises.realpath(resolved.absolutePath);
       } catch (error) {
         if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
-          return errorResponse(404, "Not found");
+          return createErrorResponse(404, "Not found");
         }
         throw error;
       }
       if (!isPathWithin(grant.root, realPath)) {
-        return errorResponse(403, "Forbidden");
+        return createErrorResponse(403, "Forbidden");
       }
       try {
         body = await fs.promises.readFile(realPath);
       } catch (error) {
         if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "EISDIR")) {
-          return errorResponse(404, "Not found");
+          return createErrorResponse(404, "Not found");
         }
         throw error;
       }

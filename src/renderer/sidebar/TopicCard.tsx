@@ -14,7 +14,7 @@ import type { TopicSessionItem } from "../../shared/sessions";
 import type { TopicListItem, TopicPullRequestCounts } from "../../shared/topics";
 import type { WorktreeListItem } from "../../shared/worktrees";
 import { SessionProviderDot } from "../sessions/SessionProviderDot";
-import { worktreeLabelText } from "../worktrees/worktreeLabel";
+import { getWorktreeLabelText } from "../worktrees/worktreeLabel";
 import { IconButton } from "../lib/IconButton";
 import { ReorderIgnore } from "../lib/Reorder";
 import { useLive } from "../lib/useLive";
@@ -74,7 +74,7 @@ interface MainCardProps {
 }
 
 export function MainCard({ worktree, selected, onSelect }: MainCardProps) {
-  const label = worktreeLabelText(worktree);
+  const label = getWorktreeLabelText(worktree);
   return (
     <Card
       label="main"

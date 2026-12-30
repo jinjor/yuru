@@ -4,13 +4,13 @@ import type { RateLimitStop } from "../../../shared/rate-limit.js";
 import type { Agents } from "../agents/index.js";
 import type { PlanUsage } from "../plan-usage/index.js";
 import type { TerminalRuntimes } from "../terminal-runtimes/index.js";
-import { getRateLimitExhaustion, isRateLimitResetDue, nextResetDelayMs } from "./window.js";
+import { getRateLimitExhaustion, isRateLimitResetDue, computeNextResetDelayMs } from "./window.js";
 
 const RATE_LIMIT_RESUME_INPUT = "continue";
 const RATE_LIMIT_CHECK_INTERVAL_MS = 5000;
 
 interface RateLimitEvents {
-  stopsChanged(): void;
+  onStopsChanged(): void;
 }
 
 function collectExhaustedProviders(
@@ -75,7 +75,7 @@ export class RateLimit {
       return;
     }
     this.stops.set(terminalRuntimeId, { ...stop, continueWhenReset });
-    this.events.stopsChanged();
+    this.events.onStopsChanged();
     this.scheduleReset();
   }
 
@@ -85,7 +85,7 @@ export class RateLimit {
       this.checkTimer = null;
     }
     this.stops.clear();
-    this.events.stopsChanged();
+    this.events.onStopsChanged();
     this.scheduleReset();
   }
 
@@ -93,7 +93,7 @@ export class RateLimit {
     if (!this.stops.delete(terminalRuntimeId)) {
       return;
     }
-    this.events.stopsChanged();
+    this.events.onStopsChanged();
     this.scheduleReset();
   }
 
@@ -154,7 +154,7 @@ export class RateLimit {
         this.stops.set(terminalRuntimeId, stop);
       }
     }
-    this.events.stopsChanged();
+    this.events.onStopsChanged();
     this.scheduleReset();
     await this.resumeResetStops(reset);
   }
@@ -167,7 +167,7 @@ export class RateLimit {
     if (this.checkTimer === null) {
       return;
     }
-    const delay = nextResetDelayMs(
+    const delay = computeNextResetDelayMs(
       [...this.stops.values()]
         .filter((stop) => stop.continueWhenReset)
         .map((stop) => stop.resetsAt),
@@ -191,7 +191,7 @@ export class RateLimit {
       this.scheduleReset();
       return;
     }
-    this.events.stopsChanged();
+    this.events.onStopsChanged();
     this.scheduleReset();
     await this.resumeResetStops(reset);
   }

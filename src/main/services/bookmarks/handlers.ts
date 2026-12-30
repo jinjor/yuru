@@ -7,7 +7,7 @@ type BookmarkIpcName =
   | "bookmarks:remove"
   | "bookmarks:rename";
 
-export function bookmarkHandlers(bookmarks: Bookmarks): {
+export function createBookmarkHandlers(bookmarks: Bookmarks): {
   [K in BookmarkIpcName]: IpcHandler<K>;
 } {
   return {

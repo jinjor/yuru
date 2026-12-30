@@ -54,7 +54,7 @@ async function runUpdateCommand(
   const { found, error } = await resolveCommandPaths(["node"]);
   const node = found.get("node");
   if (!node) {
-    return failure(error?.message ?? "Node.js was not found in your login shell.");
+    return createFailure(error?.message ?? "Node.js was not found in your login shell.");
   }
 
   let logFd: number;
@@ -62,7 +62,7 @@ async function runUpdateCommand(
     fs.mkdirSync(path.dirname(options.logPath), { recursive: true });
     logFd = fs.openSync(options.logPath, options.append ? "a" : "w");
   } catch (error) {
-    return failure(error instanceof Error ? error.message : String(error));
+    return createFailure(error instanceof Error ? error.message : String(error));
   }
 
   const env = { ...process.env, PATH: node.pathEnv };
@@ -72,7 +72,7 @@ async function runUpdateCommand(
       try {
         await spawnDetachedProcess(node.path, options.cliArgs, { env, stdio });
       } catch (error) {
-        return failure(error instanceof Error ? error.message : String(error));
+        return createFailure(error instanceof Error ? error.message : String(error));
       }
       return { ok: true, data: undefined };
     }
@@ -86,10 +86,10 @@ async function runUpdateCommand(
       child.once("close", (code) => resolve({ code, error: spawnError }));
     });
     if (exit.error) {
-      return failure(exit.error.message);
+      return createFailure(exit.error.message);
     }
     if (exit.code !== 0) {
-      return failure(readLogTail(options.logPath));
+      return createFailure(readLogTail(options.logPath));
     }
     return { ok: true, data: undefined };
   } finally {
@@ -97,7 +97,7 @@ async function runUpdateCommand(
   }
 }
 
-function failure(detail: string | undefined): Result<void, UpdateCommandFailure> {
+function createFailure(detail: string | undefined): Result<void, UpdateCommandFailure> {
   return { ok: false, error: { detail: detail || undefined } };
 }
 

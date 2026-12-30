@@ -50,7 +50,7 @@ function buildBlameSourceKey(snapshot: ChangesSnapshot | null, filePath: string)
   ]);
 }
 
-function previewChannelKey(
+function buildPreviewChannelKey(
   worktreeId: string,
   filePath: string,
   scope: GitChangeScope | null,
@@ -189,7 +189,7 @@ export class Preview {
     scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
-    const key = previewChannelKey(worktreeId, filePath, scope);
+    const key = buildPreviewChannelKey(worktreeId, filePath, scope);
     this.htmlPreviewGrants.openChannel(key);
     const detachWatcher = this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
     return () => {
@@ -204,7 +204,7 @@ export class Preview {
     scope: GitChangeScope | null,
     invalidate: () => void,
   ): () => void {
-    const key = previewChannelKey(worktreeId, filePath, scope);
+    const key = buildPreviewChannelKey(worktreeId, filePath, scope);
     this.pdfPreviewGrants.openChannel(key);
     const detachWatcher = this.attachWorktreeWatcher(worktreeId, filePath, scope, invalidate);
     return () => {
@@ -213,7 +213,7 @@ export class Preview {
     };
   }
 
-  async diffDocument(
+  async loadDiffDocument(
     worktreeId: string,
     filePath: string,
     scope: GitChangeScope | null,
@@ -229,7 +229,7 @@ export class Preview {
     return buildGitDiffDocument(filePath, buffers);
   }
 
-  async blameFile(
+  async loadBlame(
     worktreeId: string,
     filePath: string,
     scope: GitChangeScope | null,
@@ -261,7 +261,7 @@ export class Preview {
     };
   }
 
-  async commitMessage(worktreeId: string, oid: string): Promise<string | null> {
+  async loadCommitMessage(worktreeId: string, oid: string): Promise<string | null> {
     const worktreePath = await this.worktrees.resolveRoot(worktreeId);
     if (!worktreePath) {
       return null;
@@ -280,20 +280,12 @@ export class Preview {
     return await this.gitHub.findPullRequestsContainingCommit(repo.repoPath, oid);
   }
 
-  mediaDocument(
-    worktreeId: string,
-    filePath: string,
-    scope: GitChangeScope | null,
-  ): Promise<PreviewDiffDocument | null> {
-    return this.loadMediaDocument(worktreeId, filePath, scope);
-  }
-
-  async htmlPreview(
+  async loadHtmlPreview(
     worktreeId: string,
     filePath: string,
     scope: GitChangeScope | null,
   ): Promise<HtmlPreviewGrant | null> {
-    const key = previewChannelKey(worktreeId, filePath, scope);
+    const key = buildPreviewChannelKey(worktreeId, filePath, scope);
     const token = this.htmlPreviewGrants.beginLoad(key);
     if (token === null) {
       return null;
@@ -331,12 +323,12 @@ export class Preview {
     });
   }
 
-  async pdfPreview(
+  async loadPdfPreview(
     worktreeId: string,
     filePath: string,
     scope: GitChangeScope | null,
   ): Promise<PdfPreviewOutcome> {
-    const key = previewChannelKey(worktreeId, filePath, scope);
+    const key = buildPreviewChannelKey(worktreeId, filePath, scope);
     const token = this.pdfPreviewGrants.beginLoad(key);
     if (token === null) {
       return { kind: "unavailable" };
@@ -359,7 +351,7 @@ export class Preview {
     );
   }
 
-  private async loadMediaDocument(
+  async loadMediaDocument(
     worktreeId: string,
     filePath: string,
     scope: GitChangeScope | null,

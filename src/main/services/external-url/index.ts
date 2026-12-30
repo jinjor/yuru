@@ -1,2 +1,2 @@
 export { ExternalUrl } from "./external-url.js";
-export { externalUrlHandlers } from "./handlers.js";
+export { createExternalUrlHandlers } from "./handlers.js";

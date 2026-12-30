@@ -1,7 +1,7 @@
 import fs from "fs";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { antigravitySummariesDbPath } from "./paths.js";
+import { getAntigravitySummariesDbPath } from "./paths.js";
 
 interface AntigravitySessionRow {
   agentSessionId: string;
@@ -22,8 +22,8 @@ function warnStoreRead(error: unknown): void {
   console.warn("[Yuru] failed to read the antigravity session store", error);
 }
 
-export function withAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
-  const dbPath = antigravitySummariesDbPath();
+export function queryAntigravityStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
+  const dbPath = getAntigravitySummariesDbPath();
   if (!fs.existsSync(dbPath)) {
     return fallback;
   }
@@ -58,7 +58,7 @@ function readSummaryColumns(db: DatabaseSync): Set<string> {
   return columns;
 }
 
-function visibleSessionConditions(columns: ReadonlySet<string>): string[] {
+function buildVisibleSessionConditions(columns: ReadonlySet<string>): string[] {
   const conditions: string[] = [];
   if (columns.has("parent_conversation_id")) {
     conditions.push("parent_conversation_id = ''");
@@ -80,7 +80,7 @@ export function readSessionRows(db: DatabaseSync): AntigravitySessionRow[] {
   const select = ["conversation_id", "workspace_uris", "title", "preview", "last_modified_time"]
     .filter((column) => columns.has(column))
     .join(", ");
-  const conditions = visibleSessionConditions(columns);
+  const conditions = buildVisibleSessionConditions(columns);
   const where = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
   const rows = db
     .prepare(`SELECT ${select} FROM conversation_summaries${where}`)
@@ -102,7 +102,7 @@ export function readSessionRow(
   const select = ["conversation_id", "workspace_uris", "title", "preview", "last_modified_time"]
     .filter((column) => columns.has(column))
     .join(", ");
-  const conditions = ["conversation_id = ?", ...visibleSessionConditions(columns)];
+  const conditions = ["conversation_id = ?", ...buildVisibleSessionConditions(columns)];
   const row = db
     .prepare(`SELECT ${select} FROM conversation_summaries WHERE ${conditions.join(" AND ")}`)
     .get(agentSessionId);
@@ -132,7 +132,7 @@ export function hasSessionRow(db: DatabaseSync, agentSessionId: string): boolean
   if (!columns.has("conversation_id")) {
     return false;
   }
-  const conditions = ["conversation_id = ?", ...visibleSessionConditions(columns)];
+  const conditions = ["conversation_id = ?", ...buildVisibleSessionConditions(columns)];
   const row = db
     .prepare(`SELECT 1 AS one FROM conversation_summaries WHERE ${conditions.join(" AND ")}`)
     .get(agentSessionId);
@@ -182,7 +182,7 @@ function parseWorkspaceUris(raw: string): string[] {
     if (typeof item !== "string" || !item) {
       continue;
     }
-    const dir = uriToLocalPath(item);
+    const dir = parseLocalPathUri(item);
     if (dir) {
       dirs.push(dir);
     }
@@ -190,7 +190,7 @@ function parseWorkspaceUris(raw: string): string[] {
   return dirs;
 }
 
-function uriToLocalPath(uri: string): string | null {
+function parseLocalPathUri(uri: string): string | null {
   if (uri.startsWith("file://")) {
     try {
       return fileURLToPath(uri);

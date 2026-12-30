@@ -4,7 +4,7 @@ import type { PlanUsage } from "./plan-usage.js";
 
 const PLAN_USAGE_POLL_INTERVAL_MS = 60_000;
 
-export function planUsageChannels(
+export function createPlanUsageChannels(
   planUsage: PlanUsage,
   options: { saveEnergy: boolean },
 ): {

@@ -4,7 +4,7 @@ import { test, vi } from "vitest";
 import { GitHubStatusMonitor } from "../../../../src/main/services/github/status-monitor.ts";
 import {
   fetchGitHubItems,
-  gitHubTargetKey,
+  buildGitHubTargetKey,
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
@@ -59,12 +59,12 @@ function fetchFrom(itemsByKey: ReadonlyMap<string, FetchedGitHubItem>, log?: unk
     log?.push(
       [...targetsByRepoSlug].map(([repoSlug, targets]) => [
         repoSlug,
-        targets.map((target) => gitHubTargetKey(target)),
+        targets.map((target) => buildGitHubTargetKey(target)),
       ]),
     );
     return new Map(
       [...targetsByRepoSlug.values()].flat().map((target): [string, FetchedGitHubItem | null] => {
-        const key = gitHubTargetKey(target);
+        const key = buildGitHubTargetKey(target);
         return [key, itemsByKey.get(key) ?? null];
       }),
     );
@@ -78,7 +78,7 @@ test("同じ対象を複数の worktree が見ていても 1 度しか取りに�
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => [target, { ...target }, branch("jinjor/yuru", "task-a")],
-    tickCompleted: () => {},
+    onTickCompleted: () => {},
   });
 
   gitHubStatusMonitor.start();
@@ -99,7 +99,7 @@ test("repository を跨いだ対象を 1 回の取得に束ねる", async () => 
       // repository 名の大小は GitHub 上で区別されないので同じ束にまとまる。
       number("Jinjor/Yuru", 72),
     ],
-    tickCompleted: () => {},
+    onTickCompleted: () => {},
   });
 
   gitHubStatusMonitor.start();
@@ -129,7 +129,7 @@ test("値が変わった対象のキーだけを知らせる", async (t) => {
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => targets,
-    tickCompleted: (changedKeys) => {
+    onTickCompleted: (changedKeys) => {
       changes.push([...changedKeys].sort());
     },
   });
@@ -164,7 +164,7 @@ test("title だけが変わった場合も知らせる", async (t) => {
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => [target],
-    tickCompleted: (changedKeys) => changes.push([...changedKeys]),
+    onTickCompleted: (changedKeys) => changes.push([...changedKeys]),
   });
 
   gitHubStatusMonitor.start();
@@ -192,7 +192,7 @@ test("監視対象から外れたら覚えているのをやめる", async (t) =
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => watched,
-    tickCompleted: () => {},
+    onTickCompleted: () => {},
   });
 
   gitHubStatusMonitor.start();
@@ -229,7 +229,7 @@ test("取得に失敗した対象は前回値のまま残し、失敗を知ら�
   const failures: unknown[] = [];
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     listTargets: async () => [target],
-    tickCompleted: (changedKeys) => changes.push([...changedKeys]),
+    onTickCompleted: (changedKeys) => changes.push([...changedKeys]),
     onTickFailed: (error) => failures.push(error),
   });
 
@@ -266,7 +266,7 @@ test("tick 中に来た refresh() は捨てずに、その tick のあとで取�
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => [number("jinjor/yuru", 1)],
-    tickCompleted: () => {},
+    onTickCompleted: () => {},
   });
 
   gitHubStatusMonitor.start();
@@ -296,7 +296,7 @@ test("stop() されたら実行中の tick の残りを通知しない", async (
   const gitHubStatusMonitor = new GitHubStatusMonitor({
     onTickFailed: () => {},
     listTargets: async () => [number("jinjor/yuru", 1)],
-    tickCompleted: () => assert.fail("stop() 後に通知してはいけない"),
+    onTickCompleted: () => assert.fail("stop() 後に通知してはいけない"),
   });
 
   gitHubStatusMonitor.start();

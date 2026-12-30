@@ -1,2 +1,2 @@
 export { CodeSearch } from "./code-search.js";
-export { searchHandlers } from "./handlers.js";
+export { createSearchHandlers } from "./handlers.js";

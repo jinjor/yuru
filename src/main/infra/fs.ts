@@ -29,7 +29,7 @@ export async function statExisting(targetPath: string): Promise<fs.Stats | null>
   }
 }
 
-export async function realpathExisting(targetPath: string): Promise<string | null> {
+export async function resolveExistingRealPath(targetPath: string): Promise<string | null> {
   try {
     return await fs.promises.realpath(targetPath);
   } catch (error) {

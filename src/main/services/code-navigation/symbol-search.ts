@@ -1,6 +1,6 @@
 import path from "path";
 import type { CodeNavigationOrigin } from "../../../shared/code-navigation.js";
-import { realpathExisting } from "../../infra/fs.js";
+import { resolveExistingRealPath } from "../../infra/fs.js";
 import type {
   FileRange,
   LanguageServer,
@@ -156,7 +156,7 @@ async function resolveWorktreeSourcePath(
   target: SymbolSearchTarget,
   filePath: string,
 ): Promise<string | null> {
-  const realPath = await realpathExisting(filePath);
+  const realPath = await resolveExistingRealPath(filePath);
   if (!realPath || !isPathWithin(target.worktreePath, realPath)) {
     return null;
   }

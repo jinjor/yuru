@@ -30,7 +30,10 @@ export function reorderStoredTopics(
   return true;
 }
 
-function fallbackSelection(topics: readonly StoredTopic[], closed: StoredTopic): SidebarSelection {
+function getFallbackSelection(
+  topics: readonly StoredTopic[],
+  closed: StoredTopic,
+): SidebarSelection {
   const next = topics.find((topic) => topic.repoId === closed.repoId) ?? topics.at(0) ?? null;
   return next ? { kind: "topic", topicId: next.id } : { kind: "main", repoId: closed.repoId };
 }
@@ -42,7 +45,7 @@ export function removeStoredTopic(stored: StoredTopicsFile, topicId: string): bo
   }
   stored.topics = stored.topics.filter((topic) => topic.id !== topicId);
   if (stored.selection?.kind === "topic" && stored.selection.topicId === topicId) {
-    stored.selection = fallbackSelection(stored.topics, closed);
+    stored.selection = getFallbackSelection(stored.topics, closed);
   }
   return true;
 }

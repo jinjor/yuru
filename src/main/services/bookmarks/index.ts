@@ -1,3 +1,3 @@
 export { Bookmarks } from "./bookmarks.js";
-export { bookmarkHandlers } from "./handlers.js";
-export { bookmarkChannels } from "./channels.js";
+export { createBookmarkHandlers } from "./handlers.js";
+export { createBookmarkChannels } from "./channels.js";

@@ -5,7 +5,7 @@ import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.j
 import { normalizeRealPath } from "../real-path.js";
 import { readTextFileIfExists } from "../store-utils.js";
 import { loadSessionContextPrompt, USER_REQUEST_PREFIX } from "../session-context-prompt.js";
-import { antigravityTranscriptPath } from "./paths.js";
+import { getAntigravityTranscriptPath } from "./paths.js";
 import { loadAntigravityPlanUsage } from "./plan-usage.js";
 import { extractUserInputContent } from "./transcript.js";
 import {
@@ -13,7 +13,7 @@ import {
   listSessionIds,
   readSessionRow,
   readSessionRows,
-  withAntigravityStore,
+  queryAntigravityStore,
 } from "./store.js";
 
 const SESSION_POLL_INTERVAL_MS = 500;
@@ -57,7 +57,7 @@ function buildFirstUserMessage(contextPrompt: string, initialPrompt: string | un
 }
 
 async function readTranscriptPreview(agentSessionId: string): Promise<SessionPreview | null> {
-  const transcriptPath = antigravityTranscriptPath(agentSessionId);
+  const transcriptPath = getAntigravityTranscriptPath(agentSessionId);
   if (!fs.existsSync(transcriptPath)) {
     return null;
   }
@@ -65,7 +65,7 @@ async function readTranscriptPreview(agentSessionId: string): Promise<SessionPre
 }
 
 async function loadStoredSessions(): Promise<SessionSnapshot[]> {
-  const rows = withAntigravityStore((db) => readSessionRows(db), []);
+  const rows = queryAntigravityStore((db) => readSessionRows(db), []);
   return Promise.all(
     rows.map(async (row) => {
       const preview = await readTranscriptPreview(row.agentSessionId);
@@ -85,19 +85,19 @@ async function loadStoredSessionPreview(agentSessionId: string): Promise<Session
   if (preview) {
     return preview;
   }
-  const row = withAntigravityStore((db) => readSessionRow(db, agentSessionId), null);
+  const row = queryAntigravityStore((db) => readSessionRow(db, agentSessionId), null);
   return row ? { lastMessage: row.title || row.preview, timestamp: row.lastModifiedAt } : null;
 }
 
 async function hasStoredSession(agentSessionId: string): Promise<boolean> {
-  return withAntigravityStore((db) => hasSessionRow(db, agentSessionId), false);
+  return queryAntigravityStore((db) => hasSessionRow(db, agentSessionId), false);
 }
 
 async function hasSessionMarkerInTranscript(
   agentSessionId: string,
   sessionMarker: string,
 ): Promise<boolean> {
-  const content = await readTextFileIfExists(antigravityTranscriptPath(agentSessionId));
+  const content = await readTextFileIfExists(getAntigravityTranscriptPath(agentSessionId));
   if (!content) {
     return false;
   }
@@ -121,7 +121,7 @@ async function waitForSessionId(
 ): Promise<string> {
   const launchWorkDir = normalizeRealPath(launch.cwd);
   for (;;) {
-    const candidates = withAntigravityStore(
+    const candidates = queryAntigravityStore(
       (db) =>
         readSessionRows(db).filter(
           (row) =>
@@ -159,7 +159,7 @@ const PARENT_SESSION_ENV_NAMES = [
 export const agent: Agent = {
   id: "antigravity",
   command: "agy",
-  parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
+  listParentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   loadStoredSessions,
   loadStoredSessionPreview,
   hasStoredSession,
@@ -178,7 +178,7 @@ export const agent: Agent = {
     }
     args.push("--prompt-interactive", buildFirstUserMessage(prompt, context.initialPrompt));
     const launch = { cwd: context.repoPath, args };
-    const existingSessionIds = withAntigravityStore((db) => listSessionIds(db), new Set<string>());
+    const existingSessionIds = queryAntigravityStore((db) => listSessionIds(db), new Set<string>());
     return {
       ...launch,
       waitForSessionId: (started) =>

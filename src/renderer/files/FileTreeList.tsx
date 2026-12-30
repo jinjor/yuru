@@ -20,8 +20,8 @@ type DirectoryListing = LiveState<FileTreeNode[] | null>;
 
 type DirectoryTreeStatus = "loading" | "empty" | "ready" | "missing";
 
-function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus {
-  if (listedNodes(rootListing).length > 0) {
+function getDirectoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus {
+  if (getListedNodes(rootListing).length > 0) {
     return "ready";
   }
   if (rootListing.loading) {
@@ -33,11 +33,11 @@ function directoryTreeStatus(rootListing: DirectoryListing): DirectoryTreeStatus
   return "empty";
 }
 
-function listedNodes(listing: DirectoryListing): FileTreeNode[] {
+function getListedNodes(listing: DirectoryListing): FileTreeNode[] {
   return listing.failed ? [] : (listing.value ?? []);
 }
 
-function ancestorPaths(path: string): string[] {
+function listAncestorPaths(path: string): string[] {
   const segments = path.split("/");
   const ancestors: string[] = [];
   for (let i = 1; i < segments.length; i++) {
@@ -72,13 +72,13 @@ interface FileTreeRowOptions {
 }
 
 interface FileTreeListProps {
-  header: (controls: FileTreeControls) => ReactNode;
+  renderHeader: (controls: FileTreeControls) => ReactNode;
   height: number;
   label: string;
   onRootMissing?: () => void;
   ref?: Ref<FileTreeHandle>;
   rootPath: string;
-  rowOptions: (node: FileTreeNode) => FileTreeRowOptions;
+  getRowOptions: (node: FileTreeNode) => FileTreeRowOptions;
   selectedPath: string | null;
 }
 
@@ -86,29 +86,29 @@ interface FileTreeContext {
   expandedPaths: ReadonlySet<string>;
   revealRequest: RevealRequest | null;
   rootPath: string;
-  rowOptions: (node: FileTreeNode) => FileTreeRowOptions;
+  getRowOptions: (node: FileTreeNode) => FileTreeRowOptions;
   toggle: (path: string) => void;
   finishReveal: (request: RevealRequest) => void;
 }
 
 export function FileTreeList({
-  header,
+  renderHeader,
   height,
   label,
   onRootMissing,
   ref,
   rootPath,
-  rowOptions,
+  getRowOptions,
   selectedPath,
 }: FileTreeListProps) {
   const [expandedPaths, setExpandedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
   const [revealedSelectedPath, setRevealedSelectedPath] = useState<string | null>(null);
   const rootListing = useLive("worktreeFiles:directory", rootPath, ROOT_DIRECTORY_PATH);
-  const status = directoryTreeStatus(rootListing);
+  const status = getDirectoryTreeStatus(rootListing);
 
   const reveal = (request: RevealRequest): void => {
-    const openedPaths = ancestorPaths(request.path);
+    const openedPaths = listAncestorPaths(request.path);
     if (request.kind === "directory") {
       openedPaths.push(request.path);
     }
@@ -139,7 +139,7 @@ export function FileTreeList({
     expandedPaths,
     revealRequest,
     rootPath,
-    rowOptions,
+    getRowOptions,
     toggle: (path) => {
       setExpandedPaths((prev) => {
         const next = new Set(prev);
@@ -158,20 +158,20 @@ export function FileTreeList({
 
   return (
     <>
-      {header({
+      {renderHeader({
         status,
         collapseAll: () => {
           setExpandedPaths(new Set());
         },
         expandOnlyToShow: (paths) => {
-          setExpandedPaths(new Set(paths.flatMap(ancestorPaths)));
+          setExpandedPaths(new Set(paths.flatMap(listAncestorPaths)));
         },
       })}
       <div className={styles.fileTree} role="tree" aria-label={label} style={{ height }}>
         {status === "loading" ? (
           <EmptyState>Loading files...</EmptyState>
         ) : status === "ready" ? (
-          <FileTreeRows context={context} depth={0} nodes={listedNodes(rootListing)} />
+          <FileTreeRows context={context} depth={0} nodes={getListedNodes(rootListing)} />
         ) : (
           <EmptyState>No files</EmptyState>
         )}
@@ -218,7 +218,7 @@ function OpenDirectory({ context, depth, node }: OpenDirectoryProps) {
   return (
     <>
       <FileTreeRow context={context} depth={depth} isLoading={listing.loading} isOpen node={node} />
-      <FileTreeRows context={context} depth={depth + 1} nodes={listedNodes(listing)} />
+      <FileTreeRows context={context} depth={depth + 1} nodes={getListedNodes(listing)} />
     </>
   );
 }
@@ -241,7 +241,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
     onContextMenu,
     onFileClick,
     pastePath,
-  } = context.rowOptions(node);
+  } = context.getRowOptions(node);
   const rowRef = useRef<HTMLDivElement>(null);
   const isDirectory = node.kind === "directory";
 

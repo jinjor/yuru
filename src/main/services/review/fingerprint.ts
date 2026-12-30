@@ -3,7 +3,7 @@ import type { RawDiffEntry } from "../../infra/git/diff.js";
 
 export const MISSING_BLOB_OID = "-";
 
-export function blobOid(content: Buffer | null): string {
+export function computeBlobOid(content: Buffer | null): string {
   if (content === null) {
     return MISSING_BLOB_OID;
   }
@@ -14,18 +14,18 @@ function normalizeOid(oid: string): string {
   return /^0+$/.test(oid) ? MISSING_BLOB_OID : oid;
 }
 
-export function committedOids(entry: RawDiffEntry): { baseOid: string; approvedOid: string } {
+export function getCommittedOids(entry: RawDiffEntry): { baseOid: string; approvedOid: string } {
   return {
     baseOid: normalizeOid(entry.srcOid),
     approvedOid: normalizeOid(entry.dstOid),
   };
 }
 
-export function rawEntryMap(entries: readonly RawDiffEntry[]): Map<string, RawDiffEntry> {
+export function indexRawEntriesByPath(entries: readonly RawDiffEntry[]): Map<string, RawDiffEntry> {
   return new Map(entries.map((entry) => [entry.path, entry]));
 }
 
-export function baseOidForLayer(
+export function resolveLayerBaseOid(
   filePath: string,
   currentOid: string,
   diffByPath: ReadonlyMap<string, RawDiffEntry>,

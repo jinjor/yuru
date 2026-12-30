@@ -9,7 +9,7 @@ import {
   fetchGitHubItems,
   findPullRequestsContainingCommit,
   getGitHubRepoSlug,
-  gitHubTargetKey,
+  buildGitHubTargetKey,
   parseGitHubItemUrl,
   selectBranchPullRequest,
   type FetchedGitHubItem,
@@ -99,7 +99,7 @@ function statusOf(
   result: ReadonlyMap<string, FetchedGitHubItem | null>,
   target: GitHubTarget,
 ): GitHubItem {
-  const item = result.get(gitHubTargetKey(target));
+  const item = result.get(buildGitHubTargetKey(target));
   assert.ok(item);
   return item.status;
 }
@@ -157,12 +157,12 @@ test("parseGitHubItemUrl は issue / pull 以外や GitHub 以外の URL を弾�
   assert.equal(parseGitHubItemUrl("not a url"), null);
 });
 
-test("gitHubTargetKey は repository 名の大小を無視して同じ対象を同じキーにする", () => {
+test("buildGitHubTargetKey は repository 名の大小を無視して同じ対象を同じキーにする", () => {
   assert.equal(
-    gitHubTargetKey({ kind: "number", repoSlug: "Jinjor/Yuru", number: 7 }),
-    gitHubTargetKey(numberTarget(7)),
+    buildGitHubTargetKey({ kind: "number", repoSlug: "Jinjor/Yuru", number: 7 }),
+    buildGitHubTargetKey(numberTarget(7)),
   );
-  assert.notEqual(gitHubTargetKey(numberTarget(7)), gitHubTargetKey(branchTarget("7")));
+  assert.notEqual(buildGitHubTargetKey(numberTarget(7)), buildGitHubTargetKey(branchTarget("7")));
 });
 
 test("fetchGitHubItems は branch と番号のエイリアスを 1 クエリに束ねる", async () => {
@@ -234,7 +234,7 @@ test("fetchGitHubItems は state と isDraft を PR の状態へ写す", async (
     },
   });
   const result = await fetchOrFail(new Map([["jinjor/yuru", targets]]));
-  assert.deepEqual(result.get(gitHubTargetKey(targets[0])), {
+  assert.deepEqual(result.get(buildGitHubTargetKey(targets[0])), {
     status: {
       kind: "pr",
       number: 1,
@@ -251,7 +251,7 @@ test("fetchGitHubItems は state と isDraft を PR の状態へ写す", async (
   const closed = statusOf(result, targets[3]);
   assert.ok(closed.kind === "pr");
   assert.equal(closed.isApproved, false);
-  assert.equal(result.get(gitHubTargetKey(targets[4])), null);
+  assert.equal(result.get(buildGitHubTargetKey(targets[4])), null);
 });
 
 test("fetchGitHubItems は種別を __typename で決める", async () => {
@@ -271,7 +271,7 @@ test("fetchGitHubItems は種別を __typename で決める", async () => {
     },
   });
   const result = await fetchOrFail(new Map([["jinjor/yuru", targets]]));
-  assert.deepEqual(result.get(gitHubTargetKey(targets[0])), {
+  assert.deepEqual(result.get(buildGitHubTargetKey(targets[0])), {
     status: {
       kind: "issue",
       number: 71,
@@ -306,7 +306,7 @@ test("fetchGitHubItems は解決できなかった repository の分だけを結
   );
   assert.ok(result);
   assert.equal(statusOf(result.items, yuruTargets[0]).number, 71);
-  assert.equal(result.items.has(gitHubTargetKey(cliTarget)), false, "取れなかった分は前回値を使う");
+  assert.equal(result.items.has(buildGitHubTargetKey(cliTarget)), false, "取れなかった分は前回値を使う");
   assert.equal(
     result.partialGitHubApiError?.cause,
     "Could not resolve to a Repository with the name 'cli/cli'.",
@@ -336,8 +336,8 @@ test("fetchGitHubItems は必須フィールドが欠けた node を対象なし
     },
   });
   const result = await fetchOrFail(new Map([["jinjor/yuru", targets]]));
-  assert.equal(result.get(gitHubTargetKey(targets[0])), null);
-  assert.equal(result.get(gitHubTargetKey(targets[1])), null);
+  assert.equal(result.get(buildGitHubTargetKey(targets[0])), null);
+  assert.equal(result.get(buildGitHubTargetKey(targets[1])), null);
 });
 
 function fetchedPullRequest(

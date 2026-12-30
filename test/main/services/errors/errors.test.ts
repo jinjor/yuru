@@ -5,7 +5,7 @@ import { Errors } from "../../../../src/main/services/errors/errors.ts";
 import type { AppErrorNotice } from "../../../../src/shared/errors.ts";
 
 function createErrors() {
-  return new Errors({ noticesChanged: () => {} });
+  return new Errors({ onNoticesChanged: () => {} });
 }
 
 function silenceConsole(t: TestContext) {
@@ -105,7 +105,7 @@ test("記録・削除・全消去のたびに、変わったことを知らせ�
   silenceConsole(t);
   const received: AppErrorNotice[][] = [];
   const errors = new Errors({
-    noticesChanged: () => {
+    onNoticesChanged: () => {
       received.push(errors.listErrorNotices());
     },
   });

@@ -20,7 +20,7 @@ const TEMPLATE_PATH = "session-context-prompt.txt";
 
 export const USER_REQUEST_PREFIX = "User request:\n\n";
 
-function sessionContextPromptPath(): string {
+function getSessionContextPromptPath(): string {
   return path.join(getYuruHome(), TEMPLATE_PATH);
 }
 
@@ -52,7 +52,7 @@ export async function loadSessionContextPrompt(context: SessionContext): Promise
 
 async function readTemplate(): Promise<string> {
   try {
-    return await fs.promises.readFile(sessionContextPromptPath(), "utf-8");
+    return await fs.promises.readFile(getSessionContextPromptPath(), "utf-8");
   } catch (error) {
     if (isErrnoException(error) && error.code === "ENOENT") {
       return DEFAULT_SESSION_CONTEXT_PROMPT;

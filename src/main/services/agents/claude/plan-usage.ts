@@ -1,7 +1,7 @@
 import type { PlanUsageWindow } from "../agent.js";
 import type { PlanUsage } from "../agent.js";
 import os from "os";
-import { execAllowingFailure, isExitCode, withChildProcess } from "../../../infra/exec.js";
+import { execAllowingFailure, isExitCode, runWithChildProcess } from "../../../infra/exec.js";
 import { readJsonLines } from "../../../infra/json-lines.js";
 import { createCommandEnv, type ResolvedCommand } from "../../../infra/command-paths.js";
 
@@ -28,7 +28,7 @@ export async function loadClaudePlanUsage(command: ResolvedCommand): Promise<Pla
 }
 
 async function requestUsage(command: ResolvedCommand): Promise<unknown> {
-  return withChildProcess(
+  return runWithChildProcess(
     command.path,
     [
       "--print",

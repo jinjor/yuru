@@ -1,5 +1,5 @@
 import type { GitHubPullRequest } from "../../../shared/github.js";
-import { gitHubTargetKey, selectBranchPullRequest, type GitHubTarget } from "./api.js";
+import { buildGitHubTargetKey, selectBranchPullRequest, type GitHubTarget } from "./api.js";
 import { GitHubStatusMonitor, type GitHubStatusEntry } from "./status-monitor.js";
 
 export interface GitHubSubscription {
@@ -9,7 +9,7 @@ export interface GitHubSubscription {
 
 interface Subscriber {
   targets: readonly GitHubTarget[];
-  changed(targets: GitHubTarget[]): void;
+  onChanged(targets: GitHubTarget[]): void;
 }
 
 export class GitHubStatus {
@@ -19,7 +19,7 @@ export class GitHubStatus {
   constructor(events: { onFailed(error: unknown): void }) {
     this.gitHubStatusMonitor = new GitHubStatusMonitor({
       listTargets: async () => [...this.subscribers].flatMap((subscriber) => subscriber.targets),
-      tickCompleted: (changedKeys) => {
+      onTickCompleted: (changedKeys) => {
         this.notifyChanged(changedKeys);
       },
       onTickFailed: (error) => {
@@ -28,8 +28,8 @@ export class GitHubStatus {
     });
   }
 
-  subscribe(changed: (targets: GitHubTarget[]) => void): GitHubSubscription {
-    const subscriber: Subscriber = { targets: [], changed };
+  subscribe(onChanged: (targets: GitHubTarget[]) => void): GitHubSubscription {
+    const subscriber: Subscriber = { targets: [], onChanged };
     this.subscribers.add(subscriber);
     return {
       setTargets: (targets) => {
@@ -64,10 +64,10 @@ export class GitHubStatus {
   private notifyChanged(changedKeys: ReadonlySet<string>): void {
     for (const subscriber of this.subscribers) {
       const changed = subscriber.targets.filter((target) =>
-        changedKeys.has(gitHubTargetKey(target)),
+        changedKeys.has(buildGitHubTargetKey(target)),
       );
       if (changed.length > 0) {
-        subscriber.changed(changed);
+        subscriber.onChanged(changed);
       }
     }
   }

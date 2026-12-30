@@ -41,17 +41,17 @@ export type StoredTopicsFile = Static<typeof StoredTopicsFile>;
 
 const storedTopicsFileValidator = Compile(StoredTopicsFile);
 
-function storePath(): string {
+function getStorePath(): string {
   return path.join(getYuruHome(), "topics.json");
 }
 
 export function loadTopicsFile(): StoredTopicsFile {
-  const value = readJsonFile(storePath());
+  const value = readJsonFile(getStorePath());
   if (value === null) {
     return { topics: [], selection: null };
   }
   if (!storedTopicsFileValidator.Check(value)) {
-    throw new Error(`Yuru topics (${storePath()}) are not in the expected format.`);
+    throw new Error(`Yuru topics (${getStorePath()}) are not in the expected format.`);
   }
   return {
     topics: value.topics.map((topic) => ({
@@ -70,6 +70,6 @@ export function updateTopicsFile(update: (stored: StoredTopicsFile) => boolean):
   if (!update(stored)) {
     return false;
   }
-  writeJsonFile(storePath(), stored);
+  writeJsonFile(getStorePath(), stored);
   return true;
 }

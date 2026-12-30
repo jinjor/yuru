@@ -1,6 +1,6 @@
 import type { TSchema } from "typebox";
 import { Compile, type Validator } from "typebox/compile";
-import { invalidArguments } from "./arguments.js";
+import { createInvalidArgumentsError } from "./arguments.js";
 
 const RETURN_REFRESH_MIN_INTERVAL_MS = 1_000;
 
@@ -14,7 +14,7 @@ interface ChannelType {
 interface ChannelPolling<T extends ChannelType> {
   intervalMs: number;
   whileFocused?: boolean;
-  enabled?: (...params: T["params"]) => boolean;
+  isEnabled?: (...params: T["params"]) => boolean;
 }
 
 export interface ChannelSource<T extends ChannelType> {
@@ -89,7 +89,7 @@ export class Live<T extends Record<string, ChannelType>> {
       throw new Error(`Unknown channel ${channel}.`);
     }
     if (!validator.Check(params)) {
-      throw invalidArguments(channel, validator, params);
+      throw createInvalidArgumentsError(channel, validator, params);
     }
     this.unsubscribe(subscriptionId);
     const key = JSON.stringify([channel, params]);
@@ -181,7 +181,7 @@ export class Live<T extends Record<string, ChannelType>> {
     source: AnyChannelSource,
     params: unknown[],
   ): Feed {
-    const polls = source.poll !== undefined && (source.poll.enabled?.(...params) ?? true);
+    const polls = source.poll !== undefined && (source.poll.isEnabled?.(...params) ?? true);
     const feed: Feed = {
       key,
       channel,

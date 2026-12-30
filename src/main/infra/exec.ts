@@ -102,7 +102,7 @@ export function isExitCode(error: unknown, code: number): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
 }
 
-export async function withChildProcess<T>(
+export async function runWithChildProcess<T>(
   cmd: string,
   args: string[],
   cwd: string,
@@ -231,14 +231,15 @@ function run(cmd: string, args: string[], cwd: string, options: ExecOptions): Pr
     };
 
     let timedOut = false;
-    const timeoutError = () => new Error(`${cmd} did not respond within ${options.timeoutMs}ms`);
+    const createTimeoutError = () =>
+      new Error(`${cmd} did not respond within ${options.timeoutMs}ms`);
     const timer =
       options.timeoutMs === undefined
         ? undefined
         : setTimeout(() => {
             timedOut = true;
             void killAndWait(child).then(() => {
-              settle({ stdout: Buffer.concat(stdoutChunks), error: timeoutError() });
+              settle({ stdout: Buffer.concat(stdoutChunks), error: createTimeoutError() });
             });
           }, options.timeoutMs);
 
@@ -262,7 +263,7 @@ function run(cmd: string, args: string[], cwd: string, options: ExecOptions): Pr
       clearTimeout(timer);
       const stdout = Buffer.concat(stdoutChunks);
       if (timedOut) {
-        settle({ stdout, error: timeoutError() });
+        settle({ stdout, error: createTimeoutError() });
         return;
       }
       if (spawnError || code !== 0) {

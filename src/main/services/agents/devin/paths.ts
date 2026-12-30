@@ -5,6 +5,6 @@ const sessionsDbPath =
   process.env.CHISEL_SESSION_DB ??
   path.join(os.homedir(), ".local", "share", "devin", "cli", "sessions.db");
 
-export function devinSessionsDbPath(): string {
+export function getDevinSessionsDbPath(): string {
   return sessionsDbPath;
 }

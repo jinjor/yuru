@@ -1,3 +1,3 @@
 export { YuruUpdate } from "./yuru-update.js";
-export { yuruUpdateHandlers } from "./handlers.js";
-export { yuruUpdateChannels } from "./channels.js";
+export { createYuruUpdateHandlers } from "./handlers.js";
+export { createYuruUpdateChannels } from "./channels.js";

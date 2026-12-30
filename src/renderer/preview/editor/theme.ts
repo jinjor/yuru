@@ -75,6 +75,6 @@ const highlightStyle = HighlightStyle.define([
   { tag: [t.invalid], color: "var(--danger)" },
 ]);
 
-export function editorThemeExtensions(): Extension {
+export function createEditorThemeExtensions(): Extension {
   return [editorTheme, syntaxHighlighting(highlightStyle)];
 }

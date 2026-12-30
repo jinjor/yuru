@@ -1,6 +1,6 @@
 import fs from "fs";
 import { DatabaseSync } from "node:sqlite";
-import { devinSessionsDbPath } from "./paths.js";
+import { getDevinSessionsDbPath } from "./paths.js";
 
 interface DevinSessionRow {
   agentSessionId: string;
@@ -27,8 +27,8 @@ function warnStoreRead(error: unknown): void {
   console.warn("[Yuru] failed to read the devin session store", error);
 }
 
-export function withDevinStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
-  const dbPath = devinSessionsDbPath();
+export function queryDevinStore<T>(run: (db: DatabaseSync) => T, fallback: T): T {
+  const dbPath = getDevinSessionsDbPath();
   if (!fs.existsSync(dbPath)) {
     return fallback;
   }
@@ -157,7 +157,7 @@ function parseMessage(raw: unknown): DevinMessage | null {
   };
 }
 
-function chatMessageContent(raw: string): string | null {
+function parseChatMessageContent(raw: string): string | null {
   try {
     return parseMessage(JSON.parse(raw))?.content ?? null;
   } catch {
@@ -189,7 +189,7 @@ export function readLastAssistantMessage(
     if (typeof raw !== "string") {
       continue;
     }
-    const content = chatMessageContent(raw);
+    const content = parseChatMessageContent(raw);
     if (content !== null && content.trim() !== "") {
       return {
         text: content,
@@ -228,7 +228,7 @@ export function readUserMessageContents(
     if (typeof sessionId !== "string" || typeof raw !== "string") {
       continue;
     }
-    const content = chatMessageContent(raw);
+    const content = parseChatMessageContent(raw);
     if (content !== null) {
       const contents = contentsBySession.get(sessionId) ?? [];
       contents.push(content);

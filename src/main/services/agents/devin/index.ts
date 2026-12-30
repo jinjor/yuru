@@ -11,7 +11,7 @@ import {
   readSessionRow,
   readSessionRows,
   readUserMessageContents,
-  withDevinStore,
+  queryDevinStore,
 } from "./store.js";
 
 const SESSION_POLL_INTERVAL_MS = 500;
@@ -47,7 +47,7 @@ function buildFirstUserMessage(contextPrompt: string, initialPrompt: string | un
 }
 
 async function loadStoredSessions(): Promise<SessionSnapshot[]> {
-  return withDevinStore(
+  return queryDevinStore(
     (db) =>
       readSessionRows(db).map((row) => {
         const preview = readLastAssistantMessage(db, row.agentSessionId);
@@ -64,7 +64,7 @@ async function loadStoredSessions(): Promise<SessionSnapshot[]> {
 }
 
 async function loadStoredSessionPreview(agentSessionId: string): Promise<SessionPreview | null> {
-  return withDevinStore((db) => {
+  return queryDevinStore((db) => {
     const message = readLastAssistantMessage(db, agentSessionId);
     if (message) {
       return { lastMessage: message.text, timestamp: message.timestamp };
@@ -75,7 +75,7 @@ async function loadStoredSessionPreview(agentSessionId: string): Promise<Session
 }
 
 async function hasStoredSession(agentSessionId: string): Promise<boolean> {
-  return withDevinStore((db) => hasSessionRow(db, agentSessionId), false);
+  return queryDevinStore((db) => hasSessionRow(db, agentSessionId), false);
 }
 
 async function waitForSessionId(
@@ -86,7 +86,7 @@ async function waitForSessionId(
 ): Promise<string> {
   const launchWorkDir = normalizeRealPath(launch.cwd);
   for (;;) {
-    const found = withDevinStore((db) => {
+    const found = queryDevinStore((db) => {
       const candidates = readSessionRows(db).filter(
         (row) =>
           !existingSessionIds.has(row.agentSessionId) &&
@@ -118,7 +118,7 @@ async function waitForSessionId(
 export const agent: Agent = {
   id: "devin",
   command: "devin",
-  parentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
+  listParentSessionEnvNames: () => ["DEVIN_MODEL", "DEVIN_PERMISSION_MODE", "DEVIN_SANDBOX"],
   loadStoredSessions,
   loadStoredSessionPreview,
   hasStoredSession,
@@ -137,7 +137,7 @@ export const agent: Agent = {
     }
     args.push("--", buildFirstUserMessage(prompt, context.initialPrompt));
     const launch = { cwd: context.repoPath, args };
-    const existingSessionIds = withDevinStore((db) => listSessionIds(db), new Set<string>());
+    const existingSessionIds = queryDevinStore((db) => listSessionIds(db), new Set<string>());
     return {
       ...launch,
       waitForSessionId: (started) =>

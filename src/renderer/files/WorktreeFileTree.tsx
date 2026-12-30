@@ -7,7 +7,7 @@ import {
   buildIgnoredPathSet,
   buildTreeStatusMap,
   isIgnoredPath,
-  treeStatus,
+  getTreeStatus,
   type TreeStatus,
 } from "../lib/gitStatus";
 import { Button } from "../lib/Button";
@@ -53,7 +53,7 @@ export function WorktreeFileTree({
 
   return (
     <FileTreeList
-      header={({ collapseAll, expandOnlyToShow, status }) => (
+      renderHeader={({ collapseAll, expandOnlyToShow, status }) => (
         <div className={`${styles.panelSubactions}${narrow ? ` ${styles.narrow}` : ""}`}>
           <span className={`${styles.panelSubactionsLabel} ${styles.panelWideOnly}`}>Files</span>
           <div className={styles.panelHeaderActions}>
@@ -88,8 +88,8 @@ export function WorktreeFileTree({
       label="Files"
       ref={ref}
       rootPath={worktreePath}
-      rowOptions={(node) => {
-        const status = treeStatus(treeStatusByPath.get(node.path));
+      getRowOptions={(node) => {
+        const status = getTreeStatus(treeStatusByPath.get(node.path));
         const isIgnored = isIgnoredPath(node.path, treeIgnoredPaths);
         return {
           absolutePath: resolveAbsolutePath(worktreePath, node.path),

@@ -7,7 +7,7 @@ interface BookmarkStore {
   topics: Record<string, Bookmark[]>;
 }
 
-const storePath = () => path.join(getYuruHome(), "topic-bookmarks.json");
+const getStorePath = () => path.join(getYuruHome(), "topic-bookmarks.json");
 
 function isStoredBookmark(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -22,7 +22,7 @@ function isStoredBookmark(value: unknown): boolean {
 }
 
 function loadStore(): BookmarkStore {
-  const value = readJsonFile(storePath()) as { topics?: unknown } | null;
+  const value = readJsonFile(getStorePath()) as { topics?: unknown } | null;
   if (value === null) {
     return { topics: {} };
   }
@@ -38,7 +38,7 @@ function loadStore(): BookmarkStore {
 }
 
 function saveStore(store: BookmarkStore): void {
-  writeJsonFile(storePath(), store);
+  writeJsonFile(getStorePath(), store);
 }
 
 export function loadBookmarks(topicId: string): Bookmark[] {

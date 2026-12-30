@@ -1,7 +1,7 @@
 import { AlertTriangle, GitBranch, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { WorktreeProcessInfo, WorktreeListItem } from "../../shared/worktrees";
-import { worktreeLabelText } from "./worktreeLabel";
+import { getWorktreeLabelText } from "./worktreeLabel";
 import { Button } from "../lib/Button";
 import { Modal } from "../lib/Modal";
 import { invoke } from "../lib/ipc";
@@ -75,7 +75,7 @@ export function WorktreeRemovalModal({
           <div className={styles.removalTarget}>
             <span className={styles.removalTargetName}>
               <GitBranch size={12} strokeWidth={2} aria-hidden="true" />
-              {worktreeLabelText(worktree)}
+              {getWorktreeLabelText(worktree)}
             </span>
             <span className={styles.removalTargetDir} title={worktree.worktreePath}>
               {worktree.worktreePath}

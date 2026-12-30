@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { test } from "vitest";
-import { previewFileUrl } from "../../../src/renderer/preview/fileUrl.ts";
+import { buildPreviewFileUrl } from "../../../src/renderer/preview/fileUrl.ts";
 
 test("特殊文字を含む実パスを file URL に変換する", () => {
   const cases: [string, boolean][] = [
@@ -13,7 +13,7 @@ test("特殊文字を含む実パスを file URL に変換する", () => {
     const expected = pathToFileURL(absolutePath, { windows });
     expected.searchParams.set("v", "123:456");
     assert.equal(
-      previewFileUrl({ absolutePath, byteLength: 123, contentId: "123:456" }),
+      buildPreviewFileUrl({ absolutePath, byteLength: 123, contentId: "123:456" }),
       expected.href,
     );
   }
@@ -21,8 +21,8 @@ test("特殊文字を含む実パスを file URL に変換する", () => {
 
 test("同じパスでも版が変わると URL が変わる", () => {
   const source = { absolutePath: "/tmp/audio.wav", byteLength: 123, contentId: "123:456" };
-  const before = previewFileUrl(source);
-  const after = previewFileUrl({ ...source, contentId: "123:789" });
+  const before = buildPreviewFileUrl(source);
+  const after = buildPreviewFileUrl({ ...source, contentId: "123:789" });
   assert.notEqual(before, after);
   assert.equal(new URL(before).pathname, new URL(after).pathname);
 });

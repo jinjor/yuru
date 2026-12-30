@@ -1,3 +1,3 @@
 export { Sessions } from "./sessions.js";
-export { sessionsHandlers } from "./handlers.js";
-export { sessionsChannels } from "./channels.js";
+export { createSessionsHandlers } from "./handlers.js";
+export { createSessionsChannels } from "./channels.js";

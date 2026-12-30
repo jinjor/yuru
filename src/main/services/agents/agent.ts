@@ -69,7 +69,7 @@ export type PlanUsage =
 export interface Agent {
   id: AgentId;
   command: string;
-  parentSessionEnvNames(): readonly (string | RegExp)[];
+  listParentSessionEnvNames(): readonly (string | RegExp)[];
   loadStoredSessions(): Promise<SessionSnapshot[]>;
   loadStoredSessionPreview(agentSessionId: string): Promise<SessionPreview | null>;
   hasStoredSession(agentSessionId: string): Promise<boolean>;

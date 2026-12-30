@@ -6,7 +6,7 @@ import type { Errors } from "../errors/index.js";
 interface YuruUpdateDeps {
   runningApp: RunningAppContext;
   cliPath: string;
-  stateChanged(state: YuruUpdateState): void;
+  onStateChanged(state: YuruUpdateState): void;
   quit(): void;
 }
 
@@ -71,6 +71,6 @@ export class YuruUpdate {
 
   private setState(state: YuruUpdateState): void {
     this.state = state;
-    this.deps.stateChanged(state);
+    this.deps.onStateChanged(state);
   }
 }

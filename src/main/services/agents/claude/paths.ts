@@ -6,14 +6,14 @@ const sessionsDir = path.join(claudeDir, "sessions");
 const projectsDir = path.join(claudeDir, "projects");
 const historyPath = path.join(claudeDir, "history.jsonl");
 
-export function claudeHistoryPath(): string {
+export function getClaudeHistoryPath(): string {
   return historyPath;
 }
 
-export function claudeSessionFilePath(project: string, sessionId: string): string {
+export function getClaudeSessionFilePath(project: string, sessionId: string): string {
   return path.join(projectsDir, project.replace(/[/.]/g, "-"), `${sessionId}.jsonl`);
 }
 
-export function pidFilePath(pid: number): string {
+export function getPidFilePath(pid: number): string {
   return path.join(sessionsDir, `${pid}.json`);
 }

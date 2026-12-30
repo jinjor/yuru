@@ -1,7 +1,7 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Review } from "./review.js";
 
-export function reviewHandlers(review: Review): {
+export function createReviewHandlers(review: Review): {
   "review:setFileReviewed": IpcHandler<"review:setFileReviewed">;
 } {
   return {

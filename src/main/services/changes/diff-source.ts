@@ -32,7 +32,7 @@ async function resolveOriginalBlob(
   return originalPath ? { kind: "blob", rev: originalRef, path: originalPath } : null;
 }
 
-function sameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
+function isSameDiffSource(a: DiffSource | null, b: DiffSource | null): boolean {
   if (a === null || b === null) {
     return a === b;
   }
@@ -83,7 +83,7 @@ export async function resolveDiffSources(
 }
 
 export async function readDiffBuffers(cwd: string, sources: DiffSources): Promise<DiffBuffers> {
-  if (sameDiffSource(sources.original, sources.current)) {
+  if (isSameDiffSource(sources.original, sources.current)) {
     const buffer = await readDiffSource(cwd, sources.current);
     return { originalBuffer: buffer, currentBuffer: buffer };
   }

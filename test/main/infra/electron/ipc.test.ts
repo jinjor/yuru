@@ -28,7 +28,7 @@ function register(t: TestContext, handlers: Partial<IpcHandlers>) {
     ipcMain.handled.clear();
     ipcMain.listened.clear();
   });
-  const errors = new Errors({ noticesChanged: () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
   registerIpcHandlers(
     { invoke: invokes, send: sends },
     handlers,

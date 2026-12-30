@@ -27,42 +27,42 @@ interface ReorderItemMetrics {
 
 interface AxisAccess {
   overflowProperty: "overflowY" | "overflowX";
-  pointerPosition: (event: { clientX: number; clientY: number }) => number;
-  rectStart: (rect: DOMRect) => number;
-  rectSize: (rect: DOMRect) => number;
-  rectEnd: (rect: DOMRect) => number;
-  scroll: (container: HTMLElement) => number;
+  getPointerPosition: (event: { clientX: number; clientY: number }) => number;
+  getRectStart: (rect: DOMRect) => number;
+  getRectSize: (rect: DOMRect) => number;
+  getRectEnd: (rect: DOMRect) => number;
+  getScroll: (container: HTMLElement) => number;
   setScroll: (container: HTMLElement, next: number) => void;
-  maxScroll: (container: HTMLElement) => number;
-  translate: (offset: number) => string;
+  getMaxScroll: (container: HTMLElement) => number;
+  formatTranslate: (offset: number) => string;
 }
 
 const AXIS_ACCESS: Record<ReorderAxis, AxisAccess> = {
   vertical: {
     overflowProperty: "overflowY",
-    pointerPosition: (event) => event.clientY,
-    rectStart: (rect) => rect.top,
-    rectSize: (rect) => rect.height,
-    rectEnd: (rect) => rect.bottom,
-    scroll: (container) => container.scrollTop,
+    getPointerPosition: (event) => event.clientY,
+    getRectStart: (rect) => rect.top,
+    getRectSize: (rect) => rect.height,
+    getRectEnd: (rect) => rect.bottom,
+    getScroll: (container) => container.scrollTop,
     setScroll: (container, next) => {
       container.scrollTop = next;
     },
-    maxScroll: (container) => container.scrollHeight - container.clientHeight,
-    translate: (offset) => `translateY(${offset}px)`,
+    getMaxScroll: (container) => container.scrollHeight - container.clientHeight,
+    formatTranslate: (offset) => `translateY(${offset}px)`,
   },
   horizontal: {
     overflowProperty: "overflowX",
-    pointerPosition: (event) => event.clientX,
-    rectStart: (rect) => rect.left,
-    rectSize: (rect) => rect.width,
-    rectEnd: (rect) => rect.right,
-    scroll: (container) => container.scrollLeft,
+    getPointerPosition: (event) => event.clientX,
+    getRectStart: (rect) => rect.left,
+    getRectSize: (rect) => rect.width,
+    getRectEnd: (rect) => rect.right,
+    getScroll: (container) => container.scrollLeft,
     setScroll: (container, next) => {
       container.scrollLeft = next;
     },
-    maxScroll: (container) => container.scrollWidth - container.clientWidth,
-    translate: (offset) => `translateX(${offset}px)`,
+    getMaxScroll: (container) => container.scrollWidth - container.clientWidth,
+    formatTranslate: (offset) => `translateX(${offset}px)`,
   },
 };
 
@@ -303,7 +303,7 @@ function runReorderDrag({
 }: RunReorderDragOptions): () => void {
   const startX = startEvent.clientX;
   const startY = startEvent.clientY;
-  const startPosition = axisAccess.pointerPosition(startEvent);
+  const startPosition = axisAccess.getPointerPosition(startEvent);
   let session: DragSession | null = null;
   let uncover: (() => void) | null = null;
 
@@ -323,7 +323,7 @@ function runReorderDrag({
     if (!session) {
       return;
     }
-    autoScroll(session, computeDragOffset(session));
+    scrollAutomatically(session, computeDragOffset(session));
     applyPointer(session, session.pointerPosition);
     session.frameId = requestAnimationFrame(step);
   };
@@ -346,7 +346,7 @@ function runReorderDrag({
 
   const handlePointerMove = (moveEvent: PointerEvent): void => {
     if (session) {
-      applyPointer(session, axisAccess.pointerPosition(moveEvent));
+      applyPointer(session, axisAccess.getPointerPosition(moveEvent));
       return;
     }
     if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_THRESHOLD_PX) {
@@ -360,13 +360,13 @@ function runReorderDrag({
     session = started;
     document.body.style.userSelect = "none";
     uncover = coverDuringDrag("grabbing");
-    applyPointer(started, axisAccess.pointerPosition(moveEvent));
+    applyPointer(started, axisAccess.getPointerPosition(moveEvent));
     step();
   };
 
   const handlePointerUp = (upEvent: PointerEvent): void => {
     if (session) {
-      applyPointer(session, axisAccess.pointerPosition(upEvent));
+      applyPointer(session, axisAccess.getPointerPosition(upEvent));
       suppressNextClick();
     }
     const targetIndex = session?.targetIndex;
@@ -425,13 +425,13 @@ function buildItemDragStyle(view: DragView | null, itemId: string): CSSPropertie
     return undefined;
   }
   if (itemId === view.itemId) {
-    return { transform: view.axis.translate(view.offset) };
+    return { transform: view.axis.formatTranslate(view.offset) };
   }
   const index = view.itemIds.indexOf(itemId);
   if (index < 0) {
     return undefined;
   }
-  return { transform: view.axis.translate(computeItemShift(view, index)) };
+  return { transform: view.axis.formatTranslate(computeItemShift(view, index)) };
 }
 
 function computeItemShift(view: DragView, index: number): number {
@@ -471,9 +471,9 @@ function startSession(
   }
   const scrollContainer = findScrollContainer(draggedElement, axis);
   const containerRect = scrollContainer?.getBoundingClientRect() ?? null;
-  const containerStart = containerRect ? axis.rectStart(containerRect) : 0;
-  const containerEnd = containerRect ? axis.rectEnd(containerRect) : 0;
-  const scroll = scrollContainer ? axis.scroll(scrollContainer) : 0;
+  const containerStart = containerRect ? axis.getRectStart(containerRect) : 0;
+  const containerEnd = containerRect ? axis.getRectEnd(containerRect) : 0;
+  const scroll = scrollContainer ? axis.getScroll(scrollContainer) : 0;
   const metrics: ReorderItemMetrics[] = [];
   for (const id of itemIds) {
     const element = elementsById.get(id);
@@ -482,8 +482,8 @@ function startSession(
     }
     const rect = element.getBoundingClientRect();
     metrics.push({
-      start: axis.rectStart(rect) - containerStart + scroll,
-      size: axis.rectSize(rect),
+      start: axis.getRectStart(rect) - containerStart + scroll,
+      size: axis.getRectSize(rect),
     });
   }
 
@@ -519,7 +519,7 @@ function computeSlotSize(metrics: readonly ReorderItemMetrics[], fromIndex: numb
 }
 
 function computeDragOffset(session: DragSession): number {
-  const scroll = session.scrollContainer ? session.axis.scroll(session.scrollContainer) : 0;
+  const scroll = session.scrollContainer ? session.axis.getScroll(session.scrollContainer) : 0;
   const pointerContentPosition = session.pointerPosition - session.containerStart + scroll;
   return clamp(
     pointerContentPosition - session.startContentPosition,
@@ -549,18 +549,18 @@ function resolveTargetIndex(
   return targetIndex;
 }
 
-function autoScroll(session: DragSession, offset: number): void {
+function scrollAutomatically(session: DragSession, offset: number): void {
   const container = session.scrollContainer;
   if (!container) {
     return;
   }
-  const maxScroll = session.axis.maxScroll(container);
+  const maxScroll = session.axis.getMaxScroll(container);
   if (maxScroll <= 0) {
     return;
   }
   const distanceFromStart = session.pointerPosition - session.containerStart;
   const distanceFromEnd = session.containerEnd - session.pointerPosition;
-  const scroll = session.axis.scroll(container);
+  const scroll = session.axis.getScroll(container);
   if (distanceFromStart < AUTO_SCROLL_ZONE_PX && offset > session.minOffset) {
     session.axis.setScroll(
       container,

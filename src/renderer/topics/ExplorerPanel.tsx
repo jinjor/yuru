@@ -72,7 +72,7 @@ function ExplorerTabProbe({
   return (
     <div ref={ref} className={styles.explorerTabProbe}>
       {items.map((item) => (
-        <Tab key={item.key} label={item.label} selected={false} onSelect={noop} compact>
+        <Tab key={item.key} label={item.label} selected={false} onSelect={doNothing} compact>
           <ExplorerTabContent item={item} stage={stage} />
         </Tab>
       ))}
@@ -80,7 +80,7 @@ function ExplorerTabProbe({
   );
 }
 
-function noop(): void {}
+function doNothing(): void {}
 
 export interface ExplorerPanelHandle {
   showDirectory: (path: string) => void;

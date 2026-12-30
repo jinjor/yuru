@@ -7,7 +7,7 @@ import { test, vi } from "vitest";
 
 import {
   fetchGitHubItems,
-  gitHubTargetKey,
+  buildGitHubTargetKey,
   type FetchedGitHubItem,
 } from "../../../../src/main/services/github/api.ts";
 
@@ -61,20 +61,20 @@ async function waitFor(condition: () => boolean): Promise<void> {
 }
 
 function createServices() {
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
   const worktreeFiles = new WorktreeFiles({ errors, worktrees });
   const topics = new Topics(
-    { topicsChanged: async () => {} },
+    { onTopicsChanged: async () => {} },
     { repos, worktrees, worktreeFiles, errors },
   );
   const bookmarks = new Bookmarks(
-    { notifyChanged: () => {}, notifyAllChanged: () => {} },
+    { onBookmarksChanged: () => {}, onAllBookmarksChanged: () => {} },
     { gitHub, errors, externalUrl: new ExternalUrl(), topics },
   );
   return { gitHub, topics, bookmarks };
@@ -103,7 +103,7 @@ test("GitHub の Issue / PR は、取れたタイトルを出し、まだ取れ�
       [...targetsByRepoSlug.values()]
         .flat()
         .filter((target) => target.kind === "number" && target.number === 75)
-        .map((target): [string, FetchedGitHubItem] => [gitHubTargetKey(target), pullRequest75]),
+        .map((target): [string, FetchedGitHubItem] => [buildGitHubTargetKey(target), pullRequest75]),
     ),
     partialGitHubApiError: null,
   }));

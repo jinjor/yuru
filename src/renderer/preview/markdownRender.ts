@@ -12,11 +12,11 @@ function highlightFence(highlighter: Highlighter) {
     if (lines === null) {
       return "";
     }
-    return lines.map((tokens) => tokens.map(tokenToHtml).join("")).join("\n");
+    return lines.map((tokens) => tokens.map(renderToken).join("")).join("\n");
   };
 }
 
-function tokenToHtml(token: ThemedToken): string {
+function renderToken(token: ThemedToken): string {
   const content = md.utils.escapeHtml(token.content);
   return token.color ? `<span style="color:${token.color}">${content}</span>` : content;
 }

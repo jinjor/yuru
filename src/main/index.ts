@@ -1,7 +1,11 @@
 import { app, BrowserWindow, protocol } from "electron";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import path from "path";
-import { Sessions, sessionsHandlers, sessionsChannels } from "./services/sessions/index.js";
+import {
+  Sessions,
+  createSessionsHandlers,
+  createSessionsChannels,
+} from "./services/sessions/index.js";
 import { APP_NAME, getWindowTitleForAppPath } from "./app-title.js";
 import { installApplicationMenu } from "./application-menu.js";
 import { showContextMenu } from "./context-menu.js";
@@ -14,19 +18,31 @@ import {
 } from "./infra/electron/session.js";
 import { Live } from "./infra/live.js";
 import { stopChildProcesses } from "./infra/exec.js";
-import { Bookmarks, bookmarkHandlers, bookmarkChannels } from "./services/bookmarks/index.js";
-import { Changes, changesChannels } from "./services/changes/index.js";
-import { Review, reviewHandlers, reviewChannels } from "./services/review/index.js";
-import { Agents, agentsHandlers } from "./services/agents/index.js";
-import { ExternalUrl, externalUrlHandlers } from "./services/external-url/index.js";
-import { Repos, reposHandlers } from "./services/repos/index.js";
-import { Worktrees, worktreesHandlers, worktreesChannels } from "./services/worktrees/index.js";
+import {
+  Bookmarks,
+  createBookmarkHandlers,
+  createBookmarkChannels,
+} from "./services/bookmarks/index.js";
+import { Changes, createChangesChannels } from "./services/changes/index.js";
+import { Review, createReviewHandlers, createReviewChannels } from "./services/review/index.js";
+import { Agents, createAgentsHandlers } from "./services/agents/index.js";
+import { ExternalUrl, createExternalUrlHandlers } from "./services/external-url/index.js";
+import { Repos, createReposHandlers } from "./services/repos/index.js";
+import {
+  Worktrees,
+  createWorktreesHandlers,
+  createWorktreesChannels,
+} from "./services/worktrees/index.js";
 import { GitHub } from "./services/github/index.js";
-import { Layout, layoutHandlers, layoutChannels } from "./services/layout/index.js";
-import { Topics, topicsHandlers, topicsChannels } from "./services/topics/index.js";
-import { WorktreeFiles, filesHandlers, filesChannels } from "./services/worktree-files/index.js";
-import { CodeSearch, searchHandlers } from "./services/code-search/index.js";
-import { CodeNavigation, codeNavigationHandlers } from "./services/code-navigation/index.js";
+import { Layout, createLayoutHandlers, createLayoutChannels } from "./services/layout/index.js";
+import { Topics, createTopicsHandlers, createTopicsChannels } from "./services/topics/index.js";
+import {
+  WorktreeFiles,
+  createFilesHandlers,
+  createFilesChannels,
+} from "./services/worktree-files/index.js";
+import { CodeSearch, createSearchHandlers } from "./services/code-search/index.js";
+import { CodeNavigation, createCodeNavigationHandlers } from "./services/code-navigation/index.js";
 import {
   invokes,
   sends,
@@ -36,21 +52,28 @@ import {
   type IpcHandlers,
   type ChannelTypes,
 } from "../shared/ipc.js";
-import { PlanUsage, planUsageChannels } from "./services/plan-usage/index.js";
-import { RateLimit, rateLimitHandlers, rateLimitChannels } from "./services/rate-limit/index.js";
-import { TerminalRuntimes, terminalRuntimesHandlers } from "./services/terminal-runtimes/index.js";
+import { PlanUsage, createPlanUsageChannels } from "./services/plan-usage/index.js";
+import {
+  RateLimit,
+  createRateLimitHandlers,
+  createRateLimitChannels,
+} from "./services/rate-limit/index.js";
+import {
+  TerminalRuntimes,
+  createTerminalRuntimesHandlers,
+} from "./services/terminal-runtimes/index.js";
 import {
   YuruUpdate,
-  yuruUpdateHandlers,
-  yuruUpdateChannels,
+  createYuruUpdateHandlers,
+  createYuruUpdateChannels,
 } from "./services/yuru-update/index.js";
-import { Errors, errorsHandlers, errorsChannels } from "./services/errors/index.js";
+import { Errors, createErrorsHandlers, createErrorsChannels } from "./services/errors/index.js";
 import {
   HTML_PREVIEW_SCHEME,
   PDF_PREVIEW_SCHEME,
   Preview,
-  previewHandlers,
-  previewChannels,
+  createPreviewHandlers,
+  createPreviewChannels,
 } from "./services/preview/index.js";
 import {
   createApiRequestHandler,
@@ -91,7 +114,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const errors = new Errors({
-  noticesChanged: () => {
+  onNoticesChanged: () => {
     void live.invalidate("errors");
   },
 });
@@ -99,14 +122,14 @@ const errors = new Errors({
 const externalUrl = new ExternalUrl();
 const agents = new Agents({ errors });
 
-const repos = new Repos({ repoListChanged: () => live.invalidate("worktrees:repoList") });
+const repos = new Repos({ onRepoListChanged: () => live.invalidate("worktrees:repoList") });
 const gitHub = new GitHub({ errors });
 const gitHubStatus = gitHub.getGitHubStatus();
 
 const worktrees = new Worktrees(
   {
-    notifyRepoListChanged: () => live.invalidate("worktrees:repoList"),
-    pullRequestChanged: (worktreeId) => {
+    onRepoListChanged: () => live.invalidate("worktrees:repoList"),
+    onPullRequestChanged: (worktreeId) => {
       void live.invalidate(
         "worktrees:pullRequest",
         (pullRequestWorktreeId) => pullRequestWorktreeId === worktreeId,
@@ -121,7 +144,7 @@ const worktreeFiles = new WorktreeFiles({ errors, worktrees });
 
 const topics = new Topics(
   {
-    topicsChanged: async () => {
+    onTopicsChanged: async () => {
       await Promise.all([
         live.invalidate("topics:state"),
         live.invalidate("topics:worktrees"),
@@ -144,7 +167,7 @@ const preview = new Preview({ errors, externalUrl, worktrees, changes, gitHub })
 
 const review = new Review(
   {
-    reviewStateChanged: async (worktreeId) => {
+    onReviewStateChanged: async (worktreeId) => {
       const isTarget = (watchedWorktreeId: string) => watchedWorktreeId === worktreeId;
       await Promise.all([
         live.invalidate("review:state", isTarget),
@@ -159,10 +182,10 @@ const planUsage = new PlanUsage({ errors, agents });
 
 const terminalRuntimes = new TerminalRuntimes(
   {
-    ptyData: (terminalRuntimeId, data) => {
+    onPtyData: (terminalRuntimeId, data) => {
       sendToRenderer("terminalRuntimes:ptyData", terminalRuntimeId, data);
     },
-    terminalRuntimeExited: (terminalRuntimeId) => {
+    onTerminalRuntimeExited: (terminalRuntimeId) => {
       sendToRenderer("terminalRuntimes:exited", terminalRuntimeId);
     },
   },
@@ -171,9 +194,9 @@ const terminalRuntimes = new TerminalRuntimes(
 
 const sessions = new Sessions(
   {
-    topicSessionsChanged: (topicId) =>
+    onTopicSessionsChanged: (topicId) =>
       live.invalidate("sessions:topicSessions", (watchedTopicId) => watchedTopicId === topicId),
-    mainTerminalsChanged: (repoId) =>
+    onMainTerminalsChanged: (repoId) =>
       live.invalidate("sessions:mainTerminals", (watchedRepoId) => watchedRepoId === repoId),
   },
   {
@@ -185,7 +208,7 @@ const sessions = new Sessions(
 
 const rateLimit = new RateLimit(
   {
-    stopsChanged: () => {
+    onStopsChanged: () => {
       void live.invalidate("rateLimit:stop");
     },
   },
@@ -194,10 +217,10 @@ const rateLimit = new RateLimit(
 
 const bookmarks = new Bookmarks(
   {
-    notifyChanged: (topicId) => {
+    onBookmarksChanged: (topicId) => {
       void live.invalidate("bookmarks", (watchedTopicId) => watchedTopicId === topicId);
     },
-    notifyAllChanged: () => {
+    onAllBookmarksChanged: () => {
       void live.invalidate("bookmarks");
     },
   },
@@ -212,7 +235,7 @@ const yuruUpdate = new YuruUpdate(
       appPath: app.getAppPath(),
     },
     cliPath: yuruCliPath,
-    stateChanged: () => {
+    onStateChanged: () => {
       void live.invalidate("yuruUpdate:state");
     },
     quit: () => {
@@ -225,19 +248,19 @@ const yuruUpdate = new YuruUpdate(
 const live = new Live<ChannelTypes>(
   channels,
   {
-    ...errorsChannels(errors),
-    ...planUsageChannels(planUsage, { saveEnergy }),
-    ...worktreesChannels(worktrees, { saveEnergy }),
-    ...topicsChannels(topics),
-    ...layoutChannels(layout),
-    ...filesChannels(worktreeFiles),
-    ...yuruUpdateChannels(yuruUpdate),
-    ...bookmarkChannels(bookmarks),
-    ...sessionsChannels(sessions),
-    ...rateLimitChannels(rateLimit),
-    ...changesChannels(changes, { saveEnergy }),
-    ...reviewChannels(review),
-    ...previewChannels(preview),
+    ...createErrorsChannels(errors),
+    ...createPlanUsageChannels(planUsage, { saveEnergy }),
+    ...createWorktreesChannels(worktrees, { saveEnergy }),
+    ...createTopicsChannels(topics),
+    ...createLayoutChannels(layout),
+    ...createFilesChannels(worktreeFiles),
+    ...createYuruUpdateChannels(yuruUpdate),
+    ...createBookmarkChannels(bookmarks),
+    ...createSessionsChannels(sessions),
+    ...createRateLimitChannels(rateLimit),
+    ...createChangesChannels(changes, { saveEnergy }),
+    ...createReviewChannels(review),
+    ...createPreviewChannels(preview),
   },
   (subscriptionId, update) => {
     if (update.kind === "value") {
@@ -346,25 +369,25 @@ async function stopApplicationServices(): Promise<void> {
   }
 }
 
-function ipcHandlers(): IpcHandlers {
+function createIpcHandlers(): IpcHandlers {
   return {
-    ...agentsHandlers(agents),
-    ...reposHandlers(repos),
-    ...worktreesHandlers(worktrees),
-    ...topicsHandlers(topics),
-    ...layoutHandlers(layout),
-    ...sessionsHandlers(sessions),
-    ...terminalRuntimesHandlers(terminalRuntimes),
-    ...rateLimitHandlers(rateLimit),
-    ...bookmarkHandlers(bookmarks),
-    ...reviewHandlers(review),
-    ...filesHandlers(worktreeFiles),
-    ...searchHandlers(codeSearch),
-    ...codeNavigationHandlers(codeNavigation),
-    ...previewHandlers(preview),
-    ...errorsHandlers(errors),
-    ...yuruUpdateHandlers(yuruUpdate),
-    ...externalUrlHandlers(externalUrl),
+    ...createAgentsHandlers(agents),
+    ...createReposHandlers(repos),
+    ...createWorktreesHandlers(worktrees),
+    ...createTopicsHandlers(topics),
+    ...createLayoutHandlers(layout),
+    ...createSessionsHandlers(sessions),
+    ...createTerminalRuntimesHandlers(terminalRuntimes),
+    ...createRateLimitHandlers(rateLimit),
+    ...createBookmarkHandlers(bookmarks),
+    ...createReviewHandlers(review),
+    ...createFilesHandlers(worktreeFiles),
+    ...createSearchHandlers(codeSearch),
+    ...createCodeNavigationHandlers(codeNavigation),
+    ...createPreviewHandlers(preview),
+    ...createErrorsHandlers(errors),
+    ...createYuruUpdateHandlers(yuruUpdate),
+    ...createExternalUrlHandlers(externalUrl),
     "live:subscribe": (subscriptionId, channel, params) =>
       live.subscribe(subscriptionId, channel, params),
     "live:unsubscribe": (subscriptionId) => live.unsubscribe(subscriptionId),
@@ -433,8 +456,11 @@ app.whenReady().then(async () => {
   await createWindow();
 
   worktrees.startWatching();
-  registerIpcHandlers({ invoke: invokes, send: sends }, ipcHandlers(), acceptsSender, (error) =>
-    errors.recordAppError(errors.formatAppError(error)),
+  registerIpcHandlers(
+    { invoke: invokes, send: sends },
+    createIpcHandlers(),
+    acceptsSender,
+    (error) => errors.recordAppError(errors.formatAppError(error)),
   );
 
   app.on("browser-window-focus", () => {

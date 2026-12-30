@@ -5,7 +5,7 @@ import readline from "readline";
 import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { listFilesRecursive, parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
-import { codexSessionDateDirFromId, getCodexHistoryPath, getCodexSessionsDir } from "./paths.js";
+import { getCodexSessionDateDir, getCodexHistoryPath, getCodexSessionsDir } from "./paths.js";
 import { loadSessionContextPrompt } from "../session-context-prompt.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyCodexRolloutLine } from "./rate-limit-stop.js";
@@ -231,7 +231,7 @@ async function findCodexSessionFile(agentSessionId: string): Promise<string | nu
   if (cachedFilePath && fs.existsSync(cachedFilePath)) {
     return cachedFilePath;
   }
-  const sessionDateDir = codexSessionDateDirFromId(agentSessionId);
+  const sessionDateDir = getCodexSessionDateDir(agentSessionId);
   if (!sessionDateDir || !fs.existsSync(sessionDateDir)) {
     return null;
   }
@@ -314,7 +314,7 @@ async function waitForSessionId(
 export const agent: Agent = {
   id: "codex",
   command: "codex",
-  parentSessionEnvNames: () => [/^CODEX_.*(THREAD|SESSION|CONVERSATION)/],
+  listParentSessionEnvNames: () => [/^CODEX_.*(THREAD|SESSION|CONVERSATION)/],
   loadStoredSessions,
   loadStoredSessionPreview,
   hasStoredSession,

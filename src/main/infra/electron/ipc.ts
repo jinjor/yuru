@@ -2,7 +2,7 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import type { TSchema } from "typebox";
 import { Compile } from "typebox/compile";
 import type { Result, UnexpectedError } from "../../../shared/result.js";
-import { invalidArguments } from "../arguments.js";
+import { createInvalidArgumentsError } from "../arguments.js";
 
 interface IpcContract {
   invoke: Readonly<Record<string, { args: TSchema; error?: TSchema }>>;
@@ -60,7 +60,7 @@ function registerInvoke(
     }
     try {
       if (!validator.Check(args)) {
-        throw invalidArguments(name, validator, args);
+        throw createInvalidArgumentsError(name, validator, args);
       }
       const value = await handler(...args);
       return hasDomainError ? value : ({ ok: true, data: value } satisfies Result<unknown, never>);
@@ -92,7 +92,7 @@ function registerSend(
     }
     try {
       if (!validator.Check(args)) {
-        throw invalidArguments(name, validator, args);
+        throw createInvalidArgumentsError(name, validator, args);
       }
       handler(...args);
     } catch (error) {

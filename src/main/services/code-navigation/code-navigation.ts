@@ -7,7 +7,7 @@ import type {
 } from "../../../shared/code-navigation.js";
 import type { Result } from "../../../shared/result.js";
 import { popupMenu } from "../../infra/electron/menu.js";
-import { realpathExisting } from "../../infra/fs.js";
+import { resolveExistingRealPath } from "../../infra/fs.js";
 import { LanguageServerStoppedError } from "../../infra/language-server/language-server.js";
 import { isPathWithin } from "../../infra/path.js";
 import { fail, ok } from "../../result.js";
@@ -109,7 +109,7 @@ export class CodeNavigation {
   ) {
     const language = findLanguage(origin.path);
     const rootPath = await this.worktrees.resolveRoot(worktreeId);
-    const worktreePath = rootPath && (await realpathExisting(rootPath));
+    const worktreePath = rootPath && (await resolveExistingRealPath(rootPath));
     if (!language || !worktreePath) {
       return null;
     }

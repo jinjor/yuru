@@ -16,7 +16,7 @@ vi.mock("../../../../src/main/infra/command-paths.ts", async (importOriginal) =>
 }));
 
 // agent の一覧を引くためだけに使う。CLI を探した結果を覚えるので、テストごとに別に作る。
-const agents = new Agents({ errors: new Errors({ noticesChanged: () => {} }) });
+const agents = new Agents({ errors: new Errors({ onNoticesChanged: () => {} }) });
 
 // providers の CLI だけが、ログインシェルで見つかる。
 function installOnly(...providers: AgentId[]) {
@@ -45,7 +45,7 @@ function createPlanUsage() {
 }
 
 beforeEach(() => {
-  errors = new Errors({ noticesChanged: () => {} });
+  errors = new Errors({ onNoticesChanged: () => {} });
   installOnly(...AgentId.enum);
   answerPlanUsage(async () => ({ state: "ok", fiveHour: null, weekly: null }));
 });

@@ -95,17 +95,17 @@ function makeRepoListItem(
 }
 
 function createHarness() {
-  const errors = new Errors({ noticesChanged: () => {} });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const pullRequestChanges: string[] = [];
   let repoListChangedCount = 0;
   const worktrees = new Worktrees(
     {
-      notifyRepoListChanged: async () => {
+      onRepoListChanged: async () => {
         repoListChangedCount += 1;
       },
-      pullRequestChanged: (worktreeId) => {
+      onPullRequestChanged: (worktreeId) => {
         pullRequestChanges.push(worktreeId);
       },
     },
@@ -134,7 +134,7 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-test("listRepos は PR 監視対象を更新し、branch か headSha が変わった worktree だけ pullRequestChanged を通知する", async () => {
+test("listRepos は PR 監視対象を更新し、branch か headSha が変わった worktree だけ onPullRequestChanged を通知する", async () => {
   const repoPath = path.join(tempDir, "repo-a");
   const wt1 = path.join(repoPath, ".yuru", "worktrees", "feat-1");
   const wt2 = path.join(repoPath, ".yuru", "worktrees", "feat-2");

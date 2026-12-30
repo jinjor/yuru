@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { statusColor, statusLabel } from "../lib/gitStatus";
+import { getStatusColor, getStatusLabel } from "../lib/gitStatus";
 import { LineStatLabel } from "../lib/LineStatLabel";
 import { buildChangeSections, type ChangeSection } from "./changes";
 import { EmptyState } from "../lib/EmptyState";
@@ -31,19 +31,19 @@ export function ChangesPane({
   const [isCommittedExpanded, setIsCommittedExpanded] = useState(false);
   const noBaseLabelId = useId();
   const reviewState = useLive("review:state", worktreeId).value ?? null;
-  const withReviewed = (scope: GitDiffScope, files: readonly GitFileStatus[]) =>
+  const addReviewedState = (scope: GitDiffScope, files: readonly GitFileStatus[]) =>
     files.map((file) => ({
       ...file,
       reviewed: reviewState?.[scope].includes(file.path) ?? false,
     }));
   const sections = buildChangeSections({
     conflictedFiles: gitState.conflictedFiles,
-    committedFiles: withReviewed(
+    committedFiles: addReviewedState(
       "committed",
       committedChanges?.kind === "ready" ? committedChanges.files : [],
     ),
-    stagedFiles: withReviewed("staged", gitState.stagedFiles),
-    unstagedFiles: withReviewed("unstaged", gitState.unstagedFiles),
+    stagedFiles: addReviewedState("staged", gitState.stagedFiles),
+    unstagedFiles: addReviewedState("unstaged", gitState.unstagedFiles),
   });
   const conflictedSection = sections.find((section) => section.key === "conflicted");
   const regularSections = sections.filter((section) => section.key !== "conflicted");
@@ -179,8 +179,8 @@ function ChangeSectionView({
               }
               onClick={() => onPreviewSelectionChange({ path: file.path, scope })}
             >
-              <span className={styles.changeStatus} style={{ color: statusColor(file.status) }}>
-                {statusLabel(file.status)}
+              <span className={styles.changeStatus} style={{ color: getStatusColor(file.status) }}>
+                {getStatusLabel(file.status)}
               </span>
               <span className={styles.changePath} title={file.path}>
                 <span className={styles.changeFilename}>{name}</span>

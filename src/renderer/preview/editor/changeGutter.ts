@@ -21,7 +21,7 @@ import styles from "./CodeEditor.module.css";
 
 export const setOriginalEffect = StateEffect.define<string>();
 
-export function changeTracker(initialOriginal: string): Extension {
+export function createChangeTracker(initialOriginal: string): Extension {
   const originalField = StateField.define<string>({
     create: () => initialOriginal,
     update(value, tr) {

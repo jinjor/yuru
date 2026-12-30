@@ -22,11 +22,11 @@ export function setFileDownloadDrag(
   }
   dataTransfer.setData(
     "DownloadURL",
-    `application/octet-stream:${fileName}:${fileUrl(absolutePath)}`,
+    `application/octet-stream:${fileName}:${buildFileUrl(absolutePath)}`,
   );
 }
 
-function fileUrl(absolutePath: string): string {
+function buildFileUrl(absolutePath: string): string {
   return `file://${absolutePath.split("/").map(encodeURIComponent).join("/")}`;
 }
 

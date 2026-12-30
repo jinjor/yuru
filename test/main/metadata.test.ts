@@ -365,7 +365,7 @@ test("Repos.cleanupBroken は Git repo でなくなった repo を削除し、v1
   });
 
   vi.mocked(isSupportedGitRepo).mockImplementation(async (repoPath) => repoPath === "/tmp/repo-a");
-  const removedRepos = await new Repos({ repoListChanged: async () => {} }).cleanupBroken();
+  const removedRepos = await new Repos({ onRepoListChanged: async () => {} }).cleanupBroken();
 
   assert.deepEqual(removedRepos, [{ id: "repo-2", repoPath: "/tmp/repo-b" }]);
   assert.deepEqual(readSeeded(), {
@@ -399,7 +399,7 @@ test("Repos.cleanupBroken は全 repo が有効なら metadata を書き換え�
   const before = fs.readFileSync(metadataPath, "utf8");
 
   vi.mocked(isSupportedGitRepo).mockImplementation(async () => true);
-  const removedRepos = await new Repos({ repoListChanged: async () => {} }).cleanupBroken();
+  const removedRepos = await new Repos({ onRepoListChanged: async () => {} }).cleanupBroken();
 
   assert.deepEqual(removedRepos, []);
   assert.equal(fs.readFileSync(metadataPath, "utf8"), before);

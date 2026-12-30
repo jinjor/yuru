@@ -1,6 +1,6 @@
 import {
   fetchGitHubItems,
-  gitHubTargetKey,
+  buildGitHubTargetKey,
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "./api.js";
@@ -9,11 +9,11 @@ const TICK_INTERVAL_MS = 10_000;
 
 interface GitHubStatusMonitorOptions {
   listTargets(): Promise<readonly GitHubTarget[]>;
-  tickCompleted(changedKeys: ReadonlySet<string>): void;
+  onTickCompleted(changedKeys: ReadonlySet<string>): void;
   onTickFailed(error: unknown): void;
 }
 
-function itemSignature(item: FetchedGitHubItem | null): string {
+function buildItemSignature(item: FetchedGitHubItem | null): string {
   if (!item) {
     return "";
   }
@@ -33,7 +33,7 @@ function groupByRepoSlug(targets: readonly GitHubTarget[]): Map<string, GitHubTa
   const seenKeys = new Set<string>();
   const grouped = new Map<string, GitHubTarget[]>();
   for (const target of targets) {
-    const key = gitHubTargetKey(target);
+    const key = buildGitHubTargetKey(target);
     if (seenKeys.has(key)) {
       continue;
     }
@@ -92,7 +92,7 @@ export class GitHubStatusMonitor {
   }
 
   get(target: GitHubTarget): GitHubStatusEntry {
-    const key = gitHubTargetKey(target);
+    const key = buildGitHubTargetKey(target);
     if (!this.cache.has(key)) {
       return { kind: "pending" };
     }
@@ -117,7 +117,7 @@ export class GitHubStatusMonitor {
       if (this.timer !== timer) {
         return;
       }
-      this.options.tickCompleted(fetched ? this.store(fetched.items) : new Set());
+      this.options.onTickCompleted(fetched ? this.store(fetched.items) : new Set());
       if (fetched?.partialGitHubApiError) {
         this.options.onTickFailed(fetched.partialGitHubApiError);
       }
@@ -134,7 +134,7 @@ export class GitHubStatusMonitor {
   }
 
   private forgetUnwatched(targets: readonly GitHubTarget[]): void {
-    const watchedKeys = new Set(targets.map(gitHubTargetKey));
+    const watchedKeys = new Set(targets.map(buildGitHubTargetKey));
     for (const key of this.cache.keys()) {
       if (!watchedKeys.has(key)) {
         this.cache.delete(key);
@@ -146,7 +146,7 @@ export class GitHubStatusMonitor {
     const changedKeys = new Set<string>();
     for (const [key, item] of fetched) {
       const cached = this.cache.get(key);
-      if (cached === undefined || itemSignature(cached) !== itemSignature(item)) {
+      if (cached === undefined || buildItemSignature(cached) !== buildItemSignature(item)) {
         changedKeys.add(key);
       }
       this.cache.set(key, item);

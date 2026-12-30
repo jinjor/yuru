@@ -4,7 +4,7 @@ import { formatAppError, type AppError } from "./app-error.js";
 const MAX_ERRORS = 25;
 
 interface ErrorsDependencies {
-  noticesChanged(): void;
+  onNoticesChanged(): void;
 }
 
 function logNotice(severity: AppErrorSeverity, error: AppError): void {
@@ -46,7 +46,7 @@ export class Errors {
       return false;
     }
     this.notices.splice(index, 1);
-    this.dependencies.noticesChanged();
+    this.dependencies.onNoticesChanged();
     return true;
   }
 
@@ -55,7 +55,7 @@ export class Errors {
       return false;
     }
     this.notices.length = 0;
-    this.dependencies.noticesChanged();
+    this.dependencies.onNoticesChanged();
     return true;
   }
 
@@ -90,7 +90,7 @@ export class Errors {
     ) {
       newest.count += 1;
       newest.timestamp = Date.now();
-      this.dependencies.noticesChanged();
+      this.dependencies.onNoticesChanged();
       return newest;
     }
 
@@ -106,7 +106,7 @@ export class Errors {
     if (this.notices.length > MAX_ERRORS) {
       this.notices.length = MAX_ERRORS;
     }
-    this.dependencies.noticesChanged();
+    this.dependencies.onNoticesChanged();
     return notice;
   }
 }

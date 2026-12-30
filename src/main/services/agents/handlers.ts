@@ -1,7 +1,7 @@
 import type { IpcHandler } from "../../../shared/ipc.js";
 import type { Agents } from "./agents.js";
 
-export function agentsHandlers(agents: Agents): {
+export function createAgentsHandlers(agents: Agents): {
   "agents:listInstalled": IpcHandler<"agents:listInstalled">;
 } {
   return {

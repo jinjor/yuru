@@ -3,11 +3,11 @@ import fs from "fs";
 import type { StartedAgent, SessionPreview, Agent, SessionSnapshot } from "../agent.js";
 import { SessionLogWatcher, type PreviewMessage } from "../session-log-watcher.js";
 import { parseJsonLinesAs, readTextFileIfExists } from "../store-utils.js";
-import { claudeHistoryPath, claudeSessionFilePath, pidFilePath } from "./paths.js";
+import { getClaudeHistoryPath, getClaudeSessionFilePath, getPidFilePath } from "./paths.js";
 import { loadSessionContextPrompt } from "../session-context-prompt.js";
 import { isStoppedAtRateLimit } from "../rate-limit-stop.js";
 import { classifyClaudeTranscriptLine } from "./rate-limit-stop.js";
-import { installYuruPlugin, yuruPluginDir } from "./yuru-plugin.js";
+import { installYuruPlugin, getYuruPluginDir } from "./yuru-plugin.js";
 import { loadClaudePlanUsage } from "./plan-usage.js";
 
 interface ClaudeHistoryEntry {
@@ -101,7 +101,7 @@ function parseClaudeTimestamp(timestamp: unknown): number {
 async function loadStoredSessions(): Promise<SessionSnapshot[]> {
   const sessionMap = new Map<string, ClaudeStoredSession>();
   for (const entry of await readClaudeHistoryEntries()) {
-    const filePath = claudeSessionFilePath(entry.project, entry.sessionId);
+    const filePath = getClaudeSessionFilePath(entry.project, entry.sessionId);
     if (!fs.existsSync(filePath)) {
       continue;
     }
@@ -140,7 +140,7 @@ async function loadStoredSessionPreview(agentSessionId: string): Promise<Session
 }
 
 async function readClaudeHistoryEntries(): Promise<ClaudeHistoryEntry[]> {
-  const content = await readTextFileIfExists(claudeHistoryPath());
+  const content = await readTextFileIfExists(getClaudeHistoryPath());
   if (!content) {
     return [];
   }
@@ -155,7 +155,7 @@ async function findClaudeSessionFile(agentSessionId: string): Promise<string | n
   for (const entry of (await readClaudeHistoryEntries())
     .filter((historyEntry) => historyEntry.sessionId === agentSessionId)
     .sort((a, b) => b.timestamp - a.timestamp)) {
-    const sessionFilePath = claudeSessionFilePath(entry.project, agentSessionId);
+    const sessionFilePath = getClaudeSessionFilePath(entry.project, agentSessionId);
     if (fs.existsSync(sessionFilePath)) {
       sessionFilePathsById.set(agentSessionId, sessionFilePath);
       return sessionFilePath;
@@ -177,7 +177,7 @@ async function hasStoredSession(agentSessionId: string): Promise<boolean> {
 }
 
 async function waitForSessionId(started: StartedAgent): Promise<string> {
-  const sessionFile = pidFilePath(started.pid);
+  const sessionFile = getPidFilePath(started.pid);
   for (;;) {
     if (fs.existsSync(sessionFile)) {
       try {
@@ -206,7 +206,7 @@ const PARENT_SESSION_ENV_NAMES = [
 export const agent: Agent = {
   id: "claude",
   command: "claude",
-  parentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
+  listParentSessionEnvNames: () => PARENT_SESSION_ENV_NAMES,
   loadStoredSessions,
   loadStoredSessionPreview,
   isStoppedByRateLimit,
@@ -216,11 +216,11 @@ export const agent: Agent = {
   async createResumeLaunch(session) {
     return {
       cwd: session.cwd,
-      args: ["--plugin-dir", yuruPluginDir(), "--resume", session.agentSessionId],
+      args: ["--plugin-dir", getYuruPluginDir(), "--resume", session.agentSessionId],
     };
   },
   async createSessionLaunch(context) {
-    const args = ["--plugin-dir", yuruPluginDir()];
+    const args = ["--plugin-dir", getYuruPluginDir()];
     if (context.model !== undefined) {
       args.push("--model", context.model);
     }

@@ -1,3 +1,3 @@
 export { Layout } from "./layout.js";
-export { layoutHandlers } from "./handlers.js";
-export { layoutChannels } from "./channels.js";
+export { createLayoutHandlers } from "./handlers.js";
+export { createLayoutChannels } from "./channels.js";

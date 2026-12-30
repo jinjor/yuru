@@ -33,7 +33,7 @@ const MIN_PANE_WIDTH_PX = 220;
 const MIN_CENTER_COLUMN_WIDTH_PX = 520;
 const MIN_EMPTY_CENTER_COLUMN_WIDTH_PX = 640;
 
-function fallbackSelection(
+function getFallbackSelection(
   repos: readonly RepoListItem[],
   topics: readonly TopicListItem[],
   repoId: string | null,
@@ -76,7 +76,7 @@ export function App() {
     setSelection(saved && isAvailable(saved, repos, topics) ? saved : null);
   }
   if (loaded && selection !== null && !isAvailable(selection, repos, topics)) {
-    setSelection(fallbackSelection(repos, topics, null));
+    setSelection(getFallbackSelection(repos, topics, null));
   }
 
   const select = useCallback((next: SidebarSelection): void => {
@@ -93,7 +93,7 @@ export function App() {
       if (selection?.kind !== "topic" || selection.topicId !== topic.topicId) {
         return;
       }
-      const next = fallbackSelection(
+      const next = getFallbackSelection(
         repos,
         topics.filter((entry) => entry.topicId !== topic.topicId),
         topic.repoId,

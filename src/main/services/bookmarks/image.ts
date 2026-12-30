@@ -4,7 +4,7 @@ import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { getYuruHome } from "../../yuru-paths.js";
 
-function imagesDirectory(): string {
+function getImagesDirectory(): string {
   return path.join(getYuruHome(), "bookmark-images");
 }
 
@@ -25,14 +25,14 @@ export function saveBookmarkImage(dataUrl: string): string | null {
   if (!match || !format) {
     return null;
   }
-  const directory = imagesDirectory();
+  const directory = getImagesDirectory();
   fs.mkdirSync(directory, { recursive: true });
   const filePath = path.join(directory, `${crypto.randomUUID()}${format.extension}`);
   fs.writeFileSync(filePath, Buffer.from(match[2], "base64"));
   return pathToFileURL(filePath).href;
 }
 
-export function bookmarkImagePath(url: string): string | null {
+export function getBookmarkImagePath(url: string): string | null {
   if (!URL.canParse(url)) {
     return null;
   }
@@ -41,11 +41,11 @@ export function bookmarkImagePath(url: string): string | null {
     return null;
   }
   const filePath = fileURLToPath(parsed);
-  return path.dirname(filePath) === imagesDirectory() ? filePath : null;
+  return path.dirname(filePath) === getImagesDirectory() ? filePath : null;
 }
 
 export function deleteBookmarkImage(url: string): void {
-  const filePath = bookmarkImagePath(url);
+  const filePath = getBookmarkImagePath(url);
   if (!filePath) {
     return;
   }

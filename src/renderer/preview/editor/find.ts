@@ -21,7 +21,7 @@ const activeMatchDecoration = Decoration.mark({
   attributes: { "aria-current": "true" },
 });
 
-export function editorFind(): Extension {
+export function createEditorFind(): Extension {
   return StateField.define<DecorationSet>({
     create: () => Decoration.none,
     update(value, transaction) {

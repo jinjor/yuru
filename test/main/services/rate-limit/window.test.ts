@@ -4,7 +4,7 @@ import { test } from "vitest";
 import {
   getRateLimitExhaustion,
   isRateLimitResetDue,
-  nextResetDelayMs,
+  computeNextResetDelayMs,
 } from "../../../../src/main/services/rate-limit/window.ts";
 import type { PlanUsageWindow, ProviderPlanUsage } from "../../../../src/shared/plan-usage.ts";
 
@@ -70,17 +70,17 @@ test("does not infer a reset when its time is unknown", () => {
 });
 
 test("waits until the earliest reset among the waiting sessions", () => {
-  assert.equal(nextResetDelayMs([90_000, 30_000], 10_000), 20_000);
+  assert.equal(computeNextResetDelayMs([90_000, 30_000], 10_000), 20_000);
 });
 
 test("runs reset handling immediately when the reset time has already passed", () => {
-  assert.equal(nextResetDelayMs([5_000], 10_000), 0);
+  assert.equal(computeNextResetDelayMs([5_000], 10_000), 0);
 });
 
 test("does not schedule anything when no session is waiting", () => {
-  assert.equal(nextResetDelayMs([], 10_000), null);
+  assert.equal(computeNextResetDelayMs([], 10_000), null);
 });
 
 test("does not schedule anything when no reset time is known", () => {
-  assert.equal(nextResetDelayMs([null, null], 10_000), null);
+  assert.equal(computeNextResetDelayMs([null, null], 10_000), null);
 });

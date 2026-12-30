@@ -9,7 +9,7 @@ import type { Errors } from "../errors/index.js";
 import type { Worktrees } from "../worktrees/index.js";
 import {
   computeReviewState,
-  layerForScope,
+  getScopeLayer,
   normalizeWorktreeFilePaths,
   resolveReviewTargets,
   saveFileReviewRecords,
@@ -19,7 +19,7 @@ import {
 import { removeFileReviews, setFileReview, setFileReviews } from "./store.js";
 
 interface ReviewEvents {
-  reviewStateChanged(worktreeId: string): Promise<void>;
+  onReviewStateChanged(worktreeId: string): Promise<void>;
 }
 
 interface MarkFilesReviewedOptions {
@@ -73,7 +73,7 @@ export class Review {
     this.errors = services.errors;
 
     this.changes.addSnapshotListener((worktreeId) => {
-      void this.events.reviewStateChanged(worktreeId);
+      void this.events.onReviewStateChanged(worktreeId);
     });
     this.worktrees.addRemovalListener({
       onRemoved: (worktreeId, worktreePath) => {
@@ -121,7 +121,7 @@ export class Review {
       await this.saveReviewedFiles(worktreePath, [{ filePath, scope }], base);
     }
     this.reviewStates.delete(worktreeId);
-    await this.events.reviewStateChanged(worktreeId);
+    await this.events.onReviewStateChanged(worktreeId);
   }
 
   async markFilesReviewed(
@@ -150,7 +150,7 @@ export class Review {
 
     await this.saveReviewedFiles(worktreePath, resolved.targets, snapshot.base);
     this.reviewStates.delete(worktreeId);
-    await this.events.reviewStateChanged(worktreeId);
+    await this.events.onReviewStateChanged(worktreeId);
     return ok({ paths });
   }
 
@@ -173,7 +173,7 @@ export class Review {
 
     setFileReviews(worktreePath, new Map(paths.map((filePath) => [filePath, null])));
     this.reviewStates.delete(worktreeId);
-    await this.events.reviewStateChanged(worktreeId);
+    await this.events.onReviewStateChanged(worktreeId);
     return ok({ paths });
   }
 
@@ -182,12 +182,12 @@ export class Review {
     targets: ReadonlyArray<{ filePath: string; scope: GitDiffScope }>,
     base: NonNullable<ChangesSnapshot["base"]>,
   ): Promise<void> {
-    const layers = [...new Set(targets.map((target) => layerForScope(target.scope)))];
+    const layers = [...new Set(targets.map((target) => getScopeLayer(target.scope)))];
     const [entries, rawDiffEntries] = await Promise.all([
       Promise.all(
         targets.map(async ({ filePath, scope }) => ({
           filePath,
-          layer: layerForScope(scope),
+          layer: getScopeLayer(scope),
           buffers: await this.changes.loadDiffBuffers(worktreePath, filePath, scope, base),
         })),
       ),

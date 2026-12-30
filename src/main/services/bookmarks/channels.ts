@@ -2,7 +2,7 @@ import type { ChannelTypes } from "../../../shared/ipc.js";
 import type { ChannelSource } from "../../infra/live.js";
 import type { Bookmarks } from "./bookmarks.js";
 
-export function bookmarkChannels(bookmarks: Bookmarks): {
+export function createBookmarkChannels(bookmarks: Bookmarks): {
   bookmarks: ChannelSource<ChannelTypes["bookmarks"]>;
 } {
   return {

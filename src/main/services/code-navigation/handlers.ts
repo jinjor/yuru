@@ -7,7 +7,7 @@ type CodeNavigationIpcName =
   | "codeNavigation:cancelReferenceSearch"
   | "codeNavigation:showCodeMenu";
 
-export function codeNavigationHandlers(codeNavigation: CodeNavigation): {
+export function createCodeNavigationHandlers(codeNavigation: CodeNavigation): {
   [K in CodeNavigationIpcName]: IpcHandler<K>;
 } {
   return {

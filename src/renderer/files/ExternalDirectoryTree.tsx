@@ -34,7 +34,7 @@ export function ExternalDirectoryTree({
 
   return (
     <FileTreeList
-      header={({ collapseAll, status }) => (
+      renderHeader={({ collapseAll, status }) => (
         <div className={`${styles.externalTreeHeader}${narrow ? ` ${styles.narrow}` : ""}`}>
           <Folder className={styles.externalTreeIcon} size={14} />
           <span className={styles.externalTreeTitle} title={directoryPath}>
@@ -62,7 +62,7 @@ export function ExternalDirectoryTree({
       onRootMissing={onClose}
       ref={ref}
       rootPath={directoryPath}
-      rowOptions={(node) => {
+      getRowOptions={(node) => {
         const absolutePath = resolveAbsolutePath(directoryPath, node.path);
         return {
           absolutePath,

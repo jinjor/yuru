@@ -21,7 +21,7 @@ export function OverviewRuler({
           key={index}
           className={styles.overviewRulerMark}
           data-kind={mark.kind}
-          style={markStyle(mark, totalLines)}
+          style={getMarkStyle(mark, totalLines)}
         />
       ))}
     </div>
@@ -43,7 +43,7 @@ export function createOverviewRulerElement(): {
           const markElement = document.createElement("span");
           markElement.className = styles.overviewRulerMark;
           markElement.dataset.kind = mark.kind;
-          Object.assign(markElement.style, markStyle(mark, totalLines));
+          Object.assign(markElement.style, getMarkStyle(mark, totalLines));
           return markElement;
         }),
       );
@@ -51,7 +51,7 @@ export function createOverviewRulerElement(): {
   };
 }
 
-function markStyle(mark: OverviewRulerMark, totalLines: number): CSSProperties {
+function getMarkStyle(mark: OverviewRulerMark, totalLines: number): CSSProperties {
   return {
     top: `${(mark.start / totalLines) * 100}%`,
     height: `${(mark.count / totalLines) * 100}%`,

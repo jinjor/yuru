@@ -11,7 +11,7 @@ type TopicsIpcName =
   | "topics:saveSelectedWorktree"
   | "topics:resolvePathLink";
 
-export function topicsHandlers(topics: Topics): {
+export function createTopicsHandlers(topics: Topics): {
   [K in TopicsIpcName]: IpcHandler<K>;
 } {
   return {

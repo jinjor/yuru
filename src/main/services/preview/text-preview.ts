@@ -3,7 +3,7 @@ import { isBinaryContent } from "../../infra/binary-content.js";
 import { readRegularFile } from "../../infra/fs.js";
 import type { DiffBuffers } from "../changes/index.js";
 
-function bufferToContent(buffer: Buffer | null, isBinary: boolean): string | null {
+function decodeContent(buffer: Buffer | null, isBinary: boolean): string | null {
   if (buffer === null) {
     return null;
   }
@@ -19,8 +19,8 @@ export function buildGitDiffDocument(filePath: string, buffers: DiffBuffers): Gi
 
   return {
     path: filePath,
-    originalContent: bufferToContent(originalBuffer, isBinary),
-    currentContent: bufferToContent(currentBuffer, isBinary),
+    originalContent: decodeContent(originalBuffer, isBinary),
+    currentContent: decodeContent(currentBuffer, isBinary),
     isBinary,
     size,
   };
@@ -32,7 +32,7 @@ export async function getFileDocument(absolutePath: string): Promise<GitDiffDocu
     return null;
   }
   const isBinary = isBinaryContent(buffer);
-  const content = bufferToContent(buffer, isBinary);
+  const content = decodeContent(buffer, isBinary);
   return {
     path: absolutePath,
     originalContent: content,

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-bookmark-image-"));
 process.env.YURU_HOME = path.join(testRoot, "yuru-home");
 
-const { bookmarkImagePath, deleteBookmarkImage, saveBookmarkImage } =
+const { getBookmarkImagePath, deleteBookmarkImage, saveBookmarkImage } =
   await import("../../../../src/main/services/bookmarks/image.ts");
 
 // 1x1 の PNG。中身は問わないので短いバイト列を base64 にして使う。
@@ -49,13 +49,13 @@ test("saveBookmarkImage は対応していない形式を保存しない", () =>
   assert.equal(saveBookmarkImage("data:image/png,abc"), null);
 });
 
-test("bookmarkImagePath は保存場所の外を指す URL を扱わない", () => {
+test("getBookmarkImagePath は保存場所の外を指す URL を扱わない", () => {
   const url = saveImage(`data:image/png;base64,${pngBase64}`);
-  assert.equal(bookmarkImagePath(url), fileURLToPath(url));
+  assert.equal(getBookmarkImagePath(url), fileURLToPath(url));
 
-  assert.equal(bookmarkImagePath("https://example.com/a.png"), null);
-  assert.equal(bookmarkImagePath(`file://${path.join(testRoot, "elsewhere.png")}`), null);
-  assert.equal(bookmarkImagePath("not a url"), null);
+  assert.equal(getBookmarkImagePath("https://example.com/a.png"), null);
+  assert.equal(getBookmarkImagePath(`file://${path.join(testRoot, "elsewhere.png")}`), null);
+  assert.equal(getBookmarkImagePath("not a url"), null);
 });
 
 test("deleteBookmarkImage は実体を消し、無くても失敗しない", () => {

@@ -9,7 +9,7 @@ import { isExternalPath, type ScrollTarget } from "./previewSelection";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";
 import type { FileViewMode } from "./fileViewMode";
-import { resultDataOrNull } from "../lib/result";
+import { getResultDataOrNull } from "../lib/result";
 import { EmptyState } from "../lib/EmptyState";
 import { useLive, useLiveWhile } from "../lib/useLive";
 import { invoke } from "../lib/ipc";
@@ -202,10 +202,10 @@ function useCommitDetails({ worktreeId, path, scope }: UseCommitDetailsOptions):
         return { fileKey, byOid };
       });
       void invoke("preview:commitMessage", worktreeId, oid).then((result) => {
-        updateCommitDetails(oid, { message: resultDataOrNull(result) });
+        updateCommitDetails(oid, { message: getResultDataOrNull(result) });
       });
       void invoke("preview:findPullRequestsContainingCommit", worktreeId, oid).then((result) => {
-        updateCommitDetails(oid, { pullRequests: resultDataOrNull(result) });
+        updateCommitDetails(oid, { pullRequests: getResultDataOrNull(result) });
       });
     },
     [commitDetails, fileKey, updateCommitDetails, worktreeId],

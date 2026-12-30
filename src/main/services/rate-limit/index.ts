@@ -1,3 +1,3 @@
 export { RateLimit } from "./rate-limit.js";
-export { rateLimitHandlers } from "./handlers.js";
-export { rateLimitChannels } from "./channels.js";
+export { createRateLimitHandlers } from "./handlers.js";
+export { createRateLimitChannels } from "./channels.js";

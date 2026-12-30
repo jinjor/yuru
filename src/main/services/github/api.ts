@@ -136,7 +136,7 @@ export function parseGitHubItemUrl(url: string): GitHubTarget | null {
   return match ? { kind: "number", repoSlug: match[1], number: Number(match[2]) } : null;
 }
 
-export function gitHubTargetKey(target: GitHubTarget): string {
+export function buildGitHubTargetKey(target: GitHubTarget): string {
   const repoSlug = target.repoSlug.toLowerCase();
   return target.kind === "branch" ? `${repoSlug}@${target.branch}` : `${repoSlug}#${target.number}`;
 }
@@ -144,7 +144,7 @@ export function gitHubTargetKey(target: GitHubTarget): string {
 const ISSUE_FIELDS = "__typename number state title url";
 const PULL_REQUEST_FIELDS = "__typename number state isDraft reviewDecision title url headRefOid";
 
-function targetAlias(alias: string, target: GitHubTarget): string {
+function buildTargetAlias(alias: string, target: GitHubTarget): string {
   if (target.kind === "branch") {
     return (
       `${alias}: pullRequests(headRefName: ${JSON.stringify(target.branch)}, first: 1, ` +
@@ -163,7 +163,7 @@ function buildGitHubItemsQuery(
 ): string {
   const repositories = [...targetsByRepoSlug].map(([repoSlug, targets], repoIndex) => {
     const [owner, name] = repoSlug.split("/");
-    const aliases = targets.map((target, index) => targetAlias(`t${index}`, target));
+    const aliases = targets.map((target, index) => buildTargetAlias(`t${index}`, target));
     return (
       `r${repoIndex}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) ` +
       `{ ${aliases.join(" ")} }`
@@ -265,7 +265,7 @@ function parseGitHubItemsResponse(
         target.kind === "branch"
           ? ((alias as { nodes?: unknown })?.nodes as unknown[] | undefined)?.[0]
           : alias;
-      result.set(gitHubTargetKey(target), parseFetchedGitHubItem(node ?? null));
+      result.set(buildGitHubTargetKey(target), parseFetchedGitHubItem(node ?? null));
     }
   }
   return result;
@@ -286,7 +286,7 @@ export async function fetchGitHubItems(
 
   const items = parseGitHubItemsResponse(stdout, targetsByRepoSlug);
   if (!items) {
-    throw graphqlFailure(error);
+    throw createGraphqlError(error);
   }
   return {
     items,
@@ -381,12 +381,12 @@ async function fetchPullRequestsContainingCommit(
 
   const result = parsePullRequestsContainingCommitResponse(stdout);
   if (!result) {
-    throw graphqlFailure(error);
+    throw createGraphqlError(error);
   }
   return result;
 }
 
-function graphqlFailure(error: Error | null): GitHubApiError {
+function createGraphqlError(error: Error | null): GitHubApiError {
   if (error) {
     return new GitHubApiError("Could not query GitHub.", error.message);
   }

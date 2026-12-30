@@ -9,7 +9,7 @@ type FilesIpcName =
   | "worktreeFiles:showPathMenu"
   | "worktreeFiles:write";
 
-export function filesHandlers(worktreeFiles: WorktreeFiles): {
+export function createFilesHandlers(worktreeFiles: WorktreeFiles): {
   [K in FilesIpcName]: IpcHandler<K>;
 } {
   return {

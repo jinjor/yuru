@@ -15,7 +15,7 @@ import {
   writeFile,
   type WorktreeRoot,
 } from "./file-io.js";
-import { pathMenuItems } from "./path-menu.js";
+import { buildPathMenuItems } from "./path-menu.js";
 import { addRecentFile, loadRecentFiles } from "./recent-files.js";
 import { watchTreeDirectory } from "./tree-watcher.js";
 import { resolvePathUnderRoot } from "./utils.js";
@@ -114,7 +114,7 @@ export class WorktreeFiles {
     if (!paths) {
       return;
     }
-    void popupMenu(pathMenuItems(paths.absolutePath, paths.relativePath));
+    void popupMenu(buildPathMenuItems(paths.absolutePath, paths.relativePath));
   }
 
   private async resolveFilePaths(

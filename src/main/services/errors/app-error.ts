@@ -12,7 +12,7 @@ export interface AppError {
   detail?: string;
 }
 
-function errorDetail(error: unknown): string | undefined {
+function getErrorDetail(error: unknown): string | undefined {
   if (error instanceof Error) {
     return error.message || undefined;
   }
@@ -52,7 +52,7 @@ function isCommandNotFound(error: unknown, detail?: string): boolean {
 }
 
 export function formatAppError(error: unknown, options?: { command?: string }): AppError {
-  const detail = errorDetail(error);
+  const detail = getErrorDetail(error);
 
   if (detail === "Invalid path") {
     return {

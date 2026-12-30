@@ -35,7 +35,7 @@ function createUpdater(
   overrides: { runner?: Partial<YuruUpdateRunner>; canUpdate?: CanUpdateYuru } = {},
 ) {
   const pushed: YuruUpdateState[] = [];
-  const errors = new Errors({ noticesChanged: () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
   const quits: boolean[] = [];
   const runner: YuruUpdateRunner = {
     downloadApp: async () => ({ ok: true, data: undefined }),
@@ -48,7 +48,7 @@ function createUpdater(
     {
       runningApp,
       cliPath: "/Yuru.app/Contents/Resources/app/scripts/yuru-cli/index.mjs",
-      stateChanged: (state) => pushed.push(state),
+      onStateChanged: (state) => pushed.push(state),
       quit: () => quits.push(true),
     },
     { errors },
@@ -176,10 +176,10 @@ test("再起動は後半を起動してから終了する", async () => {
     {
       runningApp,
       cliPath: "/Yuru.app/Contents/Resources/app/scripts/yuru-cli/index.mjs",
-      stateChanged: () => {},
+      onStateChanged: () => {},
       quit: () => order.push("quit"),
     },
-    { errors: new Errors({ noticesChanged: () => {} }) },
+    { errors: new Errors({ onNoticesChanged: () => {} }) },
   );
 
   await yuruUpdate.startUpdate();

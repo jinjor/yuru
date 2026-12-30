@@ -46,8 +46,8 @@ export function MatchFileGroup({
           void invoke("worktreeFiles:showPathMenu", worktreeId, filePath);
         }}
       >
-        <span className={styles.matchFileName}>{basename(filePath)}</span>
-        <span className={styles.matchFileDir}>{dirname(filePath)}</span>
+        <span className={styles.matchFileName}>{getBasename(filePath)}</span>
+        <span className={styles.matchFileDir}>{getDirname(filePath)}</span>
         <span className={styles.matchFileCount}>{matches.length}</span>
       </div>
       {matches.map((indexedMatch) => {
@@ -100,12 +100,12 @@ function renderHighlightedLine(line: string, ranges: CodeSearchRange[]): ReactNo
   return parts.length > 0 ? parts : " ";
 }
 
-function basename(filePath: string): string {
+function getBasename(filePath: string): string {
   const index = filePath.lastIndexOf("/");
   return index >= 0 ? filePath.slice(index + 1) : filePath;
 }
 
-function dirname(filePath: string): string {
+function getDirname(filePath: string): string {
   const index = filePath.lastIndexOf("/");
   return index >= 0 ? filePath.slice(0, index) : "";
 }

@@ -2,7 +2,7 @@ import type { ChannelTypes } from "../../../shared/ipc.js";
 import type { ChannelSource } from "../../infra/live.js";
 import type { Sessions } from "./sessions.js";
 
-export function sessionsChannels(sessions: Sessions): {
+export function createSessionsChannels(sessions: Sessions): {
   "sessions:topicSessions": ChannelSource<ChannelTypes["sessions:topicSessions"]>;
   "sessions:mainTerminals": ChannelSource<ChannelTypes["sessions:mainTerminals"]>;
 } {

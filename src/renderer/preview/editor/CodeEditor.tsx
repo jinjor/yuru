@@ -9,10 +9,10 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { FindBar, type FindState } from "../FindBar";
-import { changeTracker, setOriginalEffect } from "./changeGutter";
-import { editorFind, findEditorMatches, setEditorFindEffect } from "./find";
+import { createChangeTracker, setOriginalEffect } from "./changeGutter";
+import { createEditorFind, findEditorMatches, setEditorFindEffect } from "./find";
 import { loadLanguageExtension } from "./language";
-import { editorThemeExtensions } from "./theme";
+import { createEditorThemeExtensions } from "./theme";
 import styles from "./CodeEditor.module.css";
 
 const WRITE_DEBOUNCE_MS = 500;
@@ -91,10 +91,10 @@ export function CodeEditor({ path, originalContent, initialContent, onSave }: Co
           highlightSpecialChars(),
           EditorView.lineWrapping,
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          editorThemeExtensions(),
+          createEditorThemeExtensions(),
           languageCompartment.of([]),
-          changeTracker(latestRef.current.originalContent),
-          editorFind(),
+          createChangeTracker(latestRef.current.originalContent),
+          createEditorFind(),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               scheduleWrite(update.state.doc.toString());

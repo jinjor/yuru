@@ -104,17 +104,17 @@ class FakeTerminalRuntimes {
 const createdSessions: InstanceType<typeof Sessions>[] = [];
 
 function createHarness() {
-  const errors = new Errors({ noticesChanged: () => {} });
+  const errors = new Errors({ onNoticesChanged: () => {} });
   const agents = new Agents({ errors });
-  const repos = new Repos({ repoListChanged: async () => {} });
+  const repos = new Repos({ onRepoListChanged: async () => {} });
   const gitHub = new GitHub({ errors });
   const worktrees = new Worktrees(
-    { notifyRepoListChanged: async () => {}, pullRequestChanged: () => {} },
+    { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
   const worktreeFiles = new WorktreeFiles({ errors, worktrees });
   const topics = new Topics(
-    { topicsChanged: async () => {} },
+    { onTopicsChanged: async () => {} },
     { repos, worktrees, worktreeFiles, errors },
   );
   const terminalRuntimes = new FakeTerminalRuntimes();
@@ -122,10 +122,10 @@ function createHarness() {
   const changedMainRepos: string[] = [];
   const sessions = new Sessions(
     {
-      topicSessionsChanged: async (topicId) => {
+      onTopicSessionsChanged: async (topicId) => {
         changedTopics.push(topicId);
       },
-      mainTerminalsChanged: async (repoId) => {
+      onMainTerminalsChanged: async (repoId) => {
         changedMainRepos.push(repoId);
       },
     },

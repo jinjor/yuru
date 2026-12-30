@@ -43,7 +43,7 @@ export function YuruUpdateRow() {
         title={state.reason}
       >
         <YuruUpdateRowIcon phase={state.phase} />
-        <span>{rowLabel(state)}</span>
+        <span>{getRowLabel(state)}</span>
       </button>
       {isReady && (
         <IconButton label="Update again" size="sm" onClick={startUpdate}>
@@ -77,7 +77,7 @@ function YuruUpdateRowIcon({ phase }: { phase: YuruUpdateState["phase"] }) {
   return <ArrowDownToLine size={12} strokeWidth={2} aria-hidden="true" />;
 }
 
-function rowLabel(state: YuruUpdateState): string {
+function getRowLabel(state: YuruUpdateState): string {
   switch (state.phase) {
     case "updating":
       return "Updating…";

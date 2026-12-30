@@ -1,6 +1,8 @@
 import type { WorktreeListItem } from "../../shared/worktrees";
 
-export function worktreeLabelText(worktree: Pick<WorktreeListItem, "branch" | "headSha">): string {
+export function getWorktreeLabelText(
+  worktree: Pick<WorktreeListItem, "branch" | "headSha">,
+): string {
   if (!worktree.headSha) {
     return "(no commits)";
   }

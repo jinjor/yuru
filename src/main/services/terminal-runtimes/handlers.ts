@@ -10,7 +10,7 @@ type TerminalRuntimesIpcName =
   | "terminalRuntimes:writePty"
   | "terminalRuntimes:resizePty";
 
-export function terminalRuntimesHandlers(terminalRuntimes: TerminalRuntimes): {
+export function createTerminalRuntimesHandlers(terminalRuntimes: TerminalRuntimes): {
   [K in TerminalRuntimesIpcName]: IpcHandler<K>;
 } {
   return {
@@ -20,7 +20,7 @@ export function terminalRuntimesHandlers(terminalRuntimes: TerminalRuntimes): {
     "terminalRuntimes:attachPty": (terminalRuntimeId) =>
       terminalRuntimes.attachPty(terminalRuntimeId),
     "terminalRuntimes:readyPty": (terminalRuntimeId) =>
-      terminalRuntimes.readyPty(terminalRuntimeId),
+      terminalRuntimes.markPtyReady(terminalRuntimeId),
     "terminalRuntimes:detachPty": (terminalRuntimeId) =>
       terminalRuntimes.detachPty(terminalRuntimeId),
     "terminalRuntimes:writePty": (terminalRuntimeId, data) => {

@@ -9,7 +9,7 @@ vi.mock("../../../../src/main/services/github/api.ts", async (importOriginal) =>
 }));
 import {
   fetchGitHubItems,
-  gitHubTargetKey,
+  buildGitHubTargetKey,
   type FetchedGitHubItem,
   type GitHubTarget,
 } from "../../../../src/main/services/github/api.ts";
@@ -45,11 +45,11 @@ function answerFetch(titles: { current: string }) {
   const requested: string[][] = [];
   vi.mocked(fetchGitHubItems).mockImplementation(async (targetsByRepoSlug) => {
     const targets = [...targetsByRepoSlug.values()].flat();
-    requested.push(targets.map(gitHubTargetKey));
+    requested.push(targets.map(buildGitHubTargetKey));
     return {
       items: new Map(
         targets.map((target): [string, FetchedGitHubItem] => [
-          gitHubTargetKey(target),
+          buildGitHubTargetKey(target),
           item(titles.current),
         ]),
       ),
@@ -94,8 +94,8 @@ test("まだ取っていない対象を頼まれたら、次の巡回を待た�
   await waitFor(() => requested.length === 2);
 
   assert.deepEqual(requested[1], [
-    gitHubTargetKey(numberTarget(1)),
-    gitHubTargetKey(numberTarget(2)),
+    buildGitHubTargetKey(numberTarget(1)),
+    buildGitHubTargetKey(numberTarget(2)),
   ]);
 });
 
@@ -112,6 +112,6 @@ test("どの頼みにも入っていない対象は巡回から外し、手元�
   gitHubStatus.subscribe(() => {}).setTargets([numberTarget(2)]);
   await waitFor(() => requested.length === 2);
 
-  assert.deepEqual(requested[1], [gitHubTargetKey(numberTarget(2))]);
+  assert.deepEqual(requested[1], [buildGitHubTargetKey(numberTarget(2))]);
   assert.deepEqual(gitHubStatus.get(numberTarget(1)), { kind: "pending" });
 });

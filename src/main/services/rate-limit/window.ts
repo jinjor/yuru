@@ -2,7 +2,7 @@ import type { PlanUsageWindow, ProviderPlanUsage } from "../../../shared/plan-us
 
 const EXHAUSTED_PERCENT = 100;
 
-function planUsageWindows(usage: ProviderPlanUsage): PlanUsageWindow[] {
+function listPlanUsageWindows(usage: ProviderPlanUsage): PlanUsageWindow[] {
   if (usage.state !== "ok") {
     return [];
   }
@@ -12,7 +12,7 @@ function planUsageWindows(usage: ProviderPlanUsage): PlanUsageWindow[] {
 type RateLimitExhaustion = { kind: "available" } | { kind: "exhausted"; resetsAt: number | null };
 
 export function getRateLimitExhaustion(usage: ProviderPlanUsage): RateLimitExhaustion {
-  const exhausted = planUsageWindows(usage).filter(
+  const exhausted = listPlanUsageWindows(usage).filter(
     (window) => window.usedPercent >= EXHAUSTED_PERCENT,
   );
   if (exhausted.length === 0) {
@@ -29,7 +29,10 @@ export function isRateLimitResetDue(resetsAt: number | null, now: number): boole
   return resetsAt !== null && now >= resetsAt;
 }
 
-export function nextResetDelayMs(resetsAt: readonly (number | null)[], now: number): number | null {
+export function computeNextResetDelayMs(
+  resetsAt: readonly (number | null)[],
+  now: number,
+): number | null {
   const known = resetsAt.flatMap((at) => (at === null ? [] : [at]));
   if (known.length === 0) {
     return null;

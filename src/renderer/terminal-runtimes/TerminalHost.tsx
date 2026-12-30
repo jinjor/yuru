@@ -122,7 +122,7 @@ export function TerminalHost({
 
     const textEncoder = new TextEncoder();
     term.attachCustomKeyEventHandler((event) => {
-      const sequence = terminalKeySequence(event);
+      const sequence = getTerminalKeySequence(event);
       if (sequence) {
         if (event.type === "keydown") {
           event.preventDefault();
@@ -275,7 +275,7 @@ function usePastePathDrop(onPathDrop: (path: string) => void): PastePathDropTarg
   }, [isDragOver, onPathDrop]);
 }
 
-function terminalKeySequence(event: KeyboardEvent): string | null {
+function getTerminalKeySequence(event: KeyboardEvent): string | null {
   if (event.key === "Enter" && event.shiftKey) {
     return "\x1b[13;2u";
   }

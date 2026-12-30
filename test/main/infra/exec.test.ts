@@ -13,7 +13,7 @@ import {
   spawnChildProcess,
   spawnDetachedProcess,
   stopChildProcesses,
-  withChildProcess,
+  runWithChildProcess,
 } from "../../../src/main/infra/exec.ts";
 
 const cwd = process.cwd();
@@ -136,7 +136,7 @@ async function readPidFile(file: string): Promise<number | undefined> {
 }
 
 function startSilentCommand(onChild: (child: ChildProcessWithoutNullStreams) => void) {
-  return withChildProcess("/bin/sh", ["-c", "while :; do sleep 1; done"], cwd, {}, (child) => {
+  return runWithChildProcess("/bin/sh", ["-c", "while :; do sleep 1; done"], cwd, {}, (child) => {
     onChild(child);
     return new Promise(() => {});
   });
@@ -155,7 +155,7 @@ test("やり取りの途中でも stopChildProcesses で子プロセスが終わ
   await assert.rejects(pending);
 });
 
-test("withChildProcess は stdin の EPIPE を捨て、やり取りを続ける", async () => {
+test("runWithChildProcess は stdin の EPIPE を捨て、やり取りを続ける", async () => {
   let child: ChildProcessWithoutNullStreams | undefined;
   const pending = startSilentCommand((spawned) => {
     child = spawned;
@@ -180,7 +180,7 @@ test("withChildProcess は stdin の EPIPE を捨て、やり取りを続ける"
   await assert.rejects(pending);
 });
 
-test("withChildProcess は EPIPE 以外の stdin のエラーを失敗として返す", async () => {
+test("runWithChildProcess は EPIPE 以外の stdin のエラーを失敗として返す", async () => {
   let child: ChildProcessWithoutNullStreams | undefined;
   const pending = startSilentCommand((spawned) => {
     child = spawned;
@@ -193,14 +193,14 @@ test("withChildProcess は EPIPE 以外の stdin のエラーを失敗として�
 });
 
 for (const completes of [true, false]) {
-  test(`withChildProcess は${completes ? "応答後" : "時間切れ後"}も SIGTERM を無視する子の終了を待つ`, async (t) => {
+  test(`runWithChildProcess は${completes ? "応答後" : "時間切れ後"}も SIGTERM を無視する子の終了を待つ`, async (t) => {
     let child: ChildProcessWithoutNullStreams | undefined;
     t.onTestFinished(() => {
       if (child?.exitCode === null && child.signalCode === null) {
         child.kill("SIGKILL");
       }
     });
-    const pending = withChildProcess(
+    const pending = runWithChildProcess(
       process.execPath,
       [
         "-e",
