@@ -1,6 +1,5 @@
 {
   "infra-isolation": {
-    "renderer/lib/LineStatLabel.tsx: imports shared/changes.ts": "行増減表示の型を shared/changes.ts に依存している。props を汎用型にするか changes 側へ移す。",
     "renderer/lib/gitStatus.ts: imports shared/changes.ts": "git status 表示ロジックが shared/changes.ts に依存している。汎用型にするか changes 側へ移す。"
   },
   "no-unused-public-methods": {

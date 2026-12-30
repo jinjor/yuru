@@ -1,8 +1,12 @@
-import type { GitLineStat } from "../../shared/changes";
 import styles from "./LineStatLabel.module.css";
 
+interface LineStat {
+  added: number;
+  deleted: number;
+}
+
 interface LineStatLabelProps {
-  lineStat: GitLineStat;
+  lineStat: LineStat;
   className?: string;
 }
 
