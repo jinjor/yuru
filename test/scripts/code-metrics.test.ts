@@ -4,10 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
 import {
-  checkThresholds,
   diffSnapshots,
   formatSnapshotDiff,
-  formatThresholdWarnings,
   measure,
   summarize,
   toSnapshot,
@@ -702,14 +700,6 @@ test("スナップショットの差分は、変化した指標だけ意図つ�
   assert.match(formatted, /React のルールを止めるコメント: 3 -> 1 \(-2\)/);
   assert.match(formatted, /意図:/);
   assert.doesNotMatch(formatted, /src の行数/);
-});
-
-test("目安を下回る指標の警告を整形する", () => {
-  assert.equal(checkThresholds({ directoryModularity: 0.3 }).length, 0);
-  const warnings = checkThresholds({ directoryModularity: 0.2999 });
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0].definition.key, "directoryModularity");
-  assert.match(formatThresholdWarnings(warnings), /警告:.*目安 0\.3 を下回っています/);
 });
 
 test("scripts/code-metrics-snapshot.json が現在の src と一致している", () => {

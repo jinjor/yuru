@@ -87,7 +87,7 @@ test("buildMetricsReport は渡された備考を行と表に載せ、悪化し�
   assertVerticalPipesAligned(report.table);
 });
 
-test("buildMetricsReport は min が無くても higherIsBetter な指標の増減を正しく良悪判定する", () => {
+test("buildMetricsReport は higherIsBetter な指標の増減を正しく良悪判定する", () => {
   const report = buildMetricsReport({
     codeMetrics: {
       before: { unitModularity: 0.34, featureModularity: 0.68 },
@@ -214,8 +214,7 @@ test("buildMetricsReport は悪化した指標にだけ備考プレースホル�
     assert.equal(dataLines[i].includes("（要記入）"), report.rows[i].worsened);
   }
 
-  // 参考情報に目安割れ・増加テスト・新規/削除テスト件数が含まれる。
-  assert.ok(report.hints.some((hint) => hint.includes("目安 0.3 を下回っています")));
+  // 参考情報に増加テスト・新規/削除テスト件数が含まれる。
   assert.ok(report.hints.some((hint) => hint.includes("a.test.ts › kept (10 -> 14, +4)")));
   assert.ok(report.hints.some((hint) => hint.includes("新規 1 件・削除 1 件")));
   assert.ok(report.hints.some((hint) => hint.includes("a.test.ts › kept (200 -> 215, +15)")));

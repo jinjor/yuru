@@ -81,13 +81,12 @@ function readJsonFromGit(repoRoot, baseRef, relativePath) {
 
 function collectCodeMetricsRows(beforeSnapshot, afterSnapshot) {
   if (!isObject(afterSnapshot)) {
-    return { rows: [], hints: [] };
+    return [];
   }
   const diffs = diffSnapshots(beforeSnapshot, afterSnapshot);
   const rows = [];
-  const hints = [];
   for (const { definition, before, after, delta } of diffs) {
-    const higherIsBetter = definition.higherIsBetter ?? definition.min !== undefined;
+    const higherIsBetter = Boolean(definition.higherIsBetter);
     const worsened = delta !== null && (higherIsBetter ? delta < 0 : delta > 0);
     rows.push({
       category: "品質",
@@ -95,11 +94,8 @@ function collectCodeMetricsRows(beforeSnapshot, afterSnapshot) {
       change: formatChange(before, after, delta),
       worsened,
     });
-    if (definition.min !== undefined && after < definition.min) {
-      hints.push(`品質 / ${definition.label}: 目安 ${definition.min} を下回っています`);
-    }
   }
-  return { rows, hints };
+  return rows;
 }
 
 function sumExecTestCommands(testsMap, testNames) {
@@ -329,14 +325,14 @@ function findNote(row, notes) {
 }
 
 export function buildMetricsReport({ codeMetrics, execCounts, renderCounts, notes = {} }) {
-  const code = collectCodeMetricsRows(codeMetrics?.before ?? null, codeMetrics?.after ?? null);
+  const codeRows = collectCodeMetricsRows(codeMetrics?.before ?? null, codeMetrics?.after ?? null);
   const exec = collectExecCountRows(execCounts?.before ?? null, execCounts?.after ?? null);
   const render = collectRenderCountRows(renderCounts?.before ?? null, renderCounts?.after ?? null);
-  const rows = [...code.rows, ...exec.rows, ...render.rows].map((row) => ({
+  const rows = [...codeRows, ...exec.rows, ...render.rows].map((row) => ({
     ...row,
     note: findNote(row, notes),
   }));
-  const hints = [...code.hints, ...exec.hints, ...render.hints];
+  const hints = [...exec.hints, ...render.hints];
   return {
     rows,
     hints,
@@ -380,7 +376,7 @@ if (invokedUrl === import.meta.url) {
   const report = reportRepositoryMetrics(process.cwd(), baseRef);
   console.log(report.table);
   if (report.hints.length > 0) {
-    console.log("\n備考の参考（増加したテスト・目安）:");
+    console.log("\n備考の参考（増加したテスト）:");
     for (const hint of report.hints) {
       console.log(`- ${hint}`);
     }

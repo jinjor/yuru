@@ -1927,10 +1927,8 @@ export const METRIC_DEFINITIONS = [
   {
     key: "directoryModularity",
     label: "ディレクトリのモジュール性（-0.5〜1、高いほど良い）",
-    intent: "import し合うファイルが同じディレクトリにまとまっている度合い。目安は 0.3 以上。",
-    featured: true,
+    intent: "import し合うファイルが同じディレクトリにまとまっている度合い。",
     higherIsBetter: true,
-    min: 0.3,
     read: (s) => s.directoryModularity,
   },
   {
@@ -2225,26 +2223,6 @@ export function formatSnapshotDiff(diffs) {
   return lines.join("\n");
 }
 
-export function checkThresholds(snapshot) {
-  const violations = [];
-  for (const definition of METRIC_DEFINITIONS) {
-    const value = snapshot[definition.key];
-    if (definition.min !== undefined && value < definition.min) {
-      violations.push({ definition, value, min: definition.min });
-    }
-  }
-  return violations;
-}
-
-export function formatThresholdWarnings(warnings) {
-  return warnings
-    .map(
-      ({ definition, value, min }) =>
-        `警告: ${definition.label}: ${value}（目安 ${min} を下回っています。近いうちに構造を見直して回復を検討してください）\n  意図: ${definition.intent}`,
-    )
-    .join("\n");
-}
-
 function readSnapshotFile(filePath) {
   if (!filePath || !fs.existsSync(filePath)) {
     return null;
@@ -2311,10 +2289,6 @@ if (invokedUrl === import.meta.url) {
     const diffs = diffSnapshots(previous, current);
     fs.writeFileSync(snapshotPath, `${JSON.stringify(current, null, 2)}\n`);
     console.log(formatSnapshotDiff(diffs));
-    const warnings = checkThresholds(current);
-    if (warnings.length > 0) {
-      console.warn(`\n${formatThresholdWarnings(warnings)}`);
-    }
   } else if (checkPath) {
     const current = toSnapshot(summary);
     const previous = readSnapshotFile(checkPath);
@@ -2323,10 +2297,6 @@ if (invokedUrl === import.meta.url) {
       console.error(formatSnapshotDiff(diffs));
       console.error(`\n${checkPath} が最新と一致しません。npm run metrics で更新してください。`);
       process.exitCode = 1;
-    }
-    const warnings = checkThresholds(current);
-    if (warnings.length > 0) {
-      console.warn(`\n${formatThresholdWarnings(warnings)}`);
     }
   } else {
     printReport(metrics);

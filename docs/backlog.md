@@ -22,7 +22,6 @@
 | P36 | polish | Lint | `no-unused-public-methods` の例外（`PtyTerminal.hasExited`）を解消するため、呼び出し側を名前ではなく型で判定する |
 | I31 | investigate | Code / Lint | renderer の構造ルールを再考する |
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
-| I32 | investigate | Code / Metrics | ファイルを無駄に分割すれば「モジュール性」の値をハックできる問題の対策を考える |
 | F100 | feature | Sessions | 再起動前に動いていたセッションを自動で resume する |
 | P50 | polish | API / Sessions | CLI から作成した新規 topic のセッションを最初から primary にする |
 

@@ -252,12 +252,10 @@ function listTagsByCommit() {
 }
 
 function renderDashboardHtml(records) {
-  const definitions = METRIC_DEFINITIONS.map(({ key, label, intent, featured, min }) => ({
+  const definitions = METRIC_DEFINITIONS.map(({ key, label, intent }) => ({
     key,
     label,
     intent,
-    featured: Boolean(featured),
-    min: min ?? null,
   }));
   const payload = JSON.stringify({ definitions, records }).replaceAll("<", "\\u003c");
   return `<!DOCTYPE html>
@@ -271,13 +269,13 @@ function renderDashboardHtml(records) {
     color-scheme: light dark;
     --bg: #ffffff; --panel: #faf9f7; --fg: #1f1e1d; --muted: #6b6a68;
     --line: #e5e3df; --accent: #2563eb; --accent-fill: rgba(37, 99, 235, 0.10);
-    --good: #15803d; --bad: #b91c1c; --tip-bg: #ffffff; --tip-border: #d6d3ce;
+    --tip-bg: #ffffff; --tip-border: #d6d3ce;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #1f1e1d; --panel: #262624; --fg: #ecebe8; --muted: #a8a6a1;
       --line: #3a3936; --accent: #60a5fa; --accent-fill: rgba(96, 165, 250, 0.14);
-      --good: #4ade80; --bad: #f87171; --tip-bg: #2b2a28; --tip-border: #45433f;
+      --tip-bg: #2b2a28; --tip-border: #45433f;
     }
   }
   * { box-sizing: border-box; }
@@ -294,13 +292,6 @@ function renderDashboardHtml(records) {
   .tag-pill { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--accent-fill); color: var(--accent); border: 1px solid var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
-  .card.featured { grid-column: 1 / -1; border-color: var(--accent); padding: 16px 18px; }
-  .card.featured h2 { font-size: 16px; }
-  .card.featured .values { font-size: 14px; color: var(--fg); font-weight: 600; }
-  .card.featured .chart { height: 170px; }
-  .badge { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: middle; }
-  .badge-ok { background: rgba(21, 128, 61, 0.14); color: var(--good); }
-  .badge-bad { background: rgba(185, 28, 28, 0.14); color: var(--bad); }
   .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .card h2 { margin: 0; font-size: 13px; font-weight: 600; }
   .values { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
@@ -503,56 +494,47 @@ function render() {
     return Math.round(v).toLocaleString("en-US");
   }
 
+  const plotH = H - PAD_T - PAD_B;
   for (const def of DATA.definitions) {
     const vals = rows.map((r) => r.snapshot[def.key] ?? 0);
-    const chartW = def.featured ? 960 : W;
-    const chartH = def.featured ? 156 : H;
-    const chartPlotH = chartH - PAD_T - PAD_B;
-    const isFloat = def.min !== null || vals.some((v) => !Number.isInteger(v));
-    const min = def.min !== null ? Math.min(...vals, def.min) : Math.min(...vals);
-    const max = def.min !== null ? Math.max(...vals, def.min) : Math.max(...vals);
+    const isFloat = vals.some((v) => !Number.isInteger(v));
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
     const span = max - min || 1;
     const mid = min + (max - min) / 2;
-    const xAt = (i) => rows.length <= 1 ? chartW / 2 : (i / (rows.length - 1)) * chartW;
-    const yAt = (v) => PAD_T + chartPlotH - ((v - min) / span) * chartPlotH;
+    const xAt = (i) => rows.length <= 1 ? W / 2 : (i / (rows.length - 1)) * W;
+    const yAt = (v) => PAD_T + plotH - ((v - min) / span) * plotH;
 
     const points = vals.map((v, i) => xAt(i).toFixed(1) + "," + yAt(v).toFixed(1)).join(" ");
-    const area = "0," + (PAD_T + chartPlotH) + " " + points + " " + chartW + "," + (PAD_T + chartPlotH);
+    const area = "0," + (PAD_T + plotH) + " " + points + " " + W + "," + (PAD_T + plotH);
     const latestVal = vals[vals.length - 1];
-    const gridLines = [PAD_T, PAD_T + chartPlotH / 2, PAD_T + chartPlotH]
-      .map((y) => '<line x1="0" y1="' + y.toFixed(1) + '" x2="' + chartW + '" y2="' + y.toFixed(1) + '" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"></line>')
+    const gridLines = [PAD_T, PAD_T + plotH / 2, PAD_T + plotH]
+      .map((y) => '<line x1="0" y1="' + y.toFixed(1) + '" x2="' + W + '" y2="' + y.toFixed(1) + '" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"></line>')
       .join("");
-    const minLine = def.min !== null
-      ? '<line x1="0" y1="' + yAt(def.min).toFixed(1) + '" x2="' + chartW + '" y2="' + yAt(def.min).toFixed(1) + '" stroke="var(--good)" stroke-dasharray="4,3" stroke-width="1.2" vector-effect="non-scaling-stroke"></line>'
-      : "";
     const tagMarks = rows
       .map((r, i) => {
         if (!r.tags || r.tags.length === 0) return "";
         const x = xAt(i).toFixed(1);
-        return '<line x1="' + x + '" y1="' + PAD_T + '" x2="' + x + '" y2="' + (PAD_T + chartPlotH) + '" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="2,2" stroke-width="1" vector-effect="non-scaling-stroke"></line>';
+        return '<line x1="' + x + '" y1="' + PAD_T + '" x2="' + x + '" y2="' + (PAD_T + plotH) + '" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="2,2" stroke-width="1" vector-effect="non-scaling-stroke"></line>';
       })
       .join("");
-    const badge = def.min !== null
-      ? '<span class="badge ' + (latestVal >= def.min ? "badge-ok" : "badge-bad") + '">' +
-        (latestVal >= def.min ? "OK (目安 ≥ " + def.min + ")" : "目安割れ (< " + def.min + ")") + '</span>'
-      : "";
 
     const card = document.createElement("section");
-    card.className = def.featured ? "card featured" : "card";
+    card.className = "card";
     card.innerHTML =
-      '<div class="card-head"><h2>' + def.label + badge + '</h2>' +
+      '<div class="card-head"><h2>' + def.label + '</h2>' +
       '<span class="values">' + formatNum(vals[0]) + ' → ' + formatNum(latestVal) +
       ' (' + formatDelta(vals[0], latestVal) + ')</span></div>' +
       (def.intent ? '<p class="intent">' + def.intent + '</p>' : "") +
       '<div class="chart-wrap">' +
       '<div class="y-axis"><span>' + formatAxisNum(max, isFloat, max - mid) + '</span><span>' + formatAxisNum(mid, isFloat, max - mid) + '</span><span>' + formatAxisNum(min, isFloat, max - mid) + '</span></div>' +
-      '<div class="chart"><svg viewBox="0 0 ' + chartW + ' ' + chartH + '" preserveAspectRatio="none">' +
+      '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
       gridLines +
       '<polygon points="' + area + '" fill="var(--accent-fill)"></polygon>' +
-      minLine + tagMarks +
-      '<polyline points="' + points + '" fill="none" stroke="var(--accent)" stroke-width="' + (def.featured ? "2" : "1.6") + '" vector-effect="non-scaling-stroke"></polyline>' +
-      '<rect class="brush" x="0" y="' + PAD_T + '" width="0" height="' + chartPlotH + '" fill="var(--accent-fill)" stroke="var(--accent)" stroke-width="1" vector-effect="non-scaling-stroke" style="display:none"></rect>' +
-      '<line class="cross" x1="0" y1="' + PAD_T + '" x2="0" y2="' + (PAD_T + chartPlotH) + '" stroke="var(--muted)" stroke-dasharray="2,2" stroke-width="1" style="display:none" vector-effect="non-scaling-stroke"></line>' +
+      tagMarks +
+      '<polyline points="' + points + '" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline>' +
+      '<rect class="brush" x="0" y="' + PAD_T + '" width="0" height="' + plotH + '" fill="var(--accent-fill)" stroke="var(--accent)" stroke-width="1" vector-effect="non-scaling-stroke" style="display:none"></rect>' +
+      '<line class="cross" x1="0" y1="' + PAD_T + '" x2="0" y2="' + (PAD_T + plotH) + '" stroke="var(--muted)" stroke-dasharray="2,2" stroke-width="1" style="display:none" vector-effect="non-scaling-stroke"></line>' +
       '<circle class="dot" r="3.5" fill="var(--accent)" style="display:none"></circle>' +
       '</svg></div>' +
       '</div>';
