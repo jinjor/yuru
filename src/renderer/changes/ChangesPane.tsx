@@ -3,7 +3,6 @@ import { useId, useState } from "react";
 import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../shared/changes";
 import { isTestFile } from "../files/testFile";
 import type { PreviewSelection } from "../preview/previewSelection";
-import { getStatusColor, getStatusLabel } from "../lib/gitStatus";
 import { LineStatLabel } from "../lib/LineStatLabel";
 import { buildChangeSections, type ChangeSection } from "./changes";
 import { EmptyState } from "../lib/EmptyState";
@@ -18,6 +17,32 @@ interface ChangesPaneProps {
   terminalDropPathPrefix: string;
   previewSelection: PreviewSelection | null;
   worktreeId: string;
+}
+
+function getStatusColor(status: string): string {
+  switch (status) {
+    case "M":
+      return "#e2c08d";
+    case "A":
+    case "R":
+    case "??":
+      return "#73c991";
+    case "D":
+      return "#c74e39";
+    case "!":
+      return "#f08f86";
+    default:
+      return "#888";
+  }
+}
+
+function getStatusLabel(status: string): string {
+  switch (status) {
+    case "??":
+      return "U";
+    default:
+      return status;
+  }
 }
 
 export function ChangesPane({

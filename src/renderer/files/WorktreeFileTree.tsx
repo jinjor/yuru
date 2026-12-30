@@ -9,7 +9,7 @@ import {
   isIgnoredPath,
   getTreeStatus,
   type TreeStatus,
-} from "../lib/gitStatus";
+} from "./gitStatus";
 import { Button } from "../lib/Button";
 import { resolveAbsolutePath } from "../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";

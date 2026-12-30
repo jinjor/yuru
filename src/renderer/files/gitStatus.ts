@@ -17,32 +17,6 @@ function getStatusPriority(status: string): number {
   }
 }
 
-export function getStatusColor(status: string): string {
-  switch (status) {
-    case "M":
-      return "#e2c08d";
-    case "A":
-    case "R":
-    case "??":
-      return "#73c991";
-    case "D":
-      return "#c74e39";
-    case "!":
-      return "#f08f86";
-    default:
-      return "#888";
-  }
-}
-
-export function getStatusLabel(status: string): string {
-  switch (status) {
-    case "??":
-      return "U";
-    default:
-      return status;
-  }
-}
-
 export type TreeStatus = "modified" | "added" | "conflicted";
 
 export function getTreeStatus(status?: string): TreeStatus | null {
