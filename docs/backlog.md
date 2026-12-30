@@ -24,6 +24,7 @@
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
 | F100 | feature | Sessions | 再起動前に動いていたセッションを自動で resume する |
 | P50 | polish | API / Sessions | CLI から作成した新規 topic のセッションを最初から primary にする |
+| P52 | polish | Code / Metrics | パフォーマンス指標の差分を % で表示 |
 
 ## Next
 
