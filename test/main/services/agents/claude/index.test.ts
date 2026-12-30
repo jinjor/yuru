@@ -76,8 +76,6 @@ function sessionContext(repoPath: string, extra: { initialPrompt?: string; model
     sessionId: "session-1",
     repoPath,
     topicName: "Fix CI",
-    worktrees: [{ label: "main", worktreePath: repoPath, branch: "main" }],
-    focusWorktreePath: null,
     ...extra,
   };
 }

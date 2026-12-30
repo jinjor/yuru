@@ -250,7 +250,7 @@ export class Topics {
     const repoList = await this.services.worktrees.listRepos();
     for (const worktree of repoList.flatMap((repo) => repo.taskWorktrees)) {
       if ((await resolveExistingRealPath(worktree.worktreePath)) === realPath) {
-        this.linkWorktree(topicId, worktree.worktreePath, true);
+        this.linkWorktree(topicId, worktree.worktreePath);
         return worktree.worktreePath;
       }
     }
@@ -266,7 +266,7 @@ export class Topics {
     }
   }
 
-  linkWorktree(topicId: string, worktreePath: string, createdByTopic: boolean): void {
+  private linkWorktree(topicId: string, worktreePath: string): void {
     const key = path.resolve(worktreePath);
     const changed = updateTopicsFile((stored) => {
       const topic = findStoredTopic(stored, topicId);
@@ -274,7 +274,7 @@ export class Topics {
       if (!topic || (repoPath !== undefined && path.resolve(repoPath) === key)) {
         return false;
       }
-      return linkStoredWorktree(topic, key, createdByTopic);
+      return linkStoredWorktree(topic, key, true);
     });
     if (changed) {
       void this.dependencies.onTopicsChanged();

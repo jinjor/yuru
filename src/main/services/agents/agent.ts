@@ -44,8 +44,6 @@ export interface SessionContext {
   sessionId: string;
   repoPath: string;
   topicName: string;
-  worktrees: readonly { label: string; worktreePath: string; branch: string | null }[];
-  focusWorktreePath: string | null;
   initialPrompt?: string;
   model?: string;
 }

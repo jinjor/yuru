@@ -18,7 +18,7 @@ Commands:
   yuru review unmark --worktree <path> <file...>
               Clear the reviewed mark from changed files in a worktree
   yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>]
-              [--worktree <path>] [--model <model>] [--prompt <text>]
+              [--repo <path>] [--model <model>] [--prompt <text>]
               Create a provider session in the current or a new topic
   yuru help   Show this message
 `);

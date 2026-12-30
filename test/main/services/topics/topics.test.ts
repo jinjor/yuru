@@ -24,6 +24,20 @@ const { WorktreeFiles } =
   await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
 const { Topics } = await import("../../../../src/main/services/topics/topics.ts");
+const { updateTopicsFile } = await import("../../../../src/main/services/topics/store.ts");
+const { findStoredTopic, linkStoredWorktree } =
+  await import("../../../../src/main/services/topics/topic-records.ts");
+
+function linkStoredWorktreeToTopic(
+  topicId: string,
+  worktreePath: string,
+  createdByTopic: boolean,
+): void {
+  updateTopicsFile((stored) => {
+    const topic = findStoredTopic(stored, topicId);
+    return topic ? linkStoredWorktree(topic, path.resolve(worktreePath), createdByTopic) : false;
+  });
+}
 
 function runGit(args: string[], cwd: string): void {
   const env: NodeJS.ProcessEnv = {
@@ -75,7 +89,7 @@ async function createWorktree(
   const worktreePath = path.join(repoPath, ".yuru", "worktrees", branchName.replace(/\//g, "-"));
   runGit(["worktree", "add", "-q", "-b", branchName, worktreePath], repoPath);
   if (topicId !== null) {
-    topics.linkWorktree(topicId, worktreePath, true);
+    await topics.linkCreatedWorktree(topicId, worktreePath);
   }
   return worktreePath;
 }
@@ -150,15 +164,6 @@ test("topic の端末から作った worktree は、その topic が作った wo
   );
 });
 
-test("linkWorktree は repo の main を紐づけない", async () => {
-  const { topics } = createHarness();
-  const topicId = await createTopic(topics, "Topic");
-
-  topics.linkWorktree(topicId, repoPath, false);
-
-  assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
-});
-
 test("session の git が作った worktree は、登録された repo の worktree に読み替えて、その topic が作ったものとして紐づける", async () => {
   const { topics } = createHarness();
   const topicId = await createTopic(topics, "Direct");
@@ -210,8 +215,8 @@ test("listTopicCloseTargets は topic が作り、ほかの topic が使って�
   const own = await createWorktree(topics, topicId, "own");
   const shared = await createWorktree(topics, topicId, "shared");
   const borrowed = await createWorktree(topics, null, "borrowed");
-  topics.linkWorktree(otherTopicId, shared, false);
-  topics.linkWorktree(topicId, borrowed, false);
+  linkStoredWorktreeToTopic(otherTopicId, shared, false);
+  linkStoredWorktreeToTopic(topicId, borrowed, false);
   fs.writeFileSync(path.join(own, "dirty.txt"), "change");
 
   assert.deepEqual(
@@ -226,7 +231,7 @@ test("closeTopic は topic が作った worktree を未コミットの変更ご�
   const otherTopicId = await createTopic(topics, "Other");
   const own = await createWorktree(topics, topicId, "own");
   const borrowed = await createWorktree(topics, null, "borrowed");
-  topics.linkWorktree(topicId, borrowed, false);
+  linkStoredWorktreeToTopic(topicId, borrowed, false);
   fs.writeFileSync(path.join(own, "dirty.txt"), "change");
   topics.saveSelection({ kind: "topic", topicId });
   const stopped: string[] = [];
@@ -262,7 +267,7 @@ test("worktree を消すと、紐づけていたすべての topic から外す"
   const topicId = await createTopic(topics, "Topic");
   const otherTopicId = await createTopic(topics, "Other");
   const worktreePath = await createWorktree(topics, topicId, "removed");
-  topics.linkWorktree(otherTopicId, worktreePath, false);
+  linkStoredWorktreeToTopic(otherTopicId, worktreePath, false);
   const [worktree] = (await topics.listTopicWorktrees(topicId)).slice(1);
 
   await worktrees.executeRemoval(worktree.worktreeId, false);

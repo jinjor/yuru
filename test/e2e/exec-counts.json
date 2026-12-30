@@ -2226,7 +2226,7 @@
       "claude": 2,
       "codex": 1,
       "devin": 1,
-      "git diff": 12,
+      "git diff": 10,
       "git for-each-ref": 3,
       "git merge-base": 3,
       "git remote": 1,

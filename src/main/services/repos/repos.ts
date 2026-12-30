@@ -1,6 +1,16 @@
+import fs from "fs";
+import path from "path";
 import { isSupportedGitRepo } from "../../infra/git/repo.js";
 import type { RepoMetadata } from "../../metadata.js";
 import { loadRepos, removeRepos, saveRepoOrder } from "./repo-metadata.js";
+
+function normalizeRepoPath(repoPath: string): string {
+  try {
+    return fs.realpathSync(repoPath);
+  } catch {
+    return path.resolve(repoPath);
+  }
+}
 
 interface ReposDependencies {
   onRepoListChanged(): Promise<void>;
@@ -19,6 +29,11 @@ export class Repos {
 
   findById(repoId: string): RepoMetadata | null {
     return loadRepos().find((repo) => repo.id === repoId) ?? null;
+  }
+
+  findByPath(repoPath: string): RepoMetadata | null {
+    const target = normalizeRepoPath(repoPath);
+    return loadRepos().find((repo) => normalizeRepoPath(repo.repoPath) === target) ?? null;
   }
 
   async reorderRepos(repoIds: string[]): Promise<void> {

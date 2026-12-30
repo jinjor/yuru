@@ -15,11 +15,6 @@ const context = {
   sessionId: "session-1",
   repoPath: "/repo",
   topicName: "Fix CI",
-  worktrees: [
-    { label: "main", worktreePath: "/repo", branch: "main" },
-    { label: "ci-perms", worktreePath: "/repo/.yuru/worktrees/ci-perms", branch: "ci-perms" },
-  ],
-  focusWorktreePath: null,
 };
 
 // ユーザーが Yuru のホームに置いて、既定の文面を差し替えるファイル。
@@ -36,26 +31,14 @@ afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-test("default session context は専用の worktree を切るよう促し、topic の worktree を並べる", async () => {
+test("default session context は専用の worktree を切るよう促し、worktree 一覧は載せない", async () => {
   const prompt = await loadSessionContextPrompt(context);
 
   assert.match(prompt, /topic 'Fix CI'/);
   assert.match(prompt, /create a dedicated worktree with `git worktree add`/);
   assert.match(prompt, /\.yuru\/worktrees\/<branch-name>/);
-  assert.match(
-    prompt,
-    /main \(\/repo, branch main\), ci-perms \(\/repo\/\.yuru\/worktrees\/ci-perms/,
-  );
+  assert.doesNotMatch(prompt, /Worktrees linked to this topic/);
   assert.doesNotMatch(prompt, /as the working directory for this task/);
-});
-
-test("default session context は対象の worktree があれば、そこで作業するよう伝える", async () => {
-  const prompt = await loadSessionContextPrompt({
-    ...context,
-    focusWorktreePath: "/repo/.yuru/worktrees/ci-perms",
-  });
-
-  assert.match(prompt, /Use \/repo\/\.yuru\/worktrees\/ci-perms as the working directory/);
 });
 
 test("default session context は GitHub Issue / PR の表記を指示する", async () => {

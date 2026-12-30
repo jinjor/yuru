@@ -34,15 +34,13 @@ When run from a session that belongs to a Yuru topic, this adds the new session 
 --new-topic <name>
 ```
 
-When run outside a topic (for example from a repository's `main` terminal), Yuru creates a new topic automatically; `--new-topic <name>` sets its name explicitly instead of deriving one from `--prompt` or `--worktree`.
+When run outside a topic (for example from a repository's `main` terminal), Yuru creates a new topic automatically; `--new-topic <name>` sets its name explicitly instead of deriving one from `--prompt`.
 
-The session starts in the repository root. To have it work in an existing worktree, including one in another repository, add:
+The session starts in the repository root. To create a new topic in a specific registered repository (for example, another repository), add:
 
 ```sh
---worktree <absolute-worktree-path>
+--repo <absolute-repo-path>
 ```
-
-Yuru links that worktree to the topic and tells the new session to work there.
 
 To select a model, add:
 

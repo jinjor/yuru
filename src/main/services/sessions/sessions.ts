@@ -1,5 +1,4 @@
 import { randomUUID } from "crypto";
-import path from "path";
 import type { AgentId } from "../../../shared/agents.js";
 import type { Result } from "../../../shared/result.js";
 import type {
@@ -19,7 +18,6 @@ import type {
   TerminalRuntimes,
 } from "../terminal-runtimes/index.js";
 import type { StoredTopic, Topics } from "../topics/index.js";
-import type { Worktrees } from "../worktrees/index.js";
 import { createTerminalEnv } from "./terminal-env.js";
 import { deriveTopicNameFromPrompt } from "./topic-name.js";
 
@@ -30,7 +28,6 @@ interface SessionsEvents {
 
 interface SessionsServices {
   repos: Repos;
-  worktrees: Worktrees;
   topics: Topics;
   agents: Agents;
   terminalRuntimes: TerminalRuntimes;
@@ -41,7 +38,6 @@ interface ApiSessionRequest {
   topicId: string | null;
   topicName?: string;
   repoPath: string | null;
-  worktreePath: string | null;
   provider: AgentId;
   initialPrompt?: string;
   model?: string;
@@ -118,9 +114,7 @@ export class Sessions {
       if (!topic) {
         throw new Error("This topic no longer exists.");
       }
-      const terminalRuntimeId = await this.startNewSession(topic, provider, {
-        focusWorktreePath: null,
-      });
+      const terminalRuntimeId = await this.startNewSession(topic, provider, {});
       return { terminalRuntimeId };
     } finally {
       await this.events.onTopicSessionsChanged(topicId);
@@ -137,13 +131,7 @@ export class Sessions {
         this.services.errors.recordAppError({ code: "unknown", message: topic.error.message });
         return topic;
       }
-      const focusWorktreePath =
-        request.worktreePath === null ? null : path.resolve(request.worktreePath);
-      if (focusWorktreePath !== null) {
-        this.services.topics.linkWorktree(topic.data.id, focusWorktreePath, false);
-      }
       await this.startNewSession(topic.data, request.provider, {
-        focusWorktreePath,
         initialPrompt: request.initialPrompt,
         model: request.model,
       });
@@ -214,18 +202,14 @@ export class Sessions {
       const topic = this.services.topics.findTopic(request.topicId);
       return topic ? ok(topic) : fail({ message: "The topic of this session no longer exists." });
     }
-    const targetPath = request.worktreePath ?? request.repoPath;
-    const worktreeId = targetPath ? await this.services.worktrees.findWorktreeId(targetPath) : null;
-    const repo = worktreeId ? this.services.worktrees.findWorktreeRepo(worktreeId) : null;
+    const repo = request.repoPath ? this.services.repos.findByPath(request.repoPath) : null;
     if (!repo) {
       return fail({
-        message: `"${targetPath ?? ""}" does not belong to a repository registered in Yuru.`,
+        message: `"${request.repoPath ?? ""}" is not a repository registered in Yuru.`,
       });
     }
     const name =
-      request.topicName?.trim() ||
-      deriveTopicNameFromPrompt(request.initialPrompt) ||
-      (request.worktreePath ? path.basename(request.worktreePath) : "New topic");
+      request.topicName?.trim() || deriveTopicNameFromPrompt(request.initialPrompt) || "New topic";
     const created = await this.services.topics.createTopic(repo.id, name);
     const topic = created.ok ? this.services.topics.findTopic(created.data.topicId) : null;
     return topic ? ok(topic) : fail({ message: "Could not create a topic for this session." });
@@ -234,7 +218,7 @@ export class Sessions {
   private async startNewSession(
     topic: StoredTopic,
     provider: AgentId,
-    options: { focusWorktreePath: string | null; initialPrompt?: string; model?: string },
+    options: { initialPrompt?: string; model?: string },
   ): Promise<string> {
     const repo = this.services.repos.findById(topic.repoId);
     if (!repo) {
@@ -246,7 +230,6 @@ export class Sessions {
       sessionId,
       repoPath: repo.repoPath,
       topicName: topic.name,
-      worktrees: await this.services.topics.listTopicWorktrees(topic.id),
       ...options,
     });
     this.services.topics.updateTopicSessions(topic.id, (sessions) => [

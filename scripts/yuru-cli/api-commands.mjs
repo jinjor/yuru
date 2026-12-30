@@ -28,7 +28,7 @@ function parseCommandArgs(config, usage) {
 }
 
 const sessionCreateUsage =
-  "Usage: yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>] [--worktree <absolute-worktree-path>] [--model <model>] [--prompt <text>]";
+  "Usage: yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>] [--repo <absolute-repo-path>] [--model <model>] [--prompt <text>]";
 const agents = new Set(["claude", "codex", "devin", "antigravity"]);
 
 function parseSessionCreateArgs(args) {
@@ -37,7 +37,7 @@ function parseSessionCreateArgs(args) {
       args,
       options: {
         "new-topic": { type: "string" },
-        worktree: { type: "string" },
+        repo: { type: "string" },
         provider: { type: "string" },
         model: { type: "string" },
         prompt: { type: "string" },
@@ -45,33 +45,38 @@ function parseSessionCreateArgs(args) {
     },
     sessionCreateUsage,
   );
-  const { "new-topic": topicName, worktree: worktreePath, provider, model, prompt } = values;
+  const { "new-topic": topicName, repo: repoPath, provider, model, prompt } = values;
   if (
     !provider ||
     !agents.has(provider) ||
     (topicName !== undefined && !topicName.trim()) ||
+    (repoPath !== undefined && !path.isAbsolute(repoPath)) ||
     (model !== undefined && !model)
   ) {
     fail(sessionCreateUsage);
   }
-  return { topicName, worktreePath, provider, model, prompt };
+  return { topicName, repoPath, provider, model, prompt };
 }
 
 async function createSession(args) {
   const {
     topicName,
-    worktreePath: explicitWorktreePath,
+    repoPath: explicitRepoPath,
     provider,
     model,
     prompt,
   } = parseSessionCreateArgs(args);
   apiSocketPath();
-  // --new-topic があれば新しい topic を作る。無ければ、topic の session の端末からならその topic に
-  // session を加え、topic の外からなら --worktree か端末の repo に新しい topic を作る。
-  const topicId = topicName === undefined ? process.env.YURU_TOPIC_ID || undefined : undefined;
-  const repoPath = process.env.YURU_REPO_PATH || undefined;
-  if (!topicId && !explicitWorktreePath && !repoPath) {
-    fail("No session target is available. Pass --worktree <absolute-worktree-path>.");
+  // --new-topic や --repo があれば新しい topic を作る。無ければ、topic の session の端末からなら
+  // その topic に session を加え、topic の外からなら端末の repo に新しい topic を作る。
+  const topicId =
+    topicName === undefined && explicitRepoPath === undefined
+      ? process.env.YURU_TOPIC_ID || undefined
+      : undefined;
+  const repoPath =
+    topicId === undefined ? (explicitRepoPath ?? (process.env.YURU_REPO_PATH || undefined)) : undefined;
+  if (!topicId && !repoPath) {
+    fail("No session target is available. Pass --repo <absolute-repo-path>.");
   }
 
   let response;
@@ -80,7 +85,6 @@ async function createSession(args) {
       topicId,
       topicName,
       repoPath,
-      worktreePath: explicitWorktreePath,
       provider,
       model,
       prompt,

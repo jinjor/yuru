@@ -209,7 +209,7 @@ const sessions = new Sessions(
     apiSocketPath,
     yuruCliPath,
   },
-  { repos, worktrees, topics, agents, terminalRuntimes, errors },
+  { repos, topics, agents, terminalRuntimes, errors },
 );
 
 const rateLimit = new RateLimit(
@@ -459,7 +459,6 @@ app.whenReady().then(async () => {
             topicId: args.topicId ?? null,
             topicName: args.topicName,
             repoPath: args.repoPath ?? null,
-            worktreePath: args.worktreePath ?? null,
             provider: args.provider,
             initialPrompt: args.prompt,
             model: args.model,

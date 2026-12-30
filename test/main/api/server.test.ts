@@ -112,8 +112,6 @@ test("createApiRequestHandler は ping と session.create を処理する", asyn
       command: "session.create",
       args: {
         topicId: "topic-1",
-        repoPath: "/repo",
-        worktreePath: "/repo/.yuru/worktrees/child-task",
         provider: "devin",
         model: "selected-model",
         prompt: "Continue from the parent session.\nImplement step 3.",
@@ -123,19 +121,17 @@ test("createApiRequestHandler は ping と session.create を処理する", asyn
   );
   await handler({
     command: "session.create",
-    args: { repoPath: "/repo", topicName: "New feature", provider: "claude" },
+    args: { repoPath: "/other-repo", topicName: "New feature", provider: "claude" },
   });
   assert.deepEqual(calls, [
     {
       topicId: "topic-1",
-      repoPath: "/repo",
-      worktreePath: "/repo/.yuru/worktrees/child-task",
       provider: "devin",
       model: "selected-model",
       prompt: "Continue from the parent session.\nImplement step 3.",
     },
     {
-      repoPath: "/repo",
+      repoPath: "/other-repo",
       topicName: "New feature",
       provider: "claude",
     },
@@ -146,15 +142,16 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
   const handler = createApiRequestHandler(apiHandlers({}));
 
   for (const args of [
-    { worktreePath: "/repo/worktree", provider: "other" },
-    { worktreePath: "/repo/worktree", provider: "claude", prompt: 42 },
-    { worktreePath: "/repo/worktree", provider: "claude", model: "" },
-    { worktreePath: "relative/worktree", provider: "claude" },
+    { repoPath: "/repo", provider: "other" },
+    { repoPath: "/repo", provider: "claude", prompt: 42 },
+    { repoPath: "/repo", provider: "claude", model: "" },
+    { repoPath: "relative/repo", provider: "claude" },
     { provider: "claude" },
     { topicId: "", provider: "claude" },
     { repoPath: "/repo", topicName: "", provider: "claude" },
     { repoPath: "/repo", topicName: "   ", provider: "claude" },
     { topicId: "topic-1", topicName: "New feature", provider: "claude" },
+    { topicId: "topic-1", repoPath: "/other-repo", provider: "claude" },
   ]) {
     const result = await handler({ command: "session.create", args });
     assert.equal(result.ok, false);

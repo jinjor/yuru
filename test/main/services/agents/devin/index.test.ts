@@ -138,8 +138,6 @@ function launchSession(workDir: string, sessionId: string) {
     sessionId,
     repoPath: workDir,
     topicName: "topic",
-    worktrees: [{ label: "main", worktreePath: workDir, branch: null }],
-    focusWorktreePath: null,
   });
 }
 
@@ -204,18 +202,12 @@ test("返答後の通常入力待ちも再描画やバックグラウンド shel
 
 test("createSessionLaunch は session context と初期依頼を最初の user message として渡す", async () => {
   const repoPath = path.join(tempDir, "repo-launch");
-  const worktreePath = path.join(repoPath, ".yuru", "worktrees", "task-a");
-  fs.mkdirSync(worktreePath, { recursive: true });
+  fs.mkdirSync(repoPath, { recursive: true });
 
   const request = await devinAgent.createSessionLaunch({
     sessionId: "session-1",
     repoPath,
     topicName: "Fix CI",
-    worktrees: [
-      { label: "main", worktreePath: repoPath, branch: "main" },
-      { label: "task-a", worktreePath, branch: "feature/task-a" },
-    ],
-    focusWorktreePath: null,
     initialPrompt: "fix the flaky test",
     model: "swe-2-high",
   });
@@ -228,7 +220,6 @@ test("createSessionLaunch は session context と初期依頼を最初の user m
     firstMessage,
     /Yuru opened this session \(Yuru session session-1\) for the topic 'Fix CI'/,
   );
-  assert.match(firstMessage, new RegExp(worktreePath.replace(/[.]/g, "\\.")));
   assert.match(firstMessage, /User request:\n\nfix the flaky test/);
 });
 
@@ -237,8 +228,6 @@ test("createSessionLaunch は初期依頼が無ければ context だけを渡す
     sessionId: "session-2",
     repoPath: tempDir,
     topicName: "wt",
-    worktrees: [{ label: "main", worktreePath: tempDir, branch: null }],
-    focusWorktreePath: null,
   });
 
   assert.equal(request.args.at(-2), "--");

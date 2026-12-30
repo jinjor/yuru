@@ -331,7 +331,7 @@ async function startSessionApi(t: TestContext, requests: unknown[], topicId: str
   return socketPath;
 }
 
-test("yuru session create は端末の topic と repo、worktree、provider、model、prompt を渡す", async (t) => {
+test("yuru session create は端末の topic、provider、model、prompt を渡す", async (t) => {
   const requests: unknown[] = [];
   const socketPath = await startSessionApi(t, requests, "topic-1");
 
@@ -339,8 +339,6 @@ test("yuru session create は端末の topic と repo、worktree、provider、mo
     [
       "session",
       "create",
-      "--worktree",
-      "/repo/.yuru/worktrees/child-task",
       "--provider",
       "claude",
       "--model",
@@ -365,11 +363,48 @@ test("yuru session create は端末の topic と repo、worktree、provider、mo
       command: "session.create",
       args: {
         topicId: "topic-1",
-        repoPath: "/repo",
-        worktreePath: "/repo/.yuru/worktrees/child-task",
         provider: "claude",
         model: "claude-sonnet-5",
         prompt: "Implement step 3.\nKeep the change focused.",
+      },
+    },
+  ]);
+});
+
+test("yuru session create --repo は topic の端末からでも topicId を送らず指定 repo を渡す", async (t) => {
+  const requests: unknown[] = [];
+  const socketPath = await startSessionApi(t, requests, "other-topic");
+
+  const result = await runCli(
+    [
+      "session",
+      "create",
+      "--repo",
+      "/other-repo",
+      "--provider",
+      "claude",
+      "--new-topic",
+      "Cross-repo task",
+    ],
+    cleanYuruEnv({
+      YURU_API_SOCKET: socketPath,
+      YURU_TOPIC_ID: "topic-1",
+      YURU_REPO_PATH: "/repo",
+    }),
+  );
+
+  assert.deepEqual(result, {
+    code: 0,
+    stdout: "Created claude session in topic other-topic\n",
+    stderr: "",
+  });
+  assert.deepEqual(requests, [
+    {
+      command: "session.create",
+      args: {
+        topicName: "Cross-repo task",
+        repoPath: "/other-repo",
+        provider: "claude",
       },
     },
   ]);
@@ -394,7 +429,7 @@ test("yuru session create は topic の外の端末からなら repo だけを�
   ]);
 });
 
-test("yuru session create は topic も repo も worktree も無ければ明示指定を求める", async () => {
+test("yuru session create は topic も repo も無ければ明示指定を求める", async () => {
   const result = await runCli(
     ["session", "create", "--provider", "codex"],
     cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock" }),
@@ -403,7 +438,7 @@ test("yuru session create は topic も repo も worktree も無ければ明示�
   assert.deepEqual(result, {
     code: 1,
     stdout: "",
-    stderr: "No session target is available. Pass --worktree <absolute-worktree-path>.\n",
+    stderr: "No session target is available. Pass --repo <absolute-repo-path>.\n",
   });
 });
 
@@ -447,18 +482,17 @@ test("yuru session create --new-topic は topic の端末からでも topicId �
   ]);
 });
 
-test("yuru session create --new-topic は空や空白だけの名前を拒否する", async () => {
-  const result = await runCli(
-    ["session", "create", "--provider", "codex", "--new-topic", "   "],
-    cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock", YURU_REPO_PATH: "/repo" }),
-  );
+test("yuru session create は空の --new-topic や相対パスの --repo を拒否する", async () => {
+  const env = cleanYuruEnv({ YURU_API_SOCKET: "/unused/api.sock", YURU_REPO_PATH: "/repo" });
+  const usage =
+    "Usage: yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>] [--repo <absolute-repo-path>] [--model <model>] [--prompt <text>]\n";
 
-  assert.deepEqual(result, {
-    code: 1,
-    stdout: "",
-    stderr:
-      "Usage: yuru session create --provider <claude|codex|devin|antigravity> [--new-topic <name>] [--worktree <absolute-worktree-path>] [--model <model>] [--prompt <text>]\n",
-  });
+  for (const args of [
+    ["session", "create", "--provider", "codex", "--new-topic", "   "],
+    ["session", "create", "--provider", "codex", "--repo", "relative/repo"],
+  ]) {
+    assert.deepEqual(await runCli(args, env), { code: 1, stdout: "", stderr: usage });
+  }
 });
 
 test("yuru session create は Yuru terminal 外では実行しない", async () => {

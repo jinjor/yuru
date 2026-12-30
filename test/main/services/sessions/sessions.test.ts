@@ -132,7 +132,6 @@ function createHarness() {
     { apiSocketPath: "/tmp/test.sock", yuruCliPath: "/tmp/yuru" },
     {
       repos,
-      worktrees,
       topics,
       agents,
       terminalRuntimes: terminalRuntimes as unknown as TerminalRuntimesType,
@@ -364,7 +363,6 @@ test("createSessionFromApi は topic の外からなら、prompt の 1 行目を
   const result = await sessions.createSessionFromApi({
     topicId: null,
     repoPath,
-    worktreePath: null,
     provider: "codex",
     initialPrompt: "Fix the flaky test\nDetails follow.",
   });
@@ -383,7 +381,6 @@ test("createSessionFromApi は topicName があれば、prompt より優先し�
     topicId: null,
     topicName: "  Release prep  ",
     repoPath,
-    worktreePath: null,
     provider: "codex",
     initialPrompt: "This prompt should not become the topic name.",
   });
@@ -395,20 +392,18 @@ test("createSessionFromApi は topicName があれば、prompt より優先し�
   assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
 });
 
-test("createSessionFromApi は topic の端末からなら同じ topic に session を加え、worktree を紐づける", async () => {
+test("createSessionFromApi は topic の端末からなら同じ topic に session を加える", async () => {
   const { sessions, topics } = createHarness();
   const topicId = await createTopic(topics);
-  const worktreePath = path.join(repoRealPath, ".yuru", "worktrees", "child");
 
   const result = await sessions.createSessionFromApi({
     topicId,
-    repoPath,
-    worktreePath,
+    repoPath: null,
     provider: "claude",
   });
 
   assert.deepEqual(result, { ok: true, data: { topicId, provider: "claude" } });
-  assert.deepEqual(topics.findTopic(topicId)?.worktrees, [{ worktreePath, createdByTopic: false }]);
+  assert.deepEqual(topics.findTopic(topicId)?.worktrees, []);
   assert.equal(storedSessions(topics, topicId).length, 1);
 });
 
@@ -418,7 +413,6 @@ test("createSessionFromApi は登録されていない repo の path を拒否�
   const result = await sessions.createSessionFromApi({
     topicId: null,
     repoPath: path.join(tempDir, "unknown"),
-    worktreePath: null,
     provider: "claude",
   });
 
