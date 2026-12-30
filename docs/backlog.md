@@ -13,7 +13,7 @@
 | ID | Type | Area | Item | Why now |
 |---|---|---|---|---|
 | P35 | polish | Files / Preview | 変更ファイルの表示中の読み直しを、ファイル単位の git 呼び出しで済ませる | 巨大モノレポで変更ファイルを開いている間の負荷を減らしたい。scope なしの表示は 3 秒ごとの読み直しのたびに、rename 元を探すため repo 全体に `git diff --name-status HEAD` をかけている。rename 元が要るのは新規追加 (A) に見えるファイルだけで、変更 (M) なら元の名前は同じ |
-| F87 | feature | App / Notifications | `yuru://` のリンクと Yuru 自身の通知から、Yuru の特定の場所を開く | エージェントからの通知やリンクをクリックして、Yuru の見たい場所をすぐに開きたい。osascript の通知はクリックしてもスクリプトエディタが開くだけ。詳細: docs/backlog-details/F87-open-from-links-and-notifications.md |
+| F87 | feature | App / Notifications | `yuru://` のリンクと Yuru 自身の通知から、Yuru の特定の場所を開く | |
 | F88 | feature | Browser | Web ブラウジング | |
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする | |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
@@ -28,8 +28,8 @@
 | F74 | feature | Dependencies | ライブラリの GitHub Issue / PR を長期にわたって監視する | 依存ライブラリのバグ修正や機能追加を把握したい |
 | P40 | polish | Code / Review | 各ファイルに、使う側から何を隠しているかの定義を置き、エージェントが勝手に動かせないようにする | エージェントがモジュールの責務を考えず、lint を避けるためだけに隠すべき詳細を外に出してしまう (例: 1e96eae の前の版で、端末の終了コードの意味と生の出力を Sessions に渡した)。差分を見るレビューでは before と after のどちらが正しいか区別できず、「責務を直した」で通ってしまう。定義を動かすときはエスカレーションして、人か上位の存在が判断する。仕組みは未定 (案: 定義を先頭のコメントに書き、そのハッシュをロックファイルに記録して lint で照らし、ロックファイルへの書き込みを Claude Code と Codex の権限で禁じる) |
 | P41 | investigate | Code / Types | brand type の導入を検討する | 対象はコード全域。一番解決したいのは worktree の path: Worktrees が返す正規化済みの path と、外から来た正規化前の path が、どちらも `string` で見分けにくい。sessions は Worktrees が返した path を文字列のまま比べる (4571b92) ので、正規化前の path を渡すと一致しない。案: 外部入力を確かめたら `WorktreePath` 型になる |
-| I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | 気持ちとしては「待たないほう」だが、並び替え問題に類する問題の一般解が見つかってから。詳細: docs/backlog-details/I24-live-update-wait-policy.md |
-| I26 | investigate | Code / Metrics | renderer のディレクトリの分け方と、ディレクトリのモジュール性の測り方を考え直す | renderer は main の service と同じ単位でディレクトリを分けている。バックエンドでは凝集性が低くても画面としては凝集性が高いコードがあり、見た目がまとまっていてもコード上はディレクトリを横断する。モジュール性の指標はこれを悪化として数える。指標を見直すか、renderer の分け方を service から独立させるかを決めたい。詳細: docs/backlog-details/I26-renderer-folders-and-modularity.md |
+| I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める | |
+| I26 | investigate | Code / Metrics | renderer のディレクトリの分け方と、ディレクトリのモジュール性の測り方を考え直す | |
 | F91 | feature | Sessions / Rate Limits | Antigravity の session も、rate limit で止まったら解除時に続けられるようにする | 利用状況は読める。agy が断られたことを記録に残すかの確認から |
 | B20 | bug | API / Sessions | `yuru session create` が、session ができる前に「作成しました」と返す | agent を起動しただけで返すので、session ができないまま agent が終わっても、頼んだ側の agent に伝わらない。作業を渡せたかどうかを返したい。Claude 以外は今もこの動きで、Claude も仮登録方式に揃えると同じになる |
 | F86 | feature | Sessions / Usage | モデルグループ別の usage 枠を表示する | Antigravity の Argon / Claude・GPT 枠や Claude のモデル別枠など、複数枠を持つ provider の残量を個別に確認したい |
@@ -66,9 +66,9 @@
 | P23 | polish | Files / Preview | diff パネルが表示している内容を 1 つの取得経路にまとめる | 差分テキストと画像で loader も state も別々にあり、表示中の内容を指す共通の識別子がない。今は取得契機と間隔をそろえて実害を消しているだけなので、片方だけ追従が漏れると「見ていない内容を Reviewed にできる」形の不整合が再発しうる |
 | P33 | polish | Files / Preview | Shiki の言語定義を必要なときだけ読み込む | コード表示の初期読み込みを軽くしたい |
 | F85 | feature | Bookmarks | worktree 内のファイル・ディレクトリのブックマーク | よく確認する実装にすぐたどり着きたい |
-| F93 | feature | Sessions / Providers | Kimi を session provider として戻す | 2026-12 に一旦削除した。戻す条件は、kimi-code が起動時に最初のメッセージを受け取れるようになること (MoonshotAI/kimi-code#2507) と、動作を確認できる環境があること。削除のコミットと kimi の知識: docs/backlog-details/F93-kimi-revival.md |
+| F93 | feature | Sessions / Providers | Kimi を session provider として戻す | |
 | P38 | polish | Sessions / Providers | Claude 用の plugin の置き場所を、Claude 用と分かる名前にする | `~/.yuru/plugin` は Claude にだけ `--plugin-dir` で渡す plugin だが、名前からは分からない (`claude-plugin` など)。変えると古い `~/.yuru/plugin` が残る。動いている Claude の session が参照しているので自動では消さず、session を閉じた後に手で消す |
 | I25 | investigate | Sessions | `yuru` CLI 経由以外で起動された子セッションを Topic へ自動紐づけする必要があるか検討する | Yuru v2 では `yuru` CLI 経由で起動された子セッションのみ Topic に自動紐づけする前提にしている。シェルから直接 `claude` 等を実行して作られたセッションも紐づけたい場面があるか判断したい |
-| I27 | investigate | Code / Verification | TLA+ の導入を検討する | AI が簡単に反例を見つけられる題材では意味が薄く、導入を先送り中。詳細: docs/backlog-details/I27-tla-plus.md |
+| I27 | investigate | Code / Verification | TLA+ の導入を検討する | |
 | B22 | bug | Changes / Review | 同じファイルの staged と unstaged を同時に Reviewed にできない | `file-reviews.json` に 1 ファイルあたり 1 つの `approvedOid` しか保存していないため、staged と unstaged で中身が異なるときに片方を Reviewed にするともう片方の Reviewed が外れる |
 | B23 | bug | Worktrees / Git | `git worktree add` の Trace2 監視で完了通知（`onAddFinished`）が取りこぼされることがある | `src/main/infra/git/trace2.ts` で親（`git worktree add`）と子（`git reset`）が別ソケットでイベントを送るため、高負荷時に親の `exit` が子の `def_repo` / `cmd_name` より先に処理されると `onCheckoutStarted` だけ発火して `onAddFinished` が発火しない。`test/main/infra/git/trace2.test.ts` の 5 秒タイムアウト（flaky）の原因にもなっている |
