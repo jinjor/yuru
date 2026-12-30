@@ -471,6 +471,43 @@ test("構造ルールの TODO に載っている違反を数え、TODO が無け
   assert.equal(summarize(measure(path.join(withoutTodo, "src"))).structureTodos, 0);
 });
 
+test("docs/backlog.md のアイテム数を Now / Next / Later の区別なく数え、ファイルが無ければ 0 とする", (t) => {
+  const withBacklog = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+    "docs/backlog.md": [
+      "# Backlog",
+      "",
+      "## Now",
+      "",
+      "| ID | Type | Area | Item |",
+      "|---|---|---|---|",
+      "| P1 | polish | A | 1 つ目 |",
+      "| F12 | feature | B | 2 つ目 |",
+      "",
+      "## Next",
+      "",
+      "| ID | Type | Area | Item |",
+      "|---|---|---|---|",
+      "| B3 | bug | C | 3 つ目 |",
+      "",
+      "## Later",
+      "",
+      "| ID | Type | Area | Item |",
+      "|---|---|---|---|",
+      "| I4 | investigate | D | 4 つ目 |",
+      "",
+    ].join("\n"),
+  });
+  const withoutBacklog = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+  });
+
+  const summary = summarize(measure(path.join(withBacklog, "src")));
+  assert.equal(summary.backlogItems, 4);
+  assert.equal(toSnapshot(summary).backlogItems, 4);
+  assert.equal(summarize(measure(path.join(withoutBacklog, "src"))).backlogItems, 0);
+});
+
 test("区切りや正規表現で文字列を組み立てる箇所と読む箇所を、書き方ごとに集める", (t) => {
   const root = createSourceTree(t, {
     "a.ts": [

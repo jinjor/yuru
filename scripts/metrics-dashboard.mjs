@@ -65,6 +65,7 @@ function zeroSummary() {
     looseness: { any: 0, asAssertion: 0, nonNullAssertion: 0, tsSuppression: 0 },
     reactLintDisables: 0,
     structureTodos: 0,
+    backlogItems: 0,
     stringFormats: { builds: 0, separatorParses: 0, regexParses: 0, files: 0 },
   };
 }
@@ -86,6 +87,7 @@ function measureCommitIntoCache(commit, cacheDir, tempDir) {
     "test",
     "scripts/structure-todo.json",
     "scripts/structure-baseline.json",
+    "docs/backlog.md",
   ])
     .split("\n")
     .filter(Boolean);

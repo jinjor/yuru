@@ -87,6 +87,20 @@ function structureTodos(root) {
   );
 }
 
+const BACKLOG_ITEM_PATTERN = /^\|\s*[A-Z]\d+\s*\|/;
+
+// docs/backlog.md に載っているバックログアイテムの数（Now / Next / Later は区別しない）。
+function backlogItems(root) {
+  const backlogPath = path.join(path.dirname(root), "docs", "backlog.md");
+  if (!fs.existsSync(backlogPath)) {
+    return 0;
+  }
+  return fs
+    .readFileSync(backlogPath, "utf8")
+    .split("\n")
+    .filter((line) => BACKLOG_ITEM_PATTERN.test(line)).length;
+}
+
 // 区切りとして読む 1〜3 文字の記号 (":"、"://" など)。
 const SEPARATOR_PATTERN = /^[^\sA-Za-z0-9]{1,3}$/;
 // 区切りの文字列を渡して文字列を読むメソッド。
@@ -1607,6 +1621,7 @@ export function measure(rootDirectory, importerDirectories = []) {
     featureModularity: featureModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
     structureTodos: structureTodos(root),
+    backlogItems: backlogItems(root),
   };
 }
 
@@ -1708,6 +1723,7 @@ export function summarize(metrics) {
     ),
     reactLintDisables: sum(files.map((file) => file.reactLintDisables)),
     structureTodos: metrics.structureTodos,
+    backlogItems: metrics.backlogItems,
     stringFormats: stringFormatCounts(files),
   };
 }
@@ -1771,6 +1787,7 @@ function printReport(metrics) {
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
     `無効化 / TODO: React のルールを止めるコメント ${summary.reactLintDisables} / 構造ルールの TODO ${summary.structureTodos}`,
+    `バックログ: ${summary.backlogItems} 件`,
     `文字列: 区切りで組み立てる ${summary.stringFormats.builds} / 区切りで読む ${summary.stringFormats.separatorParses} / 正規表現で読む ${summary.stringFormats.regexParses} / それがあるファイル ${summary.stringFormats.files}`,
   ]);
   section(
@@ -2140,6 +2157,12 @@ export const METRIC_DEFINITIONS = [
     read: (s) => s.structureTodos,
   },
   {
+    key: "backlogItems",
+    label: "バックログアイテムの数",
+    intent: "docs/backlog.md に積まれている未完了タスクの総数。溜まりすぎていないかを見る。",
+    read: (s) => s.backlogItems,
+  },
+  {
     key: "stringBuilds",
     label: "区切りで文字列を組み立てる箇所",
     intent: "型やデータ構造で持つべき値を文字列結合で扱っている箇所を見つける。",
@@ -2276,6 +2299,7 @@ if (invokedUrl === import.meta.url) {
       otherDirectory: path.join(prefix, file.otherDirectory),
     })),
     structureTodos: measured.structureTodos,
+    backlogItems: measured.backlogItems,
   };
   const summary = summarize(metrics);
   if (jsonPath) {
