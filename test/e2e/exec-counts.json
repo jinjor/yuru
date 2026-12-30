@@ -1718,6 +1718,22 @@
       "git worktree list": 1,
       "zsh": 1
     },
+    "restart-persistence.test.ts › アップデート再起動の記録があれば複数 topic の稼働中 session を Home タブのまま自動で resume し、次の通常起動では再開しない": {
+      "agy": 3,
+      "claude": 5,
+      "codex": 3,
+      "devin": 3,
+      "git diff": 20,
+      "git for-each-ref": 5,
+      "git merge-base": 5,
+      "git remote": 3,
+      "git rev-parse": 31,
+      "git show": 3,
+      "git status": 5,
+      "git symbolic-ref": 6,
+      "git worktree list": 3,
+      "zsh": 3
+    },
     "restart-persistence.test.ts › 再起動しても topic・session・worktree・選択・ブックマークが戻り、session は止まった状態から resume できる": {
       "agy": 2,
       "claude": 4,

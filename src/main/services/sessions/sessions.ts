@@ -20,6 +20,11 @@ import type {
 import type { StoredTopic, Topics } from "../topics/index.js";
 import { createTerminalEnv } from "./terminal-env.js";
 import { deriveTopicNameFromPrompt } from "./topic-name.js";
+import {
+  consumeRestartResumeTargets,
+  saveRestartResumeTargets,
+  type RestartResumeTarget,
+} from "./restart-resume-store.js";
 
 interface SessionsEvents {
   onTopicSessionsChanged(topicId: string): Promise<void>;
@@ -155,6 +160,61 @@ export class Sessions {
     }
   }
 
+  saveActiveSessionsForRestart(): void {
+    const targets: RestartResumeTarget[] = [];
+    for (const info of this.services.terminalRuntimes.getInfos().values()) {
+      if (info.owner.kind !== "session" || info.provider === null || info.agentSessionId === null) {
+        continue;
+      }
+      const { topicId, sessionId } = info.owner;
+      const session = this.services.topics
+        .findTopic(topicId)
+        ?.sessions.find((entry) => entry.sessionId === sessionId);
+      if (!session || session.agentSessionId === null) {
+        continue;
+      }
+      targets.push({ topicId, sessionId });
+    }
+    try {
+      saveRestartResumeTargets(targets);
+    } catch (error) {
+      this.services.errors.recordAppWarning(this.services.errors.formatAppError(error));
+    }
+  }
+
+  async resumeRestartSessions(): Promise<void> {
+    const consumed = consumeRestartResumeTargets();
+    if (consumed.kind === "none" || consumed.kind === "expired") {
+      return;
+    }
+    if (consumed.kind === "invalid") {
+      this.services.errors.recordAppWarning(this.services.errors.formatAppError(consumed.error));
+      return;
+    }
+
+    const targetsByTopic = new Map<string, string[]>();
+    for (const { topicId, sessionId } of consumed.targets) {
+      const sessionIds = targetsByTopic.get(topicId);
+      if (sessionIds) {
+        sessionIds.push(sessionId);
+      } else {
+        targetsByTopic.set(topicId, [sessionId]);
+      }
+    }
+
+    await Promise.all(
+      [...targetsByTopic].map(async ([topicId, sessionIds]) => {
+        try {
+          await Promise.all(
+            sessionIds.map((sessionId) => this.resumeRestartTarget(topicId, sessionId)),
+          );
+        } finally {
+          await this.events.onTopicSessionsChanged(topicId);
+        }
+      }),
+    );
+  }
+
   async detachTopicSession(topicId: string, sessionId: string): Promise<void> {
     if (this.services.terminalRuntimes.findSessionRuntime(topicId, sessionId)) {
       throw new Error("This session is still running. Exit it in the terminal before detaching.");
@@ -260,6 +320,20 @@ export class Sessions {
       startedAt: info.startedAt,
     });
     return started.terminalRuntimeId;
+  }
+
+  private async resumeRestartTarget(topicId: string, sessionId: string): Promise<void> {
+    const session = this.services.topics
+      .findTopic(topicId)
+      ?.sessions.find((entry) => entry.sessionId === sessionId);
+    const command = session ? this.services.agents.getAgent(session.provider).command : undefined;
+    try {
+      await this.resumeSession(topicId, sessionId);
+    } catch (error) {
+      this.services.errors.recordAppWarning(
+        this.services.errors.formatAppError(error, command ? { command } : undefined),
+      );
+    }
   }
 
   private async resumeSession(

@@ -1,4 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from "playwright/test";
+import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createFakeAgentBin, fakeAgentEnv } from "./fake-agents";
 import {
@@ -119,6 +121,126 @@ test("topics.json の worktree がディスクから消えていたら、一覧�
     const window = launched.window;
     await topicCard(window, "Stale").click();
     await expect(worktreeList(window).getByRole("option")).toHaveText(["main", "live-worktree"]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("アップデート再起動の記録があれば複数 topic の稼働中 session を Home タブのまま自動で resume し、次の通常起動では再開しない", async () => {
+  test.setTimeout(90_000);
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [
+      { repoId, name: "Topic A" },
+      { repoId, name: "Topic B" },
+    ]);
+    const binDir = await createFakeAgentBin(context.tmpHome);
+    const env = fakeAgentEnv(binDir);
+
+    let launched = await launchWindow(context, { env });
+    app = launched.app;
+    let window = launched.window;
+
+    await topicCard(window, "Topic B").click();
+    await newSessionButton(window, "Codex").click();
+    await expect(terminal(window)).toContainText("FAKE_CODEX started", { timeout: 10_000 });
+    await terminal(window).click();
+    await window.keyboard.type("say Background task");
+    await window.keyboard.press("Enter");
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Background task"], { timeout: 10_000 });
+
+    await topicCard(window, "Topic A").click();
+    await newSessionButton(window, "Codex").click();
+    await expect(terminal(window)).toContainText("FAKE_CODEX started", { timeout: 10_000 });
+    await terminal(window).click();
+    await window.keyboard.type("say Active work");
+    await window.keyboard.press("Enter");
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Active work"], { timeout: 10_000 });
+
+    await terminalHomeTab(window).click();
+    await newSessionButton(window, "Codex").click();
+    await expect(terminal(window)).toContainText("FAKE_CODEX started", { timeout: 10_000 });
+    await terminal(window).click();
+    await window.keyboard.type("say Stopped work");
+    await window.keyboard.press("Enter");
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Active work", "Stopped work"], {
+      timeout: 10_000,
+    });
+
+    await expect
+      .poll(async () => {
+        const stored = await readTopics(context);
+        const a = stored.topics.find((topic) => topic.name === "Topic A");
+        const b = stored.topics.find((topic) => topic.name === "Topic B");
+        return (
+          a?.sessions.length === 2 &&
+          a.sessions.every((session) => session.agentSessionId !== null) &&
+          b?.sessions.length === 1 &&
+          b.sessions.every((session) => session.agentSessionId !== null)
+        );
+      })
+      .toBe(true);
+
+    const stored = await readTopics(context);
+    const topicA = stored.topics.find((topic) => topic.name === "Topic A")!;
+    const topicB = stored.topics.find((topic) => topic.name === "Topic B")!;
+    const restartResumePath = path.join(context.yuruHome, "restart-resume-sessions.json");
+    await writeFile(
+      restartResumePath,
+      JSON.stringify({
+        savedAt: Date.now(),
+        sessions: [
+          { topicId: topicA.id, sessionId: topicA.sessions[0].sessionId },
+          { topicId: topicB.id, sessionId: topicB.sessions[0].sessionId },
+        ],
+      }),
+    );
+
+    await closeYuru(app);
+    app = null;
+
+    launched = await launchWindow(context, { env });
+    app = launched.app;
+    window = launched.window;
+
+    await expect(topicCard(window, "Topic A")).toHaveAttribute("aria-selected", "true");
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Active work"], { timeout: 10_000 });
+    await expect(sessionRows(window)).toHaveText([/Active work.*active/, /Stopped work.*inactive/]);
+    await expect(
+      topicCard(window, "Topic B").getByLabel("Codex session active"),
+    ).toBeVisible({ timeout: 10_000 });
+    expect(existsSync(restartResumePath)).toBe(false);
+
+    await terminalRuntimeTabs(window).first().click();
+    await expect(terminal(window)).toContainText("FAKE_CODEX resumed", { timeout: 10_000 });
+
+    await topicCard(window, "Topic B").click();
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Background task"]);
+    await terminalRuntimeTabs(window).first().click();
+    await expect(terminal(window)).toContainText("FAKE_CODEX resumed", { timeout: 10_000 });
+
+    // 通常の終了→起動では自動 resume されない。
+    await closeYuru(app);
+    app = null;
+
+    launched = await launchWindow(context, { env });
+    app = launched.app;
+    window = launched.window;
+
+    await expect(terminalRuntimeTabs(window)).toHaveCount(0);
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
+    await expect(
+      topicCard(window, "Topic A").getByLabel("Codex session inactive"),
+    ).toHaveCount(2);
+    await expect(
+      topicCard(window, "Topic B").getByLabel("Codex session inactive"),
+    ).toBeVisible();
   } finally {
     await closeYuru(app);
     await context.cleanup();

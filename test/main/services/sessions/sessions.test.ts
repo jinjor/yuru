@@ -447,3 +447,237 @@ test("topic を閉じると、その topic の session の runtime だけを止�
   assert.deepEqual(terminalRuntimes.killed, ["runtime-1"]);
   assert.equal(topics.findTopic(closingTopicId), null);
 });
+
+const restartResumeFilePath = () => path.join(yuruHome, "restart-resume-sessions.json");
+
+test("saveActiveSessionsForRestart は全 topic の稼働中かつ ID 確定済みの session だけを記録し、resumeRestartSessions で再開して記録を消す", async () => {
+  const first = createHarness();
+  const topicA = await createTopic(first.topics, "Topic A");
+  const topicB = await createTopic(first.topics, "Topic B");
+  await first.sessions.createTopicSession(topicA, "claude");
+  await first.resolveSessionId("claude-a-active");
+  await first.sessions.createTopicSession(topicA, "codex");
+  await first.resolveSessionId("codex-a-inactive");
+  await first.sessions.createTopicSession(topicB, "codex");
+  await first.resolveSessionId("codex-b-active");
+  await first.sessions.createTopicSession(topicA, "devin");
+  await first.sessions.openMainTerminal("repo");
+  first.terminalRuntimes.exit("runtime-2");
+
+  first.sessions.saveActiveSessionsForRestart();
+  assert.equal(fs.existsSync(restartResumeFilePath()), true);
+
+  const second = createHarness();
+  await second.sessions.resumeRestartSessions();
+
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+  assert.deepEqual(
+    second.terminalRuntimes.started.map((runtime) => runtime.request.startupCommand?.args),
+    [
+      ["--resume", "claude-a-active"],
+      ["--resume", "codex-b-active"],
+    ],
+  );
+  assert.deepEqual(new Set(second.changedTopics), new Set([topicA, topicB]));
+
+  // 1 回消費された後は再呼び出ししても再開しない。
+  await second.sessions.resumeRestartSessions();
+  assert.equal(second.terminalRuntimes.started.length, 2);
+});
+
+test("saveActiveSessionsForRestart は稼働中の session が無ければ古い記録ファイルを消す", async () => {
+  const { sessions } = createHarness();
+  fs.mkdirSync(yuruHome, { recursive: true });
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({ savedAt: Date.now(), sessions: [{ topicId: "t", sessionId: "s" }] }),
+  );
+
+  sessions.saveActiveSessionsForRestart();
+
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+});
+
+test("resumeRestartSessions は記録ファイルが無ければ何もしない", async () => {
+  const { sessions, terminalRuntimes, errors } = createHarness();
+
+  await sessions.resumeRestartSessions();
+
+  assert.equal(terminalRuntimes.started.length, 0);
+  assert.equal(errors.listErrorNotices().length, 0);
+});
+
+test("resumeRestartSessions は有効期限の境界（5 分ちょうどは再開、5 分超・未来時刻は無視して削除）を守る", async () => {
+  const setup = createHarness();
+  const topicId = await createTopic(setup.topics, "Topic");
+  await setup.sessions.createTopicSession(topicId, "claude");
+  await setup.resolveSessionId("claude-1");
+  const [{ sessionId }] = storedSessions(setup.topics, topicId);
+
+  const now = 1_700_000_000_000;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+
+  // 5 分超は期限切れで再開せず削除。
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({ savedAt: now - 5 * 60 * 1000 - 1, sessions: [{ topicId, sessionId }] }),
+  );
+  const expiredHarness = createHarness();
+  await expiredHarness.sessions.resumeRestartSessions();
+  assert.equal(expiredHarness.terminalRuntimes.started.length, 0);
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+  assert.equal(expiredHarness.errors.listErrorNotices().length, 0);
+
+  // 未来時刻は不正として再開せず削除し警告を残す。
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({ savedAt: now + 1, sessions: [{ topicId, sessionId }] }),
+  );
+  const futureHarness = createHarness();
+  await futureHarness.sessions.resumeRestartSessions();
+  assert.equal(futureHarness.terminalRuntimes.started.length, 0);
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+  assert.deepEqual(
+    futureHarness.errors.listErrorNotices().map((notice) => notice.severity),
+    ["warning"],
+  );
+
+  // 5 分ちょうどは有効として再開する。
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({ savedAt: now - 5 * 60 * 1000, sessions: [{ topicId, sessionId }] }),
+  );
+  const boundaryHarness = createHarness();
+  await boundaryHarness.sessions.resumeRestartSessions();
+  assert.equal(boundaryHarness.terminalRuntimes.started.length, 1);
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+
+  // 経過 0ms も有効として再開する。
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({ savedAt: now, sessions: [{ topicId, sessionId }] }),
+  );
+  const immediateHarness = createHarness();
+  await immediateHarness.sessions.resumeRestartSessions();
+  assert.equal(immediateHarness.terminalRuntimes.started.length, 1);
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+});
+
+test("resumeRestartSessions は壊れた記録や不正な形式のファイルを消して警告を残し起動を妨げない", async () => {
+  fs.mkdirSync(yuruHome, { recursive: true });
+  for (const content of [
+    "{broken json",
+    "",
+    JSON.stringify({ savedAt: Date.now(), sessions: [{ topicId: "", sessionId: "s" }] }),
+    JSON.stringify({ savedAt: 0, sessions: [{ topicId: "t", sessionId: "s" }] }),
+    JSON.stringify({ savedAt: -1, sessions: [{ topicId: "t", sessionId: "s" }] }),
+  ]) {
+    fs.writeFileSync(restartResumeFilePath(), content);
+    const harness = createHarness();
+    await harness.sessions.resumeRestartSessions();
+    assert.equal(fs.existsSync(restartResumeFilePath()), false);
+    assert.equal(harness.terminalRuntimes.started.length, 0);
+    assert.deepEqual(
+      harness.errors.listErrorNotices().map((notice) => notice.severity),
+      ["warning"],
+    );
+  }
+
+  // 空配列は警告なしで削除する。
+  fs.writeFileSync(restartResumeFilePath(), JSON.stringify({ savedAt: Date.now(), sessions: [] }));
+  const emptyHarness = createHarness();
+  await emptyHarness.sessions.resumeRestartSessions();
+  assert.equal(fs.existsSync(restartResumeFilePath()), false);
+  assert.equal(emptyHarness.terminalRuntimes.started.length, 0);
+  assert.equal(emptyHarness.errors.listErrorNotices().length, 0);
+});
+
+test("resumeRestartSessions は重複指定や既に起動中・起動済みの session を二重起動しない", async () => {
+  const setup = createHarness();
+  const topicId = await createTopic(setup.topics, "Topic");
+  await setup.sessions.createTopicSession(topicId, "claude");
+  await setup.resolveSessionId("claude-1");
+  await setup.sessions.createTopicSession(topicId, "codex");
+  await setup.resolveSessionId("codex-1");
+  const [first, second] = storedSessions(setup.topics, topicId);
+
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({
+      savedAt: Date.now(),
+      sessions: [
+        { topicId, sessionId: first.sessionId },
+        { topicId, sessionId: first.sessionId },
+        { topicId, sessionId: second.sessionId },
+      ],
+    }),
+  );
+
+  const restarted = createHarness();
+  let releaseSecondCheck: (() => void) | undefined;
+  vi.spyOn(restarted.agents.getAgent("codex"), "hasStoredSession").mockImplementation(
+    () =>
+      new Promise<boolean>((resolve) => {
+        releaseSecondCheck = () => resolve(true);
+      }),
+  );
+  // first は先に起動済み、second は手動 resume が進行中の状態で自動 resume を走らせる。
+  await restarted.sessions.resumeTopicSession(topicId, first.sessionId);
+  const manualSecond = restarted.sessions.resumeTopicSession(topicId, second.sessionId);
+
+  const autoResume = restarted.sessions.resumeRestartSessions();
+  assert.ok(typeof releaseSecondCheck === "function");
+  (releaseSecondCheck as () => void)();
+  await Promise.all([manualSecond, autoResume]);
+
+  assert.equal(restarted.terminalRuntimes.started.length, 2);
+  assert.equal(restarted.errors.listErrorNotices().length, 0);
+});
+
+test("resumeRestartSessions は一部が失敗しても残りを再開し、履歴消失 session を外して警告を残す", async () => {
+  const setup = createHarness();
+  const topicId = await createTopic(setup.topics, "Topic");
+  await setup.sessions.createTopicSession(topicId, "claude");
+  await setup.resolveSessionId("claude-missing-history");
+  await setup.sessions.createTopicSession(topicId, "codex");
+  await setup.resolveSessionId("codex-launch-fails");
+  await setup.sessions.createTopicSession(topicId, "devin");
+  await setup.resolveSessionId("devin-ok");
+  const [missingHistory, launchFails, okSession] = storedSessions(setup.topics, topicId);
+
+  fs.writeFileSync(
+    restartResumeFilePath(),
+    JSON.stringify({
+      savedAt: Date.now(),
+      sessions: [
+        { topicId: "deleted-topic", sessionId: "deleted-session" },
+        { topicId, sessionId: missingHistory.sessionId },
+        { topicId, sessionId: launchFails.sessionId },
+        { topicId, sessionId: okSession.sessionId },
+      ],
+    }),
+  );
+
+  const restarted = createHarness();
+  vi.spyOn(restarted.agents.getAgent("claude"), "hasStoredSession").mockResolvedValue(false);
+  vi.spyOn(restarted.agents.getAgent("codex"), "createResumeLaunch").mockRejectedValue(
+    new Error("codex launch failed"),
+  );
+
+  await restarted.sessions.resumeRestartSessions();
+
+  assert.deepEqual(
+    restarted.terminalRuntimes.started.map((runtime) => runtime.request.startupCommand?.args),
+    [["--resume", "devin-ok"]],
+  );
+  assert.deepEqual(
+    storedSessions(restarted.topics, topicId).map((session) => session.sessionId),
+    [launchFails.sessionId, okSession.sessionId],
+  );
+  const notices = restarted.errors.listErrorNotices();
+  assert.equal(
+    notices.reduce((sum, notice) => sum + notice.count, 0),
+    3,
+  );
+  assert.ok(notices.every((notice) => notice.severity === "warning"));
+});

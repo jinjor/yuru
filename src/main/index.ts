@@ -261,7 +261,11 @@ const yuruUpdate = new YuruUpdate(
       void live.invalidate("yuruUpdate:state");
     },
     quit: () => {
-      app.quit();
+      try {
+        sessions.saveActiveSessionsForRestart();
+      } finally {
+        app.quit();
+      }
     },
   },
   { errors },
@@ -486,6 +490,7 @@ app.whenReady().then(async () => {
     acceptsSender,
     (error) => errors.recordAppError(errors.formatAppError(error)),
   );
+  void sessions.resumeRestartSessions();
 
   app.on("browser-window-focus", () => {
     updateWindowState({ focused: true });

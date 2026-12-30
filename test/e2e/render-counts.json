@@ -424,9 +424,13 @@
       "commits": 17,
       "renders": 370
     },
+    "restart-persistence.test.ts › アップデート再起動の記録があれば複数 topic の稼働中 session を Home タブのまま自動で resume し、次の通常起動では再開しない": {
+      "commits": 106,
+      "renders": 2355
+    },
     "restart-persistence.test.ts › 再起動しても topic・session・worktree・選択・ブックマークが戻り、session は止まった状態から resume できる": {
-      "commits": 59,
-      "renders": 1259
+      "commits": 65,
+      "renders": 1274
     },
     "search.test.ts › Cmd+P でファイル検索パレットを開き選択したファイルをプレビューする": {
       "commits": 21,
