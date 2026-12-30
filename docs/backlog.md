@@ -19,6 +19,7 @@
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する | |
 | F99 | feature | Files / Code | コードパネルで開いた場所の履歴を戻れるようにする | 定義ジャンプやファイル検索などで別ファイルへ移動したあと、元のファイルや行へ戻るのに探し直す必要がある |
 | P46 | polish | Terminal | 左ペインのターミナルのカードが嵩張らないようにする | |
+| P36 | polish | Lint | 未使用の公開メソッドを検出するルールで、呼び出し側を名前ではなく型で判定する | 呼び出し側の名前がクラス名で終わるかで判定しているので、インターフェイス経由の呼び出しを見落とす。今は `PtyTerminal.hasExited` を例外にしている（agent が `AgentTerminal` として呼ぶ）。TypeScript 7 の型を問い合わせる API は unstable で、オブジェクトの中やジェネリクスを経由する受け渡しまで拾うには、型の中身まで降りて比べる必要がある。なお、Yuru 本体には TypeScript 7 の LSP（`tsc --lsp --stdio`）がすでに組み込まれており、低コストであれば開発側でも利用してよい |
 
 ## Next
 
@@ -58,7 +59,6 @@
 | ID | Type | Area | Item | Notes |
 |---|---|---|---|---|
 | F92 | feature | Sessions / Rate Limits | Devin の session も、rate limit で止まったら解除時に続けられるようにする | Devin は利用状況を読む手段がないので、「100% になったら記録を調べる」今の流れに乗らない。リセット時刻も分からない |
-| P36 | polish | Lint | 未使用の公開メソッドを検出するルールで、呼び出し側を名前ではなく型で判定する | 呼び出し側の名前がクラス名で終わるかで判定しているので、インターフェイス経由の呼び出しを見落とす。今は `PtyTerminal.hasExited` を例外にしている（agent が `AgentTerminal` として呼ぶ）。TypeScript 7 の型を問い合わせる API は unstable で、オブジェクトの中やジェネリクスを経由する受け渡しまで拾うには、型の中身まで降りて比べる必要がある |
 | F10 | feature | Terminal | ターミナル内文字列検索 | 独立機能として実装したい |
 | F13 | feature | Files / Code | 選択範囲をターミナルに貼り付ける | editor と terminal の連携が必要 |
 | F39 | feature | Search | 検索結果を streaming 表示する | F15 初期実装では検索完了後にまとめて表示する。巨大 repo で初回結果の待ち時間が気になったら欲しい |

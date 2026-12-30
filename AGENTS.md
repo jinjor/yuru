@@ -28,7 +28,8 @@ npm run app:restart
 ## バックログの運用
 
 - 人間の指示があるまで `docs/backlog.md` に勝手に書かない。作業中に見つけた課題はその場で報告するだけにとどめる。
-- 優先度は人間が決めるため、勝手に決めない。
+- ただし、lint の例外（`scripts/structure-todo.json` や lint 無効化コメントなど）を追加したときは忘れ防止のため `docs/backlog.md` の `Now` に入れ、その旨を人間に報告する。
+- 優先度は人間が決めるため、勝手に決めない（上記の lint 例外を除く）。
 - `docs/backlog.md` には簡潔に書き、詳細な内容は `docs/backlog-details/` に書く。
 - 書くのは背景・解決すべき問題・事実にとどめ、解決手段は書かない。
 - 終わったタスクは `docs/backlog.md` から消し、対応する `docs/backlog-details/` のドキュメントも消す。
