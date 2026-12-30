@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 import { METRIC_DEFINITIONS, measure, summarize, toSnapshot } from "./code-metrics.mjs";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
-const REPO_ROOT = path.resolve(path.dirname(THIS_FILE), "../..");
+const QUALITY_DIR = path.dirname(THIS_FILE);
+const REPO_ROOT = path.resolve(QUALITY_DIR, "../..");
 
 function git(args) {
   return execFileSync("git", args, {
@@ -167,14 +168,14 @@ function metricsVersionHash() {
   const hash = crypto.createHash("sha256");
   // METRIC_DEFINITIONS の文言や並び替えだけで 800 件の計測キャッシュを無効化しないよう、
   // 計測ロジック部分だけをハッシュする。
-  const metricsSource = fs.readFileSync(path.join(SCRIPTS_DIR, "code-metrics.mjs"), "utf8");
+  const metricsSource = fs.readFileSync(path.join(QUALITY_DIR, "code-metrics.mjs"), "utf8");
   const marker = "export const METRIC_DEFINITIONS";
   const markerIndex = metricsSource.indexOf(marker);
   hash.update("summary-v1:");
   hash.update(markerIndex >= 0 ? metricsSource.slice(0, markerIndex) : metricsSource);
   for (const name of ["source-files.mjs", "class-members.mjs"]) {
     hash.update(name);
-    hash.update(fs.readFileSync(path.join(SCRIPTS_DIR, name)));
+    hash.update(fs.readFileSync(path.join(QUALITY_DIR, name)));
   }
   return hash.digest("hex").slice(0, 12);
 }
