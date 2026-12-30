@@ -30,6 +30,9 @@ const OUTPUT_ACTIVE_GRACE_MS = 1500;
 const OUTPUT_REACTION_WINDOW_MS = 1000;
 const SESSION_MONITOR_INTERVAL_MS = 1000;
 const PTY_SHUTDOWN_GRACE_MS = 2000;
+const FULL_REDRAW_ROWS = 4_000;
+const REDRAW_QUIET_MS = 150;
+const REDRAW_LIMIT_MS = 1_500;
 const ANSI_ESCAPE_PATTERN = new RegExp(`${ESCAPE}\\[[0-9;]*[A-Za-z]`, "g");
 
 function createTerminalRuntimeId(kind: TerminalRuntimeKind): string {
@@ -136,6 +139,24 @@ interface TerminalRuntimeListener {
   onOutput?: (terminalRuntimeId: string, data: string) => void;
   onActivityOrPreviewChanged?: (info: TerminalRuntimeInfo) => void;
   onExited?: (terminalRuntimeId: string, info: TerminalRuntimeInfo) => void;
+}
+
+async function waitForRedraw(ptyTerminal: PtyTerminal): Promise<boolean> {
+  const startedAt = Date.now();
+  const output = { count: 0 };
+  const listener = ptyTerminal.onData(() => {
+    output.count += 1;
+  });
+  let previousCount = 0;
+  while (Date.now() - startedAt < REDRAW_LIMIT_MS) {
+    await setTimeoutPromise(REDRAW_QUIET_MS);
+    if (output.count > 0 && output.count === previousCount) {
+      break;
+    }
+    previousCount = output.count;
+  }
+  listener.dispose();
+  return output.count > 0;
 }
 
 export class TerminalRuntimes {
@@ -329,9 +350,16 @@ export class TerminalRuntimes {
     }
   }
 
-  restorePtySize(terminalRuntimeId: string): void {
+  async restorePtySize(terminalRuntimeId: string): Promise<void> {
     const runtime = this.runtimes.get(terminalRuntimeId);
-    if (runtime) {
+    if (!runtime) {
+      return;
+    }
+    this.applyPtySize(runtime, { cols: runtime.localSize.cols, rows: FULL_REDRAW_ROWS });
+    if (await waitForRedraw(runtime.ptyTerminal)) {
+      await runtime.ptyTerminal.clearScrollback();
+    }
+    if (this.runtimes.get(terminalRuntimeId) === runtime) {
       runtime.sizeOverridden = false;
       this.applyPtySize(runtime, runtime.localSize);
     }

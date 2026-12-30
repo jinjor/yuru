@@ -320,6 +320,7 @@ test("つながらない間の入力は送らずに残し、戻ると最新の�
     await expect(mobileStatus(page)).toContainText("Not sent");
     await expect(controlBar(window)).toBeVisible();
     await expect(page.locator(".xterm-rows")).not.toContainText("WHILE_AWAY");
+    await expect(page.getByText("RECORDING")).toBeInViewport();
     await expect(terminal(window)).toContainText("WHILE_AWAY", { timeout: 10_000 });
 
     await mobile.setOffline(false);
@@ -432,6 +433,50 @@ test("全画面を描くエージェントでも会話を先頭まで読め、�
   });
 });
 
+test("履歴を描き直さないエージェントでも、取り戻すと履歴全体が Mac の幅に戻り、二重にならない", async () => {
+  await withMobile(async (fixture) => {
+    const { window } = fixture;
+    await startSession(fixture);
+    await typeLine(window, "transcript 200");
+    await expect(terminal(window)).toContainText("R200_");
+    // 端末の表示を差し替えると、React が古い表示を片付ける前に描画が挟まることがある。その間を広げ、
+    // 画面から外れた古い表示が、測った幅を Mac の幅として残さないことを確かめる。
+    await window.evaluate(() => {
+      const { postMessage } = MessagePort.prototype;
+      MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown) {
+        setTimeout(() => postMessage.call(this, message), 50);
+      };
+    });
+    for (let times = 0; times < 2; times += 1) {
+      const page = await openOnMobile(fixture);
+      await expect(page.locator(".xterm-rows")).toContainText("R1_");
+      await takeBackButton(window).click();
+      await expect(controlBar(window)).toHaveCount(0);
+      await expect(mobileStatus(page)).toContainText("Disconnected");
+      await expect(page.getByText("R200_")).toBeInViewport();
+      await expect(terminal(window)).toContainText("R200_");
+    }
+
+    // 下端から先頭までさかのぼり、画面ごとの行を集める。
+    const { x, y } = (await terminal(window).boundingBox())!;
+    await window.mouse.move(x + 100, y + 100);
+    const readRows = () => terminal(window).locator(".xterm-rows > *").allTextContents();
+    const screens = [await readRows()];
+    await expect(async () => {
+      await window.mouse.wheel(0, -300);
+      await window.waitForTimeout(50);
+      screens.push(await readRows());
+      expect(screens.at(-1)).toEqual(screens.at(-2));
+    }).toPass({ intervals: [0] });
+    const rows = screens.flatMap((screen) => screen.filter((row) => /^R\d+_/.test(row)));
+    expect(new Set(rows.map((row) => row.trimEnd().length)).size).toBe(1);
+    expect(rows[0].trimEnd().length).toBeGreaterThan(80);
+    const tops = screens.map((screen) => Number(/R(\d+)_/.exec(screen.join(" "))?.[1]));
+    expect(tops.at(-1)).toBe(1);
+    expect(tops).toEqual(tops.toSorted((first, second) => second - first));
+  });
+});
+
 test("離れている間に取り戻すと、戻ってもつながり直さず、何も送れない", async () => {
   await withMobile(async (fixture) => {
     const { context, window } = fixture;
@@ -446,6 +491,7 @@ test("離れている間に取り戻すと、戻ってもつながり直さず�
     await setHidden(page, false);
     await expect(mobileStatus(page)).toContainText("Disconnected");
     await expect(reply(page)).toBeDisabled();
+    await expect(page.getByText("RECORDING")).toBeInViewport();
     await expect(page.getByRole("button", { name: "Esc" })).toBeDisabled();
 
     const status = await page.evaluate(async () => {

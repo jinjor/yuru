@@ -97,14 +97,14 @@ export class MobileTerminals {
     }
   }
 
-  takeBackTerminal(terminalRuntimeId: TerminalRuntimeId): void {
+  async takeBackTerminal(terminalRuntimeId: TerminalRuntimeId): Promise<void> {
     const mobileConnection = this.connections.get(terminalRuntimeId);
     if (!mobileConnection) {
       return;
     }
     this.connections.delete(terminalRuntimeId);
     mobileConnection.end();
-    this.services.terminalRuntimes.restorePtySize(terminalRuntimeId);
+    await this.services.terminalRuntimes.restorePtySize(terminalRuntimeId);
     this.events.onStateChanged(terminalRuntimeId);
   }
 
@@ -120,7 +120,7 @@ export class MobileTerminals {
       this.cancelPairing(terminalRuntimeId);
     }
     for (const terminalRuntimeId of this.connections.keys()) {
-      this.takeBackTerminal(terminalRuntimeId);
+      this.takeBackTerminal(terminalRuntimeId).catch((error: unknown) => this.recordError(error));
     }
   }
 

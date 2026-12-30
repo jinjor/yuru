@@ -61,6 +61,10 @@ export class PtyTerminal {
     this.terminalScreen.resize(cols, rows);
   }
 
+  clearScrollback(): Promise<void> {
+    return this.terminalScreen.clearScrollback();
+  }
+
   kill(signal?: string): void {
     this.killRequested = true;
     this.proc.kill(signal);

@@ -905,7 +905,7 @@
     },
     "layout.test.ts › Changes パネルのリサイズで幅が変わる": {
       "agy": 1,
-      "claude": 1,
+      "claude": 2,
       "codex": 1,
       "devin": 1,
       "git diff": 4,
@@ -949,7 +949,7 @@
     },
     "layout.test.ts › サイドバーのリサイズで幅が clamp 範囲内で変わる": {
       "agy": 1,
-      "claude": 2,
+      "claude": 1,
       "codex": 1,
       "devin": 1,
       "git remote": 1,
@@ -1011,7 +1011,7 @@
     },
     "layout.test.ts › 初期表示ではターミナルの幅を保ったまま右ペインが広い": {
       "agy": 1,
-      "claude": 2,
+      "claude": 1,
       "codex": 1,
       "devin": 1,
       "git diff": 4,
@@ -1168,13 +1168,13 @@
       "claude": 2,
       "codex": 1,
       "devin": 1,
-      "git diff": 4,
-      "git for-each-ref": 1,
-      "git merge-base": 1,
+      "git diff": 8,
+      "git for-each-ref": 2,
+      "git merge-base": 2,
       "git remote": 1,
-      "git rev-parse": 9,
+      "git rev-parse": 11,
       "git show": 1,
-      "git status": 1,
+      "git status": 2,
       "git symbolic-ref": 2,
       "git worktree list": 1,
       "openssl": 1,
@@ -1211,6 +1211,23 @@
       "git status": 4,
       "git symbolic-ref": 3,
       "git worktree list": 2,
+      "openssl": 1,
+      "zsh": 1
+    },
+    "mobile-terminals.test.ts › 履歴を描き直さないエージェントでも、取り戻すと履歴全体が Mac の幅に戻り、二重にならない": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 12,
+      "git for-each-ref": 3,
+      "git merge-base": 3,
+      "git remote": 1,
+      "git rev-parse": 13,
+      "git show": 1,
+      "git status": 3,
+      "git symbolic-ref": 2,
+      "git worktree list": 1,
       "openssl": 1,
       "zsh": 1
     },
@@ -1907,19 +1924,11 @@
       "zsh": 1
     },
     "smoke.test.ts › e2e 実行中は BrowserWindow が hidden のままになる": {
-      "agy": 1,
-      "claude": 1,
-      "codex": 1,
-      "devin": 1,
       "git rev-parse": 1,
       "git symbolic-ref": 1,
       "zsh": 1
     },
     "smoke.test.ts › アプリを起動するとタイトルが Yuru になる": {
-      "agy": 1,
-      "claude": 1,
-      "codex": 1,
-      "devin": 1,
       "git rev-parse": 1,
       "git symbolic-ref": 1,
       "zsh": 1
@@ -1978,10 +1987,6 @@
       "zsh": 1
     },
     "terminal-links.test.ts › renderer の window.open は子ウインドウも外部ブラウザも開かない": {
-      "agy": 1,
-      "claude": 1,
-      "codex": 1,
-      "devin": 1,
       "git remote": 1,
       "git rev-parse": 7,
       "git show": 1,
@@ -1995,7 +2000,6 @@
       "codex": 1,
       "devin": 1,
       "gh": 1,
-      "gh auth": 1,
       "git diff": 4,
       "git for-each-ref": 1,
       "git merge-base": 1,

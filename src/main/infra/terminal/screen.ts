@@ -32,6 +32,10 @@ export class TerminalScreen {
     this.terminal.resize(cols, rows);
   }
 
+  clearScrollback(): Promise<void> {
+    return new Promise((resolve) => this.terminal.write("\x1b[3J", resolve));
+  }
+
   getTitle(): string {
     return this.title;
   }

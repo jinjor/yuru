@@ -69,7 +69,8 @@ export function TerminalHost({
   }, [onUrlActivate, onPathLinkActivate, findExtraLinks]);
 
   const fitTerminal = useCallback((): void => {
-    if (!terminalRef.current) {
+    const isLaidOut = (containerRef.current?.offsetWidth ?? 0) > 0;
+    if (!terminalRef.current || !isLaidOut) {
       return;
     }
     if (remoteCols !== null && remoteRows !== null) {

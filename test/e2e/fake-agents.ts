@@ -16,6 +16,8 @@ import path from "node:path";
 //                               端末の幅が変わるたびに WIDTH_<桁数> を出力する
 //   full-screen <n>             本物の CLI のように全画面を自分で描く。R1_〜R<n>_ のうち入る分を上から、
 //                               INPUT を下端に置き、余った行は空ける
+//   transcript <n>              本物の Claude（tui: default）のように、R1_〜R<n>_ の行を端末の幅で書き込む。
+//                               大きさが変わると、画面に入る分だけを今の幅で描き直し、履歴は消さない
 //   exit                        終わる
 // 起動と再開は、HOME の fake-agent-log.jsonl に 1 行ずつ残す。
 const FAKE_AGENT_SOURCE = String.raw`
@@ -189,6 +191,17 @@ function showFullScreen(count) {
   draw();
 }
 
+function showTranscript(count) {
+  const readLines = () =>
+    Array.from({ length: count }, (_, index) => ("R" + (index + 1) + "_").padEnd(process.stdout.columns - 1, "-"));
+  const draw = (lines) => process.stdout.write(lines.join("\r\n") + "\r\n> \r\nFOOTER\x1b[A");
+  process.stdout.on("resize", () => {
+    process.stdout.write("\x1b[H\x1b[J");
+    draw(readLines().slice(-Math.max(process.stdout.rows - 2, 1)));
+  });
+  draw(readLines());
+}
+
 let pending = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -228,6 +241,8 @@ process.stdin.on("data", (chunk) => {
       process.stdout.write("RECORDING\r\n");
     } else if (command === "full-screen") {
       showFullScreen(Number(rest[0]));
+    } else if (command === "transcript") {
+      showTranscript(Number(rest[0]));
     } else if (command === "exit") {
       process.exit(0);
     }
