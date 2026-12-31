@@ -1,0 +1,42 @@
+@layer features {
+  .panelSubactions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+
+    .panelSubactionsLabel {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-subtle);
+    }
+
+    .panelHeaderActions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .panelNarrowOnly {
+      display: none;
+    }
+
+    &.narrow {
+      .panelWideOnly {
+        display: none;
+      }
+
+      .panelNarrowOnly {
+        display: inline-flex;
+      }
+
+      .panelActionButton {
+        padding: 0 8px;
+      }
+    }
+  }
+}

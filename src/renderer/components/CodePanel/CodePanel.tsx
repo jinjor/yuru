@@ -14,7 +14,7 @@ import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";
 import { MediaPreview } from "./MediaPreview";
 import { PdfPreview } from "./PdfPreview";
-import styles from "./preview.module.css";
+import styles from "./CodePanel.module.css";
 
 interface CodePanelProps {
   onClose: () => void;

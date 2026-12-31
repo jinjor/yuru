@@ -5,7 +5,8 @@ import { EmptyState } from "../../lib/EmptyState";
 import { IconButton } from "../../lib/IconButton";
 import { Modal } from "../../lib/Modal";
 import { invoke } from "../../lib/ipc";
-import styles from "./ErrorsRow.module.css";
+import { ErrorCountBadges } from "./ErrorCountBadges";
+import styles from "./ErrorLogModal.module.css";
 
 interface ErrorLogModalProps {
   notices: AppErrorNotice[];
@@ -34,19 +35,7 @@ export function ErrorLogModal({ notices, onClose }: ErrorLogModalProps) {
       <div className={styles.errorLog}>
         <div className={styles.errorLogHeader}>
           <span className={styles.errorLogTitle}>Errors</span>
-          {errorCount > 0 && (
-            <span className={styles.errorCountBadge} aria-label={`${errorCount} errors`}>
-              {errorCount}
-            </span>
-          )}
-          {warningCount > 0 && (
-            <span
-              className={`${styles.errorCountBadge} ${styles.warning}`}
-              aria-label={`${warningCount} warnings`}
-            >
-              {warningCount}
-            </span>
-          )}
+          <ErrorCountBadges errorCount={errorCount} warningCount={warningCount} />
           <div className={styles.errorLogHeaderActions}>
             {notices.length > 0 && (
               <Button onClick={() => void invoke("errors:clear")}>Clear all</Button>

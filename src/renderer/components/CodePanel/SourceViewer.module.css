@@ -1,0 +1,92 @@
+@layer features {
+  .sourceViewer {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    position: relative;
+
+    .sourceViewerScroll {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background: var(--viewer-bg);
+      color: var(--text);
+
+      ::selection {
+        background: var(--viewer-selection);
+      }
+    }
+
+    .sourceLine {
+      display: table-row;
+      line-height: 1.6;
+      font-family: var(--font-mono);
+      font-size: 12px;
+
+      &.highlight {
+        background: var(--bg-selected);
+
+        .sourceGutter {
+          background: color-mix(in srgb, var(--bg-selected) 55%, var(--viewer-gutter));
+        }
+      }
+
+      &.diffAdded {
+        background: var(--viewer-add);
+
+        .sourceGutter {
+          background: color-mix(in srgb, var(--viewer-add) 55%, var(--viewer-gutter));
+        }
+      }
+
+      &.diffDeleted {
+        background: var(--viewer-remove);
+
+        .sourceGutter {
+          background: color-mix(in srgb, var(--viewer-remove) 52%, var(--viewer-gutter));
+        }
+      }
+    }
+
+    .sourceGutter {
+      display: table-cell;
+      text-align: right;
+      width: 7ch;
+      min-width: 7ch;
+      max-width: 7ch;
+      padding: 0 8px 0 0;
+      color: var(--text-subtle);
+      background: var(--viewer-gutter);
+      border-right: 1px solid rgba(255, 255, 255, 0.04);
+      user-select: none;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+
+    .sourceCode {
+      display: table-cell;
+      position: relative;
+      overflow-x: clip;
+      padding: 0 0 0 8px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .sourceLineEnd {
+      cursor: auto;
+    }
+
+    .sourceFindMatch {
+      color: inherit;
+      background: #4c3916;
+      border-radius: 2px;
+
+      &.active {
+        background: #7d5a14;
+        outline: 1px solid #ffd479;
+      }
+    }
+  }
+}

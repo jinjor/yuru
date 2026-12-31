@@ -1220,12 +1220,14 @@ test("コンポーネントのルートの要素に CSS Modules のクラスを�
   ]);
 });
 
-test("renderer の CSS は同じディレクトリからだけ import し、未使用の CSS ファイルを違反にする", (t) => {
+test("renderer の CSS Modules は同じディレクトリの同名ファイルからだけ import し、未使用の CSS ファイルを違反にする", (t) => {
   const root = createSourceTree(t, {
     "renderer/search/SearchPane.module.css":
       "@layer features { .codeSearchPane { display: flex; } }\n",
     "renderer/search/SearchPane.tsx":
       'import styles from "./SearchPane.module.css";\nexport const SearchPane = () => styles.codeSearchPane;\n',
+    "renderer/search/OtherPane.tsx":
+      'import styles from "./SearchPane.module.css";\nexport const OtherPane = () => styles.codeSearchPane;\n',
     "renderer/bookmarks/BookmarksPane.tsx":
       'import styles from "../search/SearchPane.module.css";\nexport const BookmarksPane = () => styles.codeSearchPane;\n',
     "renderer/bookmarks/Unused.module.css": "@layer features { .unused { display: none; } }\n",
@@ -1234,6 +1236,7 @@ test("renderer の CSS は同じディレクトリからだけ import し、未�
   assert.deepEqual(violationsOf(root, "css-colocation"), [
     "renderer/bookmarks/BookmarksPane.tsx: imports renderer/search/SearchPane.module.css from another directory",
     "renderer/bookmarks/Unused.module.css: is not imported by any file",
+    "renderer/search/OtherPane.tsx: imports renderer/search/SearchPane.module.css without a matching file name",
   ]);
 });
 

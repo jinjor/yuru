@@ -1,0 +1,15 @@
+@layer features {
+  .codePanel {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-app);
+    min-height: 0;
+
+    .codePanelBody {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+  }
+}

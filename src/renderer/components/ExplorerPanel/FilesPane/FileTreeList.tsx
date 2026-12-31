@@ -12,7 +12,16 @@ import type { FileTreeNode } from "../../../../shared/worktree-files";
 import { EmptyState } from "../../../lib/EmptyState";
 import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../../../lib/fileDrag";
 import { useLive, type LiveState } from "../../../lib/useLive";
-import styles from "./files.module.css";
+import styles from "./FileTreeList.module.css";
+
+type FileTreeNameTone = "modified" | "added" | "conflicted" | "ignored";
+
+const NAME_TONE_CLASSES: Record<FileTreeNameTone, string> = {
+  modified: styles.modified,
+  added: styles.added,
+  conflicted: styles.conflicted,
+  ignored: styles.ignored,
+};
 
 const ROOT_DIRECTORY_PATH = "";
 
@@ -65,7 +74,8 @@ interface FileTreeRowOptions {
   absolutePath: string;
   ariaDescription?: string;
   isSelected: boolean;
-  nameClassName?: string;
+  isTestFile?: boolean;
+  nameTone?: FileTreeNameTone;
   onContextMenu: (event: MouseEvent<HTMLElement>) => void;
   onFileClick: () => void;
   pastePath: string;
@@ -237,7 +247,8 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
     absolutePath,
     ariaDescription,
     isSelected,
-    nameClassName,
+    isTestFile,
+    nameTone,
     onContextMenu,
     onFileClick,
     pastePath,
@@ -286,7 +297,7 @@ function FileTreeRow({ context, depth, isLoading, isOpen, node }: FileTreeRowPro
         ) : null}
       </span>
       <span
-        className={`${styles.fileTreeName} ${isDirectory ? styles.directory : styles.file} ${nameClassName ?? ""}`}
+        className={`${styles.fileTreeName} ${isDirectory ? styles.directory : styles.file} ${nameTone ? NAME_TONE_CLASSES[nameTone] : ""} ${isTestFile ? styles.testFile : ""}`}
       >
         {node.name}
         {isLoading && <span aria-hidden="true">...</span>}

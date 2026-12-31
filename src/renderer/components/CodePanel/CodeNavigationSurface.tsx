@@ -18,9 +18,10 @@ import {
   locateSymbol,
   type CodeSymbol,
   type PointerPosition,
+  type SurfaceClasses,
   type SurfaceLine,
 } from "./symbolLocation";
-import styles from "./preview.module.css";
+import styles from "./CodeNavigationSurface.module.css";
 
 const LINK_HIGHLIGHT_NAME = "code-symbol-link";
 const HOVER_RESOLVE_DELAY_MS = 100;
@@ -35,6 +36,7 @@ export interface CodeNavigationTarget {
 
 interface CodeNavigationSurfaceProps {
   lines: readonly SurfaceLine[];
+  surfaceClasses: SurfaceClasses;
   target?: CodeNavigationTarget;
   scrollTarget: ScrollTarget;
   onClick: (event: MouseEvent<HTMLDivElement>) => void;
@@ -57,6 +59,7 @@ interface HoverSource {
 
 export function CodeNavigationSurface({
   lines,
+  surfaceClasses,
   target,
   scrollTarget,
   onClick,
@@ -71,6 +74,7 @@ export function CodeNavigationSurface({
     surfaceRef,
     pointerRef,
     lines,
+    surfaceClasses,
     source,
     scrollTarget,
   );
@@ -90,7 +94,12 @@ export function CodeNavigationSurface({
       onClick(event);
       return;
     }
-    const symbol = locateSymbol(event.currentTarget, lines, readPointerPosition(event))?.symbol;
+    const symbol = locateSymbol(
+      event.currentTarget,
+      lines,
+      readPointerPosition(event),
+      surfaceClasses,
+    )?.symbol;
     if (!symbol || window.getSelection()?.isCollapsed === false) {
       return;
     }
@@ -112,12 +121,17 @@ export function CodeNavigationSurface({
   };
 
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
-    if (!target || !findCodeCell(event.target as Element)) {
+    if (!target || !findCodeCell(event.target as Element, surfaceClasses)) {
       return;
     }
     event.preventDefault();
     const operationId = ++operationIdRef.current;
-    const symbol = locateSymbol(event.currentTarget, lines, readPointerPosition(event))?.symbol;
+    const symbol = locateSymbol(
+      event.currentTarget,
+      lines,
+      readPointerPosition(event),
+      surfaceClasses,
+    )?.symbol;
     void invoke("codeNavigation:showCodeMenu", symbol !== undefined).then((result) => {
       if (symbol && getResultDataOrNull(result) && operationIdRef.current === operationId) {
         target.onFindReferences(buildNavigationOrigin(target.path, target.content, symbol));
@@ -149,6 +163,7 @@ function useHoverDefinition(
   surfaceRef: RefObject<HTMLDivElement | null>,
   pointerRef: RefObject<PointerPosition | null>,
   lines: readonly SurfaceLine[],
+  surfaceClasses: SurfaceClasses,
   source: HoverSource | null,
   scrollTarget: ScrollTarget,
 ) {
@@ -180,7 +195,7 @@ function useHoverDefinition(
           : null;
       const pointed =
         isCommandPressed && surface && pointer && activeSource
-          ? locateSymbol(surface, lines, pointer)
+          ? locateSymbol(surface, lines, pointer, surfaceClasses)
           : null;
       if (!activeSource || !pointed) {
         clearHover();
@@ -216,7 +231,16 @@ function useHoverDefinition(
       }, HOVER_RESOLVE_DELAY_MS);
       hoverStateRef.current.active = query;
     },
-    [clearHover, lines, pointerRef, surfaceRef, targetContent, targetPath, worktreeId],
+    [
+      clearHover,
+      lines,
+      pointerRef,
+      surfaceClasses,
+      surfaceRef,
+      targetContent,
+      targetPath,
+      worktreeId,
+    ],
   );
 
   useCommandKeyHover(worktreeId !== undefined, updateLink, clearHover);

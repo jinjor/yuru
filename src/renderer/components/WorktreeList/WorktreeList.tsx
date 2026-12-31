@@ -7,7 +7,7 @@ import { Popover, type PopoverAnchor } from "../../lib/Popover";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
 import { WorktreeRemovalModal } from "./WorktreeRemovalModal";
-import styles from "./worktrees.module.css";
+import styles from "./WorktreeList.module.css";
 
 interface WorktreeListProps {
   worktrees: TopicWorktree[] | undefined;

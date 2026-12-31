@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import styles from "./preview.module.css";
+import styles from "./DiffSide.module.css";
+
+export function DiffSideColumns({ children }: { children: ReactNode }) {
+  return <div className={styles.diffSideColumns}>{children}</div>;
+}
 
 interface DiffSideProps {
   label: string | null;

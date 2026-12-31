@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CaseSensitive, ChevronDown, ChevronUp, X } from "lucide-react";
 import { IconButton } from "../../lib/IconButton";
-import styles from "./preview.module.css";
+import styles from "./FindBar.module.css";
 
 export interface FindState {
   query: string;

@@ -2475,10 +2475,10 @@ export const rules = [
   },
   {
     id: "css-colocation",
-    rule: "renderer の CSS ファイルは同じディレクトリのコードからだけ import し、どこからも import されない CSS ファイルを残さない。",
+    rule: "renderer の CSS Modules（X.module.css）は、同じディレクトリにある同名のファイル（X.tsx・X.ts）からだけ import し、どこからも import されない CSS ファイルを残さない。renderer/base.css も同じディレクトリからだけ import する。",
     reason:
-      "別ディレクトリから CSS を直接 import するとスタイルとコンポーネントの持ち主がずれる。どこからも import されない CSS が残ると死んだスタイルになる。",
-    fix: "CSS ファイルはそれを使うコンポーネントと同じディレクトリに置いて import する。不要な CSS ファイルは消す。",
+      "別ディレクトリや別名のファイルから CSS Modules を共有するとスタイルとコンポーネントの持ち主がずれ、ネスト前提のセレクタが効かなくなる原因にもなる。見た目を共有したいときは CSS ではなくコンポーネントで共有する。",
+    fix: "CSS Modules はそれを使うファイルと同じディレクトリ・同じ名前に分けて 1 対 1 で import する。共有したい見た目はコンポーネントに切り出す。不要な CSS ファイルは消す。",
     check(project) {
       const violations = [];
       const rendererCssSet = new Set(
@@ -2501,6 +2501,17 @@ export const rules = [
               file,
               detail: `imports ${targetCss} from another directory`,
             });
+            continue;
+          }
+          if (isCssModule(targetCss)) {
+            const sourceBase = path.posix.basename(file, path.posix.extname(file));
+            const cssBase = path.posix.basename(targetCss, ".module.css");
+            if (sourceBase !== cssBase) {
+              violations.push({
+                file,
+                detail: `imports ${targetCss} without a matching file name`,
+              });
+            }
           }
         }
       }

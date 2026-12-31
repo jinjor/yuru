@@ -1,6 +1,6 @@
 import { StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
-import styles from "./CodeEditor.module.css";
+import styles from "./find.module.css";
 
 interface EditorFindMatch {
   from: number;

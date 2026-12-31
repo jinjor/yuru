@@ -1,0 +1,41 @@
+@layer features {
+  .topicDialog {
+    width: 440px;
+    max-width: 100%;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+
+    .topicDialogHeader {
+      padding: 13px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topicDialogInputRow {
+      padding: 14px 16px 12px;
+    }
+
+    .topicDialogError {
+      padding: 0 16px 12px;
+      font-size: 11px;
+      color: var(--danger);
+    }
+
+    .topicDialogActions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+  }
+}

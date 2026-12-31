@@ -1,0 +1,29 @@
+@layer features {
+  .diffSideColumns {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .diffSide {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    .diffSideLabel {
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .diffSideMeta {
+      color: var(--text-subtle);
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+  }
+}

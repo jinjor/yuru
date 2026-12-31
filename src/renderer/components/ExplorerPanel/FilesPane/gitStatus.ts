@@ -17,7 +17,7 @@ function getStatusPriority(status: string): number {
   }
 }
 
-export type TreeStatus = "modified" | "added" | "conflicted";
+type TreeStatus = "modified" | "added" | "conflicted";
 
 export function getTreeStatus(status?: string): TreeStatus | null {
   switch (status) {

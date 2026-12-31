@@ -17,7 +17,7 @@ import {
 import { computeDiffHunks } from "../diffHunks";
 import { buildChangeMarks, type ChangeKind, type ChangeMark } from "./changeMarks";
 import { createOverviewRulerElement, type OverviewRulerMark } from "../../../lib/OverviewRuler";
-import styles from "./CodeEditor.module.css";
+import styles from "./changeGutter.module.css";
 
 export const setOriginalEffect = StateEffect.define<string>();
 

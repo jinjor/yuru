@@ -10,7 +10,7 @@ import { CloseTopicModal } from "./CloseTopicModal";
 import { MainCard, TopicCard } from "./TopicCard";
 import { TopicNameModal } from "./TopicNameModal";
 import { sortReposByIds, sortTopicsByIds } from "./sidebarOrder";
-import styles from "./sidebar.module.css";
+import styles from "./RepoList.module.css";
 
 interface RepoListProps {
   repos: RepoListItem[];
@@ -257,22 +257,17 @@ function RepoCards({
           onSelect={() => onSelectMain(repo.id)}
         />
         {topics.map((topic) => (
-          <ReorderItem
+          <TopicCard
             key={topic.topicId}
-            id={topic.topicId}
-            draggingClassName={styles.cardDragging}
-          >
-            <TopicCard
-              topic={topic}
-              selected={selection?.kind === "topic" && selection.topicId === topic.topicId}
-              closing={closingTopicIds.has(topic.topicId)}
-              menuOpen={openMenuTopicId === topic.topicId}
-              onSelect={() => onSelectTopic(topic.topicId)}
-              onToggleMenu={() => onToggleMenu(topic.topicId)}
-              onRename={() => onRenameTopic(topic.topicId)}
-              onClose={() => onCloseTopic(topic.topicId)}
-            />
-          </ReorderItem>
+            topic={topic}
+            selected={selection?.kind === "topic" && selection.topicId === topic.topicId}
+            closing={closingTopicIds.has(topic.topicId)}
+            menuOpen={openMenuTopicId === topic.topicId}
+            onSelect={() => onSelectTopic(topic.topicId)}
+            onToggleMenu={() => onToggleMenu(topic.topicId)}
+            onRename={() => onRenameTopic(topic.topicId)}
+            onClose={() => onCloseTopic(topic.topicId)}
+          />
         ))}
       </div>
     </ReorderGroup>

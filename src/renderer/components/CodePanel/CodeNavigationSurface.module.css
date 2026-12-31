@@ -1,0 +1,15 @@
+@layer features {
+  .codeNavigationSurface {
+    display: table;
+    min-width: 100%;
+    border-collapse: collapse;
+
+    &.linked {
+      cursor: pointer;
+    }
+  }
+
+  ::highlight(code-symbol-link) {
+    text-decoration: underline;
+  }
+}

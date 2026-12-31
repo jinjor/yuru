@@ -16,9 +16,9 @@ import type { WorktreeListItem } from "../../../shared/worktrees";
 import { SessionProviderDot } from "../SessionProviderDot";
 import { getWorktreeLabelText } from "../WorktreeList";
 import { IconButton } from "../../lib/IconButton";
-import { ReorderIgnore } from "../../lib/Reorder";
+import { ReorderIgnore, ReorderItem } from "../../lib/Reorder";
 import { useLive } from "../../lib/useLive";
-import styles from "./sidebar.module.css";
+import styles from "./TopicCard.module.css";
 
 interface CardProps {
   label: string;
@@ -136,54 +136,56 @@ export function TopicCard({
   const sessions = useLive("sessions:topicSessions", topic.topicId).value?.sessions;
   const pullRequests = useLive("topics:pullRequests", topic.topicId).value;
   return (
-    <Card
-      label={topic.name}
-      title={topic.name}
-      selected={selected}
-      busy={closing}
-      menuOpen={menuOpen}
-      onSelect={onSelect}
-    >
-      {!closing && (
-        <ReorderIgnore>
-          <IconButton
-            className={styles.cardOverflow}
-            label="More actions"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleMenu();
-            }}
-          >
-            <MoreVertical size={15} strokeWidth={2} aria-hidden="true" />
-          </IconButton>
-        </ReorderIgnore>
-      )}
-      {menuOpen && (
-        <ReorderIgnore>
-          <TopicCardMenu onRename={onRename} onClose={onClose} />
-        </ReorderIgnore>
-      )}
-      <div className={styles.cardSummary}>
-        <span className={`${styles.cardHeading} ${styles.hasOverflow}`}>
-          <span className={styles.cardName}>{topic.name}</span>
-        </span>
-        {closing ? (
-          <span className={styles.cardProgress}>
-            <LoaderCircle size={12} strokeWidth={2} aria-hidden="true" />
-            Closing…
-          </span>
-        ) : sessions && sessions.length > 0 ? (
-          <div className={styles.topicSessions} role="list" aria-label="Sessions">
-            {sessions.map((session) => (
-              <TopicSessionRow key={session.sessionId} session={session} />
-            ))}
-          </div>
-        ) : (
-          <span className={styles.cardHint}>{sessions ? "no session" : ""}</span>
+    <ReorderItem id={topic.topicId} draggingClassName={styles.cardDragging}>
+      <Card
+        label={topic.name}
+        title={topic.name}
+        selected={selected}
+        busy={closing}
+        menuOpen={menuOpen}
+        onSelect={onSelect}
+      >
+        {!closing && (
+          <ReorderIgnore>
+            <IconButton
+              className={styles.cardOverflow}
+              label="More actions"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleMenu();
+              }}
+            >
+              <MoreVertical size={15} strokeWidth={2} aria-hidden="true" />
+            </IconButton>
+          </ReorderIgnore>
         )}
-        {pullRequests && <PullRequestSummary counts={pullRequests} />}
-      </div>
-    </Card>
+        {menuOpen && (
+          <ReorderIgnore>
+            <TopicCardMenu onRename={onRename} onClose={onClose} />
+          </ReorderIgnore>
+        )}
+        <div className={styles.cardSummary}>
+          <span className={`${styles.cardHeading} ${styles.hasOverflow}`}>
+            <span className={styles.cardName}>{topic.name}</span>
+          </span>
+          {closing ? (
+            <span className={styles.cardProgress}>
+              <LoaderCircle size={12} strokeWidth={2} aria-hidden="true" />
+              Closing…
+            </span>
+          ) : sessions && sessions.length > 0 ? (
+            <div className={styles.topicSessions} role="list" aria-label="Sessions">
+              {sessions.map((session) => (
+                <TopicSessionRow key={session.sessionId} session={session} />
+              ))}
+            </div>
+          ) : (
+            <span className={styles.cardHint}>{sessions ? "no session" : ""}</span>
+          )}
+          {pullRequests && <PullRequestSummary counts={pullRequests} />}
+        </div>
+      </Card>
+    </ReorderItem>
   );
 }
 

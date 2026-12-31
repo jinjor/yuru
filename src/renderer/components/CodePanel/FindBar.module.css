@@ -1,0 +1,41 @@
+@layer features {
+  .findBar {
+    position: absolute;
+    top: 8px;
+    right: 18px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+
+    .findInput {
+      width: 160px;
+      padding: 2px 6px;
+      background: var(--viewer-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+
+      &:focus {
+        border-color: var(--border-strong);
+      }
+    }
+
+    .findCount {
+      min-width: 5ch;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      user-select: none;
+    }
+  }
+}

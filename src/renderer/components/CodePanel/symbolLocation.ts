@@ -1,7 +1,13 @@
 import type { CodeSymbolRange } from "./codeSymbols";
-import styles from "./preview.module.css";
 
 const LINE_GAP_PX = 4;
+
+export interface SurfaceClasses {
+  code: string;
+  line: string;
+  lineEnd: string;
+  deleted: string;
+}
 
 export interface SurfaceLine {
   lineNumber?: number;
@@ -19,14 +25,17 @@ export interface PointerPosition {
   y: number;
 }
 
-export function findCodeCell(element: Element): { cell: Element; row: Element } | null {
-  const cell = element.closest(`.${styles.sourceCode}`);
-  const row = element.closest(`.${styles.sourceLine}`);
+export function findCodeCell(
+  element: Element,
+  classes: SurfaceClasses,
+): { cell: Element; row: Element } | null {
+  const cell = element.closest(`.${classes.code}`);
+  const row = element.closest(`.${classes.line}`);
   if (
     !cell ||
     !row ||
-    row.classList.contains(styles.diffDeleted) ||
-    element.closest(`.${styles.sourceLineEnd}`)
+    row.classList.contains(classes.deleted) ||
+    element.closest(`.${classes.lineEnd}`)
   ) {
     return null;
   }
@@ -37,10 +46,11 @@ export function locateSymbol(
   surface: Element,
   lines: readonly SurfaceLine[],
   { x, y }: PointerPosition,
+  classes: SurfaceClasses,
 ): { symbol: CodeSymbol; range: Range } | null {
   const caret = document.caretPositionFromPoint(x, y);
   const pointed = document.elementFromPoint(x, y);
-  const code = pointed && findCodeCell(pointed);
+  const code = pointed && findCodeCell(pointed, classes);
   if (!caret || !code || !code.cell.contains(caret.offsetNode)) {
     return null;
   }

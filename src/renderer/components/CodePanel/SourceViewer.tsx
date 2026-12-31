@@ -6,7 +6,15 @@ import type { CodeSymbolRange } from "./codeSymbols";
 import { FindBar, type FindState } from "./FindBar";
 import { OverviewRuler, type OverviewRulerMark } from "../../lib/OverviewRuler";
 import type { ScrollTarget } from "./previewSelection";
-import styles from "./preview.module.css";
+import type { SurfaceClasses } from "./symbolLocation";
+import styles from "./SourceViewer.module.css";
+
+const SURFACE_CLASSES: SurfaceClasses = {
+  code: styles.sourceCode,
+  line: styles.sourceLine,
+  lineEnd: styles.sourceLineEnd,
+  deleted: styles.diffDeleted,
+};
 
 export interface SourceLine {
   tokens: ThemedToken[];
@@ -86,6 +94,7 @@ export function SourceViewer({
       <div ref={scrollRef} className={styles.sourceViewerScroll} role="code">
         <CodeNavigationSurface
           lines={lines}
+          surfaceClasses={SURFACE_CLASSES}
           target={navigationTarget}
           scrollTarget={scrollTarget}
           onClick={handleClick}

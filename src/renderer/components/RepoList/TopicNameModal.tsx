@@ -4,7 +4,7 @@ import type { TopicNameError } from "../../../shared/topics";
 import { Button } from "../../lib/Button";
 import { Modal } from "../../lib/Modal";
 import { TextInput } from "../../lib/TextInput";
-import styles from "./topicModals.module.css";
+import styles from "./TopicNameModal.module.css";
 
 interface TopicNameModalProps {
   title: string;

@@ -3,24 +3,12 @@ import { ChevronsDownUp, FolderGit2 } from "lucide-react";
 import type { GitPathState } from "../../../../shared/changes";
 import { isTestFile } from "../testFile";
 import { isExternalPath, type PreviewSelection } from "../../CodePanel";
-import {
-  buildIgnoredPathSet,
-  buildTreeStatusMap,
-  isIgnoredPath,
-  getTreeStatus,
-  type TreeStatus,
-} from "./gitStatus";
+import { buildIgnoredPathSet, buildTreeStatusMap, isIgnoredPath, getTreeStatus } from "./gitStatus";
 import { Button } from "../../../lib/Button";
 import { resolveAbsolutePath } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../../../lib/ipc";
-import styles from "./files.module.css";
-
-const TREE_STATUS_CLASSES: Record<TreeStatus, string> = {
-  modified: styles.modified,
-  added: styles.added,
-  conflicted: styles.conflicted,
-};
+import styles from "./WorktreeFileTree.module.css";
 
 interface WorktreeFileTreeProps {
   changedPaths: readonly string[];
@@ -95,7 +83,8 @@ export function WorktreeFileTree({
           absolutePath: resolveAbsolutePath(worktreePath, node.path),
           ariaDescription: isIgnored ? "Ignored" : undefined,
           isSelected: previewPath === node.path,
-          nameClassName: `${status ? TREE_STATUS_CLASSES[status] : ""} ${isIgnored ? styles.ignored : ""} ${isTestFile(node.path) ? styles.testFile : ""}`,
+          isTestFile: isTestFile(node.path),
+          nameTone: isIgnored ? "ignored" : (status ?? undefined),
           onContextMenu: (event) => {
             event.preventDefault();
             void invoke("worktreeFiles:showPathMenu", worktreeId, node.path);

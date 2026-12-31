@@ -1,0 +1,74 @@
+@layer features {
+  .repoList {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 12px;
+
+    .repoGroup {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+
+      .repoGroupDragging > & {
+        background: #1d2532;
+        border-radius: 10px;
+        border-bottom-color: transparent;
+
+        .repoCards {
+          opacity: 0.35;
+        }
+      }
+    }
+
+    .repoRow {
+      padding: 8px 16px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .repoRowText {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .repoRowNewBtn {
+      border-color: var(--border-strong);
+      color: var(--text);
+
+      &:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+    }
+
+    .repoName {
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .repoPath {
+      font-size: 11px;
+      color: var(--text-subtle);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .repoCards {
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px 8px;
+      gap: 8px;
+    }
+  }
+}

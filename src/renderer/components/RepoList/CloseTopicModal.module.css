@@ -19,16 +19,6 @@
       white-space: nowrap;
     }
 
-    .topicDialogInputRow {
-      padding: 14px 16px 12px;
-    }
-
-    .topicDialogError {
-      padding: 0 16px 12px;
-      font-size: 11px;
-      color: var(--danger);
-    }
-
     .topicDialogBody {
       padding: 14px 16px;
     }

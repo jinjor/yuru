@@ -4,7 +4,7 @@ import type { FileViewMode } from "./fileViewMode";
 import { LineStatLabel } from "../../lib/LineStatLabel";
 import { IconButton } from "../../lib/IconButton";
 import { PanelHeader } from "../../lib/PanelHeader";
-import styles from "./preview.module.css";
+import styles from "./CodePanelHeader.module.css";
 
 interface CodePanelHeaderProps {
   worktreeBadge: string | null;

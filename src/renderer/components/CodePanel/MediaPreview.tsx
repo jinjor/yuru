@@ -6,8 +6,8 @@ import { formatBytes, formatDuration } from "../../lib/format";
 import { EmptyState } from "../../lib/EmptyState";
 import { buildPreviewFileUrl } from "./fileUrl";
 import { useLive } from "../../lib/useLive";
-import { DiffSide } from "./DiffSide";
-import styles from "./preview.module.css";
+import { DiffSide, DiffSideColumns } from "./DiffSide";
+import styles from "./MediaPreview.module.css";
 
 interface MediaPreviewProps {
   path: string;
@@ -67,10 +67,10 @@ export function MediaPreview({ path, scope, worktreeId }: MediaPreviewProps) {
 
   return (
     <div className={styles.mediaPreview}>
-      <div className={styles.diffSideColumns}>
+      <DiffSideColumns>
         <MediaSideView kind={kind} media={original} label="Before" />
         <MediaSideView kind={kind} media={current} label="After" />
-      </div>
+      </DiffSideColumns>
     </div>
   );
 }

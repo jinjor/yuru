@@ -5,8 +5,8 @@ import { formatBytes } from "../../lib/format";
 import { EmptyState } from "../../lib/EmptyState";
 import { buildPreviewFileUrl } from "./fileUrl";
 import { useLive } from "../../lib/useLive";
-import { DiffSide } from "./DiffSide";
-import styles from "./preview.module.css";
+import { DiffSide, DiffSideColumns } from "./DiffSide";
+import styles from "./ImagePreview.module.css";
 
 interface ImagePreviewProps {
   path: string;
@@ -97,10 +97,10 @@ export function ImagePreview({ path, scope, worktreeId }: ImagePreviewProps) {
   const box = computeCombinedSize(original, current);
   return (
     <div className={styles.imagePreview}>
-      <div className={styles.diffSideColumns}>
+      <DiffSideColumns>
         <ImageSideView layer={original} box={box} label="Before" />
         <ImageSideView layer={current} box={box} label="After" />
-      </div>
+      </DiffSideColumns>
     </div>
   );
 }

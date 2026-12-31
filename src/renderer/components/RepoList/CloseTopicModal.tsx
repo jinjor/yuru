@@ -4,7 +4,7 @@ import type { TopicCloseTarget, TopicListItem } from "../../../shared/topics";
 import { Button } from "../../lib/Button";
 import { Modal } from "../../lib/Modal";
 import { invoke } from "../../lib/ipc";
-import styles from "./topicModals.module.css";
+import styles from "./CloseTopicModal.module.css";
 
 interface CloseTopicModalProps {
   topic: TopicListItem;

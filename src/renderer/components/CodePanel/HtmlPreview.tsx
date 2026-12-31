@@ -1,7 +1,7 @@
 import type { GitChangeScope } from "../../../shared/changes";
 import { EmptyState } from "../../lib/EmptyState";
 import { useLive } from "../../lib/useLive";
-import styles from "./preview.module.css";
+import styles from "./HtmlPreview.module.css";
 
 interface HtmlPreviewProps {
   path: string;

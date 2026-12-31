@@ -1,0 +1,12 @@
+@layer features {
+  .findMatch {
+    color: inherit;
+    background: #4c3916;
+    border-radius: 2px;
+
+    &.active {
+      background: #7d5a14;
+      outline: 1px solid #ffd479;
+    }
+  }
+}
