@@ -5,7 +5,7 @@ import { IconButton } from "../../lib/IconButton";
 import { YuruUpdateRestartModal } from "./YuruUpdateRestartModal";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
-import styles from "./yuru-update.module.css";
+import styles from "./YuruUpdateRow.module.css";
 
 const idleState: YuruUpdateState = { phase: "idle" };
 

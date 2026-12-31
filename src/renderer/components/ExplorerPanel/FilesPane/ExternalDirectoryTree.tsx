@@ -10,7 +10,7 @@ import {
 } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
 import { invoke } from "../../../lib/ipc";
-import styles from "./files.module.css";
+import styles from "./ExternalDirectoryTree.module.css";
 
 interface ExternalDirectoryTreeProps {
   directoryPath: string;

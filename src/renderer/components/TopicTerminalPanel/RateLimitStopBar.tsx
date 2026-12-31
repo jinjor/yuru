@@ -2,7 +2,7 @@ import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
 import { AGENT_LABELS } from "../../../shared/agents";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
-import styles from "./sessions.module.css";
+import styles from "./RateLimitStopBar.module.css";
 
 interface RateLimitStopBarProps {
   terminalRuntimeId: TerminalRuntimeId;

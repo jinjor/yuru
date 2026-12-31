@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { encode } from "uqr";
 import { Button } from "../../../lib/Button";
 import { Modal } from "../../../lib/Modal";
-import styles from "./mobile-terminals.module.css";
+import styles from "./PairingModal.module.css";
 
 const QUIET_ZONE_MODULES = 4;
 

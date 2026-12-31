@@ -1,0 +1,62 @@
+@layer features {
+  .externalTreeHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(123, 193, 255, 0.06);
+
+    .externalTreeIcon {
+      flex-shrink: 0;
+      color: var(--accent);
+    }
+
+    .externalTreeTitle {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .externalTreeName {
+      flex-shrink: 0;
+      max-width: 100%;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .externalTreeParent {
+      min-width: 0;
+      font-size: 11px;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .panelNarrowOnly {
+      display: none;
+    }
+
+    &.narrow {
+      .panelWideOnly {
+        display: none;
+      }
+
+      .panelNarrowOnly {
+        display: inline-flex;
+      }
+
+      .panelActionButton {
+        padding: 0 8px;
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
 import { IconButton } from "../../lib/IconButton";
 import { ReorderGroup, ReorderIgnore, ReorderItem } from "../../lib/Reorder";
 import { Tab } from "../../lib/Tab";
-import styles from "./TerminalPanel.module.css";
+import styles from "./TerminalTabs.module.css";
 
 export interface TerminalTab {
   terminalRuntimeId: TerminalRuntimeId;

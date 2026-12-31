@@ -7,7 +7,7 @@ import { ReorderGroup, ReorderIgnore, ReorderItem } from "../../lib/Reorder";
 import { invoke } from "../../lib/ipc";
 import { ProviderDot } from "../ProviderDot";
 import { SessionProviderDot } from "../SessionProviderDot";
-import styles from "./sessions.module.css";
+import styles from "./TopicTerminalHome.module.css";
 
 const noInstalledAgents: AgentId[] = [];
 

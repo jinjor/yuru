@@ -6,7 +6,7 @@ import { Modal } from "../../lib/Modal";
 import { TextInput } from "../../lib/TextInput";
 import { invoke } from "../../lib/ipc";
 import { formatBookmarkError } from "./bookmarkError";
-import styles from "./BookmarksPane.module.css";
+import styles from "./AddBookmarkModal.module.css";
 
 interface AddBookmarkModalProps {
   onAdded: () => void;

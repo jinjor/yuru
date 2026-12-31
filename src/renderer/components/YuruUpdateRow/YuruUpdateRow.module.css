@@ -1,0 +1,45 @@
+@layer features {
+  .yuruUpdateRow {
+    height: 32px;
+    flex-shrink: 0;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-subtle);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-right: 8px;
+    cursor: default;
+
+    .yuruUpdateMain {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 12px;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: var(--bg-hover);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+
+    .yuruUpdateRowIcon {
+      animation: global(spin) 900ms linear infinite;
+    }
+  }
+}
