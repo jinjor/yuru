@@ -1,6 +1,1 @@
-export {
-  TerminalHost,
-  type ExtraTerminalLink,
-  type ExtraTerminalLinkFinder,
-  type TerminalLinkPosition,
-} from "./TerminalHost";
+export { TerminalHost, type TerminalLinkPosition } from "./TerminalHost";

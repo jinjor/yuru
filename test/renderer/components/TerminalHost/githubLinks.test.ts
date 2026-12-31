@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { findGitHubIssueOrPrLinks } from "../../../../src/renderer/components/TopicView/githubLinks.ts";
+import { findGitHubIssueOrPrLinks } from "../../../../src/renderer/components/TerminalHost/githubLinks.ts";
 
 test("findGitHubIssueOrPrLinks は #番号を現在の GitHub repository の Issue / PR URL にする", () => {
   assert.deepEqual(findGitHubIssueOrPrLinks("Fixes #75.", "jinjor/yuru"), [

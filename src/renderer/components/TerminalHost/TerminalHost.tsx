@@ -18,10 +18,9 @@ import {
   type TerminalLinkHandlers,
   type TerminalLinkPosition,
 } from "./terminalLinkProvider";
-import type { ExtraTerminalLink, ExtraTerminalLinkFinder } from "./terminalLinks";
 import styles from "./TerminalHost.module.css";
 
-export type { ExtraTerminalLink, ExtraTerminalLinkFinder, TerminalLinkPosition };
+export type { TerminalLinkPosition };
 
 interface TerminalHostProps extends TerminalLinkHandlers {
   terminalRuntimeId: TerminalRuntimeId;
@@ -46,7 +45,7 @@ export function TerminalHost({
   terminalRuntimeId,
   onUrlActivate,
   onPathLinkActivate,
-  findExtraLinks,
+  githubRepoSlug,
   remoteSize = null,
 }: TerminalHostProps) {
   const remoteCols = remoteSize?.cols ?? null;
@@ -63,10 +62,10 @@ export function TerminalHost({
     term.paste(path);
   }, []);
   const fileDropTarget = usePastePathDrop(pasteDroppedPath);
-  const linkHandlersRef = useRef({ onUrlActivate, onPathLinkActivate, findExtraLinks });
+  const linkHandlersRef = useRef({ onUrlActivate, onPathLinkActivate, githubRepoSlug });
   useLayoutEffect(() => {
-    linkHandlersRef.current = { onUrlActivate, onPathLinkActivate, findExtraLinks };
-  }, [onUrlActivate, onPathLinkActivate, findExtraLinks]);
+    linkHandlersRef.current = { onUrlActivate, onPathLinkActivate, githubRepoSlug };
+  }, [onUrlActivate, onPathLinkActivate, githubRepoSlug]);
 
   const fitTerminal = useCallback((): void => {
     const isLaidOut = (containerRef.current?.offsetWidth ?? 0) > 0;

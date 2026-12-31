@@ -3,7 +3,6 @@ import { CodePanel } from "../CodePanel";
 import type { PreviewSelection } from "../CodePanel";
 import { FileSearch } from "../FileSearch";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "../ExplorerPanel";
-import { findGitHubIssueOrPrLinks } from "../TopicView";
 import { MainTerminalPanel } from "../MainTerminalPanel";
 import { invoke } from "../../lib/ipc";
 import type { PaneResize } from "../ViewColumns";
@@ -49,11 +48,6 @@ export const MainView = memo(function MainView({
     void invoke("externalUrl:open", url);
   }, []);
 
-  const findExtraLinks = useCallback(
-    (lineText: string) => findGitHubIssueOrPrLinks(lineText, githubRepoSlug),
-    [githubRepoSlug],
-  );
-
   return (
     <>
       <ViewColumns
@@ -79,7 +73,7 @@ export const MainView = memo(function MainView({
             onPathLinkActivate={(targetPath, line) => {
               void handlePathLinkActivate(targetPath, line);
             }}
-            findExtraLinks={findExtraLinks}
+            githubRepoSlug={githubRepoSlug}
           />
         }
         rightColumn={

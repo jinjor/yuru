@@ -1,4 +1,4 @@
-import type { ExtraTerminalLink } from "../TerminalHost";
+import type { ExtraTerminalLink } from "./terminalLinks";
 
 const gitHubIssueOrPrReferencePattern =
   /(^|[^\w./-])((?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#([1-9]\d*))(?![A-Za-z0-9_])/g;

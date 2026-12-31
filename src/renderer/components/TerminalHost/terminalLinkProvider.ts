@@ -1,6 +1,6 @@
 import type { IBuffer, ILink } from "@xterm/xterm";
+import { findGitHubIssueOrPrLinks } from "./githubLinks";
 import { findTerminalLinksInBufferLine } from "./terminalBufferLinks";
-import type { ExtraTerminalLinkFinder } from "./terminalLinks";
 
 export interface TerminalLinkPosition {
   x: number;
@@ -14,16 +14,18 @@ export interface TerminalLinkHandlers {
     line: number | undefined,
     position: TerminalLinkPosition,
   ) => void;
-  findExtraLinks?: ExtraTerminalLinkFinder;
+  githubRepoSlug: string | null;
 }
 
 export function provideTerminalLinks(
   buffer: IBuffer,
   cols: number,
   bufferLineNumber: number,
-  { onUrlActivate, onPathLinkActivate, findExtraLinks }: TerminalLinkHandlers,
+  { onUrlActivate, onPathLinkActivate, githubRepoSlug }: TerminalLinkHandlers,
 ): ILink[] | undefined {
-  const matches = findTerminalLinksInBufferLine(buffer, cols, bufferLineNumber, findExtraLinks);
+  const matches = findTerminalLinksInBufferLine(buffer, cols, bufferLineNumber, (lineText) =>
+    findGitHubIssueOrPrLinks(lineText, githubRepoSlug),
+  );
   if (matches.length === 0) {
     return undefined;
   }

@@ -4,11 +4,7 @@ import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
 import { useErrorToast } from "../../lib/ErrorToast";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
-import {
-  TerminalHost,
-  type ExtraTerminalLinkFinder,
-  type TerminalLinkPosition,
-} from "../TerminalHost";
+import { TerminalHost, type TerminalLinkPosition } from "../TerminalHost";
 import { TerminalPanel } from "../TerminalPanel";
 import styles from "./MainTerminalPanel.module.css";
 
@@ -20,7 +16,7 @@ interface MainTerminalPanelProps {
     line: number | undefined,
     position: TerminalLinkPosition,
   ) => void;
-  findExtraLinks: ExtraTerminalLinkFinder;
+  githubRepoSlug: string | null;
 }
 
 type TerminalSelection =
@@ -34,7 +30,7 @@ export function MainTerminalPanel({
   repoId,
   onUrlActivate,
   onPathLinkActivate,
-  findExtraLinks,
+  githubRepoSlug,
 }: MainTerminalPanelProps) {
   const showErrorToast = useErrorToast();
   const liveTerminals = useLive("sessions:mainTerminals", repoId).value;
@@ -94,7 +90,7 @@ export function MainTerminalPanel({
           terminalRuntimeId={terminalRuntimeId}
           onUrlActivate={onUrlActivate}
           onPathLinkActivate={onPathLinkActivate}
-          findExtraLinks={findExtraLinks}
+          githubRepoSlug={githubRepoSlug}
         />
       )}
       renderHome={() => (

@@ -7,7 +7,6 @@ import { FileSearch } from "../FileSearch";
 import { TopicTerminalPanel } from "../TopicTerminalPanel";
 import type { TerminalLinkPosition } from "../TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "../ExplorerPanel";
-import { findGitHubIssueOrPrLinks } from "./githubLinks";
 import { WorktreeList } from "../WorktreeList";
 import { isAbsolutePath } from "../../lib/filePath";
 import { invoke } from "../../lib/ipc";
@@ -133,11 +132,6 @@ function TopicViewContent({
     [topicId],
   );
 
-  const findExtraLinks = useCallback(
-    (lineText: string) => findGitHubIssueOrPrLinks(lineText, githubRepoSlug),
-    [githubRepoSlug],
-  );
-
   const chooseWorktree = (worktreeId: string, current: WorktreeChoice): void => {
     setChoice(null);
     const target = current.targets.find((candidate) => candidate.worktreeId === worktreeId);
@@ -203,7 +197,7 @@ function TopicViewContent({
             onPathLinkActivate={(rawPath, line, position) => {
               void handlePathLinkActivate(rawPath, line, position);
             }}
-            findExtraLinks={findExtraLinks}
+            githubRepoSlug={githubRepoSlug}
           />
         }
         rightColumn={

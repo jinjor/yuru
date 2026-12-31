@@ -5,11 +5,7 @@ import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
 import { useErrorToast } from "../../lib/ErrorToast";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
-import {
-  TerminalHost,
-  type ExtraTerminalLinkFinder,
-  type TerminalLinkPosition,
-} from "../TerminalHost";
+import { TerminalHost, type TerminalLinkPosition } from "../TerminalHost";
 import { MobileControl } from "./MobileControl";
 import { OpenOnMobileButton } from "./OpenOnMobileButton";
 import { TerminalPanel, type TerminalTab } from "../TerminalPanel";
@@ -28,14 +24,14 @@ interface TopicTerminalPanelProps {
     line: number | undefined,
     position: TerminalLinkPosition,
   ) => void;
-  findExtraLinks: ExtraTerminalLinkFinder;
+  githubRepoSlug: string | null;
 }
 
 export function TopicTerminalPanel({
   topicId,
   onUrlActivate,
   onPathLinkActivate,
-  findExtraLinks,
+  githubRepoSlug,
 }: TopicTerminalPanelProps) {
   const showErrorToast = useErrorToast();
   const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
@@ -121,7 +117,7 @@ export function TopicTerminalPanel({
                 terminalRuntimeId={terminalRuntimeId}
                 onUrlActivate={onUrlActivate}
                 onPathLinkActivate={onPathLinkActivate}
-                findExtraLinks={findExtraLinks}
+                githubRepoSlug={githubRepoSlug}
                 remoteSize={remoteSize}
               />
             )}
