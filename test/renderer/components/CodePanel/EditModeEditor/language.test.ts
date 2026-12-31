@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 
-import { loadLanguageExtension } from "../../../../../src/renderer/components/CodePanel/editor/language.ts";
+import { loadLanguageExtension } from "../../../../../src/renderer/components/CodePanel/EditModeEditor/language.ts";
 
 interface Highlighted {
   text: string;

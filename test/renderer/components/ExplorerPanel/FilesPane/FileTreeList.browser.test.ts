@@ -1,7 +1,7 @@
 import { Activity, act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { FileTreeNode } from "../../../../src/shared/worktree-files.ts";
+import type { FileTreeNode } from "../../../../../src/shared/worktree-files.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -14,7 +14,7 @@ interface ActiveWatch {
 
 const watches: ActiveWatch[] = [];
 
-vi.mock("../../../../src/renderer/lib/ipc.ts", () => ({
+vi.mock("../../../../../src/renderer/lib/ipc.ts", () => ({
   watch: (
     topic: string,
     params: unknown[],
@@ -30,7 +30,7 @@ vi.mock("../../../../src/renderer/lib/ipc.ts", () => ({
   },
 }));
 
-const { FileTreeList } = await import("../../../../src/renderer/components/ExplorerPanel/FileTreeList.tsx");
+const { FileTreeList } = await import("../../../../../src/renderer/components/ExplorerPanel/FilesPane/FileTreeList.tsx");
 
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;

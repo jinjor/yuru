@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { getHighlighter } from "../../../../src/renderer/components/CodePanel/highlight.ts";
-import { renderMarkdown } from "../../../../src/renderer/components/CodePanel/markdownRender.ts";
+import { getHighlighter } from "../../../../../src/renderer/components/CodePanel/highlight.ts";
+import { renderMarkdown } from "../../../../../src/renderer/components/CodePanel/MarkdownPreview/markdownRender.ts";
 
 test("Markdown を HTML に変換する", () => {
   assert.equal(renderMarkdown("para\n"), "<p>para</p>\n");

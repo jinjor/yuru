@@ -1,8 +1,8 @@
 import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { GitPathState } from "../../../shared/changes";
-import { isExternalPath, type PreviewSelection } from "../CodePanel";
-import { resolveRootRelativePath } from "../../lib/filePath";
+import type { GitPathState } from "../../../../shared/changes";
+import { isExternalPath, type PreviewSelection } from "../../CodePanel";
+import { resolveRootRelativePath } from "../../../lib/filePath";
 import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
 import type { FileTreeHandle } from "./FileTreeList";
 import { WorktreeFileTree } from "./WorktreeFileTree";

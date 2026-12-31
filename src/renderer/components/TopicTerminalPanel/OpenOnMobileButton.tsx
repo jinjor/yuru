@@ -1,9 +1,9 @@
 import { Smartphone } from "lucide-react";
-import type { TerminalRuntimeId } from "../../../../shared/terminal-runtimes";
-import { useErrorToast } from "../../../lib/ErrorToast";
-import { IconButton } from "../../../lib/IconButton";
-import { invoke } from "../../../lib/ipc";
-import { useLive } from "../../../lib/useLive";
+import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
+import { useErrorToast } from "../../lib/ErrorToast";
+import { IconButton } from "../../lib/IconButton";
+import { invoke } from "../../lib/ipc";
+import { useLive } from "../../lib/useLive";
 
 interface OpenOnMobileButtonProps {
   terminalRuntimeId: TerminalRuntimeId;

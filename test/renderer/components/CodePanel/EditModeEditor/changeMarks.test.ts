@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { buildChangeMarks } from "../../../../../src/renderer/components/CodePanel/editor/changeMarks.ts";
+import { buildChangeMarks } from "../../../../../src/renderer/components/CodePanel/EditModeEditor/changeMarks.ts";
 
 test("hunk が無ければマークも無い", () => {
   assert.deepEqual(buildChangeMarks([]), []);

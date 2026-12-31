@@ -1,15 +1,15 @@
 import type { Ref } from "react";
 import { ChevronsDownUp, Folder, X } from "lucide-react";
-import { isExternalPath, type PreviewSelection } from "../CodePanel";
-import { Button } from "../../lib/Button";
-import { IconButton } from "../../lib/IconButton";
+import { isExternalPath, type PreviewSelection } from "../../CodePanel";
+import { Button } from "../../../lib/Button";
+import { IconButton } from "../../../lib/IconButton";
 import {
   splitDirectoryPath,
   resolveAbsolutePath,
   resolveRootRelativePath,
-} from "../../lib/filePath";
+} from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
-import { invoke } from "../../lib/ipc";
+import { invoke } from "../../../lib/ipc";
 import styles from "./files.module.css";
 
 interface ExternalDirectoryTreeProps {

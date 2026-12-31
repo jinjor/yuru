@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import MarkdownIt from "markdown-it";
-import { extendMarkdownItWithFrontmatter } from "../../../../src/renderer/components/CodePanel/markdownFrontmatter.ts";
+import { extendMarkdownItWithFrontmatter } from "../../../../../src/renderer/components/CodePanel/MarkdownPreview/markdownFrontmatter.ts";
 
 function createMarkdownIt() {
   const md = new MarkdownIt({ html: false, linkify: true });

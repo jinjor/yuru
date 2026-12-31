@@ -1,10 +1,10 @@
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Highlighter } from "shiki";
-import { FindBar, type FindState } from "./FindBar";
-import { getHighlighter } from "./highlight";
+import { FindBar, type FindState } from "../FindBar";
+import { getHighlighter } from "../highlight";
 import { findTextRanges } from "./markdownFind";
 import { renderMarkdown } from "./markdownRender";
-import { invoke } from "../../lib/ipc";
+import { invoke } from "../../../lib/ipc";
 import styles from "./MarkdownPreview.module.css";
 
 const matchHighlightName = "markdown-find";

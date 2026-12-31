@@ -4,7 +4,7 @@ import { getPreviewInfo } from "./previewInfo";
 import type { GitChangeScope } from "../../../shared/changes";
 import type { CodeLocation, CodeNavigationOrigin } from "../../../shared/code-navigation";
 import { isCodeNavigationPath } from "./codeSymbols";
-import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./blame/BlameAnnotation";
+import { BlameAnnotation, type BlameLoad, type CommitDetails } from "./BlameAnnotation";
 import { isExternalPath, type ScrollTarget } from "./previewSelection";
 import { SourceViewer, type SourceLine } from "./SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "./highlight";

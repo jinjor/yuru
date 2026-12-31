@@ -1,14 +1,14 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
-import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../../shared/changes";
-import { isTestFile } from "./testFile";
-import type { PreviewSelection } from "../CodePanel";
-import { LineStatLabel } from "../../lib/LineStatLabel";
+import type { GitDiffScope, GitFileStatus, WorktreeGitState } from "../../../../shared/changes";
+import { isTestFile } from "../testFile";
+import type { PreviewSelection } from "../../CodePanel";
+import { LineStatLabel } from "../../../lib/LineStatLabel";
 import { buildChangeSections, type ChangeSection } from "./changes";
-import { EmptyState } from "../../lib/EmptyState";
-import { beginPastePathDrag, endPastePathDrag } from "../../lib/fileDrag";
-import { invoke } from "../../lib/ipc";
-import { useLive } from "../../lib/useLive";
+import { EmptyState } from "../../../lib/EmptyState";
+import { beginPastePathDrag, endPastePathDrag } from "../../../lib/fileDrag";
+import { invoke } from "../../../lib/ipc";
+import { useLive } from "../../../lib/useLive";
 import styles from "./ChangesPane.module.css";
 
 interface ChangesPaneProps {

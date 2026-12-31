@@ -1,6 +1,6 @@
 import MarkdownIt from "markdown-it";
 import type { Highlighter, ThemedToken } from "shiki";
-import { tokenizeFence } from "./highlight";
+import { tokenizeFence } from "../highlight";
 import { extendMarkdownItWithFrontmatter } from "./markdownFrontmatter";
 
 const md = new MarkdownIt({ html: false, linkify: true });

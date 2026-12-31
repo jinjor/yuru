@@ -1,4 +1,4 @@
-import type { GitPathState } from "../../../shared/changes";
+import type { GitPathState } from "../../../../shared/changes";
 
 function getStatusPriority(status: string): number {
   switch (status) {

@@ -1,8 +1,8 @@
 import type { Ref } from "react";
 import { ChevronsDownUp, FolderGit2 } from "lucide-react";
-import type { GitPathState } from "../../../shared/changes";
-import { isTestFile } from "./testFile";
-import { isExternalPath, type PreviewSelection } from "../CodePanel";
+import type { GitPathState } from "../../../../shared/changes";
+import { isTestFile } from "../testFile";
+import { isExternalPath, type PreviewSelection } from "../../CodePanel";
 import {
   buildIgnoredPathSet,
   buildTreeStatusMap,
@@ -10,10 +10,10 @@ import {
   getTreeStatus,
   type TreeStatus,
 } from "./gitStatus";
-import { Button } from "../../lib/Button";
-import { resolveAbsolutePath } from "../../lib/filePath";
+import { Button } from "../../../lib/Button";
+import { resolveAbsolutePath } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "./FileTreeList";
-import { invoke } from "../../lib/ipc";
+import { invoke } from "../../../lib/ipc";
 import styles from "./files.module.css";
 
 const TREE_STATUS_CLASSES: Record<TreeStatus, string> = {

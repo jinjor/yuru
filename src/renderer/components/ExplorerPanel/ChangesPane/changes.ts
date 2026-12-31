@@ -1,4 +1,4 @@
-import type { GitFileStatus, GitLineStat } from "../../../shared/changes";
+import type { GitFileStatus, GitLineStat } from "../../../../shared/changes";
 
 interface ChangeFileStatus extends GitFileStatus {
   reviewed?: boolean;

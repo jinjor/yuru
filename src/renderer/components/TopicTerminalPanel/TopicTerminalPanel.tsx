@@ -10,8 +10,8 @@ import {
   type ExtraTerminalLinkFinder,
   type TerminalLinkPosition,
 } from "../TerminalHost";
-import { MobileControl } from "./mobile/MobileControl";
-import { OpenOnMobileButton } from "./mobile/OpenOnMobileButton";
+import { MobileControl } from "./MobileControl";
+import { OpenOnMobileButton } from "./OpenOnMobileButton";
 import { TerminalPanel, type TerminalTab } from "../TerminalPanel";
 import { RateLimitStopBar } from "./RateLimitStopBar";
 import { SessionProviderDot } from "../SessionProviderDot";

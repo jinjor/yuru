@@ -492,10 +492,14 @@ const LIBRARY_BOUNDARIES = [
   {
     packages: ["codemirror-lang-hcl"],
     scopes: ["@codemirror/", "@lezer/"],
-    directories: ["renderer/components/CodePanel/editor"],
+    directories: ["renderer/components/CodePanel/EditModeEditor"],
   },
   {
-    packages: ["shiki", "diff", "markdown-it", "yaml"],
+    packages: ["markdown-it", "yaml"],
+    directories: ["renderer/components/CodePanel/MarkdownPreview"],
+  },
+  {
+    packages: ["shiki", "diff"],
     directories: ["renderer/components/CodePanel"],
   },
   {
@@ -504,7 +508,7 @@ const LIBRARY_BOUNDARIES = [
   },
   {
     packages: ["uqr"],
-    directories: ["renderer/components/TopicTerminalPanel/mobile"],
+    directories: ["renderer/components/TopicTerminalPanel/MobileControl"],
   },
 ];
 
@@ -1134,10 +1138,10 @@ export const rules = [
   },
   {
     id: "renderer-directories",
-    rule: "renderer 直下のフォルダは lib と components だけ。renderer/components 直下にはファイルを置かず、先頭が大文字のコンポーネント名のディレクトリを作る。",
+    rule: "renderer 直下のフォルダは lib と components だけ。renderer/components 直下にはファイルを置かず、その配下のすべてのディレクトリは先頭が大文字のコンポーネント名にする。",
     reason:
-      "汎用部品は renderer/lib、画面を構成する部品は renderer/components/<Component> に置き場所を揃える。フォルダの作り方が人によって変わらないようにする。",
-    fix: "汎用部品は renderer/lib に、画面の部品は renderer/components/<Component> に置く。",
+      "汎用部品は renderer/lib、画面を構成する部品は renderer/components/<Component>（入れ子の子コンポーネントも同じ規則）に置き場所を揃える。フォルダの作り方が人によって変わらないようにする。",
+    fix: "汎用部品は renderer/lib に、画面の部品は renderer/components/<Component>（または親コンポーネント配下の PascalCase ディレクトリ）に置く。",
     check(project) {
       const reported = new Set();
       const violations = [];
@@ -1164,8 +1168,10 @@ export const rules = [
           report(file, "is placed directly under renderer/components");
           continue;
         }
-        if (!/^[A-Z][A-Za-z0-9]*$/.test(parts[2])) {
-          report(`renderer/components/${parts[2]}`, "is not a PascalCase component directory");
+        for (let index = 2; index < parts.length - 1; index++) {
+          if (!/^[A-Z][A-Za-z0-9]*$/.test(parts[index])) {
+            report(parts.slice(0, index + 1).join("/"), "is not a PascalCase component directory");
+          }
         }
       }
       return violations;
@@ -1173,10 +1179,10 @@ export const rules = [
   },
   {
     id: "component-entry",
-    rule: "renderer/components/<Component> の外からは、そのコンポーネントの index.ts だけを import する。",
+    rule: "renderer/components 配下の各コンポーネントディレクトリの外からは、そのディレクトリの index.ts だけを import する。",
     reason:
-      "コンポーネントの内部構造は自由に変えられるようにし、外から使う入口を index.ts に 1 つに揃える。",
-    fix: "使いたいコンポーネントや型を、そのコンポーネントの index.ts から export して使う。",
+      "コンポーネントの内部構造は自由に変えられるようにし、外から使う入口を index.ts に 1 つに揃える。入れ子の子コンポーネントも同じ規則で閉じる。",
+    fix: "使いたいコンポーネントや型を、そのコンポーネントの index.ts から export して使う。親コンポーネントの外から子コンポーネントを直接使いたい場合は、子コンポーネントを独立させる。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
@@ -1188,12 +1194,15 @@ export const rules = [
           if (parts.length < 4) {
             continue;
           }
-          const componentDirectory = parts.slice(0, 3).join("/");
-          if (isUnder(file, componentDirectory)) {
-            continue;
-          }
-          if (target.slice(componentDirectory.length + 1) !== "index.ts") {
-            violations.push({ file, detail: `imports ${target}` });
+          for (let depth = 3; depth < parts.length; depth++) {
+            const componentDirectory = parts.slice(0, depth).join("/");
+            if (isUnder(file, componentDirectory)) {
+              continue;
+            }
+            if (target !== `${componentDirectory}/index.ts`) {
+              violations.push({ file, detail: `imports ${target}` });
+              break;
+            }
           }
         }
       }
@@ -1202,26 +1211,40 @@ export const rules = [
   },
   {
     id: "component-exports",
-    rule: "renderer/components/<Component>/index.ts が export する値（型を除く）は、ディレクトリと同じ名前のコンポーネント 1 つだけ。型は自由。",
+    rule: "renderer/components 配下の各コンポーネントディレクトリには index.ts を置き、export する値（型を除く）はディレクトリと同じ名前のコンポーネント 1 つだけにする。型は自由。",
     reason:
       "コンポーネントディレクトリの外から見える入口を代表コンポーネント 1 つだけに絞る。ほかの関数や部品が漏れ出すと、どのコンポーネントの責務なのか分からなくなる。",
-    fix: "ほかのコンポーネントは独立したコンポーネントディレクトリに分けるか内部に閉じる。型以外の補助関数は、呼び出し側に移すか汎用化して renderer/lib に置く。",
+    fix: "ディレクトリに index.ts を置いて代表コンポーネントだけを export する。ほかのコンポーネントは独立したコンポーネントディレクトリに分けるか内部に閉じる。型以外の補助関数は、呼び出し側に移すか汎用化して renderer/lib に置く。",
     check(project) {
       const violations = [];
-      for (const { file, parseResult } of project.files) {
-        const componentName = file.match(/^renderer\/components\/([^/]+)\/index\.ts$/)?.[1];
-        if (!componentName) {
+      const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
+      const componentDirectories = new Set();
+      for (const { file } of [...project.files, ...project.cssFiles]) {
+        if (!isUnder(file, "renderer/components")) {
+          continue;
+        }
+        const parts = file.split("/");
+        for (let depth = 3; depth < parts.length; depth++) {
+          componentDirectories.add(parts.slice(0, depth).join("/"));
+        }
+      }
+      for (const directory of [...componentDirectories].sort()) {
+        const componentName = directory.split("/").at(-1);
+        const indexPath = `${directory}/index.ts`;
+        const entryFile = filesByPath.get(indexPath);
+        if (!entryFile) {
+          violations.push({ file: directory, detail: "is missing index.ts" });
           continue;
         }
         let exportsOwnComponent = false;
-        for (const declaration of parseResult.module.staticExports) {
+        for (const declaration of entryFile.parseResult.module.staticExports) {
           for (const entry of declaration.entries) {
             if (entry.isType) {
               continue;
             }
             if (entry.exportName.kind !== "Name") {
               violations.push({
-                file,
+                file: indexPath,
                 detail: `exports *, which is not the component ${componentName}`,
               });
               continue;
@@ -1231,7 +1254,7 @@ export const rules = [
               exportsOwnComponent = true;
             } else {
               violations.push({
-                file,
+                file: indexPath,
                 detail: `exports ${name}, which is not the component ${componentName}`,
               });
             }
@@ -1239,7 +1262,7 @@ export const rules = [
         }
         if (!exportsOwnComponent) {
           violations.push({
-            file,
+            file: indexPath,
             detail: `does not export the component ${componentName}`,
           });
         }

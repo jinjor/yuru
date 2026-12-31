@@ -8,7 +8,7 @@ import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../../lib/EmptyState";
 import { invoke } from "../../lib/ipc";
 import { useLiveWhile } from "../../lib/useLive";
-import { EditModeEditor } from "./editor/EditModeEditor";
+import { EditModeEditor } from "./EditModeEditor";
 import { HtmlPreview } from "./HtmlPreview";
 import { TextDiffPreview } from "./TextDiffPreview";
 import { ImagePreview } from "./ImagePreview";

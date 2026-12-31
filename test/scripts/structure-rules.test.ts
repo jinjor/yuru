@@ -338,19 +338,23 @@ test("外部ライブラリは決まったフォルダの中だけで import し
       "export const screen = [fs, finished, app, pty, rgPath, Terminal, SerializeAddon, Compile];",
       "",
     ].join("\n"),
-    "renderer/components/CodePanel/editor/CodeEditor.tsx": [
+    "renderer/components/CodePanel/EditModeEditor/CodeEditor.tsx": [
       'import { EditorView } from "@codemirror/view";',
       'import { tags } from "@lezer/highlight";',
       'import { hcl } from "codemirror-lang-hcl";',
       "export const editor = [EditorView, tags, hcl];",
       "",
     ].join("\n"),
+    "renderer/components/CodePanel/MarkdownPreview/render.ts": [
+      'import MarkdownIt from "markdown-it";',
+      'import { parse } from "yaml";',
+      "export const md = [MarkdownIt, parse];",
+      "",
+    ].join("\n"),
     "renderer/components/CodePanel/render.ts": [
       'import { createHighlighter } from "shiki";',
       'import { diffLines } from "diff";',
-      'import MarkdownIt from "markdown-it";',
-      'import { parse } from "yaml";',
-      "export const render = [createHighlighter, diffLines, MarkdownIt, parse];",
+      "export const render = [createHighlighter, diffLines];",
       "",
     ].join("\n"),
     "renderer/App.tsx": 'import "@xterm/xterm/css/xterm.css";\nexport const app = 1;\n',
@@ -372,7 +376,7 @@ test("外部ライブラリは決まったフォルダの中だけで import し
   assert.deepEqual(violationsOf(root, "library-boundaries"), [
     "main/services/sessions/screen.ts: imports @xterm/headless outside main/infra/terminal",
     "renderer/App.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
-    "renderer/components/CodePanel/PreviewPanel.tsx: imports @codemirror/view outside renderer/components/CodePanel/editor",
+    "renderer/components/CodePanel/PreviewPanel.tsx: imports @codemirror/view outside renderer/components/CodePanel/EditModeEditor",
     "renderer/components/TopicView/TopicView.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
     "renderer/components/TopicView/TopicView.tsx: imports diff outside renderer/components/CodePanel",
     "renderer/components/TopicView/TopicView.tsx: imports unregistered package @org/unregistered",
@@ -560,11 +564,13 @@ test("private でないフィールドを違反にし、React のクラスコン
   ]);
 });
 
-test("renderer 直下は lib と components のみとし、components 直下には PascalCase のディレクトリだけを許す", (t) => {
+test("renderer 直下は lib と components のみとし、components 配下は入れ子を含め PascalCase のディレクトリだけを許す", (t) => {
   const root = createSourceTree(t, {
     "renderer/App.tsx": "export const app = 1;\n",
     "renderer/lib/format.ts": "export const f = 1;\n",
     "renderer/components/CodePanel/index.ts": "export const CodePanel = 1;\n",
+    "renderer/components/CodePanel/EditModeEditor/index.ts": "export const EditModeEditor = 1;\n",
+    "renderer/components/CodePanel/blame/BlameAnnotation.tsx": "export const b = 1;\n",
     "renderer/components/Loose.tsx": "export const l = 1;\n",
     "renderer/components/code-panel/index.ts": "export const c = 1;\n",
     "renderer/worktrees/View.tsx": "export const v = 1;\n",
@@ -572,6 +578,7 @@ test("renderer 直下は lib と components のみとし、components 直下に�
   });
 
   assert.deepEqual(violationsOf(root, "renderer-directories"), [
+    "renderer/components/CodePanel/blame: is not a PascalCase component directory",
     "renderer/components/Loose.tsx: is placed directly under renderer/components",
     "renderer/components/code-panel: is not a PascalCase component directory",
     "renderer/ipc: is not lib or components",
@@ -579,16 +586,26 @@ test("renderer 直下は lib と components のみとし、components 直下に�
   ]);
 });
 
-test("renderer/components/<Component> の外からは index.ts だけを import できる", (t) => {
+test("renderer/components 配下の各ディレクトリの外からは index.ts だけを import でき、親の外から子への直接 import も違反にする", (t) => {
   const root = createSourceTree(t, {
     "renderer/components/CodePanel/index.ts": 'export { CodePanel } from "./CodePanel.js";\n',
-    "renderer/components/CodePanel/CodePanel.tsx":
-      'import { helper } from "./helper.js";\nexport const CodePanel = () => helper;\n',
+    "renderer/components/CodePanel/CodePanel.tsx": [
+      'import { helper } from "./helper.js";',
+      'import { Child } from "./Child/index.js";',
+      'import { inner } from "./Child/inner.js";',
+      "export const CodePanel = () => [helper, Child, inner];",
+      "",
+    ].join("\n"),
     "renderer/components/CodePanel/helper.ts": "export const helper = 1;\n",
+    "renderer/components/CodePanel/Child/index.ts": 'export { Child } from "./Child.js";\n',
+    "renderer/components/CodePanel/Child/Child.tsx":
+      'import { helper } from "../helper.js";\nimport { inner } from "./inner.js";\nexport const Child = () => [helper, inner];\n',
+    "renderer/components/CodePanel/Child/inner.ts": "export const inner = 1;\n",
     "renderer/components/TopicView/TopicView.tsx": [
       'import { CodePanel } from "../CodePanel/index.js";',
       'import { helper } from "../CodePanel/helper.js";',
-      "export const TopicView = () => [CodePanel, helper];",
+      'import { Child } from "../CodePanel/Child/index.js";',
+      "export const TopicView = () => [CodePanel, helper, Child];",
       "",
     ].join("\n"),
     "renderer/App.tsx":
@@ -597,17 +614,23 @@ test("renderer/components/<Component> の外からは index.ts だけを import 
 
   assert.deepEqual(violationsOf(root, "component-entry"), [
     "renderer/App.tsx: imports renderer/components/CodePanel/CodePanel.tsx",
+    "renderer/components/CodePanel/CodePanel.tsx: imports renderer/components/CodePanel/Child/inner.ts",
+    "renderer/components/TopicView/TopicView.tsx: imports renderer/components/CodePanel/Child/index.ts",
     "renderer/components/TopicView/TopicView.tsx: imports renderer/components/CodePanel/helper.ts",
   ]);
 });
 
-test("renderer/components/<Component>/index.ts が export する値は代表コンポーネント 1 つだけとし、型は許す", (t) => {
+test("renderer/components 配下の各ディレクトリには index.ts を置き、export する値は代表コンポーネント 1 つだけとする", (t) => {
   const root = createSourceTree(t, {
     "renderer/components/Good/index.ts":
       'export { Good, type GoodProps } from "./Good.js";\nexport type { Extra } from "./types.js";\n',
     "renderer/components/Good/Good.tsx":
       "export interface GoodProps { id: string }\nexport function Good(props: GoodProps) { return props.id; }\n",
     "renderer/components/Good/types.ts": "export type Extra = string;\n",
+    "renderer/components/Good/NestedGood/index.ts":
+      'export { NestedGood } from "./NestedGood.js";\n',
+    "renderer/components/Good/NestedGood/NestedGood.tsx": "export function NestedGood() {}\n",
+    "renderer/components/Good/NestedMissingIndex/Child.tsx": "export function Child() {}\n",
     "renderer/components/ExtraExport/index.ts":
       'export { ExtraExport } from "./ExtraExport.js";\nexport { helper } from "./helper.js";\n',
     "renderer/components/ExtraExport/ExtraExport.tsx": "export function ExtraExport() {}\n",
@@ -618,6 +641,7 @@ test("renderer/components/<Component>/index.ts が export する値は代表コ�
 
   assert.deepEqual(violationsOf(root, "component-exports"), [
     "renderer/components/ExtraExport/index.ts: exports helper, which is not the component ExtraExport",
+    "renderer/components/Good/NestedMissingIndex: is missing index.ts",
     "renderer/components/Missing/index.ts: does not export the component Missing",
   ]);
 });

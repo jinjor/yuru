@@ -5,7 +5,7 @@ import {
   buildIgnoredPathSet,
   buildTreeStatusMap,
   isIgnoredPath,
-} from "../../../../src/renderer/components/ExplorerPanel/gitStatus.ts";
+} from "../../../../../src/renderer/components/ExplorerPanel/FilesPane/gitStatus.ts";
 
 test("buildTreeStatusMap は path ごとに優先度の高い変更状態を使う", () => {
   const statuses = buildTreeStatusMap([

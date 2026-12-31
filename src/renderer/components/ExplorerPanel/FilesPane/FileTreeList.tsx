@@ -8,10 +8,10 @@ import {
   useState,
 } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { FileTreeNode } from "../../../shared/worktree-files";
-import { EmptyState } from "../../lib/EmptyState";
-import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../../lib/fileDrag";
-import { useLive, type LiveState } from "../../lib/useLive";
+import type { FileTreeNode } from "../../../../shared/worktree-files";
+import { EmptyState } from "../../../lib/EmptyState";
+import { beginPastePathDrag, endPastePathDrag, setFileDownloadDrag } from "../../../lib/fileDrag";
+import { useLive, type LiveState } from "../../../lib/useLive";
 import styles from "./files.module.css";
 
 const ROOT_DIRECTORY_PATH = "";

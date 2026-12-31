@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { buildChangeSections } from "../../../../src/renderer/components/ExplorerPanel/changes.ts";
+import { buildChangeSections } from "../../../../../src/renderer/components/ExplorerPanel/ChangesPane/changes.ts";
 
 test("buildChangeSections は空のセクションを省く", () => {
   assert.deepEqual(
