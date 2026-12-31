@@ -42,28 +42,28 @@ vi.mock("../../src/renderer/lib/ipc.ts", () => ({
   },
 }));
 
-vi.mock("../../src/renderer/sidebar/RepoList.tsx", () => ({
+vi.mock("../../src/renderer/components/RepoList/index.ts", () => ({
   RepoList: (props: NonNullable<typeof latestRepoListProps>) => {
     latestRepoListProps = props;
     return h("div", { "data-testid": "repo-list" });
   },
 }));
 
-vi.mock("../../src/renderer/topics/MainView.tsx", () => ({
+vi.mock("../../src/renderer/components/MainView/index.ts", () => ({
   MainView: ({ repoId }: { repoId: string }) =>
     h("div", { "data-testid": `main-view-${repoId}` }, repoId),
 }));
 
-vi.mock("../../src/renderer/topics/TopicView.tsx", () => ({
+vi.mock("../../src/renderer/components/TopicView/index.ts", () => ({
   TopicView: ({ topicId }: { topicId: string }) =>
     h("div", { "data-testid": `topic-view-${topicId}` }, topicId),
 }));
 
-vi.mock("../../src/renderer/errors/ErrorsRow.tsx", () => ({ ErrorsRow: () => null }));
-vi.mock("../../src/renderer/usage/ProviderPlanUsageRows.tsx", () => ({
+vi.mock("../../src/renderer/components/ErrorsRow/index.ts", () => ({ ErrorsRow: () => null }));
+vi.mock("../../src/renderer/components/ProviderPlanUsageRows/index.ts", () => ({
   ProviderPlanUsageRows: () => null,
 }));
-vi.mock("../../src/renderer/yuru-update/YuruUpdateRow.tsx", () => ({
+vi.mock("../../src/renderer/components/YuruUpdateRow/index.ts", () => ({
   YuruUpdateRow: () => null,
 }));
 

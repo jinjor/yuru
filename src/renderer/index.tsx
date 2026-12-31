@@ -2,7 +2,7 @@ import "./base.css";
 import "./renderCountHook";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { AppErrorBoundary } from "./errors/AppErrorBoundary";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { ErrorToastProvider } from "./lib/ErrorToast";
 import { send } from "./lib/ipc";
 

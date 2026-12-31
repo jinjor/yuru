@@ -25,6 +25,7 @@
 | P50 | polish | API / Sessions | CLI から作成した新規 topic のセッションを最初から primary にする |
 | P52 | polish | Code / Metrics | パフォーマンス指標の差分を % で表示 |
 | P53 | polish | Code / Lint | `src` 以外もコードコメントを全て消す |
+| P54 | polish | Code / Lint | `component-exports` の例外（`isExternalPath`・`findGitHubIssueOrPrLinks`・`getWorktreeLabelText`）を解消する |
 
 ## Next
 

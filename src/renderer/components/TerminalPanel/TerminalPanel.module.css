@@ -1,0 +1,45 @@
+@layer features {
+  .terminalPanel {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    .terminalBar {
+      flex-shrink: 0;
+    }
+  }
+
+  .terminalTabs {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .terminalTab {
+      max-width: 180px;
+    }
+
+    .terminalTabDragging > .terminalTab {
+      background: var(--bg-panel);
+      border-color: var(--border-strong);
+    }
+
+    .terminalTabHome {
+      flex-shrink: 0;
+    }
+
+    .terminalTabLabel {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .terminalTabClose {
+      margin-right: 7px;
+    }
+  }
+}

@@ -483,7 +483,7 @@ const RUNTIME_EXTERNAL_PACKAGES = new Set(["electron", "node-pty", "@vscode/ripg
 const LIBRARY_BOUNDARIES = [
   {
     packages: ["@xterm/xterm", "@xterm/addon-fit"],
-    directories: ["renderer/terminal-runtimes", "mobile"],
+    directories: ["renderer/components/TerminalHost", "mobile"],
   },
   {
     packages: ["@xterm/headless", "@xterm/addon-serialize"],
@@ -492,11 +492,11 @@ const LIBRARY_BOUNDARIES = [
   {
     packages: ["codemirror-lang-hcl"],
     scopes: ["@codemirror/", "@lezer/"],
-    directories: ["renderer/preview/editor"],
+    directories: ["renderer/components/CodePanel/editor"],
   },
   {
     packages: ["shiki", "diff", "markdown-it", "yaml"],
-    directories: ["renderer/preview"],
+    directories: ["renderer/components/CodePanel"],
   },
   {
     packages: ["vscode-languageserver-protocol"],
@@ -504,7 +504,7 @@ const LIBRARY_BOUNDARIES = [
   },
   {
     packages: ["uqr"],
-    directories: ["renderer/mobile-terminals"],
+    directories: ["renderer/components/TopicTerminalPanel/mobile"],
   },
 ];
 
@@ -1133,36 +1133,115 @@ export const rules = [
     },
   },
   {
-    id: "renderer-screen-folders",
-    rule: "renderer 直下のフォルダを、コードの種類 (components・hooks・utils など) で作らない。画面の場所の名前か lib にする。",
+    id: "renderer-directories",
+    rule: "renderer 直下のフォルダは lib と components だけ。renderer/components 直下にはファイルを置かず、先頭が大文字のコンポーネント名のディレクトリを作る。",
     reason:
-      "画面の作りや種類で分けると、置き場所が人によって変わる。画面の場所で分ければ、どこを見ればよいかを画面から決められる。",
-    fix: "そのコードを使う画面の場所のフォルダに置く。Yuru の用語が出てこない汎用のものは renderer/lib に置く。",
+      "汎用部品は renderer/lib、画面を構成する部品は renderer/components/<Component> に置き場所を揃える。フォルダの作り方が人によって変わらないようにする。",
+    fix: "汎用部品は renderer/lib に、画面の部品は renderer/components/<Component> に置く。",
     check(project) {
-      const kinds = new Set([
-        "components",
-        "hooks",
-        "utils",
-        "helpers",
-        "services",
-        "types",
-        "styles",
-        "ipc",
-        "api",
-        "common",
-        "shared",
-      ]);
       const reported = new Set();
       const violations = [];
-      for (const { file } of project.files) {
+      const report = (file, detail) => {
+        const key = `${file}\0${detail}`;
+        if (!reported.has(key)) {
+          reported.add(key);
+          violations.push({ file, detail });
+        }
+      };
+      for (const { file } of [...project.files, ...project.cssFiles]) {
         const parts = file.split("/");
-        if (parts[0] !== "renderer" || parts.length < 3 || !kinds.has(parts[1])) {
+        if (parts[0] !== "renderer" || parts.length < 3) {
           continue;
         }
-        const directory = `renderer/${parts[1]}`;
-        if (!reported.has(directory)) {
-          reported.add(directory);
-          violations.push({ file: directory, detail: "is named after a kind of code" });
+        if (parts[1] !== "lib" && parts[1] !== "components") {
+          report(`renderer/${parts[1]}`, "is not lib or components");
+          continue;
+        }
+        if (parts[1] !== "components") {
+          continue;
+        }
+        if (parts.length === 3) {
+          report(file, "is placed directly under renderer/components");
+          continue;
+        }
+        if (!/^[A-Z][A-Za-z0-9]*$/.test(parts[2])) {
+          report(`renderer/components/${parts[2]}`, "is not a PascalCase component directory");
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "component-entry",
+    rule: "renderer/components/<Component> の外からは、そのコンポーネントの index.ts だけを import する。",
+    reason:
+      "コンポーネントの内部構造は自由に変えられるようにし、外から使う入口を index.ts に 1 つに揃える。",
+    fix: "使いたいコンポーネントや型を、そのコンポーネントの index.ts から export して使う。",
+    check(project) {
+      const violations = [];
+      for (const { file, imports } of project.files) {
+        for (const { target } of imports) {
+          if (!target || !isUnder(target, "renderer/components")) {
+            continue;
+          }
+          const parts = target.split("/");
+          if (parts.length < 4) {
+            continue;
+          }
+          const componentDirectory = parts.slice(0, 3).join("/");
+          if (isUnder(file, componentDirectory)) {
+            continue;
+          }
+          if (target.slice(componentDirectory.length + 1) !== "index.ts") {
+            violations.push({ file, detail: `imports ${target}` });
+          }
+        }
+      }
+      return violations;
+    },
+  },
+  {
+    id: "component-exports",
+    rule: "renderer/components/<Component>/index.ts が export する値（型を除く）は、ディレクトリと同じ名前のコンポーネント 1 つだけ。型は自由。",
+    reason:
+      "コンポーネントディレクトリの外から見える入口を代表コンポーネント 1 つだけに絞る。ほかの関数や部品が漏れ出すと、どのコンポーネントの責務なのか分からなくなる。",
+    fix: "ほかのコンポーネントは独立したコンポーネントディレクトリに分けるか内部に閉じる。型以外の補助関数は、呼び出し側に移すか汎用化して renderer/lib に置く。",
+    check(project) {
+      const violations = [];
+      for (const { file, parseResult } of project.files) {
+        const componentName = file.match(/^renderer\/components\/([^/]+)\/index\.ts$/)?.[1];
+        if (!componentName) {
+          continue;
+        }
+        let exportsOwnComponent = false;
+        for (const declaration of parseResult.module.staticExports) {
+          for (const entry of declaration.entries) {
+            if (entry.isType) {
+              continue;
+            }
+            if (entry.exportName.kind !== "Name") {
+              violations.push({
+                file,
+                detail: `exports *, which is not the component ${componentName}`,
+              });
+              continue;
+            }
+            const name = entry.exportName.name;
+            if (name === componentName) {
+              exportsOwnComponent = true;
+            } else {
+              violations.push({
+                file,
+                detail: `exports ${name}, which is not the component ${componentName}`,
+              });
+            }
+          }
+        }
+        if (!exportsOwnComponent) {
+          violations.push({
+            file,
+            detail: `does not export the component ${componentName}`,
+          });
         }
       }
       return violations;
@@ -1521,7 +1600,7 @@ export const rules = [
   },
   {
     id: "library-boundaries",
-    rule: "Node 標準・汎用基盤（react・react-dom・lucide-react・typebox）・runtime-modules の対象以外の外部パッケージは、すべて LIBRARY_BOUNDARIES に担当フォルダを登録し、そのフォルダの中だけで import する（@xterm/xterm・@xterm/addon-fit は renderer/terminal-runtimes と mobile、@xterm/headless・@xterm/addon-serialize は main/infra/terminal、@codemirror/*・@lezer/*・codemirror-lang-hcl は renderer/preview/editor、shiki・diff・markdown-it・yaml は renderer/preview、vscode-languageserver-protocol は main/infra/language-server、uqr は renderer/mobile-terminals）。",
+    rule: "Node 標準・汎用基盤（react・react-dom・lucide-react・typebox）・runtime-modules の対象以外の外部パッケージは、すべて LIBRARY_BOUNDARIES に担当フォルダを登録し、そのフォルダの中だけで import する。",
     reason:
       "用途が限られる外部ライブラリへの依存が複数の機能フォルダに散らばると、API の知識や置き換え・保守のコストが画面やサービス全体へ広がる。未登録のパッケージを禁止しておくことで、新しくライブラリを入れたときに境界を決めずに散らばるのも防ぐ。",
     fix: "すでに担当フォルダがあるライブラリは、そのフォルダの公開コンポーネント・関数を通して使う。新しく導入した外部パッケージなら、用途が限られる場合は scripts/quality/structure-rules.mjs の LIBRARY_BOUNDARIES に担当フォルダを登録し、アプリ全体で使う汎用基盤なら CORE_EXTERNAL_PACKAGES に追加する。",

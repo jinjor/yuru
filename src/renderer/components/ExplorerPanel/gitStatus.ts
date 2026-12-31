@@ -1,0 +1,95 @@
+import type { GitPathState } from "../../../shared/changes";
+
+function getStatusPriority(status: string): number {
+  switch (status) {
+    case "!":
+      return 4;
+    case "A":
+    case "R":
+    case "??":
+      return 3;
+    case "M":
+      return 2;
+    case "D":
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+export type TreeStatus = "modified" | "added" | "conflicted";
+
+export function getTreeStatus(status?: string): TreeStatus | null {
+  switch (status) {
+    case "M":
+      return "modified";
+    case "A":
+    case "R":
+    case "??":
+      return "added";
+    case "!":
+      return "conflicted";
+    default:
+      return null;
+  }
+}
+
+function getTreeStatusCode(entry: GitPathState): string {
+  if (entry.conflicted) {
+    return "!";
+  }
+  if (!entry.indexStatus) {
+    return entry.worktreeStatus;
+  }
+  if (!entry.worktreeStatus) {
+    return entry.indexStatus;
+  }
+  if (entry.worktreeStatus === "D") {
+    return "D";
+  }
+
+  return getStatusPriority(entry.indexStatus) >= getStatusPriority(entry.worktreeStatus)
+    ? entry.indexStatus
+    : entry.worktreeStatus;
+}
+
+export function buildTreeStatusMap(pathStates: readonly GitPathState[]): Map<string, string> {
+  const statuses = new Map<string, string>();
+
+  for (const entry of pathStates) {
+    const status = entry.ignored ? "" : getTreeStatusCode(entry);
+    if (!status) {
+      continue;
+    }
+
+    const segments = entry.path.split("/");
+    for (let i = 1; i <= segments.length; i++) {
+      const nextPath = segments.slice(0, i).join("/");
+      const existing = statuses.get(nextPath);
+      if (!existing || getStatusPriority(status) > getStatusPriority(existing)) {
+        statuses.set(nextPath, status);
+      }
+    }
+  }
+
+  return statuses;
+}
+
+export function buildIgnoredPathSet(pathStates: readonly GitPathState[]): Set<string> {
+  return new Set(pathStates.filter((entry) => entry.ignored).map((entry) => entry.path));
+}
+
+export function isIgnoredPath(path: string, ignoredPaths: ReadonlySet<string>): boolean {
+  let currentPath = path;
+  while (currentPath) {
+    if (ignoredPaths.has(currentPath)) {
+      return true;
+    }
+    const separatorIndex = currentPath.lastIndexOf("/");
+    if (separatorIndex === -1) {
+      break;
+    }
+    currentPath = currentPath.slice(0, separatorIndex);
+  }
+  return false;
+}

@@ -1386,10 +1386,15 @@ function areaOf(rootDirectory, filePath) {
 
 // ファイルが属する機能・基盤のまとまりを返す。
 // main/services/<service>/... → "main/services/<service>"、main/infra/... → "main/infra"、
-// renderer/<folder>/... → "renderer/<folder>"、shared/... → "shared"、preload/... → "preload"。
+// renderer/components/<Component>/... → "renderer/components/<Component>"、
+// shared/... → "shared"、preload/... → "preload"。
 function unitOf(relativePath) {
   const parts = relativePath.split(path.sep);
-  if (parts[0] === "main" && parts[1] === "services" && parts.length >= 4) {
+  if (
+    ((parts[0] === "main" && parts[1] === "services") ||
+      (parts[0] === "renderer" && parts[1] === "components")) &&
+    parts.length >= 4
+  ) {
     return `${parts[0]}/${parts[1]}/${parts[2]}`;
   }
   if (parts[0] === "main" && parts[1] === "infra") {
@@ -1472,16 +1477,19 @@ function filesPulledElsewhere(links) {
   return pulled;
 }
 
-// renderer の画面の場所のフォルダ (lib を除く) どうしで、import をたどると互いに相手へ
-// 届く組。フォルダの依存は「どの画面がどの画面を中に置くか」を表し、画面の入れ子は木の形
-// なので、組があれば入れ子が崩れている。
-function rendererFolderCycles(areaEdges) {
-  const isScreenArea = (area) =>
-    (area === "renderer" || area.startsWith("renderer/")) && area !== "renderer/lib";
+// renderer の画面のまとまり (lib を除く) どうしで、import をたどると互いに相手へ
+// 届く組。コンポーネントの依存は一方向なので、組があれば階層が崩れている。
+function rendererFolderCycles(links) {
+  const isScreenUnit = (unit) =>
+    (unit === "renderer" || unit.startsWith("renderer/")) && unit !== "renderer/lib";
   const next = new Map();
-  for (const { from, to } of areaEdges) {
-    if (isScreenArea(from) && isScreenArea(to)) {
-      next.set(from, [...(next.get(from) ?? []), to]);
+  for (const [a, b] of links) {
+    const from = unitOf(a);
+    const to = unitOf(b);
+    if (from !== to && isScreenUnit(from) && isScreenUnit(to)) {
+      const targets = next.get(from) ?? new Set();
+      targets.add(to);
+      next.set(from, targets);
     }
   }
   const reachable = (start) => {
@@ -1616,7 +1624,7 @@ export function measure(rootDirectory, importerDirectories = []) {
   return {
     files,
     areaEdges: [...areaEdges.values()],
-    rendererFolderCycles: rendererFolderCycles([...areaEdges.values()]),
+    rendererFolderCycles: rendererFolderCycles(links),
     directoryModularity: directoryModularity(links),
     unitModularity: unitModularity(links),
     featureModularity: featureModularity(links),

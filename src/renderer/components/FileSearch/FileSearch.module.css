@@ -1,0 +1,67 @@
+@layer features {
+  .fileSearch {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    width: 560px;
+    max-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+
+    .fileSearchInputWrap {
+      padding: 12px 12px 0;
+    }
+
+    .fileSearchResults {
+      margin-top: 8px;
+      padding: 4px 8px 8px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+    }
+
+    .fileSearchRow {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-width: 0;
+
+      &.selected {
+        background: rgba(123, 193, 255, 0.14);
+      }
+    }
+
+    .fileSearchName {
+      color: var(--text);
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+      max-width: 60%;
+    }
+
+    .fileSearchPath {
+      color: var(--text-subtle);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .fileSearchMatch {
+      color: #ffd580;
+      font-weight: 600;
+    }
+
+    .fileSearchMatchSubtle {
+      color: #c79f52;
+      font-weight: 600;
+    }
+  }
+}

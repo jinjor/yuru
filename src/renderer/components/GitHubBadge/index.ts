@@ -1,0 +1,1 @@
+export { GitHubBadge } from "./GitHubBadge";

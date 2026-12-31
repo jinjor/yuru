@@ -1,0 +1,52 @@
+@layer features {
+  .crashScreen {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-app);
+
+    .crashScreenInner {
+      width: 480px;
+      max-width: calc(100% - 48px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .crashIcon {
+      color: var(--danger);
+    }
+
+    .crashTitle {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .crashText {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .crashError {
+      width: 100%;
+      margin-top: 6px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 40vh;
+      overflow-y: auto;
+      user-select: text;
+    }
+  }
+}

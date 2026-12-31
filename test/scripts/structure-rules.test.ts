@@ -316,7 +316,7 @@ test("electron・child_process・node-pty・@vscode/ripgrep を決まった場�
 
 test("外部ライブラリは決まったフォルダの中だけで import し、未登録の外部パッケージは違反にする", (t) => {
   const root = createSourceTree(t, {
-    "renderer/terminal-runtimes/TerminalHost.tsx": [
+    "renderer/components/TerminalHost/TerminalHost.tsx": [
       'import "@xterm/xterm/css/xterm.css";',
       'import { Terminal } from "@xterm/xterm";',
       'import { FitAddon } from "@xterm/addon-fit";',
@@ -338,14 +338,14 @@ test("外部ライブラリは決まったフォルダの中だけで import し
       "export const screen = [fs, finished, app, pty, rgPath, Terminal, SerializeAddon, Compile];",
       "",
     ].join("\n"),
-    "renderer/preview/editor/CodeEditor.tsx": [
+    "renderer/components/CodePanel/editor/CodeEditor.tsx": [
       'import { EditorView } from "@codemirror/view";',
       'import { tags } from "@lezer/highlight";',
       'import { hcl } from "codemirror-lang-hcl";',
       "export const editor = [EditorView, tags, hcl];",
       "",
     ].join("\n"),
-    "renderer/preview/render.ts": [
+    "renderer/components/CodePanel/render.ts": [
       'import { createHighlighter } from "shiki";',
       'import { diffLines } from "diff";',
       'import MarkdownIt from "markdown-it";',
@@ -354,7 +354,7 @@ test("外部ライブラリは決まったフォルダの中だけで import し
       "",
     ].join("\n"),
     "renderer/App.tsx": 'import "@xterm/xterm/css/xterm.css";\nexport const app = 1;\n',
-    "renderer/topics/TopicView.tsx": [
+    "renderer/components/TopicView/TopicView.tsx": [
       'import type { ILink } from "@xterm/xterm";',
       'import { diffLines } from "diff";',
       'import { custom } from "custom-lib";',
@@ -363,7 +363,7 @@ test("外部ライブラリは決まったフォルダの中だけで import し
       "export const topic = [diffLines, custom, sub, scoped] as unknown as ILink;",
       "",
     ].join("\n"),
-    "renderer/preview/PreviewPanel.tsx":
+    "renderer/components/CodePanel/PreviewPanel.tsx":
       'import { EditorView } from "@codemirror/view";\nexport const p = EditorView;\n',
     "main/services/sessions/screen.ts":
       'import { Terminal } from "@xterm/headless";\nexport const s = Terminal;\n',
@@ -371,12 +371,12 @@ test("外部ライブラリは決まったフォルダの中だけで import し
 
   assert.deepEqual(violationsOf(root, "library-boundaries"), [
     "main/services/sessions/screen.ts: imports @xterm/headless outside main/infra/terminal",
-    "renderer/App.tsx: imports @xterm/xterm outside renderer/terminal-runtimes, mobile",
-    "renderer/preview/PreviewPanel.tsx: imports @codemirror/view outside renderer/preview/editor",
-    "renderer/topics/TopicView.tsx: imports @xterm/xterm outside renderer/terminal-runtimes, mobile",
-    "renderer/topics/TopicView.tsx: imports diff outside renderer/preview",
-    "renderer/topics/TopicView.tsx: imports unregistered package @org/unregistered",
-    "renderer/topics/TopicView.tsx: imports unregistered package custom-lib",
+    "renderer/App.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
+    "renderer/components/CodePanel/PreviewPanel.tsx: imports @codemirror/view outside renderer/components/CodePanel/editor",
+    "renderer/components/TopicView/TopicView.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
+    "renderer/components/TopicView/TopicView.tsx: imports diff outside renderer/components/CodePanel",
+    "renderer/components/TopicView/TopicView.tsx: imports unregistered package @org/unregistered",
+    "renderer/components/TopicView/TopicView.tsx: imports unregistered package custom-lib",
   ]);
 });
 
@@ -560,20 +560,65 @@ test("private でないフィールドを違反にし、React のクラスコン
   ]);
 });
 
-test("renderer 直下のフォルダをコードの種類で作ると違反にし、画面の場所の名前は許す", (t) => {
+test("renderer 直下は lib と components のみとし、components 直下には PascalCase のディレクトリだけを許す", (t) => {
   const root = createSourceTree(t, {
     "renderer/App.tsx": "export const app = 1;\n",
     "renderer/lib/format.ts": "export const f = 1;\n",
+    "renderer/components/CodePanel/index.ts": "export const CodePanel = 1;\n",
+    "renderer/components/Loose.tsx": "export const l = 1;\n",
+    "renderer/components/code-panel/index.ts": "export const c = 1;\n",
     "renderer/worktrees/View.tsx": "export const v = 1;\n",
-    "renderer/files/FilesPane.tsx": "export const p = 1;\n",
-    "renderer/components/Button.tsx": "export const b = 1;\n",
-    "renderer/components/Tab.tsx": "export const t = 1;\n",
-    "renderer/ipc/client.ts": "export const c = 1;\n",
+    "renderer/ipc/client.ts": "export const x = 1;\n",
   });
 
-  assert.deepEqual(violationsOf(root, "renderer-screen-folders"), [
-    "renderer/components: is named after a kind of code",
-    "renderer/ipc: is named after a kind of code",
+  assert.deepEqual(violationsOf(root, "renderer-directories"), [
+    "renderer/components/Loose.tsx: is placed directly under renderer/components",
+    "renderer/components/code-panel: is not a PascalCase component directory",
+    "renderer/ipc: is not lib or components",
+    "renderer/worktrees: is not lib or components",
+  ]);
+});
+
+test("renderer/components/<Component> の外からは index.ts だけを import できる", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/components/CodePanel/index.ts": 'export { CodePanel } from "./CodePanel.js";\n',
+    "renderer/components/CodePanel/CodePanel.tsx":
+      'import { helper } from "./helper.js";\nexport const CodePanel = () => helper;\n',
+    "renderer/components/CodePanel/helper.ts": "export const helper = 1;\n",
+    "renderer/components/TopicView/TopicView.tsx": [
+      'import { CodePanel } from "../CodePanel/index.js";',
+      'import { helper } from "../CodePanel/helper.js";',
+      "export const TopicView = () => [CodePanel, helper];",
+      "",
+    ].join("\n"),
+    "renderer/App.tsx":
+      'import { CodePanel } from "./components/CodePanel/CodePanel.js";\nexport const a = CodePanel;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "component-entry"), [
+    "renderer/App.tsx: imports renderer/components/CodePanel/CodePanel.tsx",
+    "renderer/components/TopicView/TopicView.tsx: imports renderer/components/CodePanel/helper.ts",
+  ]);
+});
+
+test("renderer/components/<Component>/index.ts が export する値は代表コンポーネント 1 つだけとし、型は許す", (t) => {
+  const root = createSourceTree(t, {
+    "renderer/components/Good/index.ts":
+      'export { Good, type GoodProps } from "./Good.js";\nexport type { Extra } from "./types.js";\n',
+    "renderer/components/Good/Good.tsx":
+      "export interface GoodProps { id: string }\nexport function Good(props: GoodProps) { return props.id; }\n",
+    "renderer/components/Good/types.ts": "export type Extra = string;\n",
+    "renderer/components/ExtraExport/index.ts":
+      'export { ExtraExport } from "./ExtraExport.js";\nexport { helper } from "./helper.js";\n',
+    "renderer/components/ExtraExport/ExtraExport.tsx": "export function ExtraExport() {}\n",
+    "renderer/components/ExtraExport/helper.ts": "export function helper() {}\n",
+    "renderer/components/Missing/index.ts": 'export type { OnlyType } from "./types.js";\n',
+    "renderer/components/Missing/types.ts": "export type OnlyType = number;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "component-exports"), [
+    "renderer/components/ExtraExport/index.ts: exports helper, which is not the component ExtraExport",
+    "renderer/components/Missing/index.ts: does not export the component Missing",
   ]);
 });
 
