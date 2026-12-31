@@ -492,7 +492,7 @@ const LIBRARY_BOUNDARIES = [
   {
     packages: ["codemirror-lang-hcl"],
     scopes: ["@codemirror/", "@lezer/"],
-    directories: ["renderer/components/CodePanel/EditModeEditor"],
+    directories: ["renderer/components/CodePanel/CodeEditor"],
   },
   {
     packages: ["markdown-it", "yaml"],
@@ -508,7 +508,7 @@ const LIBRARY_BOUNDARIES = [
   },
   {
     packages: ["uqr"],
-    directories: ["renderer/components/TopicTerminalPanel/MobileControl"],
+    directories: ["renderer/components/TopicTerminalPanel/PairingModal"],
   },
 ];
 
@@ -1138,10 +1138,10 @@ export const rules = [
   },
   {
     id: "renderer-directories",
-    rule: "renderer 直下のフォルダは lib と components だけ。renderer/components 直下にはファイルを置かず、その配下のすべてのディレクトリは先頭が大文字のコンポーネント名にする。",
+    rule: "renderer 直下のフォルダは lib と components だけ。renderer/components 配下のディレクトリはすべて先頭が大文字のコンポーネント名にし、入れ子は公開コンポーネント直下の 1 段（プライベートコンポーネント）までとする。各コンポーネントディレクトリに置ける .tsx ファイルはディレクトリと同名の 1 つだけ。",
     reason:
-      "汎用部品は renderer/lib、画面を構成する部品は renderer/components/<Component>（入れ子の子コンポーネントも同じ規則）に置き場所を揃える。フォルダの作り方が人によって変わらないようにする。",
-    fix: "汎用部品は renderer/lib に、画面の部品は renderer/components/<Component>（または親コンポーネント配下の PascalCase ディレクトリ）に置く。",
+      "汎用部品は renderer/lib、画面の部品は 1 ディレクトリ 1 コンポーネントに揃え、プライベートコンポーネントの入れ子を 1 段に抑えることで、構造の深さや置き方が人によってぶれないようにする。",
+    fix: "汎用部品は renderer/lib に置く。画面の部品は公開コンポーネントを renderer/components/<Component> に、その内部だけで使うプライベートコンポーネントは直下の <Component>/<Private> にそれぞれ 1 コンポーネントずつ分ける。プライベートコンポーネントの子もさらにネストせず同じ公開コンポーネント直下に並べるか、公開コンポーネントへ昇格させる。",
     check(project) {
       const reported = new Set();
       const violations = [];
@@ -1168,9 +1168,25 @@ export const rules = [
           report(file, "is placed directly under renderer/components");
           continue;
         }
-        for (let index = 2; index < parts.length - 1; index++) {
+        let hasInvalidDirectory = false;
+        for (let index = 2; index < Math.min(parts.length - 1, 4); index++) {
           if (!/^[A-Z][A-Za-z0-9]*$/.test(parts[index])) {
             report(parts.slice(0, index + 1).join("/"), "is not a PascalCase component directory");
+            hasInvalidDirectory = true;
+          }
+        }
+        if (parts.length >= 6) {
+          report(
+            parts.slice(0, 5).join("/"),
+            "is nested more than one level below a top-level component",
+          );
+          continue;
+        }
+        if (!hasInvalidDirectory && file.endsWith(".tsx")) {
+          const componentName = parts[parts.length - 2];
+          const fileBase = path.posix.basename(file, ".tsx");
+          if (fileBase !== componentName) {
+            report(file, `does not match its component directory ${componentName}`);
           }
         }
       }
@@ -1211,10 +1227,10 @@ export const rules = [
   },
   {
     id: "component-exports",
-    rule: "renderer/components 配下の各コンポーネントディレクトリには index.ts を置き、export する値（型を除く）はディレクトリと同じ名前のコンポーネント 1 つだけにする。型は自由。",
+    rule: "renderer/components 配下の各コンポーネントディレクトリには index.ts を置き、index.ts および .tsx ファイルから export する値（型を除く）はディレクトリと同じ名前のコンポーネント 1 つだけにする。型は自由。",
     reason:
-      "コンポーネントディレクトリの外から見える入口を代表コンポーネント 1 つだけに絞る。ほかの関数や部品が漏れ出すと、どのコンポーネントの責務なのか分からなくなる。",
-    fix: "ディレクトリに index.ts を置いて代表コンポーネントだけを export する。ほかのコンポーネントは独立したコンポーネントディレクトリに分けるか内部に閉じる。型以外の補助関数は、呼び出し側に移すか汎用化して renderer/lib に置く。",
+      "1 ディレクトリ・1 ファイルあたりの公開コンポーネントを 1 つだけに絞ることで、別の部品や関数が紛れ込んで責務が曖昧になるのを防ぐ。",
+    fix: "ディレクトリに index.ts を置いて代表コンポーネントだけを export する。2 つ以上のコンポーネントを export したい場合は別のコンポーネントディレクトリに分ける。型以外の補助関数は、呼び出し側に移すか汎用化して renderer/lib に置く。",
     check(project) {
       const violations = [];
       const filesByPath = new Map(project.files.map((entry) => [entry.file, entry]));
@@ -1265,6 +1281,33 @@ export const rules = [
             file: indexPath,
             detail: `does not export the component ${componentName}`,
           });
+        }
+      }
+      for (const { file, parseResult } of project.files) {
+        if (!isUnder(file, "renderer/components") || !file.endsWith(".tsx")) {
+          continue;
+        }
+        const componentName = path.posix.basename(file, ".tsx");
+        for (const declaration of parseResult.module.staticExports) {
+          for (const entry of declaration.entries) {
+            if (entry.isType) {
+              continue;
+            }
+            if (entry.exportName.kind !== "Name") {
+              violations.push({
+                file,
+                detail: `exports *, which is not the component ${componentName}`,
+              });
+              continue;
+            }
+            const name = entry.exportName.name;
+            if (name !== componentName) {
+              violations.push({
+                file,
+                detail: `exports ${name}, which is not the component ${componentName}`,
+              });
+            }
+          }
         }
       }
       return violations;

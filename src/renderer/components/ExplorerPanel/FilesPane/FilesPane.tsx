@@ -3,9 +3,9 @@ import { flushSync } from "react-dom";
 import type { GitPathState } from "../../../../shared/changes";
 import { isExternalPath, type PreviewSelection } from "../../CodePanel";
 import { resolveRootRelativePath } from "../../../lib/filePath";
-import { ExternalDirectoryTree } from "./ExternalDirectoryTree";
-import type { FileTreeHandle } from "./FileTreeList";
-import { WorktreeFileTree } from "./WorktreeFileTree";
+import { ExternalDirectoryTree } from "../ExternalDirectoryTree";
+import type { FileTreeHandle } from "../FileTreeList";
+import { WorktreeFileTree } from "../WorktreeFileTree";
 
 export interface FilesPaneHandle {
   showDirectory: (path: string) => void;

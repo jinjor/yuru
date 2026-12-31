@@ -1,0 +1,113 @@
+@layer features {
+  .sidebarCard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #1b212c 0%, #151a23 100%);
+    cursor: pointer;
+    outline: none;
+    transition:
+      background 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+
+    &:hover,
+    &.actionOpen {
+      border-color: var(--border-strong);
+    }
+
+    &.selected {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, #27344d 0%, #1f2a3f 100%);
+      box-shadow: 0 0 0 1px rgba(123, 193, 255, 0.12);
+    }
+
+    &:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(123, 193, 255, 0.18);
+    }
+
+    &.busy,
+    &.busy:hover {
+      border-color: var(--border);
+      cursor: default;
+      opacity: 0.72;
+    }
+
+    &:hover .cardOverflow,
+    &.selected .cardOverflow,
+    &.actionOpen .cardOverflow {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .cardDragging > & {
+      box-shadow:
+        0 0 0 1px var(--border-strong),
+        0 14px 28px rgba(0, 0, 0, 0.55);
+
+      .cardOverflow {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
+    .cardOverflow {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+
+      button {
+        background: rgba(17, 21, 29, 0.6);
+      }
+    }
+
+    .cardSummary {
+      min-height: 48px;
+      padding: 9px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .cardHeading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+
+      &.hasOverflow {
+        padding-right: 20px;
+      }
+    }
+
+    .cardName {
+      display: block;
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cardHint {
+      font-size: 11px;
+      line-height: 1.15;
+      color: var(--text-subtle);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}

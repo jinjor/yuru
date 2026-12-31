@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getResultDataOrNull } from "../../../lib/result";
-import { CodeEditor } from "./CodeEditor";
+import { CodeEditor } from "../CodeEditor";
 import { EmptyState } from "../../../lib/EmptyState";
 import { invoke } from "../../../lib/ipc";
 

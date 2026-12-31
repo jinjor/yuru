@@ -4,7 +4,7 @@ import type { TerminalRuntimeId } from "../../../../shared/terminal-runtimes";
 import { Button } from "../../../lib/Button";
 import { invoke } from "../../../lib/ipc";
 import { useLive } from "../../../lib/useLive";
-import { PairingModal } from "./PairingModal";
+import { PairingModal } from "../PairingModal";
 import styles from "./MobileControl.module.css";
 
 interface MobileControlProps {

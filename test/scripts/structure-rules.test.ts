@@ -338,7 +338,7 @@ test("外部ライブラリは決まったフォルダの中だけで import し
       "export const screen = [fs, finished, app, pty, rgPath, Terminal, SerializeAddon, Compile];",
       "",
     ].join("\n"),
-    "renderer/components/CodePanel/EditModeEditor/CodeEditor.tsx": [
+    "renderer/components/CodePanel/CodeEditor/CodeEditor.tsx": [
       'import { EditorView } from "@codemirror/view";',
       'import { tags } from "@lezer/highlight";',
       'import { hcl } from "codemirror-lang-hcl";',
@@ -376,7 +376,7 @@ test("外部ライブラリは決まったフォルダの中だけで import し
   assert.deepEqual(violationsOf(root, "library-boundaries"), [
     "main/services/sessions/screen.ts: imports @xterm/headless outside main/infra/terminal",
     "renderer/App.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
-    "renderer/components/CodePanel/PreviewPanel.tsx: imports @codemirror/view outside renderer/components/CodePanel/EditModeEditor",
+    "renderer/components/CodePanel/PreviewPanel.tsx: imports @codemirror/view outside renderer/components/CodePanel/CodeEditor",
     "renderer/components/TopicView/TopicView.tsx: imports @xterm/xterm outside renderer/components/TerminalHost, mobile",
     "renderer/components/TopicView/TopicView.tsx: imports diff outside renderer/components/CodePanel",
     "renderer/components/TopicView/TopicView.tsx: imports unregistered package @org/unregistered",
@@ -564,12 +564,19 @@ test("private でないフィールドを違反にし、React のクラスコン
   ]);
 });
 
-test("renderer 直下は lib と components のみとし、components 配下は入れ子を含め PascalCase のディレクトリだけを許す", (t) => {
+test("renderer 直下は lib と components のみとし、components 配下は 1 段までの PascalCase ディレクトリと同名 .tsx だけを許す", (t) => {
   const root = createSourceTree(t, {
     "renderer/App.tsx": "export const app = 1;\n",
     "renderer/lib/format.ts": "export const f = 1;\n",
     "renderer/components/CodePanel/index.ts": "export const CodePanel = 1;\n",
+    "renderer/components/CodePanel/CodePanel.tsx": "export const CodePanel = 1;\n",
+    "renderer/components/CodePanel/ExtraView.tsx": "export const ExtraView = 1;\n",
     "renderer/components/CodePanel/EditModeEditor/index.ts": "export const EditModeEditor = 1;\n",
+    "renderer/components/CodePanel/EditModeEditor/EditModeEditor.tsx":
+      "export const EditModeEditor = 1;\n",
+    "renderer/components/CodePanel/EditModeEditor/Inner.tsx": "export const Inner = 1;\n",
+    "renderer/components/CodePanel/EditModeEditor/DeepChild/DeepChild.tsx":
+      "export const DeepChild = 1;\n",
     "renderer/components/CodePanel/blame/BlameAnnotation.tsx": "export const b = 1;\n",
     "renderer/components/Loose.tsx": "export const l = 1;\n",
     "renderer/components/code-panel/index.ts": "export const c = 1;\n",
@@ -578,6 +585,9 @@ test("renderer 直下は lib と components のみとし、components 配下は�
   });
 
   assert.deepEqual(violationsOf(root, "renderer-directories"), [
+    "renderer/components/CodePanel/EditModeEditor/DeepChild: is nested more than one level below a top-level component",
+    "renderer/components/CodePanel/EditModeEditor/Inner.tsx: does not match its component directory EditModeEditor",
+    "renderer/components/CodePanel/ExtraView.tsx: does not match its component directory CodePanel",
     "renderer/components/CodePanel/blame: is not a PascalCase component directory",
     "renderer/components/Loose.tsx: is placed directly under renderer/components",
     "renderer/components/code-panel: is not a PascalCase component directory",
@@ -620,12 +630,12 @@ test("renderer/components 配下の各ディレクトリの外からは index.ts
   ]);
 });
 
-test("renderer/components 配下の各ディレクトリには index.ts を置き、export する値は代表コンポーネント 1 つだけとする", (t) => {
+test("renderer/components 配下の各ディレクトリと .tsx から export する値は代表コンポーネント 1 つだけとする", (t) => {
   const root = createSourceTree(t, {
     "renderer/components/Good/index.ts":
       'export { Good, type GoodProps } from "./Good.js";\nexport type { Extra } from "./types.js";\n',
     "renderer/components/Good/Good.tsx":
-      "export interface GoodProps { id: string }\nexport function Good(props: GoodProps) { return props.id; }\n",
+      "export interface GoodProps { id: string }\nfunction LocalHelper() {}\nexport function Good(props: GoodProps) { return [props.id, LocalHelper]; }\n",
     "renderer/components/Good/types.ts": "export type Extra = string;\n",
     "renderer/components/Good/NestedGood/index.ts":
       'export { NestedGood } from "./NestedGood.js";\n',
@@ -635,6 +645,10 @@ test("renderer/components 配下の各ディレクトリには index.ts を置�
       'export { ExtraExport } from "./ExtraExport.js";\nexport { helper } from "./helper.js";\n',
     "renderer/components/ExtraExport/ExtraExport.tsx": "export function ExtraExport() {}\n",
     "renderer/components/ExtraExport/helper.ts": "export function helper() {}\n",
+    "renderer/components/TwoComponents/index.ts":
+      'export { TwoComponents } from "./TwoComponents.js";\n',
+    "renderer/components/TwoComponents/TwoComponents.tsx":
+      "export function TwoComponents() {}\nexport function Secondary() {}\n",
     "renderer/components/Missing/index.ts": 'export type { OnlyType } from "./types.js";\n',
     "renderer/components/Missing/types.ts": "export type OnlyType = number;\n",
   });
@@ -643,6 +657,7 @@ test("renderer/components 配下の各ディレクトリには index.ts を置�
     "renderer/components/ExtraExport/index.ts: exports helper, which is not the component ExtraExport",
     "renderer/components/Good/NestedMissingIndex: is missing index.ts",
     "renderer/components/Missing/index.ts: does not export the component Missing",
+    "renderer/components/TwoComponents/TwoComponents.tsx: exports Secondary, which is not the component TwoComponents",
   ]);
 });
 
