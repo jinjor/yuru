@@ -9,7 +9,3 @@ export interface PreviewSelection {
 export interface ScrollTarget {
   line?: number;
 }
-
-export function isExternalPath(path: string): boolean {
-  return path.startsWith("/");
-}

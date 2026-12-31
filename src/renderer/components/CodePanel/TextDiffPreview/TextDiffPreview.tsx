@@ -5,7 +5,8 @@ import type { GitChangeScope } from "../../../../shared/changes";
 import type { CodeLocation, CodeNavigationOrigin } from "../../../../shared/code-navigation";
 import { isCodeNavigationPath } from "../codeSymbols";
 import { BlameAnnotation, type BlameLoad, type CommitDetails } from "../BlameAnnotation";
-import { isExternalPath, type ScrollTarget } from "../previewSelection";
+import type { ScrollTarget } from "../previewSelection";
+import { isAbsolutePath } from "../../../lib/filePath";
 import { SourceViewer, type SourceLine } from "../SourceViewer";
 import { tokenizeCode, type TokenizedLine } from "../highlight";
 import type { FileViewMode } from "../fileViewMode";
@@ -63,7 +64,7 @@ export function TextDiffPreview({
   const fileSize = diffDocument?.size ?? null;
   const isBinary = diffDocument?.isBinary ?? false;
 
-  const isExternal = isExternalPath(path);
+  const isExternal = isAbsolutePath(path);
 
   const body: "empty" | "markdown" | "binary" | "source" =
     diffDocument === null

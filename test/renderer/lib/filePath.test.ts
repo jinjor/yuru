@@ -2,10 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import {
+  isAbsolutePath,
   splitDirectoryPath,
   resolveAbsolutePath,
   resolveRootRelativePath,
 } from "../../../src/renderer/lib/filePath.ts";
+
+test("isAbsolutePath は先頭が / のパスを絶対パスとみなす", () => {
+  assert.equal(isAbsolutePath("/tmp/out"), true);
+  assert.equal(isAbsolutePath("src/app.ts"), false);
+  assert.equal(isAbsolutePath(""), false);
+});
 
 test("resolveRootRelativePath はルートの下のパスだけを相対パスにする", () => {
   assert.equal(resolveRootRelativePath("/tmp/out", "/tmp/out"), "");

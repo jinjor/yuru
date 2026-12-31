@@ -1,2 +1,2 @@
 export { CodePanel } from "./CodePanel";
-export { isExternalPath, type PreviewSelection } from "./previewSelection";
+export type { PreviewSelection } from "./previewSelection";

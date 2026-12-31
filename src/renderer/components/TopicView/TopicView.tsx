@@ -2,14 +2,14 @@ import { memo, type RefObject, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ResolvedWorktreePathLink, TopicWorktree } from "../../../shared/topics";
 import { BookmarksPane } from "../BookmarksPane";
-import { CodePanel } from "../CodePanel";
-import { isExternalPath, type PreviewSelection } from "../CodePanel";
+import { CodePanel, type PreviewSelection } from "../CodePanel";
 import { FileSearch } from "../FileSearch";
 import { TopicTerminalPanel } from "../TopicTerminalPanel";
 import type { TerminalLinkPosition } from "../TerminalHost";
 import { ExplorerPanel, type ExplorerPanelHandle, type ExplorerTab } from "../ExplorerPanel";
 import { findGitHubIssueOrPrLinks } from "./githubLinks";
 import { WorktreeList } from "../WorktreeList";
+import { isAbsolutePath } from "../../lib/filePath";
 import { invoke } from "../../lib/ipc";
 import { useLive } from "../../lib/useLive";
 import type { PaneResize } from "../ViewColumns";
@@ -77,7 +77,7 @@ function TopicViewContent({
   const openFileInWorktree = useCallback(
     (worktreeId: string, selection: PreviewSelection): void => {
       setOpenedFiles((prev) =>
-        isExternalPath(selection.path)
+        isAbsolutePath(selection.path)
           ? { ...prev, external: selection }
           : { byWorktree: { ...prev.byWorktree, [worktreeId]: selection }, external: null },
       );
@@ -87,7 +87,7 @@ function TopicViewContent({
 
   const openTarget = useCallback(
     ({ worktreeId, kind, path }: ResolvedWorktreePathLink, line?: number): void => {
-      if (!isExternalPath(path)) {
+      if (!isAbsolutePath(path)) {
         flushSync(() => switchWorktree(worktreeId));
       }
       if (kind === "directory") {
@@ -101,7 +101,7 @@ function TopicViewContent({
 
   const openTerminalTarget = useCallback(
     (target: ResolvedWorktreePathLink, line: number | undefined): void => {
-      if (isExternalPath(target.path)) {
+      if (isAbsolutePath(target.path)) {
         void invoke("bookmarks:add", topicId, target.path);
       }
       openTarget(target, line);

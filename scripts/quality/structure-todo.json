@@ -1,6 +1,5 @@
 {
   "component-exports": {
-    "renderer/components/CodePanel/index.ts: exports isExternalPath, which is not the component CodePanel": "コンポーネント単位への移行に伴い暫定で index.ts から公開している補助関数。置き場所を整理して解消する (P54)。",
     "renderer/components/TopicView/index.ts: exports findGitHubIssueOrPrLinks, which is not the component TopicView": "コンポーネント単位への移行に伴い暫定で index.ts から公開している補助関数。置き場所を整理して解消する (P54)。",
     "renderer/components/WorktreeList/index.ts: exports getWorktreeLabelText, which is not the component WorktreeList": "コンポーネント単位への移行に伴い暫定で index.ts から公開している補助関数。置き場所を整理して解消する (P54)。"
   },

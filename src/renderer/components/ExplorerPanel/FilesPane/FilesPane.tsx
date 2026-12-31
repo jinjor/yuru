@@ -1,8 +1,8 @@
 import { Activity, type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { GitPathState } from "../../../../shared/changes";
-import { isExternalPath, type PreviewSelection } from "../../CodePanel";
-import { resolveRootRelativePath } from "../../../lib/filePath";
+import type { PreviewSelection } from "../../CodePanel";
+import { isAbsolutePath, resolveRootRelativePath } from "../../../lib/filePath";
 import { ExternalDirectoryTree } from "../ExternalDirectoryTree";
 import type { FileTreeHandle } from "../FileTreeList";
 import { WorktreeFileTree } from "../WorktreeFileTree";
@@ -47,7 +47,7 @@ export function FilesPane({
     ref,
     () => ({
       showDirectory(path: string): void {
-        if (isExternalPath(path)) {
+        if (isAbsolutePath(path)) {
           const relativePath =
             externalDirectoryPath === null
               ? null

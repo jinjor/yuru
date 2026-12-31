@@ -1,9 +1,10 @@
 import type { Ref } from "react";
 import { ChevronsDownUp, Folder, X } from "lucide-react";
-import { isExternalPath, type PreviewSelection } from "../../CodePanel";
+import type { PreviewSelection } from "../../CodePanel";
 import { Button } from "../../../lib/Button";
 import { IconButton } from "../../../lib/IconButton";
 import {
+  isAbsolutePath,
   splitDirectoryPath,
   resolveAbsolutePath,
   resolveRootRelativePath,
@@ -80,7 +81,7 @@ export function ExternalDirectoryTree({
         };
       }}
       selectedPath={
-        previewPath && isExternalPath(previewPath)
+        previewPath && isAbsolutePath(previewPath)
           ? resolveRootRelativePath(directoryPath, previewPath)
           : null
       }

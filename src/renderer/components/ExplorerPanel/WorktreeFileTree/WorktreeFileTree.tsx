@@ -2,10 +2,10 @@ import type { Ref } from "react";
 import { ChevronsDownUp, FolderGit2 } from "lucide-react";
 import type { GitPathState } from "../../../../shared/changes";
 import { isTestFile } from "../testFile";
-import { isExternalPath, type PreviewSelection } from "../../CodePanel";
+import type { PreviewSelection } from "../../CodePanel";
 import { buildIgnoredPathSet, buildTreeStatusMap, isIgnoredPath, getTreeStatus } from "./gitStatus";
 import { Button } from "../../../lib/Button";
-import { resolveAbsolutePath } from "../../../lib/filePath";
+import { isAbsolutePath, resolveAbsolutePath } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "../FileTreeList";
 import { invoke } from "../../../lib/ipc";
 import styles from "./WorktreeFileTree.module.css";
@@ -93,7 +93,7 @@ export function WorktreeFileTree({
           pastePath: terminalDropPathPrefix + node.path,
         };
       }}
-      selectedPath={previewPath && !isExternalPath(previewPath) ? previewPath : null}
+      selectedPath={previewPath && !isAbsolutePath(previewPath) ? previewPath : null}
     />
   );
 }

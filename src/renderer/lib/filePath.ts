@@ -1,3 +1,7 @@
+export function isAbsolutePath(filePath: string): boolean {
+  return filePath.startsWith("/");
+}
+
 export function resolveRootRelativePath(rootPath: string, absolutePath: string): string | null {
   if (absolutePath === rootPath) {
     return "";

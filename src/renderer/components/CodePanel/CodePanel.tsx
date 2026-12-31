@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { GitChangeScope, GitDiffScope, WorktreeGitState } from "../../../shared/changes";
 import { getPreviewInfo } from "./previewInfo";
 import type { CodeLocation, CodeNavigationOrigin } from "../../../shared/code-navigation";
-import { isExternalPath, type PreviewSelection, type ScrollTarget } from "./previewSelection";
+import type { PreviewSelection, ScrollTarget } from "./previewSelection";
+import { isAbsolutePath } from "../../lib/filePath";
 import { getDefaultFileViewMode, type FileViewMode } from "./fileViewMode";
 import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../../lib/EmptyState";
@@ -76,7 +77,7 @@ export function CodePanel({
   const { path, scope } = selection;
   const scrollTarget: ScrollTarget = selection.line === undefined ? NO_SCROLL_TARGET : selection;
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
-  const isExternal = isExternalPath(path);
+  const isExternal = isAbsolutePath(path);
   const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
   const gitStateLive = useLiveWhile(needsGitState, "changes:gitState", worktreeId);
   const gitState = gitStateLive.value;
