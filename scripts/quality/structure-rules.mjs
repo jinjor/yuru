@@ -1195,10 +1195,10 @@ export const rules = [
   },
   {
     id: "component-entry",
-    rule: "renderer/components 配下の各コンポーネントディレクトリの外からは、そのディレクトリの index.ts だけを import する。",
+    rule: "renderer/components 配下の各コンポーネントディレクトリの外からは、そのディレクトリの index.ts だけを import する（値・型とも）。プライベートコンポーネントは親の公開コンポーネントの中からのみ index.ts 経由で import でき、外からは import できない。",
     reason:
-      "コンポーネントの内部構造は自由に変えられるようにし、外から使う入口を index.ts に 1 つに揃える。入れ子の子コンポーネントも同じ規則で閉じる。",
-    fix: "使いたいコンポーネントや型を、そのコンポーネントの index.ts から export して使う。親コンポーネントの外から子コンポーネントを直接使いたい場合は、子コンポーネントを独立させる。",
+      "コンポーネントの内部構造は自由に変えられるようにし、外から使う入口を index.ts に 1 つに揃える。プライベートコンポーネントも親の公開コンポーネントの内部に閉じる。",
+    fix: "使いたいコンポーネントや型は、そのディレクトリの index.ts から export して使う。親の公開コンポーネントの外からプライベートコンポーネントを使いたい場合は、公開コンポーネントとして renderer/components 直下へ独立させる。",
     check(project) {
       const violations = [];
       for (const { file, imports } of project.files) {
