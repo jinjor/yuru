@@ -1378,12 +1378,6 @@ const NON_FEATURE_UNITS = new Set([
   "shared",
 ]);
 
-// main/git/diff.ts → "main/git"、main/service.ts → "main"。
-function areaOf(rootDirectory, filePath) {
-  const parts = path.relative(rootDirectory, filePath).split(path.sep);
-  return parts.length > 2 ? `${parts[0]}/${parts[1]}` : parts[0];
-}
-
 // ファイルが属する機能・基盤のまとまりを返す。
 // main/services/<service>/... → "main/services/<service>"、main/infra/... → "main/infra"、
 // renderer/components/<Component>/... → "renderer/components/<Component>"、
@@ -1565,9 +1559,10 @@ export function measure(rootDirectory, importerDirectories = []) {
     );
     for (const target of imports) {
       fanIn.set(target, (fanIn.get(target) ?? 0) + 1);
-      links.push([relativePath, path.relative(root, target)]);
-      const from = areaOf(root, filePath);
-      const to = areaOf(root, target);
+      const targetRelativePath = path.relative(root, target);
+      links.push([relativePath, targetRelativePath]);
+      const from = unitOf(relativePath);
+      const to = unitOf(targetRelativePath);
       if (from !== to) {
         const key = `${from}\0${to}`;
         const edge = areaEdges.get(key) ?? { from, to, imports: 0 };
@@ -1782,7 +1777,7 @@ function printReport(metrics) {
     `ネストの深さ（基準 4）: ${dist(summary.nesting)}`,
     `import 先の数（基準 15）: ${dist(summary.fanOut)}`,
     `クラスのフィールドの数（基準 ${CLASS_FIELDS_THRESHOLD}）: ${dist(summary.classFields)}`,
-    `ディレクトリ間の import の向き: ${summary.areaEdges} 本`,
+    `機能・基盤間の依存の数: ${summary.areaEdges} 件`,
     `renderer のフォルダどうしで、import をたどると互いに届く組: ${summary.rendererFolderCycles}`,
     `ディレクトリのモジュール性（-0.5〜1、高いほど import し合うファイルが同じディレクトリにある）: ${summary.directoryModularity}`,
     `機能・基盤単位のモジュール性（全辺、-0.5〜1）: ${summary.unitModularity}`,
@@ -1852,7 +1847,7 @@ function printReport(metrics) {
     top(metrics.files, (file) => file.fanIn).map((file) => `${file.fanIn}\t${file.path}`),
   );
   section(
-    "ディレクトリ間の import の多い組",
+    "機能・基盤間の import の多い組",
     top(metrics.areaEdges, (edge) => edge.imports).map(
       (edge) => `${edge.imports}\t${edge.from} -> ${edge.to}`,
     ),
@@ -2109,8 +2104,8 @@ export const METRIC_DEFINITIONS = [
   },
   {
     key: "areaEdges",
-    label: "ディレクトリ間の import の向き",
-    intent: "ディレクトリをまたぐ import の向きの総数。ディレクトリ間の結合度を見る。",
+    label: "機能・基盤間の依存の数",
+    intent: "機能・基盤のまとまりをまたぐ依存（A → B）の数。機能間の結合度を見る。",
     read: (s) => s.areaEdges,
   },
   {

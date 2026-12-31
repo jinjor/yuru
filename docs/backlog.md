@@ -20,7 +20,6 @@
 | F99 | feature | Files / Code | コードパネルで開いた場所の履歴を戻れるようにする |
 | P46 | polish | Terminal | 左ペインのターミナルのカードが嵩張らないようにする |
 | P36 | polish | Lint | `no-unused-public-methods` の例外（`PtyTerminal.hasExited`）を解消するため、呼び出し側を名前ではなく型で判定する |
-| I31 | investigate | Code / Lint | renderer の構造ルールを再考する |
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
 | P50 | polish | API / Sessions | CLI から作成した新規 topic のセッションを最初から primary にする |
 | P52 | polish | Code / Metrics | パフォーマンス指標の差分を % で表示 |

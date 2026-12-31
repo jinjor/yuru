@@ -235,15 +235,28 @@ test("クラスのフィールドを数え、static と関数を入れるプロ�
   assert.deepEqual(summarize(metrics).classFields, { max: 8, p90: 1, overThreshold: 1 });
 });
 
-test("ディレクトリ間の import を数える", (t) => {
+test("機能・基盤のまとまり間の import を数える", (t) => {
   const root = createSourceTree(t, {
     "main/git/a.ts": "export const a = 1;\n",
     "main/repos/b.ts": 'import { a } from "../git/a.js";\nexport const b = a;\n',
+    "main/services/alpha/index.ts": "export const alpha = 1;\n",
+    "main/services/beta/index.ts": 'import { alpha } from "../alpha/index.js";\nexport const beta = alpha;\n',
+    "renderer/components/Panel/Child/index.ts": "export const Child = 1;\n",
+    "renderer/components/Panel/Panel.tsx":
+      'import { Child } from "./Child/index.js";\nimport { Badge } from "../Badge/index.js";\nexport const Panel = [Child, Badge];\n',
+    "renderer/components/Badge/index.ts": "export const Badge = 1;\n",
   });
 
   const metrics = measure(root);
 
-  assert.deepEqual(metrics.areaEdges, [{ from: "main/repos", to: "main/git", imports: 1 }]);
+  assert.deepEqual(
+    [...metrics.areaEdges].sort((x, y) => `${x.from}->${x.to}`.localeCompare(`${y.from}->${y.to}`)),
+    [
+      { from: "main/repos", to: "main/git", imports: 1 },
+      { from: "main/services/beta", to: "main/services/alpha", imports: 1 },
+      { from: "renderer/components/Panel", to: "renderer/components/Badge", imports: 1 },
+    ],
+  );
   assert.equal(
     metrics.files.find((file) => file.path === path.join("main", "git", "a.ts"))?.fanIn,
     1,
