@@ -1,3 +1,13 @@
+export function formatGitHeadLabel(branch: string | null, headSha: string | null): string {
+  if (!headSha) {
+    return "(no commits)";
+  }
+  if (branch) {
+    return branch;
+  }
+  return `detached @ ${headSha.slice(0, 7)}`;
+}
+
 export function formatBytes(byteLength: number): string {
   if (byteLength < 1024) {
     return `${byteLength} B`;

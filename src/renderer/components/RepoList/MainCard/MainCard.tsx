@@ -1,6 +1,6 @@
 import { GitBranch } from "lucide-react";
 import type { WorktreeListItem } from "../../../../shared/worktrees";
-import { getWorktreeLabelText } from "../../WorktreeList";
+import { formatGitHeadLabel } from "../../../lib/format";
 import { SidebarCard } from "../SidebarCard";
 import styles from "./MainCard.module.css";
 
@@ -11,7 +11,7 @@ interface MainCardProps {
 }
 
 export function MainCard({ worktree, selected, onSelect }: MainCardProps) {
-  const label = getWorktreeLabelText(worktree);
+  const label = formatGitHeadLabel(worktree.branch, worktree.headSha);
   return (
     <SidebarCard
       label="main"

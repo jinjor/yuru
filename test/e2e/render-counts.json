@@ -393,12 +393,12 @@
       "renders": 435
     },
     "repo-list.test.ts › topic カードをドラッグすると同じ repo の中で並びが変わり、topics.json にも保存される": {
-      "commits": 18,
-      "renders": 301
+      "commits": 16,
+      "renders": 283
     },
     "repo-list.test.ts › カードはキーボードの Enter と Space で選べる": {
-      "commits": 25,
-      "renders": 624
+      "commits": 18,
+      "renders": 500
     },
     "repo-list.test.ts › コミット無し repo は main worktree を no commits 表示にする": {
       "commits": 7,
@@ -409,16 +409,16 @@
       "renders": 240
     },
     "repo-list.test.ts › 登録済み repo は名前と path と main terminal カードを表示する": {
-      "commits": 7,
-      "renders": 140
+      "commits": 5,
+      "renders": 122
     },
     "repo-list.test.ts › 複数 repo を登録するとそれぞれの repo 行を表示する": {
       "commits": 7,
       "renders": 214
     },
     "repo-list.test.ts › 長い repo のパスや topic 名は省略され、サイドバーを横にはみ出さない": {
-      "commits": 9,
-      "renders": 175
+      "commits": 8,
+      "renders": 171
     },
     "restart-persistence.test.ts › topics.json の worktree がディスクから消えていたら、一覧から外して残りを出す": {
       "commits": 17,
@@ -661,44 +661,44 @@
       "renders": 573
     },
     "worktree-removal.test.ts › SIGTERM 後も残るプロセスがあればモーダルを維持して再操作できる": {
-      "commits": 27,
-      "renders": 458
+      "commits": 28,
+      "renders": 478
     },
     "worktree-removal.test.ts › clean な worktree を削除すると一覧・topic の紐づけ・review record・git から消える": {
-      "commits": 31,
-      "renders": 604
+      "commits": 30,
+      "renders": 598
     },
     "worktree-removal.test.ts › dirty な worktree は事前確認で force 確認へ切り替わり削除できる": {
-      "commits": 32,
-      "renders": 607
+      "commits": 33,
+      "renders": 614
     },
     "worktree-removal.test.ts › worktree を cwd にしたプロセスの詳細を確認して停止・削除できる": {
       "commits": 30,
-      "renders": 594
+      "renders": 600
     },
     "worktree-removal.test.ts › worktree1 の実削除中に開いた worktree2 のモーダルは完了後も残る": {
-      "commits": 32,
-      "renders": 682
+      "commits": 36,
+      "renders": 723
     },
     "worktree-removal.test.ts › 予期しない実削除エラーを記録してカードを再操作可能に戻す": {
       "commits": 39,
-      "renders": 678
+      "renders": 689
     },
     "worktree-removal.test.ts › 初期化済み submodule がある clean な worktree は force 確認後に削除できる": {
-      "commits": 31,
-      "renders": 570
+      "commits": 32,
+      "renders": 614
     },
     "worktree-removal.test.ts › 実削除中に dirty になったら warning を記録してカードを再操作可能に戻す": {
       "commits": 42,
-      "renders": 694
+      "renders": 681
     },
     "worktree-removal.test.ts › 残留ロックのある worktree は unlock を挟んで削除できる": {
-      "commits": 28,
-      "renders": 574
+      "commits": 31,
+      "renders": 611
     },
     "worktree-removal.test.ts › 複数の残存プロセスを一覧で確認してすべて停止・削除できる": {
-      "commits": 33,
-      "renders": 614
+      "commits": 32,
+      "renders": 618
     },
     "yuru-update.test.ts › 開発版では Update Yuru を押せない": {
       "commits": 3,

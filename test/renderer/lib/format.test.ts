@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { formatRelativeTime } from "../../../src/renderer/lib/format.ts";
+import { formatGitHeadLabel, formatRelativeTime } from "../../../src/renderer/lib/format.ts";
+
+test("formatGitHeadLabel は branch・detached HEAD・未コミットを表示用ラベルにする", () => {
+  assert.equal(formatGitHeadLabel("main", "1234567890"), "main");
+  assert.equal(formatGitHeadLabel(null, "1234567890"), "detached @ 1234567");
+  assert.equal(formatGitHeadLabel("main", null), "(no commits)");
+  assert.equal(formatGitHeadLabel(null, null), "(no commits)");
+});
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
