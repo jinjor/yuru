@@ -9,9 +9,9 @@ import {
   buildMetricsReport,
   displayWidth,
   reportRepositoryMetrics,
-} from "../../scripts/quality/report-metrics.mjs";
+} from "../../scripts/quality/metrics/report.mjs";
 
-const scriptPath = path.resolve("scripts/quality/report-metrics.mjs");
+const scriptPath = path.resolve("scripts/quality/metrics/report.mjs");
 
 // 各行の縦線 "|" が表示幅ベースで同じ列に揃っていることを確かめる。
 function assertVerticalPipesAligned(table: string): void {

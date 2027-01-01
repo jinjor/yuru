@@ -13,8 +13,9 @@ import { fileURLToPath } from "node:url";
 import { METRIC_DEFINITIONS, measure, summarize, toSnapshot } from "./code-metrics.mjs";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
-const QUALITY_DIR = path.dirname(THIS_FILE);
-const REPO_ROOT = path.resolve(QUALITY_DIR, "../..");
+const METRICS_DIR = path.dirname(THIS_FILE);
+const LIB_DIR = path.resolve(METRICS_DIR, "../lib");
+const REPO_ROOT = path.resolve(METRICS_DIR, "../../..");
 
 function git(args) {
   return execFileSync("git", args, {
@@ -66,6 +67,7 @@ function zeroSummary() {
     },
     looseness: { any: 0, asAssertion: 0, nonNullAssertion: 0, tsSuppression: 0 },
     reactLintDisables: 0,
+    lintRules: 0,
     structureTodos: 0,
     backlogItems: 0,
     stringFormats: { builds: 0, separatorParses: 0, regexParses: 0, files: 0 },
@@ -87,9 +89,20 @@ function measureCommitIntoCache(commit, cacheDir, tempDir) {
     commit.hash,
     "src",
     "test",
+    "scripts/quality/lint/todo.json",
     "scripts/quality/structure-todo.json",
     "scripts/structure-todo.json",
     "scripts/structure-baseline.json",
+    "scripts/quality/lint/rules.mjs",
+    "scripts/quality/structure-rules.mjs",
+    "scripts/structure-rules.mjs",
+    "scripts/quality/scripts-rules.mjs",
+    "scripts/quality/oxlint-plugin-src.mjs",
+    "scripts/oxlint-plugin-src.mjs",
+    "scripts/quality/oxlint-plugin-e2e.mjs",
+    "scripts/oxlint-plugin-e2e.mjs",
+    "scripts/quality/check-structure.mjs",
+    "scripts/check-structure.mjs",
     "docs/backlog.md",
   ])
     .split("\n")
@@ -170,14 +183,14 @@ function metricsVersionHash() {
   const hash = crypto.createHash("sha256");
   // METRIC_DEFINITIONS の文言や並び替えだけで 800 件の計測キャッシュを無効化しないよう、
   // 計測ロジック部分だけをハッシュする。
-  const metricsSource = fs.readFileSync(path.join(QUALITY_DIR, "code-metrics.mjs"), "utf8");
+  const metricsSource = fs.readFileSync(path.join(METRICS_DIR, "code-metrics.mjs"), "utf8");
   const marker = "export const METRIC_DEFINITIONS";
   const markerIndex = metricsSource.indexOf(marker);
   hash.update("summary-v1:");
   hash.update(markerIndex >= 0 ? metricsSource.slice(0, markerIndex) : metricsSource);
   for (const name of ["source-files.mjs", "class-members.mjs"]) {
     hash.update(name);
-    hash.update(fs.readFileSync(path.join(QUALITY_DIR, name)));
+    hash.update(fs.readFileSync(path.join(LIB_DIR, name)));
   }
   return hash.digest("hex").slice(0, 12);
 }

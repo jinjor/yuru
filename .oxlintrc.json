@@ -1,12 +1,10 @@
 {
   "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
-  "jsPlugins": ["./scripts/quality/oxlint-plugin-src.mjs"],
   "rules": {
     "curly": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }],
     "typescript/ban-ts-comment": "error",
     "typescript/no-explicit-any": "error",
-    "typescript/no-non-null-assertion": "error",
-    "yuru-src/no-in-operator": "error"
+    "typescript/no-non-null-assertion": "error"
   }
 }

@@ -4,10 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
-import { checkScriptsRules } from "../../scripts/quality/scripts-rules.mjs";
-import { loadProject } from "../../scripts/quality/structure-rules.mjs";
+import { checkTargetRules } from "../../scripts/quality/lint/check.mjs";
+import { loadProject } from "../../scripts/quality/lint/project.mjs";
 
-const checkScriptsCli = path.resolve("scripts/quality/check-scripts.mjs");
+const checkLintCli = path.resolve("scripts/quality/lint/check.mjs");
 
 function createScriptsTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-scripts-rules-"));
@@ -23,7 +23,7 @@ function createScriptsTree(t: TestContext, files: Record<string, string>): strin
 }
 
 function violationsOf(rootDirectory: string, ruleId: string): string[] {
-  const result = checkScriptsRules(loadProject(rootDirectory)).find(
+  const result = checkTargetRules(loadProject(rootDirectory), "scripts").find(
     ({ rule }) => rule.id === ruleId,
   );
   assert.ok(result);
@@ -126,12 +126,12 @@ test("scripts 配下の兄弟ディレクトリ間の循環依存を違反にす
 
 test("CLI は違反があると終了コード 1 でルール内容と対象を表示する", (t) => {
   const root = createScriptsTree(t, {
-    "loose.mjs": "export const x = 1;\n",
+    "scripts/loose.mjs": "export const x = 1;\n",
   });
 
-  const result = spawnSync(process.execPath, [checkScriptsCli, root], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [checkLintCli, "--root", root], { encoding: "utf8" });
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /\[scripts-categories\]/);
-  assert.match(result.stderr, /loose\.mjs: is placed directly under scripts\//);
+  assert.match(result.stderr, /scripts\/loose\.mjs: is placed directly under scripts\//);
 });

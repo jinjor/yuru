@@ -5,8 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { reportRepositoryMetrics } from "../../../../scripts/quality/report-metrics.mjs";
-import * as sourceHelpers from "../../../../scripts/quality/source-files.mjs";
+import { reportRepositoryMetrics } from "../../../../scripts/quality/metrics/report.mjs";
+import * as sourceHelpers from "../../../../scripts/quality/lib/source-files.mjs";
 import { architecture } from "./architecture.mjs";
 import { renderReportHtml } from "./render-html.mjs";
 

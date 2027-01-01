@@ -9,7 +9,8 @@ import {
   measure,
   summarize,
   toSnapshot,
-} from "../../scripts/quality/code-metrics.mjs";
+} from "../../scripts/quality/metrics/code-metrics.mjs";
+import { lintRules } from "../../scripts/quality/lint/rules.mjs";
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-metrics-"));
@@ -757,8 +758,54 @@ test("スナップショットの差分は、変化した指標だけ意図つ�
   assert.doesNotMatch(formatted, /src の行数/);
 });
 
-test("scripts/quality/code-metrics-snapshot.json が現在の src と一致している", () => {
-  const snapshotPath = path.resolve("scripts/quality/code-metrics-snapshot.json");
+test("独自 lint の TODO ファイルと独自 lint ルール数を新旧どちらの配置でも数える", (t) => {
+  const withUnified = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+    "scripts/quality/lint/todo.json": JSON.stringify({ first: { a: "reason", b: "reason" } }),
+    "scripts/quality/lint/rules.mjs": [
+      "export const lintRules = [",
+      '  { id: "rule-a", targets: ["src"] },',
+      '  { id: "rule-b", targets: ["src", "scripts"] },',
+      '  { id: "rule-c", targets: ["test/e2e"] },',
+      "];",
+      "",
+    ].join("\n"),
+  });
+  const withLegacy = createSourceTree(t, {
+    "src/a.ts": "export const a = 1;\n",
+    "scripts/quality/structure-rules.mjs": [
+      'export const rules = [{ id: "src-1" }, { id: "src-2" }];',
+      "",
+    ].join("\n"),
+    "scripts/quality/scripts-rules.mjs": [
+      'export const scriptsRules = [{ id: "scripts-1" }];',
+      "",
+    ].join("\n"),
+    "scripts/quality/oxlint-plugin-src.mjs": [
+      'export default { rules: { "no-in-operator": {} } };',
+      "",
+    ].join("\n"),
+    "scripts/quality/oxlint-plugin-e2e.mjs": [
+      'export default { rules: { "no-computed-style": {}, "no-role-selector": {} } };',
+      "",
+    ].join("\n"),
+    "scripts/quality/check-structure.mjs": "export function findSiblingDirectoryCycles() {}\n",
+  });
+
+  const unifiedSummary = summarize(measure(path.join(withUnified, "src")));
+  assert.equal(unifiedSummary.structureTodos, 2);
+  assert.equal(unifiedSummary.lintRules, 3);
+  assert.equal(toSnapshot(unifiedSummary).lintRules, 3);
+
+  const legacySummary = summarize(measure(path.join(withLegacy, "src")));
+  assert.equal(legacySummary.lintRules, 7);
+
+  const currentSummary = summarize(measure(path.resolve("src"), [path.resolve("test")]));
+  assert.equal(currentSummary.lintRules, lintRules.length);
+});
+
+test("scripts/quality/metrics/snapshot.json が現在の src と一致している", () => {
+  const snapshotPath = path.resolve("scripts/quality/metrics/snapshot.json");
   const expected = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
   const actual = toSnapshot(summarize(measure(path.resolve("src"), [path.resolve("test")])));
   const diffs = diffSnapshots(expected, actual);
@@ -766,6 +813,6 @@ test("scripts/quality/code-metrics-snapshot.json が現在の src と一致し�
   assert.equal(
     diffs.length,
     0,
-    `${formatSnapshotDiff(diffs)}\n\nscripts/quality/code-metrics-snapshot.json が古くなっています。npm run metrics で更新してください。`,
+    `${formatSnapshotDiff(diffs)}\n\nscripts/quality/metrics/snapshot.json が古くなっています。npm run metrics で更新してください。`,
   );
 });

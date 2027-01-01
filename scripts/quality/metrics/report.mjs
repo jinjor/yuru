@@ -12,6 +12,7 @@ import {
 } from "./e2e-tolerance.mjs";
 
 const CODE_METRICS_PATHS = [
+  "scripts/quality/metrics/snapshot.json",
   "scripts/quality/code-metrics-snapshot.json",
   "scripts/code-metrics-snapshot.json",
 ];

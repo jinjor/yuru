@@ -2,7 +2,7 @@ import path from "node:path";
 import {
   allowedMax,
   DEFAULT_EXEC_COUNT_TOLERANCE as SHARED_DEFAULT_EXEC_COUNT_TOLERANCE,
-} from "../../scripts/quality/e2e-tolerance.mjs";
+} from "../../scripts/quality/metrics/e2e-tolerance.mjs";
 
 export interface ExecLogEntry {
   cmd: string;

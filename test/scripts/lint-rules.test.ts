@@ -4,14 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "vitest";
-import {
-  checkRules,
-  compareWithTodo,
-  loadProject,
-  toTodo,
-} from "../../scripts/quality/structure-rules.mjs";
+import { checkTargetRules, rules } from "../../scripts/quality/lint/check.mjs";
+import { compareWithTodo, loadProject, toTodo } from "../../scripts/quality/lint/project.mjs";
+import { lintRules } from "../../scripts/quality/lint/rules.mjs";
 
-const checkStructureScript = path.resolve("scripts/quality/check-structure.mjs");
+const checkLintScript = path.resolve("scripts/quality/lint/check.mjs");
 
 function createSourceTree(t: TestContext, files: Record<string, string>): string {
   const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-rules-"));
@@ -26,8 +23,14 @@ function createSourceTree(t: TestContext, files: Record<string, string>): string
   return rootDirectory;
 }
 
-function violationsOf(rootDirectory: string, ruleId: string): string[] {
-  const result = checkRules(loadProject(rootDirectory)).find(({ rule }) => rule.id === ruleId);
+function violationsOf(
+  rootDirectory: string,
+  ruleId: string,
+  target: string = "src",
+): string[] {
+  const result = checkTargetRules(loadProject(rootDirectory), target).find(
+    ({ rule }) => rule.id === ruleId,
+  );
   assert.ok(result);
   return result.violations;
 }
@@ -406,7 +409,7 @@ test("TODO に載っている違反は一時的に見逃し、新しい違反と
     "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/c.ts": 'import { app } from "electron";\napp.quit();\n',
   });
-  const results = checkRules(loadProject(root));
+  const results = checkTargetRules(loadProject(root), "src");
   const todo = {
     "runtime-modules": {
       "main/a.ts: imports electron": "まだ直さない理由",
@@ -429,7 +432,7 @@ test("TODO を作り直すと、書いた理由は残り、新しく載る違反
     "main/a.ts": 'import { app } from "electron";\napp.quit();\n',
     "main/b.ts": 'import { app } from "electron";\napp.quit();\n',
   });
-  const results = checkRules(loadProject(root));
+  const results = checkTargetRules(loadProject(root), "src");
   const todo = {
     "runtime-modules": {
       "main/a.ts: imports electron": "まだ直さない理由",
@@ -445,22 +448,33 @@ test("TODO を作り直すと、書いた理由は残り、新しく載る違反
 
 test("CLI は TODO に無い違反と、理由の無い違反で失敗する", (t) => {
   const root = createSourceTree(t, {
-    "main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
+    "src/main/a.ts": 'import { app } from "electron";\nexport const a = app;\n',
   });
   const todoPath = path.join(root, "todo.json");
 
-  const failing = spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath], {
-    encoding: "utf8",
-  });
+  const failing = spawnSync(
+    process.execPath,
+    [checkLintScript, "--root", root, "--todo", todoPath],
+    {
+      encoding: "utf8",
+    },
+  );
   assert.equal(failing.status, 1);
   assert.match(failing.stderr, /\[runtime-modules\]/);
   assert.match(failing.stderr, /直し方:/);
-  assert.match(failing.stderr, /main\/a\.ts: imports electron/);
+  assert.match(failing.stderr, /src\/main\/a\.ts: imports electron/);
 
-  spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath, "--write-todo"]);
+  spawnSync(process.execPath, [
+    checkLintScript,
+    "--root",
+    root,
+    "--todo",
+    todoPath,
+    "--write-todo",
+  ]);
   const unexplained = spawnSync(
     process.execPath,
-    [checkStructureScript, root, "--todo", todoPath],
+    [checkLintScript, "--root", root, "--todo", todoPath],
     {
       encoding: "utf8",
     },
@@ -478,9 +492,13 @@ test("CLI は TODO に無い違反と、理由の無い違反で失敗する", (
     ]),
   );
   fs.writeFileSync(todoPath, JSON.stringify(explained));
-  const passing = spawnSync(process.execPath, [checkStructureScript, root, "--todo", todoPath], {
-    encoding: "utf8",
-  });
+  const passing = spawnSync(
+    process.execPath,
+    [checkLintScript, "--root", root, "--todo", todoPath],
+    {
+      encoding: "utf8",
+    },
+  );
   assert.equal(passing.status, 0, passing.stderr);
 });
 
@@ -1474,16 +1492,80 @@ test("ルート直下のファイルは兄弟ディレクトリとして扱わ�
 
 test("CLI は兄弟ディレクトリ循環のルールと原因の import を表示して失敗する", (t) => {
   const root = createSourceTree(t, {
-    "services/alpha/index.ts": 'import { beta } from "../beta/index.js";\nexport { beta };\n',
-    "services/beta/index.ts": 'import { alpha } from "../alpha/index.js";\nexport { alpha };\n',
+    "src/services/alpha/index.ts": 'import { beta } from "../beta/index.js";\nexport { beta };\n',
+    "src/services/beta/index.ts": 'import { alpha } from "../alpha/index.js";\nexport { alpha };\n',
   });
 
-  const result = spawnSync(process.execPath, [checkStructureScript, root], {
+  const result = spawnSync(process.execPath, [checkLintScript, "--root", root], {
     encoding: "utf8",
   });
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /\[sibling-directory-cycles\]/);
   assert.match(result.stderr, /sibling directory cycle: alpha -> beta -> alpha/);
-  assert.match(result.stderr, /services\/alpha\/index\.ts: imports services\/beta\/index\.ts/);
+  assert.match(result.stderr, /src\/services\/alpha\/index\.ts: imports services\/beta\/index\.ts/);
+});
+
+test("no-in-operator は in 演算子を違反にし、src と scripts の両方で効く", (t) => {
+  const root = createSourceTree(t, {
+    "sample.ts": 'export const has = (x: Record<string, unknown>) => "a" in x;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "no-in-operator", "src"), [
+    'sample.ts: uses "in" operator at line 1',
+  ]);
+  assert.deepEqual(violationsOf(root, "no-in-operator", "scripts"), [
+    'sample.ts: uses "in" operator at line 1',
+  ]);
+});
+
+test("no-computed-style は toHaveCSS と getComputedStyle を違反にし、文字列内は無視する", (t) => {
+  const root = createSourceTree(t, {
+    "sample.test.ts": [
+      'import { expect } from "playwright/test";',
+      'await expect(row).toHaveCSS("color", "red");',
+      'await expect(row).not.toHaveCSS("color", "red");',
+      "await row.evaluate((element) => getComputedStyle(element).color);",
+      "await row.evaluate((element) => window.getComputedStyle(element).color);",
+      'const script = "status.textContent = getComputedStyle(status).color;";',
+      'await expect(row).toHaveAccessibleDescription("Reviewed");',
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "no-computed-style", "test/e2e"), [
+    "sample.test.ts: uses getComputedStyle at line 4",
+    "sample.test.ts: uses getComputedStyle at line 5",
+    "sample.test.ts: uses toHaveCSS at line 2",
+    "sample.test.ts: uses toHaveCSS at line 3",
+  ]);
+});
+
+test("no-role-selector は locator() のロール指定を違反にし、data-role や getByRole は許す", (t) => {
+  const root = createSourceTree(t, {
+    "sample.test.ts": [
+      'page.locator(\'[role="button"]\');',
+      "page.locator(`role=dialog`);",
+      'page.locator(\'[data-role="item"]\');',
+      'page.getByRole("button", { name: "Save" });',
+      "",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(violationsOf(root, "no-role-selector", "test/e2e"), [
+    "sample.test.ts: passes a role selector to locator() at line 1",
+    "sample.test.ts: passes a role selector to locator() at line 2",
+  ]);
+});
+
+test("lint-rules.mjs のメタ情報と check 実装が 1 対 1 で一致し、全項目が埋まっている", () => {
+  assert.equal(rules.length, lintRules.length);
+  for (const rule of rules) {
+    assert.ok(rule.id.length > 0);
+    assert.ok(rule.targets.length > 0);
+    assert.ok(rule.rule.length > 0);
+    assert.ok(rule.reason.length > 0);
+    assert.ok(rule.fix.length > 0);
+    assert.equal(typeof rule.check, "function");
+  }
 });

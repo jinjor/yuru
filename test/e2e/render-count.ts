@@ -1,7 +1,7 @@
 import {
   allowedMax,
   DEFAULT_RENDER_COUNT_TOLERANCE as SHARED_DEFAULT_RENDER_COUNT_TOLERANCE,
-} from "../../scripts/quality/e2e-tolerance.mjs";
+} from "../../scripts/quality/metrics/e2e-tolerance.mjs";
 
 export interface RenderCountEntry {
   commits: number;

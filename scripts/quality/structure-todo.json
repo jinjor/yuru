@@ -1,5 +1,0 @@
-{
-  "no-unused-public-methods": {
-    "main/infra/terminal/pty-terminal.ts: makes PtyTerminal.hasExited public, but nothing outside the class uses it": "決まりの誤検出。AgentTerminal のインターフェイスを通して使われているのを数えていない。型を見て判定するように直す (P36)。"
-  }
-}

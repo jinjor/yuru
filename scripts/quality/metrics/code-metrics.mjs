@@ -12,14 +12,14 @@ import {
   moduleSpecifiers,
   parseSourceFile,
   resolveRelativeModule,
-} from "./source-files.mjs";
+} from "../lib/source-files.mjs";
 import {
   instanceFields,
   isReceiverOf,
   memberAccesses,
   namedClasses,
   publicMethods,
-} from "./class-members.mjs";
+} from "../lib/class-members.mjs";
 
 const FUNCTION_TYPES = new Set([
   "FunctionDeclaration",
@@ -68,11 +68,12 @@ function reactLintDisables(comments) {
   }).length;
 }
 
-// 構造ルールの TODO として残っている違反の数。測る src の隣の scripts にある。
-// 古い commit では structure-baseline.json だったため、無ければそちらも見る。
+// 独自 lint の TODO として残っている違反の数。測る src の隣の scripts にある。
+// 古い commit では structure-todo.json や structure-baseline.json だったため、無ければそちらも見る。
 function structureTodos(root) {
   const scriptsDir = path.join(path.dirname(root), "scripts");
   const todoPath = [
+    path.join(scriptsDir, "quality", "lint", "todo.json"),
     path.join(scriptsDir, "quality", "structure-todo.json"),
     path.join(scriptsDir, "structure-todo.json"),
     path.join(scriptsDir, "structure-baseline.json"),
@@ -86,6 +87,146 @@ function structureTodos(root) {
       Array.isArray(violations) ? violations.length : Object.keys(violations).length,
     ),
   );
+}
+
+// 配列リテラルの定義から独自 lint ルールの ID 一覧を拾う。
+// 変数参照の要素（siblingDirectoryCyclesRule 等）は、同ファイルの const 定義から id を引く。
+function extractRuleIdsFromArray(filePath, exportName) {
+  if (!fs.existsSync(filePath)) {
+    return null;
+  }
+  const { program } = parseSourceFile(filePath);
+  const objectId = (expr) => {
+    if (expr?.type !== "ObjectExpression") {
+      return null;
+    }
+    const idProp = expr.properties.find(
+      (prop) => prop.type === "Property" && !prop.computed && prop.key?.name === "id",
+    );
+    return idProp?.value?.type === "Literal" && typeof idProp.value.value === "string"
+      ? idProp.value.value
+      : null;
+  };
+  const namedRuleIds = new Map();
+  let arrayExpr = null;
+  for (const statement of program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (declaration?.type !== "VariableDeclaration") {
+      continue;
+    }
+    for (const declarator of declaration.declarations) {
+      if (declarator.id?.type !== "Identifier") {
+        continue;
+      }
+      if (declarator.id.name === exportName && declarator.init?.type === "ArrayExpression") {
+        arrayExpr = declarator.init;
+      } else {
+        const id = objectId(declarator.init);
+        if (id) {
+          namedRuleIds.set(declarator.id.name, id);
+        }
+      }
+    }
+  }
+  if (!arrayExpr) {
+    return [];
+  }
+  const ids = [];
+  for (const element of arrayExpr.elements) {
+    if (!element) {
+      continue;
+    }
+    const id =
+      element.type === "Identifier"
+        ? (namedRuleIds.get(element.name) ?? element.name)
+        : objectId(element);
+    if (id) {
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+// 旧 oxlint JS プラグインの `export default { rules: { ... } }` からルール名を拾う。
+function extractPluginRuleIds(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return [];
+  }
+  const { program } = parseSourceFile(filePath);
+  for (const statement of program.body) {
+    if (
+      statement.type !== "ExportDefaultDeclaration" ||
+      statement.declaration?.type !== "ObjectExpression"
+    ) {
+      continue;
+    }
+    const rulesProp = statement.declaration.properties.find(
+      (prop) => prop.type === "Property" && !prop.computed && prop.key?.name === "rules",
+    );
+    if (rulesProp?.value?.type !== "ObjectExpression") {
+      return [];
+    }
+    return rulesProp.value.properties
+      .filter((prop) => prop.type === "Property")
+      .map((prop) => propertyKeyName(prop.key))
+      .filter((name) => name !== null);
+  }
+  return [];
+}
+
+// 独自 lint ルールの総数。新形式（lint-rules.mjs）があればそこから数え、
+// 過去コミットでは旧ファイル群から重複を除いて復元する。
+function lintRuleCount(root) {
+  const scriptsDir = path.join(path.dirname(root), "scripts");
+  const unifiedPath = path.join(scriptsDir, "quality", "lint", "rules.mjs");
+  const unifiedIds = extractRuleIdsFromArray(unifiedPath, "lintRules");
+  if (unifiedIds !== null) {
+    return new Set(unifiedIds).size;
+  }
+
+  const ids = new Set();
+  const structurePath = [
+    path.join(scriptsDir, "quality", "structure-rules.mjs"),
+    path.join(scriptsDir, "structure-rules.mjs"),
+  ].find((candidate) => fs.existsSync(candidate));
+  for (const id of (structurePath && extractRuleIdsFromArray(structurePath, "rules")) || []) {
+    ids.add(id);
+  }
+
+  const scriptsRulesPath = path.join(scriptsDir, "quality", "scripts-rules.mjs");
+  for (const id of extractRuleIdsFromArray(scriptsRulesPath, "scriptsRules") ?? []) {
+    if (id !== "siblingDirectoryCyclesRule") {
+      ids.add(id);
+    }
+  }
+
+  for (const pluginName of ["oxlint-plugin-src.mjs", "oxlint-plugin-e2e.mjs"]) {
+    const pluginPath = [
+      path.join(scriptsDir, "quality", pluginName),
+      path.join(scriptsDir, pluginName),
+    ].find((candidate) => fs.existsSync(candidate));
+    if (pluginPath) {
+      for (const id of extractPluginRuleIds(pluginPath)) {
+        ids.add(id);
+      }
+    }
+  }
+
+  if (!ids.has("sibling-directory-cycles")) {
+    const checkStructurePath = [
+      path.join(scriptsDir, "quality", "check-structure.mjs"),
+      path.join(scriptsDir, "check-structure.mjs"),
+    ].find((candidate) => fs.existsSync(candidate));
+    if (
+      checkStructurePath &&
+      fs.readFileSync(checkStructurePath, "utf8").includes("findSiblingDirectoryCycles")
+    ) {
+      ids.add("sibling-directory-cycles");
+    }
+  }
+
+  return ids.size;
 }
 
 const BACKLOG_ITEM_PATTERN = /^\|\s*[A-Z]\d+\s*\|/;
@@ -1796,6 +1937,7 @@ export function measure(rootDirectory, importerDirectories = []) {
     unitModularity: unitModularity(links),
     featureModularity: featureModularity(links),
     filesPulledElsewhere: filesPulledElsewhere(links),
+    lintRules: lintRuleCount(root),
     structureTodos: structureTodos(root),
     backlogItems: backlogItems(root),
   };
@@ -1904,6 +2046,7 @@ export function summarize(metrics) {
       ]),
     ),
     reactLintDisables: sum(files.map((file) => file.reactLintDisables)),
+    lintRules: metrics.lintRules,
     structureTodos: metrics.structureTodos,
     backlogItems: metrics.backlogItems,
     stringFormats: stringFormatCounts(files),
@@ -1970,7 +2113,8 @@ function printReport(metrics) {
     `型のゆるさ: ${Object.entries(summary.looseness)
       .map(([name, count]) => `${name} ${count}`)
       .join(" / ")}`,
-    `無効化 / TODO: React のルールを止めるコメント ${summary.reactLintDisables} / 構造ルールの TODO ${summary.structureTodos}`,
+    `独自 lint ルール: ${summary.lintRules} 件`,
+    `無効化 / TODO: React のルールを止めるコメント ${summary.reactLintDisables} / 独自 lint の TODO ${summary.structureTodos}`,
     `バックログ: ${summary.backlogItems} 件`,
     `文字列: 区切りで組み立てる ${summary.stringFormats.builds} / 区切りで読む ${summary.stringFormats.separatorParses} / 正規表現で読む ${summary.stringFormats.regexParses} / それがあるファイル ${summary.stringFormats.files}`,
   ]);
@@ -2359,9 +2503,16 @@ export const METRIC_DEFINITIONS = [
     read: (s) => s.reactLintDisables,
   },
   {
+    key: "lintRules",
+    label: "独自 lint ルールの数",
+    intent: "scripts/quality/lint/rules.mjs に定義している独自 lint ルールの総数。",
+    higherIsBetter: true,
+    read: (s) => s.lintRules,
+  },
+  {
     key: "structureTodos",
-    label: "構造ルールの TODO",
-    intent: "scripts/quality/structure-todo.json に残っている未修正の構造違反の数。0 件を目指す。",
+    label: "独自 lint の TODO",
+    intent: "scripts/quality/lint/todo.json に残っている未修正の独自 lint 違反の数。0 件を目指す。",
     read: (s) => s.structureTodos,
   },
   {
@@ -2486,6 +2637,7 @@ if (invokedUrl === import.meta.url) {
       path: path.join(prefix, file.path),
       otherDirectory: path.join(prefix, file.otherDirectory),
     })),
+    lintRules: measured.lintRules,
     structureTodos: measured.structureTodos,
     backlogItems: measured.backlogItems,
   };

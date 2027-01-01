@@ -35,7 +35,7 @@ jobs:
 
       - name: Measure
         run: |
-          node scripts/quality/code-metrics.mjs src --json metrics.json > report.txt
+          node scripts/quality/metrics/code-metrics.mjs src --json metrics.json > report.txt
           {
             echo '```'
             cat report.txt

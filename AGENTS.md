@@ -28,7 +28,7 @@ npm run app:restart
 ## バックログの運用
 
 - 人間の指示があるまで `docs/backlog.md` に勝手に書かない。作業中に見つけた課題はその場で報告するだけにとどめる。
-- ただし、lint の例外（`scripts/quality/structure-todo.json` や lint 無効化コメントなど）を追加したときは忘れ防止のため `docs/backlog.md` の `Now` に入れ、その旨を人間に報告する。
+- ただし、lint の例外（`scripts/quality/lint/todo.json` や lint 無効化コメントなど）を追加したときは忘れ防止のため `docs/backlog.md` の `Now` に入れ、その旨を人間に報告する。
 - 優先度は人間が決めるため、勝手に決めない（上記の lint 例外を除く）。
 - `docs/backlog.md` には簡潔に書く。`docs/backlog-details/` に書くのはタイトルだけでは情報が漏れる場合に限り、思い出すために必要な最小限の情報だけを書き、人間のレビューと承認を得る。
 - 書くのは背景・解決すべき問題・事実にとどめ、解決手段は書かない。
@@ -37,8 +37,8 @@ npm run app:restart
 
 ## 指標のトラッキング
 
-- lint（`scripts/quality/structure-rules.mjs`・`scripts/quality/scripts-rules.mjs`）と指標（`scripts/quality/code-metrics.mjs`）でコード品質を継続的に管理する。原則と詳細は `docs/code-quality.md` を参照する。
-- 変更後は `npm run metrics` で `scripts/quality/code-metrics-snapshot.json` を更新し、表示される差分と意図を確認する（更新漏れは `npm test` で検出される）。全履歴の推移は `npm run metrics:dashboard` で `.yuru/metrics/dashboard.html` に出力できる。
+- lint（`scripts/quality/lint/rules.mjs`）と指標（`scripts/quality/metrics/code-metrics.mjs`）でコード品質を継続的に管理する。原則と詳細は `docs/code-quality.md` を参照する。
+- 変更後は `npm run metrics` で `scripts/quality/metrics/snapshot.json` を更新し、表示される差分と意図を確認する（更新漏れは `npm test` で検出される）。全履歴の推移は `npm run metrics:dashboard` で `.yuru/metrics/dashboard.html` に出力できる。
 - E2E 実行時は外部コマンド実行数（`test/e2e/exec-counts.json`）と React の描画数（`test/e2e/render-counts.json`: `commits` はコミット回数、`renders` は実際に再実行されたコンポーネントの延べ回数）が自動で記録・更新され、`HEAD` と比較される。差分が出たら意図しない増加がないか確認してから変更と一緒にコミットする（許容幅を超える増加はテスト失敗で通知されるが、正当な増加なら更新後のファイルをそのままコミットしてよい）。
 - 変更後の指標の報告は `npm run metrics:report` を使う。出力されるテーブル（区分・指標・変化・備考、日本語、左詰め縦揃え）をそのまま使い、悪化した指標にだけ備考欄へ理由を記入して報告する。
 
@@ -55,7 +55,7 @@ npm run app:restart
 - リポジトリ全体が作者個人の所有物であり、システム変更への制約はない。改善提案は自由にしてよい。
 - コーディングは AI が行うため、作者はコードの詳細を隅々まで把握していない前提でコミュニケーションを取る。
 - ユーザーから仕事の進め方の問題を指摘されたときは、「以降気をつけます」で済ませず恒久的な解決策を考える。
-- `src/` にコメントは書かない（`scripts/quality/structure-rules.mjs` の `no-comments` で禁止）。意図は命名・型・構造で表現し、壊れては困る外部仕様や罠はテストとテスト名で守る。
+- `src/` にコメントは書かない（`scripts/quality/lint/rules.mjs` の `no-comments` で禁止）。意図は命名・型・構造で表現し、壊れては困る外部仕様や罠はテストとテスト名で守る。
 - `scripts/` のカテゴリを勝手に追加しない。どのカテゴリにも当てはまらないスクリプトが出てきた場合は、既存カテゴリへ無理に入れずユーザーに相談する。
 - あえて直さないと決めた挙動は `docs/wontfix.md` に記録する。バグを疑ったときやエッジケースを指摘する前に確認する。
 - `docs/adr/`・`docs/backlog.md`・`docs/backlog-details/`・`docs/wontfix.md` は書かれた時点から古くなる前提の記録であり、実装や前提条件が変わっても整合性を取るために更新しない。
