@@ -518,6 +518,177 @@ function countCallbackParams(params, typeDefs) {
   return count;
 }
 
+const TRANSPARENT_TYPE_WRAPPERS = new Set(["Readonly", "Partial", "Required"]);
+
+function collectMemberPropertyNames(members, out) {
+  for (const member of members ?? []) {
+    if (
+      (member.type === "TSPropertySignature" || member.type === "TSMethodSignature") &&
+      !member.computed
+    ) {
+      const name = propertyKeyName(member.key);
+      if (name) {
+        out.add(name);
+      }
+    }
+  }
+}
+
+// 型ノードが表すオブジェクトのプロパティ名集合を、ユニオンの枝ごとに返す。
+function collectTypePropertyNameBranches(node, typeDefs, seen = new Set()) {
+  if (!node) {
+    return [new Set()];
+  }
+  if (node.type === "TSParenthesizedType") {
+    return collectTypePropertyNameBranches(node.typeAnnotation, typeDefs, seen);
+  }
+  if (node.type === "TSUnionType") {
+    return node.types.flatMap((member) => collectTypePropertyNameBranches(member, typeDefs, seen));
+  }
+  if (node.type === "TSIntersectionType") {
+    const combined = new Set();
+    for (const member of node.types) {
+      for (const branch of collectTypePropertyNameBranches(member, typeDefs, seen)) {
+        for (const name of branch) {
+          combined.add(name);
+        }
+      }
+    }
+    return [combined];
+  }
+  if (node.type === "TSTypeLiteral") {
+    const names = new Set();
+    collectMemberPropertyNames(node.members, names);
+    return [names];
+  }
+  if (node.type === "TSTypeReference" && node.typeName?.type === "Identifier") {
+    const name = node.typeName.name;
+    if (TRANSPARENT_TYPE_WRAPPERS.has(name)) {
+      const inner = node.typeArguments?.params?.[0] ?? node.typeParameters?.params?.[0];
+      return collectTypePropertyNameBranches(inner, typeDefs, seen);
+    }
+    if (seen.has(name)) {
+      return [new Set()];
+    }
+    const def = typeDefs.get(name);
+    if (!def) {
+      return [new Set()];
+    }
+    const nextSeen = new Set([...seen, name]);
+    if (def.type === "TSInterfaceDeclaration") {
+      const names = new Set();
+      collectMemberPropertyNames(def.body?.body, names);
+      for (const heritage of def.extends ?? []) {
+        if (heritage.expression?.type === "Identifier") {
+          for (const branch of collectTypePropertyNameBranches(
+            { type: "TSTypeReference", typeName: heritage.expression },
+            typeDefs,
+            nextSeen,
+          )) {
+            for (const inheritedName of branch) {
+              names.add(inheritedName);
+            }
+          }
+        }
+      }
+      return [names];
+    }
+    if (def.type === "TSTypeAliasDeclaration") {
+      return collectTypePropertyNameBranches(def.typeAnnotation, typeDefs, nextSeen);
+    }
+  }
+  return [new Set()];
+}
+
+function findIdAttributePairsInNames(names) {
+  const list = [...names];
+  const pairs = [];
+  for (const name of list) {
+    if (!name.endsWith("Id") || name.length <= 2) {
+      continue;
+    }
+    const prefix = name.slice(0, -2);
+    const attributes = list
+      .filter(
+        (other) =>
+          other !== name &&
+          other.startsWith(prefix) &&
+          other.length > prefix.length &&
+          /[A-Z]/.test(other[prefix.length]) &&
+          !other.endsWith("Id") &&
+          !other.endsWith("Ids"),
+      )
+      .sort();
+    if (attributes.length > 0) {
+      pairs.push(`${name} + ${attributes.join(", ")}`);
+    }
+  }
+  return pairs;
+}
+
+// 関数・コンポーネントの引数全体（複数引数・引数オブジェクト内・混在）から、
+// 同じ対象の xxxxId と xxxxYyy を同時に受け取っている組を集める。
+function measureIdWithAttributeParams(params, typeDefs) {
+  const sharedNames = new Set();
+  const unionBranchesList = [];
+
+  for (const param of params ?? []) {
+    let pattern = param;
+    if (pattern.type === "AssignmentPattern") {
+      pattern = pattern.left;
+    }
+    if (pattern.type === "TSParameterProperty") {
+      pattern = pattern.parameter;
+    }
+    if (pattern.type === "RestElement") {
+      pattern = pattern.argument;
+    }
+    if (!pattern) {
+      continue;
+    }
+    if (pattern.type === "Identifier") {
+      sharedNames.add(pattern.name);
+    } else if (pattern.type === "ObjectPattern") {
+      for (const prop of pattern.properties ?? []) {
+        if (prop.type === "Property" && !prop.computed) {
+          const name = propertyKeyName(prop.key);
+          if (name) {
+            sharedNames.add(name);
+          }
+        }
+      }
+    }
+    const branches = collectTypePropertyNameBranches(
+      pattern.typeAnnotation?.typeAnnotation,
+      typeDefs,
+    );
+    if (branches.length <= 1) {
+      for (const name of branches[0] ?? []) {
+        sharedNames.add(name);
+      }
+    } else {
+      unionBranchesList.push(branches);
+    }
+  }
+
+  const found = new Set();
+  if (unionBranchesList.length === 0) {
+    for (const pair of findIdAttributePairsInNames(sharedNames)) {
+      found.add(pair);
+    }
+  } else {
+    for (const branches of unionBranchesList) {
+      for (const branch of branches) {
+        const merged = new Set([...sharedNames, ...branch]);
+        for (const pair of findIdAttributePairsInNames(merged)) {
+          found.add(pair);
+        }
+      }
+    }
+  }
+  return [...found].sort();
+}
+
 function collectPatternBindings(pattern, names) {
   if (!pattern) {
     return;
@@ -821,6 +992,7 @@ function measureFunctions(program, starts) {
           callbacks: countCallbackParams(node.params, typeDefs),
           paramBranches: paramBranch.count,
           paramBranchName: paramBranch.param,
+          idWithAttributePairs: measureIdWithAttributeParams(node.params, typeDefs),
         };
         unit.lines = unit.endLine - unit.startLine + 1;
         functions.push(unit);
@@ -1683,6 +1855,12 @@ export function summarize(metrics) {
       functions.map((fn) => fn.paramBranches),
       PARAM_BRANCHES_THRESHOLD,
     ),
+    functionIdWithAttribute: functions.filter(
+      (fn) => !fn.component && fn.idWithAttributePairs.length > 0,
+    ).length,
+    componentIdWithAttribute: functions.filter(
+      (fn) => fn.component && fn.idWithAttributePairs.length > 0,
+    ).length,
     cognitive: distribution(
       functions.filter((fn) => !fn.component).map((fn) => fn.cognitive),
       COGNITIVE_THRESHOLD,
@@ -1771,6 +1949,8 @@ function printReport(metrics) {
     `関数のコールバック引数の数（コンポーネント以外、基準 ${FUNCTION_CALLBACKS_THRESHOLD}）: ${dist(summary.functionCallbacks)}`,
     `コンポーネントのコールバック props の数（基準 ${COMPONENT_CALLBACKS_THRESHOLD}）: ${dist(summary.componentCallbacks)}`,
     `同一引数・prop の分岐回数（基準 ${PARAM_BRANCHES_THRESHOLD}）: ${dist(summary.paramBranches)}`,
+    `ID と同じ対象の属性を同時に受け取る関数（コンポーネント以外）: ${summary.functionIdWithAttribute} 件`,
+    `ID と同じ対象の属性を同時に受け取るコンポーネント: ${summary.componentIdWithAttribute} 件`,
     `認知的複雑度（コンポーネント以外、基準 ${COGNITIVE_THRESHOLD}）: ${dist(summary.cognitive)}`,
     `コンポーネントの認知的複雑度（基準 ${COMPONENT_COGNITIVE_THRESHOLD}）: ${dist(summary.componentCognitive)}`,
     `循環的複雑度（基準 10）: ${dist(summary.cyclomatic)}`,
@@ -1831,6 +2011,18 @@ function printReport(metrics) {
       functions.filter((fn) => fn.paramBranches > PARAM_BRANCHES_THRESHOLD),
       (fn) => fn.paramBranches,
     ).map((fn) => `${fn.paramBranches}\t${fn.paramBranchName}\t${where(fn)}`),
+  );
+  section(
+    "ID と同じ対象の属性を同時に受け取る関数（コンポーネント以外）",
+    functions
+      .filter((fn) => !fn.component && fn.idWithAttributePairs.length > 0)
+      .map((fn) => `${fn.idWithAttributePairs.join("; ")}\t${where(fn)}`),
+  );
+  section(
+    "ID と同じ対象の属性を同時に受け取るコンポーネント",
+    functions
+      .filter((fn) => fn.component && fn.idWithAttributePairs.length > 0)
+      .map((fn) => `${fn.idWithAttributePairs.join("; ")}\t${where(fn)}`),
   );
   section(
     "認知的複雑度の高い関数（循環的複雑度・ネスト）",
@@ -2077,6 +2269,20 @@ export const METRIC_DEFINITIONS = [
     intent:
       "責務の異なる処理をフラグ引数やモード prop で無理に 1 箇所へまとめている箇所（制御結合）を見つける。",
     read: (s) => s.paramBranches.overThreshold,
+  },
+  {
+    key: "functionIdWithAttribute",
+    label: "ID と同じ対象の属性を同時に受け取る関数（React コンポーネント以外）",
+    intent:
+      "worktreeId と worktreePath のように、同じ対象の ID と導出属性を別々に受け取っている関数（SSoT の崩れや責務の漏れ）を見つける。",
+    read: (s) => s.functionIdWithAttribute,
+  },
+  {
+    key: "componentIdWithAttribute",
+    label: "ID と同じ対象の属性を同時に受け取る React コンポーネント",
+    intent:
+      "worktreeId と worktreeBadge のように、同じ対象の ID と表示用属性を別々に受け取っているコンポーネント（表示と操作の責務混在・SSoT の崩れ）を見つける。",
+    read: (s) => s.componentIdWithAttribute,
   },
   {
     key: "fanOutMax",

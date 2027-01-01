@@ -38,6 +38,8 @@ function zeroSummary() {
     functionCallbacks: zeroDist,
     componentCallbacks: zeroDist,
     paramBranches: zeroDist,
+    functionIdWithAttribute: 0,
+    componentIdWithAttribute: 0,
     cognitive: zeroDist,
     componentCognitive: zeroDist,
     cyclomatic: zeroDist,

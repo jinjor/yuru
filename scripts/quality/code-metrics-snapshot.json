@@ -23,6 +23,8 @@
   "componentCallbacksOver": 5,
   "paramBranchesMax": 6,
   "paramBranchesOver": 8,
+  "functionIdWithAttribute": 3,
+  "componentIdWithAttribute": 5,
   "fanOutMax": 32,
   "fanOutOver": 4,
   "classFieldsMax": 11,
