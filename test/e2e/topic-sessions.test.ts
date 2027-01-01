@@ -356,6 +356,13 @@ test("yuru CLI で始めた子 session は同じ topic に加わり、yuru を�
     });
     expect(afterNewTopicLaunches[2].args.at(-1)?.trim()).toBe("Investigate the failure");
 
+    // CLI から作成した新規 topic を開くと、Home ではなくその session タブが最初から選ばれる。
+    await topicCard(window, "Follow-up task").click();
+    await expect(terminalRuntimeTabs(window)).toHaveCount(1);
+    await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "false");
+    await expect(terminal(window)).toContainText("FAKE_CLAUDE started", { timeout: 10_000 });
+
     // main の素のターミナルで agent の CLI を直接起動しても、どの topic の session にもならない。
     await mainCard(window).click();
     await expect(terminal(window)).toBeVisible({ timeout: 10_000 });

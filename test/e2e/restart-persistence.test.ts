@@ -127,7 +127,7 @@ test("topics.json の worktree がディスクから消えていたら、一覧�
   }
 });
 
-test("アップデート再起動の記録があれば複数 topic の稼働中 session を Home タブのまま自動で resume し、次の通常起動では再開しない", async () => {
+test("アップデート再起動の記録があれば複数 topic の稼働中 session を自動で resume して先頭タブを開き、次の通常起動では再開しない", async () => {
   test.setTimeout(90_000);
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
@@ -208,21 +208,22 @@ test("アップデート再起動の記録があれば複数 topic の稼働中 
     window = launched.window;
 
     await expect(topicCard(window, "Topic A")).toHaveAttribute("aria-selected", "true");
-    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
     await expect(terminalRuntimeTabs(window)).toHaveText(["Active work"], { timeout: 10_000 });
-    await expect(sessionRows(window)).toHaveText([/Active work.*active/, /Stopped work.*inactive/]);
+    await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "false");
+    await expect(terminal(window)).toContainText("FAKE_CODEX resumed", { timeout: 10_000 });
     await expect(
       topicCard(window, "Topic B").getByLabel("Codex session active"),
     ).toBeVisible({ timeout: 10_000 });
     expect(existsSync(restartResumePath)).toBe(false);
 
-    await terminalRuntimeTabs(window).first().click();
-    await expect(terminal(window)).toContainText("FAKE_CODEX resumed", { timeout: 10_000 });
+    await terminalHomeTab(window).click();
+    await expect(sessionRows(window)).toHaveText([/Active work.*active/, /Stopped work.*inactive/]);
 
     await topicCard(window, "Topic B").click();
-    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "true");
     await expect(terminalRuntimeTabs(window)).toHaveText(["Background task"]);
-    await terminalRuntimeTabs(window).first().click();
+    await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
+    await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "false");
     await expect(terminal(window)).toContainText("FAKE_CODEX resumed", { timeout: 10_000 });
 
     // 通常の終了→起動では自動 resume されない。

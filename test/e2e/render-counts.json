@@ -422,15 +422,15 @@
     },
     "restart-persistence.test.ts › topics.json の worktree がディスクから消えていたら、一覧から外して残りを出す": {
       "commits": 17,
-      "renders": 370
+      "renders": 380
     },
-    "restart-persistence.test.ts › アップデート再起動の記録があれば複数 topic の稼働中 session を Home タブのまま自動で resume し、次の通常起動では再開しない": {
-      "commits": 106,
-      "renders": 2355
+    "restart-persistence.test.ts › アップデート再起動の記録があれば複数 topic の稼働中 session を自動で resume して先頭タブを開き、次の通常起動では再開しない": {
+      "commits": 101,
+      "renders": 2382
     },
     "restart-persistence.test.ts › 再起動しても topic・session・worktree・選択・ブックマークが戻り、session は止まった状態から resume できる": {
       "commits": 65,
-      "renders": 1274
+      "renders": 1407
     },
     "search.test.ts › Cmd+P でファイル検索パレットを開き選択したファイルをプレビューする": {
       "commits": 23,
@@ -546,51 +546,51 @@
     },
     "topic-sessions.test.ts › Home から別々の provider の session を作って並べて動かせ、repo のルートで topic の案内付きで起動する": {
       "commits": 30,
-      "renders": 570
+      "renders": 580
     },
     "topic-sessions.test.ts › rate limit で止まった session にはバーを出し、解除されると消える": {
-      "commits": 32,
-      "renders": 620
+      "commits": 30,
+      "renders": 603
     },
     "topic-sessions.test.ts › session のプロセスが自分で終わると inactive になり、全部止まると Home が選ばれる": {
-      "commits": 26,
-      "renders": 483
+      "commits": 25,
+      "renders": 488
     },
     "topic-sessions.test.ts › session の最新メッセージと活動状態がカードとタブに同期し、× で inactive になり Home から resume できる": {
-      "commits": 34,
-      "renders": 599
+      "commits": 36,
+      "renders": 628
     },
     "topic-sessions.test.ts › yuru CLI で始めた子 session は同じ topic に加わり、yuru を通さない起動は session にならない": {
-      "commits": 44,
-      "renders": 1117
+      "commits": 53,
+      "renders": 1475
     },
     "topic-sessions.test.ts › タブをドラッグすると Home とカードの session の並びも変わり、topics.json に残る": {
-      "commits": 44,
-      "renders": 759
+      "commits": 46,
+      "renders": 775
     },
     "topic-sessions.test.ts › 同じ inactive session を同時に resume しても runtime は 1 つだけ起動する": {
       "commits": 29,
-      "renders": 534
+      "renders": 545
     },
     "topic-sessions.test.ts › 止まっている session だけを Home から topic の外へ detach できる": {
-      "commits": 33,
-      "renders": 663
+      "commits": 34,
+      "renders": 657
     },
     "topic-view-keep-alive.test.ts › topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない": {
-      "commits": 45,
-      "renders": 1211
+      "commits": 46,
+      "renders": 1243
     },
     "topic-view-keep-alive.test.ts › topic の表示状態は切り替えても保たれ、hidden 中の更新と session の終了に追従する": {
-      "commits": 128,
-      "renders": 3463
+      "commits": 129,
+      "renders": 3553
     },
     "topic-view-keep-alive.test.ts › 同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展開・検索語が残る": {
-      "commits": 38,
-      "renders": 871
+      "commits": 37,
+      "renders": 868
     },
     "topic-view-keep-alive.test.ts › 訪問済みの topic に外から始めた session は、表示中のタブを変えずにタブへ加わる": {
-      "commits": 35,
-      "renders": 902
+      "commits": 33,
+      "renders": 911
     },
     "topic-view-memo.test.ts › App の無関係な state 更新では TopicView を再描画しない": {
       "commits": 22,

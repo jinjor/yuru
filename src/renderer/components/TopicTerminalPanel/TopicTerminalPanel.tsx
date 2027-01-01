@@ -16,6 +16,23 @@ import { sortSessionsByIds, reorderSessionsByTabDrop } from "./sessionOrder";
 
 type StartResult = Result<StartedTerminalRuntime, { kind: "already-starting" } | UnexpectedError>;
 
+type TerminalSelection =
+  | { kind: "initial" }
+  | { kind: "home" }
+  | { kind: "terminal"; terminalRuntimeId: TerminalRuntimeId };
+
+function updateTerminalSelection(
+  prev: TerminalSelection,
+  terminalRuntimeId: TerminalRuntimeId | null,
+): TerminalSelection {
+  if (terminalRuntimeId === null) {
+    return prev.kind === "home" ? prev : { kind: "home" };
+  }
+  return prev.kind === "terminal" && prev.terminalRuntimeId === terminalRuntimeId
+    ? prev
+    : { kind: "terminal", terminalRuntimeId };
+}
+
 interface TopicTerminalPanelProps {
   topicId: string;
   onUrlActivate: (url: string) => void;
@@ -57,8 +74,16 @@ export function TopicTerminalPanel({
       : [],
   );
 
-  const [selectedTerminalRuntimeId, setSelectedTerminalRuntimeId] =
-    useState<TerminalRuntimeId | null>(null);
+  const [selection, setSelection] = useState<TerminalSelection>({ kind: "initial" });
+  if (selection.kind === "initial" && liveSessions !== undefined) {
+    setSelection(updateTerminalSelection(selection, tabs[0]?.terminalRuntimeId ?? null));
+  }
+  const selectedTerminalRuntimeId =
+    selection.kind === "terminal" ? selection.terminalRuntimeId : null;
+
+  const selectTerminalRuntime = (terminalRuntimeId: TerminalRuntimeId | null): void => {
+    setSelection((prev) => updateTerminalSelection(prev, terminalRuntimeId));
+  };
 
   const isBusyRef = useRef(false);
   const runExclusive = async (operation: () => Promise<void>): Promise<void> => {
@@ -84,7 +109,7 @@ export function TopicTerminalPanel({
         }
         return;
       }
-      setSelectedTerminalRuntimeId(result.data.terminalRuntimeId);
+      selectTerminalRuntime(result.data.terminalRuntimeId);
     });
 
   const reorderSessions = (sessionIds: string[]): void => {
@@ -99,7 +124,7 @@ export function TopicTerminalPanel({
     <TerminalPanel
       tabs={tabs}
       selectedTerminalRuntimeId={selectedTerminalRuntimeId}
-      onSelectTerminalRuntime={setSelectedTerminalRuntimeId}
+      onSelectTerminalRuntime={selectTerminalRuntime}
       onReorderTabs={(tabSessionIds, movedSessionId) => {
         const sessionIds = (sessions ?? []).map((session) => session.sessionId);
         reorderSessions(reorderSessionsByTabDrop(sessionIds, tabSessionIds, movedSessionId));
@@ -127,7 +152,7 @@ export function TopicTerminalPanel({
       renderHome={() => (
         <TopicTerminalHome
           sessions={sessions}
-          onSelectSession={setSelectedTerminalRuntimeId}
+          onSelectSession={selectTerminalRuntime}
           onResumeSession={(sessionId) => {
             void startSession(() => invoke("sessions:resume", topicId, sessionId));
           }}
