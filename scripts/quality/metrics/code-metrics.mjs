@@ -753,9 +753,10 @@ function findIdAttributePairsInNames(names) {
       .filter(
         (other) =>
           other !== name &&
-          other.startsWith(prefix) &&
-          other.length > prefix.length &&
-          /[A-Z]/.test(other[prefix.length]) &&
+          (other === prefix ||
+            (other.startsWith(prefix) &&
+              other.length > prefix.length &&
+              /[A-Z]/.test(other[prefix.length]))) &&
           !other.endsWith("Id") &&
           !other.endsWith("Ids"),
       )
@@ -768,7 +769,7 @@ function findIdAttributePairsInNames(names) {
 }
 
 // 関数・コンポーネントの引数全体（複数引数・引数オブジェクト内・混在）から、
-// 同じ対象の xxxxId と xxxxYyy を同時に受け取っている組を集める。
+// 同じ対象の xxxxId と xxxx / xxxxYyy を同時に受け取っている組を集める。
 function measureIdWithAttributeParams(params, typeDefs) {
   const sharedNames = new Set();
   const unionBranchesList = [];
@@ -2418,14 +2419,14 @@ export const METRIC_DEFINITIONS = [
     key: "functionIdWithAttribute",
     label: "ID と同じ対象の属性を同時に受け取る関数（React コンポーネント以外）",
     intent:
-      "worktreeId と worktreePath のように、同じ対象の ID と導出属性を別々に受け取っている関数（SSoT の崩れや責務の漏れ）を見つける。",
+      "worktreeId と worktree / worktreePath のように、同じ対象の ID と実体・導出属性を別々に受け取っている関数（SSoT の崩れや責務の漏れ）を見つける。",
     read: (s) => s.functionIdWithAttribute,
   },
   {
     key: "componentIdWithAttribute",
     label: "ID と同じ対象の属性を同時に受け取る React コンポーネント",
     intent:
-      "worktreeId と worktreeBadge のように、同じ対象の ID と表示用属性を別々に受け取っているコンポーネント（表示と操作の責務混在・SSoT の崩れ）を見つける。",
+      "worktreeId と worktree / worktreeBadge のように、同じ対象の ID と実体・表示用属性を別々に受け取っているコンポーネント（表示と操作の責務混在・SSoT の崩れ）を見つける。",
     read: (s) => s.componentIdWithAttribute,
   },
   {

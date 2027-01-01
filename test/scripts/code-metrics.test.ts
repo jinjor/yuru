@@ -699,25 +699,29 @@ test("同じ引数・prop（1 段エイリアス含む）による分岐回数�
   assert.equal(snapshot.paramBranchesOver, 1);
 });
 
-test("関数とコンポーネントそれぞれで xxxxId と xxxxYyy の同時受け取りを数え、複数形 Ids や排他ユニオンは数えない", (t) => {
+test("関数とコンポーネントそれぞれで xxxxId と xxxx / xxxxYyy の同時受け取りを数え、複数形や排他ユニオンは数えない", (t) => {
   const root = createSourceTree(t, {
     "service.ts": [
       "interface Options { worktreeId: string; worktreePath: string; }",
       "interface Extra { worktreeLabel: string; }",
       'type UnionReq = { kind: "existing"; topicId: string } | { kind: "new"; topicName: string };',
       "export function multiParam(worktreeId: string, worktreePath: string) { return [worktreeId, worktreePath]; }",
+      "export function entityParam(worktreeId: string, worktree: object) { return [worktreeId, worktree]; }",
       "export function singleObject(options: Options) { return options; }",
       "export function mixedParam(worktreeId: string, extra: Extra) { return [worktreeId, extra]; }",
       "export function destructured({ topicId, topicName }: { topicId: string; topicName: string }) { return [topicId, topicName]; }",
       "export function pluralIds(itemId: string, itemIds: string[]) { return [itemId, itemIds]; }",
+      "export function pluralEntity(worktreeId: string, worktrees: object[]) { return [worktreeId, worktrees]; }",
       "export function exclusiveUnion(req: UnionReq) { return req; }",
       "export function plainId(id: string, idLabel: string) { return [id, idLabel]; }",
       "",
     ].join("\n"),
     "Panel.tsx": [
       "interface HeaderProps { worktreeId: string; worktreeBadge: string; }",
+      "interface DetailProps { worktreeId: string; worktree: object; }",
       "interface CleanProps { worktreeBadge: string; label: string; }",
       "export function Header({ worktreeId, worktreeBadge }: HeaderProps) { return <div>{worktreeId}{worktreeBadge}</div>; }",
+      "export function Detail({ worktreeId, worktree }: DetailProps) { return <div>{worktreeId}{String(worktree)}</div>; }",
       "export function Clean({ worktreeBadge, label }: CleanProps) { return <div>{worktreeBadge}{label}</div>; }",
       "",
     ].join("\n"),
@@ -726,14 +730,24 @@ test("関数とコンポーネントそれぞれで xxxxId と xxxxYyy の同時
   const measured = measure(root);
   const serviceFns = measured.files.find((f) => f.path === "service.ts")?.functions ?? [];
   const hitNames = serviceFns.filter((fn) => fn.idWithAttributePairs.length > 0).map((fn) => fn.name);
-  assert.deepEqual(hitNames, ["multiParam", "singleObject", "mixedParam", "destructured"]);
+  assert.deepEqual(hitNames, [
+    "multiParam",
+    "entityParam",
+    "singleObject",
+    "mixedParam",
+    "destructured",
+  ]);
+  assert.deepEqual(
+    serviceFns.find((fn) => fn.name === "entityParam")?.idWithAttributePairs,
+    ["worktreeId + worktree"],
+  );
 
   const summary = summarize(measured);
-  assert.equal(summary.functionIdWithAttribute, 4);
-  assert.equal(summary.componentIdWithAttribute, 1);
+  assert.equal(summary.functionIdWithAttribute, 5);
+  assert.equal(summary.componentIdWithAttribute, 2);
   const snapshot = toSnapshot(summary);
-  assert.equal(snapshot.functionIdWithAttribute, 4);
-  assert.equal(snapshot.componentIdWithAttribute, 1);
+  assert.equal(snapshot.functionIdWithAttribute, 5);
+  assert.equal(snapshot.componentIdWithAttribute, 2);
 });
 
 test("スナップショットの差分は、変化した指標だけ意図つきで整形する", () => {
