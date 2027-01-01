@@ -1341,3 +1341,149 @@ test("renderer のカスタムフックは毎回新しい参照を直接返さ�
     "renderer/lib/hooks.ts: useBadObject returns a new reference on every render",
   ]);
 });
+
+test("一方向だけの兄弟ディレクトリ依存は許可する", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'import { beta } from "../beta/index.js";\nexport { beta };\n',
+    "services/beta/index.ts": "export const beta = 1;\n",
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), []);
+});
+
+test("兄弟ディレクトリ間の循環依存を検出する", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'import { beta } from "../beta/index.js";\nexport { beta };\n',
+    "services/beta/index.ts": 'import { alpha } from "../alpha/index.js";\nexport { alpha };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("3つの兄弟ディレクトリをまたぐ循環依存を検出する", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'export { beta } from "../beta/index.js";\n',
+    "services/beta/index.ts": 'export { gamma } from "../gamma/index.js";\n',
+    "services/gamma/index.ts": 'export { alpha } from "../alpha/index.js";\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> gamma -> alpha)",
+    "services/beta/index.ts: imports services/gamma/index.ts (sibling directory cycle: alpha -> beta -> gamma -> alpha)",
+    "services/gamma/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> gamma -> alpha)",
+  ]);
+});
+
+test("深さが違うファイル間の依存も共通の親を持つ兄弟ディレクトリとして扱う", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/internal/index.ts":
+      'import { beta } from "../../beta/index.js";\nexport { beta };\n',
+    "services/beta/index.ts":
+      'import { alpha } from "../alpha/internal/index.js";\nexport { alpha };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/internal/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/internal/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("型だけの import も兄弟ディレクトリ依存に数える", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts":
+      'import type { Beta } from "../beta/index.js";\nexport type Alpha = Beta;\n',
+    "services/beta/index.ts":
+      'import { type Alpha } from "../alpha/index.js";\nexport interface Beta { alpha: Alpha }\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("型だけの re-export も兄弟ディレクトリ依存に数える", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'export type { Beta } from "../beta/index.js";\n',
+    "services/beta/index.ts": 'export type { Alpha } from "../alpha/index.js";\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("型宣言ファイルからの依存も兄弟ディレクトリ依存に数える", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.d.ts": 'export type { Beta } from "../beta/index.js";\n',
+    "services/beta/index.ts": 'export type { Alpha } from "../alpha/index.js";\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.d.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.d.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("import() 型からの依存も兄弟ディレクトリ依存に数える", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'export type Alpha = import("../beta/index.js").Beta;\n',
+    "services/beta/index.ts": 'export type Beta = import("../alpha/index.js").Alpha;\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("文字列リテラルの dynamic import も兄弟ディレクトリ依存に数える", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts":
+      'export async function loadBeta() { return import("../beta/index.js"); }\n',
+    "services/beta/index.ts": 'export { loadBeta } from "../alpha/index.js";\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "services/alpha/index.ts: imports services/beta/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+    "services/beta/index.ts: imports services/alpha/index.ts (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
+test("同じディレクトリ内のファイル循環は兄弟ディレクトリ循環に数えない", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/one.ts": 'import { two } from "./two.js";\nexport { two };\n',
+    "services/alpha/two.ts": 'import { one } from "./one.js";\nexport { one };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), []);
+});
+
+test("ルート直下のファイルは兄弟ディレクトリとして扱わない", (t) => {
+  const root = createSourceTree(t, {
+    "index.ts": 'import { alpha } from "./alpha/index.js";\nexport { alpha };\n',
+    "alpha/index.ts": 'import { root } from "../index.js";\nexport { root };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), []);
+});
+
+test("CLI は兄弟ディレクトリ循環のルールと原因の import を表示して失敗する", (t) => {
+  const root = createSourceTree(t, {
+    "services/alpha/index.ts": 'import { beta } from "../beta/index.js";\nexport { beta };\n',
+    "services/beta/index.ts": 'import { alpha } from "../alpha/index.js";\nexport { alpha };\n',
+  });
+
+  const result = spawnSync(process.execPath, [checkStructureScript, root], {
+    encoding: "utf8",
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\[sibling-directory-cycles\]/);
+  assert.match(result.stderr, /sibling directory cycle: alpha -> beta -> alpha/);
+  assert.match(result.stderr, /services\/alpha\/index\.ts: imports services\/beta\/index\.ts/);
+});

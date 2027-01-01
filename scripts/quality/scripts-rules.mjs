@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
-import { violationKey } from "./structure-rules.mjs";
+import { siblingDirectoryCyclesRule, violationKey } from "./structure-rules.mjs";
 
 const SCRIPT_CATEGORIES = new Set(["yuru-cli", "quality", "release"]);
 
@@ -165,6 +165,7 @@ export const scriptsRules = [
       return violations;
     },
   },
+  siblingDirectoryCyclesRule,
 ];
 
 export function checkScriptsRules(project) {

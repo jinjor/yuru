@@ -112,6 +112,18 @@ test("yuru-cli のコード本体の日本語を違反にし、コメントの�
   ]);
 });
 
+test("scripts 配下の兄弟ディレクトリ間の循環依存を違反にする", (t) => {
+  const root = createScriptsTree(t, {
+    "quality/alpha/index.mjs": 'import { beta } from "../beta/index.mjs";\nexport { beta };\n',
+    "quality/beta/index.mjs": 'import { alpha } from "../alpha/index.mjs";\nexport { alpha };\n',
+  });
+
+  assert.deepEqual(violationsOf(root, "sibling-directory-cycles"), [
+    "quality/alpha/index.mjs: imports quality/beta/index.mjs (sibling directory cycle: alpha -> beta -> alpha)",
+    "quality/beta/index.mjs: imports quality/alpha/index.mjs (sibling directory cycle: alpha -> beta -> alpha)",
+  ]);
+});
+
 test("CLI は違反があると終了コード 1 でルール内容と対象を表示する", (t) => {
   const root = createScriptsTree(t, {
     "loose.mjs": "export const x = 1;\n",

@@ -2,29 +2,11 @@
 
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { findSiblingDirectoryCycles } from "./check-structure.mjs";
 import { checkScriptsRules } from "./scripts-rules.mjs";
 import { loadProject } from "./structure-rules.mjs";
 
 function displayPath(filePath) {
   return path.relative(process.cwd(), filePath) || ".";
-}
-
-function reportCycles(cycles) {
-  for (const cycle of cycles) {
-    const directoryCycle = [
-      ...cycle.dependencies.map((dependency) => dependency.fromDirectory),
-      cycle.dependencies.at(-1).toDirectory,
-    ];
-    console.error(
-      `${displayPath(cycle.parentDirectory)}: sibling directory cycle: ${directoryCycle.join(" -> ")}`,
-    );
-    for (const dependency of cycle.dependencies) {
-      console.error(
-        `  ${displayPath(dependency.fromFile)} imports ${displayPath(dependency.toFile)}`,
-      );
-    }
-  }
 }
 
 function reportResults(results, rootDirectory) {
@@ -52,11 +34,6 @@ if (invokedUrl === import.meta.url) {
     console.error("Usage: check-scripts <directory>");
     process.exitCode = 1;
   } else {
-    const cycles = findSiblingDirectoryCycles(directory);
-    if (cycles.length > 0) {
-      reportCycles(cycles);
-      process.exitCode = 1;
-    }
     const results = checkScriptsRules(loadProject(directory));
     if (reportResults(results, directory)) {
       process.exitCode = 1;
