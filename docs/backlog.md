@@ -23,6 +23,7 @@
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
 | P53 | polish | Code / Lint | `src` 以外もコードコメントを全て消す |
 | F102 | feature | Files / Preview | HTML を yuru の代わりにブラウザで開けるようにする |
+| P54 | polish | Code / Metrics | lint ルールの数をトラックする |
 
 ## Next
 
