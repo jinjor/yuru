@@ -7,6 +7,7 @@ import { isAbsolutePath } from "../../lib/filePath";
 import { getDefaultFileViewMode, type FileViewMode } from "./fileViewMode";
 import { CodePanelHeader } from "./CodePanelHeader";
 import { EmptyState } from "../../lib/EmptyState";
+import { useErrorToast } from "../../lib/ErrorToast";
 import { invoke } from "../../lib/ipc";
 import { useLiveWhile } from "../../lib/useLive";
 import { EditModeEditor } from "./EditModeEditor";
@@ -76,6 +77,7 @@ export function CodePanel({
 }: CodePanelProps) {
   const { path, scope } = selection;
   const scrollTarget: ScrollTarget = selection.line === undefined ? NO_SCROLL_TARGET : selection;
+  const showErrorToast = useErrorToast();
   const [isSettingReviewed, setIsSettingReviewed] = useState(false);
   const isExternal = isAbsolutePath(path);
   const needsGitState = !isExternal && (scope === undefined || scope === "conflicted");
@@ -141,6 +143,19 @@ export function CodePanel({
     });
   };
   const targetProps = { path, scope: resolvedScope ?? undefined, worktreeId };
+  const openInBrowser =
+    previewKind === "html"
+      ? () => {
+          void invoke("preview:openHtmlInBrowser", worktreeId, path).then((result) => {
+            if (!result.ok) {
+              showErrorToast(
+                "Failed to open HTML in browser.",
+                result.error.detail ?? result.error.message,
+              );
+            }
+          });
+        }
+      : undefined;
 
   return (
     <section className={styles.codePanel} aria-label="Code panel">
@@ -150,6 +165,7 @@ export function CodePanel({
         baseBranch={fileReview?.baseBranch}
         mode={mode}
         onModeChange={handleModeChange}
+        onOpenInBrowser={openInBrowser}
         showPreview={hasRenderedPreview}
         canEdit={!editDisabledReason}
         editDisabledReason={editDisabledReason}

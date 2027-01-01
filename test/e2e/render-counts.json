@@ -181,24 +181,28 @@
       "renders": 477
     },
     "html-preview.test.ts › Changes の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 25,
-      "renders": 506
+      "commits": 24,
+      "renders": 519
     },
     "html-preview.test.ts › Files の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
-      "commits": 28,
-      "renders": 595
+      "commits": 30,
+      "renders": 626
     },
     "html-preview.test.ts › HTML の自動処理・偽クリック・通常のボタンから外部ブラウザを起動させない": {
-      "commits": 23,
-      "renders": 493
+      "commits": 21,
+      "renders": 496
     },
     "html-preview.test.ts › Search の HTML プレビューで外部リンクをブラウザで開き内部リンクはプレビュー内に保つ": {
       "commits": 29,
-      "renders": 591
+      "renders": 621
+    },
+    "html-preview.test.ts › コードパネルヘッダーのブラウザで開くボタンは HTML ファイルだけで表示され、実ファイルをブラウザで開く": {
+      "commits": 33,
+      "renders": 665
     },
     "html-preview.test.ts › 相対リンクで移動した HTML でもリンク操作を確認し、非表示後の自動起動を止める": {
-      "commits": 35,
-      "renders": 855
+      "commits": 36,
+      "renders": 877
     },
     "image-preview.test.ts › 変更した画像は前後を同じ倍率で並べてプレビューする": {
       "commits": 22,

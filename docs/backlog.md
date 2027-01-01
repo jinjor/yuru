@@ -22,7 +22,6 @@
 | P36 | polish | Lint | `no-unused-public-methods` の例外（`PtyTerminal.hasExited`）を解消するため、呼び出し側を名前ではなく型で判定する |
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
 | P53 | polish | Code / Lint | `src` 以外もコードコメントを全て消す |
-| F102 | feature | Files / Preview | HTML を yuru の代わりにブラウザで開けるようにする |
 | P54 | polish | Code / Metrics | lint ルールの数をトラックする |
 
 ## Next

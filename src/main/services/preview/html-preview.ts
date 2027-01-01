@@ -126,6 +126,32 @@ function encodeUrlPath(relativePath: string): string {
     .join("/");
 }
 
+const htmlFileExtensions = new Set([".html", ".htm"]);
+
+export async function resolveHtmlFileForBrowser(
+  worktreePath: string | null,
+  filePath: string,
+): Promise<string | null> {
+  if (!htmlFileExtensions.has(path.extname(filePath).toLowerCase())) {
+    return null;
+  }
+  let absolutePath: string;
+  if (path.isAbsolute(filePath)) {
+    absolutePath = path.resolve(filePath);
+  } else {
+    if (!worktreePath) {
+      return null;
+    }
+    const basePath = path.resolve(worktreePath);
+    absolutePath = path.resolve(basePath, filePath);
+    if (!isPathWithin(basePath, absolutePath) || absolutePath === basePath) {
+      return null;
+    }
+  }
+  const stats = await statExisting(absolutePath);
+  return stats?.isFile() ? absolutePath : null;
+}
+
 export async function resolveHtmlPreviewEntry(
   workingRoot: string,
   filePath: string,

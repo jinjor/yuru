@@ -5,6 +5,7 @@ type PreviewIpcName =
   | "preview:readDiffDocument"
   | "preview:commitMessage"
   | "preview:findPullRequestsContainingCommit"
+  | "preview:openHtmlInBrowser"
   | "preview:openExternal";
 
 export function createPreviewHandlers(preview: Preview): { [K in PreviewIpcName]: IpcHandler<K> } {
@@ -14,6 +15,8 @@ export function createPreviewHandlers(preview: Preview): { [K in PreviewIpcName]
     "preview:commitMessage": (worktreeId, oid) => preview.loadCommitMessage(worktreeId, oid),
     "preview:findPullRequestsContainingCommit": (worktreeId, oid) =>
       preview.findPullRequestsContainingCommit(worktreeId, oid),
+    "preview:openHtmlInBrowser": (worktreeId, filePath) =>
+      preview.openHtmlInBrowser(worktreeId, filePath),
     "preview:openExternal": (url) => {
       preview.openHtmlPreviewLink(url);
     },

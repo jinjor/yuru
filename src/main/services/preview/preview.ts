@@ -22,6 +22,7 @@ import {
   HTML_PREVIEW_SCHEME,
   HtmlPreviewGrants,
   readExternalHtmlContent,
+  resolveHtmlFileForBrowser,
   resolveHtmlPreviewEntry,
   decodeHtmlContent,
 } from "./html-preview.js";
@@ -321,6 +322,17 @@ export class Preview {
     void this.externalUrl.openExternalUrl(parsed.href).catch((error: unknown) => {
       this.errors.recordAppError(this.errors.formatAppError(error));
     });
+  }
+
+  async openHtmlInBrowser(worktreeId: string, filePath: string): Promise<void> {
+    const worktreePath = path.isAbsolute(filePath)
+      ? null
+      : await this.worktrees.resolveRoot(worktreeId);
+    const absolutePath = await resolveHtmlFileForBrowser(worktreePath, filePath);
+    if (!absolutePath) {
+      throw new Error(`HTML file is not available: ${filePath}`);
+    }
+    await this.externalUrl.openFileInBrowser(absolutePath);
   }
 
   async loadPdfPreview(

@@ -57,7 +57,7 @@ function createPreviewHarness(worktreePath: string) {
     }
   };
 
-  return { preview, changes, emitSnapshot };
+  return { preview, changes, externalUrl, emitSnapshot };
 }
 
 test("Changes のスナップショット更新で変更中・gitignore・変更解除のプレビューだけ invalidate する", () => {
@@ -355,4 +355,37 @@ test("古い PDF 読み込みが開き直し後に遅れて完了・不在を返
     }),
     true,
   );
+});
+
+test("openHtmlInBrowser は実在する HTML ファイルだけをブラウザで開き、非 HTML・不在・ルート外相対パスを拒否する", async (t: TestContext) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-preview-open-browser-"));
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-preview-outside-"));
+  t.onTestFinished(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  });
+  const worktreeHtml = path.join(dir, "page.html");
+  const worktreeHtm = path.join(dir, "legacy.HTM");
+  const worktreeTs = path.join(dir, "app.ts");
+  const htmlDir = path.join(dir, "folder.html");
+  const externalHtml = path.join(outsideDir, "external.html");
+  fs.writeFileSync(worktreeHtml, "<h1>page</h1>");
+  fs.writeFileSync(worktreeHtm, "<h1>htm</h1>");
+  fs.writeFileSync(worktreeTs, "export {};");
+  fs.mkdirSync(htmlDir);
+  fs.writeFileSync(externalHtml, "<h1>external</h1>");
+
+  const { preview, externalUrl } = createPreviewHarness(dir);
+  const openSpy = vi.spyOn(externalUrl, "openFileInBrowser").mockResolvedValue();
+
+  await preview.openHtmlInBrowser("wt-1", "page.html");
+  await preview.openHtmlInBrowser("wt-1", "legacy.HTM");
+  await preview.openHtmlInBrowser("wt-1", externalHtml);
+  assert.deepEqual(openSpy.mock.calls, [[worktreeHtml], [worktreeHtm], [externalHtml]]);
+
+  const relativeTraversal = path.relative(dir, externalHtml);
+  for (const rejected of ["app.ts", "missing.html", "folder.html", relativeTraversal]) {
+    await assert.rejects(() => preview.openHtmlInBrowser("wt-1", rejected));
+  }
+  assert.equal(openSpy.mock.calls.length, 3);
 });

@@ -1,4 +1,4 @@
-import { BookOpen, Check, Eye, Pencil, X } from "lucide-react";
+import { BookOpen, Check, ExternalLink, Eye, Pencil, X } from "lucide-react";
 import type { GitLineStat } from "../../../../shared/changes";
 import type { FileViewMode } from "../fileViewMode";
 import { LineStatLabel } from "../../../lib/LineStatLabel";
@@ -12,6 +12,7 @@ interface CodePanelHeaderProps {
   path: string;
   mode: FileViewMode;
   onModeChange: (mode: FileViewMode) => void;
+  onOpenInBrowser?: () => void;
   showPreview: boolean;
   canEdit: boolean;
   editDisabledReason?: string;
@@ -36,6 +37,7 @@ export function CodePanelHeader({
   path,
   mode,
   onModeChange,
+  onOpenInBrowser,
   showPreview,
   canEdit,
   editDisabledReason,
@@ -66,13 +68,20 @@ export function CodePanelHeader({
         </span>
       )}
       <div className={styles.codePanelFilemeta}>
-        <span className={styles.codePanelFilename} role="heading" aria-level={2}>
-          {name}
-        </span>
-        {dir && (
-          <span className={styles.codePanelDir} title={path}>
-            {dir}
+        <div className={styles.codePanelFilepath}>
+          <span className={styles.codePanelFilename} role="heading" aria-level={2}>
+            {name}
           </span>
+          {dir && (
+            <span className={styles.codePanelDir} title={path}>
+              {dir}
+            </span>
+          )}
+        </div>
+        {onOpenInBrowser && (
+          <IconButton label="Open in browser" size="sm" onClick={onOpenInBrowser}>
+            <ExternalLink size={13} strokeWidth={2} />
+          </IconButton>
         )}
       </div>
       {baseBranch && (

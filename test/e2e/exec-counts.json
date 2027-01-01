@@ -834,6 +834,22 @@
       "rg": 1,
       "zsh": 1
     },
+    "html-preview.test.ts › コードパネルヘッダーのブラウザで開くボタンは HTML ファイルだけで表示され、実ファイルをブラウザで開く": {
+      "agy": 1,
+      "claude": 2,
+      "codex": 1,
+      "devin": 1,
+      "git diff": 4,
+      "git for-each-ref": 1,
+      "git merge-base": 1,
+      "git remote": 1,
+      "git rev-parse": 9,
+      "git show": 1,
+      "git status": 1,
+      "git symbolic-ref": 2,
+      "git worktree list": 1,
+      "zsh": 1
+    },
     "html-preview.test.ts › 相対リンクで移動した HTML でもリンク操作を確認し、非表示後の自動起動を止める": {
       "agy": 1,
       "claude": 2,

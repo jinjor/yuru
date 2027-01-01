@@ -1,3 +1,5 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, test, type ElectronApplication, type Locator } from "playwright/test";
 import {
   closeYuru,
@@ -242,6 +244,57 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
       )
       .toBe(true);
     expect(await openedUrls()).toEqual(["https://example.com/other"]);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("コードパネルヘッダーのブラウザで開くボタンは HTML ファイルだけで表示され、実ファイルをブラウザで開く", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context, {
+      "README.md": "# readme\n",
+      "docs/index.html": "<h1>Open in browser test</h1>\n",
+    });
+    await registerRepo(context, repoDir);
+    const launched = await launchWindow(context);
+    app = launched.app;
+    const window = launched.window;
+    const openedUrls = await stubOpenExternal(app);
+    await app.evaluate(({ app: electronApp }) => {
+      electronApp.getApplicationInfoForProtocol = async () => {
+        throw new Error("stubbed in e2e");
+      };
+    });
+    await openMainTerminal(window);
+
+    await window.getByRole("tab", { name: "Files", exact: true }).click();
+    await window.getByRole("treeitem", { name: "README.md", exact: true }).click();
+    await expectPreviewPath(window, "README.md");
+    await expect(window.getByRole("button", { name: "Open in browser", exact: true })).toHaveCount(
+      0,
+    );
+
+    await window.getByRole("treeitem", { name: "docs", exact: true }).click();
+    await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
+    await expectPreviewPath(window, "docs/index.html");
+
+    const openInBrowserButton = window.getByRole("button", {
+      name: "Open in browser",
+      exact: true,
+    });
+    await expect(openInBrowserButton).toBeVisible();
+    await openInBrowserButton.click();
+
+    const expectedFileUrl = pathToFileURL(path.join(repoDir, "docs/index.html")).toString();
+    await expect.poll(openedUrls).toEqual([expectedFileUrl]);
+
+    await window.getByRole("button", { name: "View", exact: true }).click();
+    await expect(openInBrowserButton).toBeVisible();
+    await openInBrowserButton.click();
+    await expect.poll(openedUrls).toEqual([expectedFileUrl, expectedFileUrl]);
   } finally {
     await closeYuru(app);
     await context.cleanup();

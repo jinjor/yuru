@@ -67,6 +67,10 @@ export const previewContract = {
       args: Type.Tuple([WorktreeId, Oid]),
       result: Type.Unsafe<PullRequestSummary[] | null>({}),
     },
+    "preview:openHtmlInBrowser": {
+      args: Type.Tuple([WorktreeId, FilePath]),
+      result: Type.Unsafe<void>({}),
+    },
   },
   sends: {
     "preview:openExternal": {
