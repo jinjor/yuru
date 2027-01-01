@@ -373,7 +373,7 @@ function renderMetrics() {
         </thead>
         <tbody>
           \${rows.map((r) => {
-            const changeCls = r.worsened ? "worsened" : "improved";
+            const changeCls = r.status === "worsened" ? "worsened" : r.status === "improved" ? "improved" : "";
             const isPending = r.note === "（要記入）";
             return \`
               <tr>

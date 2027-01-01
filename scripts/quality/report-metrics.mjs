@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
-// HEAD と現在のスナップショット（コード品質・E2E 外部コマンド実行数・E2E React 描画数）を比べ、
-// 変化のあった指標を日本語・左詰め縦揃えの Markdown テーブルで出力する。
-
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { diffSnapshots } from "./code-metrics.mjs";
+import {
+  allowedMax,
+  DEFAULT_EXEC_COUNT_TOLERANCE,
+  DEFAULT_RENDER_COUNT_TOLERANCE,
+} from "./e2e-tolerance.mjs";
 
 const CODE_METRICS_PATHS = [
   "scripts/quality/code-metrics-snapshot.json",
@@ -17,9 +19,7 @@ const EXEC_COUNTS_PATH = "test/e2e/exec-counts.json";
 const RENDER_COUNTS_PATH = "test/e2e/render-counts.json";
 
 const WORSENED_NOTE_PLACEHOLDER = "（要記入）";
-const MAX_INCREASE_HINTS = 5;
 
-// 端末上で 2 桁幅になる文字（全角かな・漢字・全角記号など）。
 const WIDE_CHAR_PATTERN =
   /[\u1100-\u115F\u2E80-\u303E\u3040-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6F\uFF01-\uFF60\uFFE0-\uFFE6]/;
 
@@ -53,6 +53,33 @@ function formatChange(before, after, delta) {
   return `${formatNumber(before)} -> ${formatNumber(after)} (${formatDelta(delta)})`;
 }
 
+function formatPercentDelta(before, delta) {
+  if (before === 0) {
+    return formatDelta(delta);
+  }
+  const sign = delta > 0 ? "+" : "-";
+  const percent = Math.round((Math.abs(delta) / before) * 1000) / 10;
+  const formatted = percent.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  return `${sign}${formatted}%`;
+}
+
+function formatPercentChange(before, after, delta) {
+  if (before === null) {
+    return `(新規) ${formatNumber(after)}`;
+  }
+  return `${formatNumber(before)} -> ${formatNumber(after)} (${formatPercentDelta(before, delta)})`;
+}
+
+function classifyCountChange(before, after, relativeMargin, minMargin) {
+  if (after < before) {
+    return "improved";
+  }
+  if (after > allowedMax(before, relativeMargin, minMargin)) {
+    return "worsened";
+  }
+  return "neutral";
+}
+
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -74,7 +101,6 @@ function readJsonFromGit(repoRoot, baseRef, relativePath) {
     });
     return JSON.parse(raw);
   } catch (error) {
-    // baseRef にファイルがまだ無い（初回）場合は null を返す。
     if (error && typeof error === "object" && error.status === 128) {
       return null;
     }
@@ -90,12 +116,17 @@ function collectCodeMetricsRows(beforeSnapshot, afterSnapshot) {
   const rows = [];
   for (const { definition, before, after, delta } of diffs) {
     const higherIsBetter = Boolean(definition.higherIsBetter);
-    const worsened = delta !== null && (higherIsBetter ? delta < 0 : delta > 0);
+    const status =
+      delta === null
+        ? "neutral"
+        : (higherIsBetter ? delta < 0 : delta > 0)
+          ? "worsened"
+          : "improved";
     rows.push({
       category: "品質",
       label: definition.label,
       change: formatChange(before, after, delta),
-      worsened,
+      status,
     });
   }
   return rows;
@@ -120,53 +151,32 @@ function sumExecTestCommands(testsMap, testNames) {
   return { total, commands };
 }
 
-function findExecIncreasesByTest(beforeTests, afterTests, commonTests, target) {
-  const countOf = (entry) => {
-    if (!isObject(entry)) {
-      return 0;
-    }
-    if (target === "total") {
-      return Object.values(entry).reduce(
-        (sum, count) => sum + (typeof count === "number" ? count : 0),
-        0,
-      );
-    }
-    return typeof entry[target] === "number" ? entry[target] : 0;
-  };
-  return commonTests
-    .map((test) => ({
-      test,
-      before: countOf(beforeTests[test]),
-      after: countOf(afterTests[test]),
-    }))
-    .filter((item) => item.after > item.before)
-    .sort((a, b) => b.after - b.before - (a.after - a.before) || a.test.localeCompare(b.test));
-}
-
-function collectExecCountRows(beforeSnapshot, afterSnapshot) {
+function collectExecCountRows(beforeSnapshot, afterSnapshot, tolerance) {
   if (!isObject(beforeSnapshot?.tests) || !isObject(afterSnapshot?.tests)) {
-    return { rows: [], hints: [] };
+    return [];
   }
   const beforeTests = beforeSnapshot.tests;
   const afterTests = afterSnapshot.tests;
   const beforeNames = new Set(Object.keys(beforeTests));
   const afterNames = new Set(Object.keys(afterTests));
   const commonTests = [...afterNames].filter((name) => beforeNames.has(name)).sort();
-  const newCount = [...afterNames].filter((name) => !beforeNames.has(name)).length;
-  const removedCount = [...beforeNames].filter((name) => !afterNames.has(name)).length;
 
   const beforeSum = sumExecTestCommands(beforeTests, commonTests);
   const afterSum = sumExecTestCommands(afterTests, commonTests);
 
   const rows = [];
-  const hints = [];
   const totalDelta = afterSum.total - beforeSum.total;
   if (totalDelta !== 0) {
     rows.push({
       category: "E2E実行",
       label: "外部コマンド合計",
-      change: formatChange(beforeSum.total, afterSum.total, totalDelta),
-      worsened: totalDelta > 0,
+      change: formatPercentChange(beforeSum.total, afterSum.total, totalDelta),
+      status: classifyCountChange(
+        beforeSum.total,
+        afterSum.total,
+        tolerance.totalRelativeMargin,
+        tolerance.totalMinMargin,
+      ),
     });
   }
 
@@ -181,39 +191,20 @@ function collectExecCountRows(beforeSnapshot, afterSnapshot) {
     .sort((a, b) => b.delta - a.delta || a.command.localeCompare(b.command));
 
   for (const { command, before, after, delta } of commandDiffs) {
-    const worsened = delta > 0;
     rows.push({
       category: "E2E実行",
       label: command,
-      change: formatChange(before, after, delta),
-      worsened,
+      change: formatPercentChange(before, after, delta),
+      status: classifyCountChange(
+        before,
+        after,
+        tolerance.commandRelativeMargin,
+        tolerance.commandMinMargin,
+      ),
     });
-    if (worsened) {
-      const increases = findExecIncreasesByTest(beforeTests, afterTests, commonTests, command);
-      if (increases.length > 0) {
-        const detail = increases
-          .slice(0, MAX_INCREASE_HINTS)
-          .map(
-            (item) =>
-              `${item.test} (${item.before} -> ${item.after}, +${item.after - item.before})`,
-          )
-          .join(" / ");
-        hints.push(`E2E実行 / ${command}: ${detail}`);
-      }
-    }
   }
 
-  if (newCount > 0 || removedCount > 0) {
-    const parts = [];
-    if (newCount > 0) {
-      parts.push(`新規 ${newCount} 件`);
-    }
-    if (removedCount > 0) {
-      parts.push(`削除 ${removedCount} 件`);
-    }
-    hints.push(`E2E実行 テスト数の変化（比較対象外）: ${parts.join("・")}`);
-  }
-  return { rows, hints };
+  return rows;
 }
 
 function sumRenderEntries(testsMap, testNames) {
@@ -234,20 +225,9 @@ function sumRenderEntries(testsMap, testNames) {
   return { commits, renders };
 }
 
-function findRenderIncreasesByTest(beforeTests, afterTests, commonTests, field) {
-  return commonTests
-    .map((test) => ({
-      test,
-      before: typeof beforeTests[test]?.[field] === "number" ? beforeTests[test][field] : 0,
-      after: typeof afterTests[test]?.[field] === "number" ? afterTests[test][field] : 0,
-    }))
-    .filter((item) => item.after > item.before)
-    .sort((a, b) => b.after - b.before - (a.after - a.before) || a.test.localeCompare(b.test));
-}
-
-function collectRenderCountRows(beforeSnapshot, afterSnapshot) {
+function collectRenderCountRows(beforeSnapshot, afterSnapshot, tolerance) {
   if (!isObject(beforeSnapshot?.tests) || !isObject(afterSnapshot?.tests)) {
-    return { rows: [], hints: [] };
+    return [];
   }
   const beforeTests = beforeSnapshot.tests;
   const afterTests = afterSnapshot.tests;
@@ -259,38 +239,33 @@ function collectRenderCountRows(beforeSnapshot, afterSnapshot) {
   const afterSum = sumRenderEntries(afterTests, commonTests);
 
   const metrics = [
-    { field: "commits", label: "React コミット回数" },
-    { field: "renders", label: "React 延べ再描画数" },
+    {
+      field: "commits",
+      label: "React コミット回数",
+      relativeMargin: tolerance.commitsRelativeMargin,
+      minMargin: tolerance.commitsMinMargin,
+    },
+    {
+      field: "renders",
+      label: "React 延べ再描画数",
+      relativeMargin: tolerance.rendersRelativeMargin,
+      minMargin: tolerance.rendersMinMargin,
+    },
   ];
   const rows = [];
-  const hints = [];
-  for (const { field, label } of metrics) {
+  for (const { field, label, relativeMargin, minMargin } of metrics) {
     const delta = afterSum[field] - beforeSum[field];
     if (delta === 0) {
       continue;
     }
-    const worsened = delta > 0;
     rows.push({
       category: "E2E描画",
       label,
-      change: formatChange(beforeSum[field], afterSum[field], delta),
-      worsened,
+      change: formatPercentChange(beforeSum[field], afterSum[field], delta),
+      status: classifyCountChange(beforeSum[field], afterSum[field], relativeMargin, minMargin),
     });
-    if (worsened) {
-      const increases = findRenderIncreasesByTest(beforeTests, afterTests, commonTests, field);
-      if (increases.length > 0) {
-        const detail = increases
-          .slice(0, MAX_INCREASE_HINTS)
-          .map(
-            (item) =>
-              `${item.test} (${item.before} -> ${item.after}, +${item.after - item.before})`,
-          )
-          .join(" / ");
-        hints.push(`E2E描画 / ${label}: ${detail}`);
-      }
-    }
   }
-  return { rows, hints };
+  return rows;
 }
 
 export function formatMetricsReportTable(rows) {
@@ -323,22 +298,35 @@ function findNote(row, notes) {
   return (
     notes[`${row.category} / ${row.label}`] ??
     notes[row.label] ??
-    (row.worsened ? WORSENED_NOTE_PLACEHOLDER : "")
+    (row.status === "worsened" ? WORSENED_NOTE_PLACEHOLDER : "")
   );
 }
 
-export function buildMetricsReport({ codeMetrics, execCounts, renderCounts, notes = {} }) {
+export function buildMetricsReport({
+  codeMetrics,
+  execCounts,
+  renderCounts,
+  notes = {},
+  execTolerance = DEFAULT_EXEC_COUNT_TOLERANCE,
+  renderTolerance = DEFAULT_RENDER_COUNT_TOLERANCE,
+}) {
   const codeRows = collectCodeMetricsRows(codeMetrics?.before ?? null, codeMetrics?.after ?? null);
-  const exec = collectExecCountRows(execCounts?.before ?? null, execCounts?.after ?? null);
-  const render = collectRenderCountRows(renderCounts?.before ?? null, renderCounts?.after ?? null);
-  const rows = [...codeRows, ...exec.rows, ...render.rows].map((row) => ({
+  const execRows = collectExecCountRows(
+    execCounts?.before ?? null,
+    execCounts?.after ?? null,
+    execTolerance,
+  );
+  const renderRows = collectRenderCountRows(
+    renderCounts?.before ?? null,
+    renderCounts?.after ?? null,
+    renderTolerance,
+  );
+  const rows = [...codeRows, ...execRows, ...renderRows].map((row) => ({
     ...row,
     note: findNote(row, notes),
   }));
-  const hints = [...exec.hints, ...render.hints];
   return {
     rows,
-    hints,
     table: formatMetricsReportTable(rows),
   };
 }
@@ -390,10 +378,4 @@ if (invokedUrl === import.meta.url) {
   const { baseRef } = parseCliArgs(process.argv.slice(2));
   const report = reportRepositoryMetrics(process.cwd(), baseRef);
   console.log(report.table);
-  if (report.hints.length > 0) {
-    console.log("\n備考の参考（増加したテスト）:");
-    for (const hint of report.hints) {
-      console.log(`- ${hint}`);
-    }
-  }
 }

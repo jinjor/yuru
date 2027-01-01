@@ -1,3 +1,8 @@
+import {
+  allowedMax,
+  DEFAULT_RENDER_COUNT_TOLERANCE as SHARED_DEFAULT_RENDER_COUNT_TOLERANCE,
+} from "../../scripts/quality/e2e-tolerance.mjs";
+
 export interface RenderCountEntry {
   commits: number;
   renders: number;
@@ -38,12 +43,8 @@ export interface RenderCountCheckResult {
 
 // 非同期 IPC のバッチ具合や ResizeObserver 発火差による数%の揺れは許容しつつ、
 // memo 崩れや不要な再描画ループのような構造的な増加を検知するための既定マージン。
-export const DEFAULT_RENDER_COUNT_TOLERANCE: RenderCountTolerance = {
-  commitsRelativeMargin: 0.08,
-  commitsMinMargin: 15,
-  rendersRelativeMargin: 0.08,
-  rendersMinMargin: 120,
-};
+export const DEFAULT_RENDER_COUNT_TOLERANCE: RenderCountTolerance =
+  SHARED_DEFAULT_RENDER_COUNT_TOLERANCE;
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -193,10 +194,6 @@ export function updateRenderCountSnapshot(
       }),
     ),
   };
-}
-
-function allowedMax(baseline: number, relativeMargin: number, minMargin: number): number {
-  return baseline + Math.max(minMargin, Math.ceil(baseline * relativeMargin));
 }
 
 export function checkRenderCounts(

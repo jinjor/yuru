@@ -1,4 +1,8 @@
 import path from "node:path";
+import {
+  allowedMax,
+  DEFAULT_EXEC_COUNT_TOLERANCE as SHARED_DEFAULT_EXEC_COUNT_TOLERANCE,
+} from "../../scripts/quality/e2e-tolerance.mjs";
 
 export interface ExecLogEntry {
   cmd: string;
@@ -52,12 +56,7 @@ export const REAL_PROVIDER_E2E_FILES = [
 
 // 3 秒・10 秒ポーリングの境界による ±数回の揺れは許容しつつ、構造的な増加（二重走査や
 // 不要な git 呼び出しの混入など）を失敗として検知するための既定マージン。
-export const DEFAULT_EXEC_COUNT_TOLERANCE: ExecCountTolerance = {
-  totalRelativeMargin: 0.03,
-  totalMinMargin: 15,
-  commandRelativeMargin: 0.05,
-  commandMinMargin: 5,
-};
+export const DEFAULT_EXEC_COUNT_TOLERANCE: ExecCountTolerance = SHARED_DEFAULT_EXEC_COUNT_TOLERANCE;
 
 const GIT_OPTIONS_WITH_VALUE = new Set([
   "-C",
@@ -246,10 +245,6 @@ export function updateExecCountSnapshot(
       }),
     ),
   };
-}
-
-function allowedMax(baseline: number, relativeMargin: number, minMargin: number): number {
-  return baseline + Math.max(minMargin, Math.ceil(baseline * relativeMargin));
 }
 
 // ベースラインからの増加が許容幅を超えていないか調べる。減少は常に許容する。
