@@ -18,7 +18,7 @@
 | F90 | feature | Files / Code | ファイル名がルートからの相対パスでなくても一つに絞れたらジャンプする |
 | F97 | feature | Worktrees | worktree 一覧の項目に、マージされているかどうか・changes の数などの情報を表示する |
 | F99 | feature | Files / Code | コードパネルで開いた場所の履歴を戻れるようにする |
-| P46 | polish | Terminal | 左ペインのターミナルのカードが嵩張らないようにする |
+| P46 | polish | Terminal | トピック内でターミナルを起動できるようにしてターミナル専用カードを廃止 |
 | P36 | polish | Lint | `no-unused-public-methods` の例外（`PtyTerminal.hasExited`）を解消するため、呼び出し側を名前ではなく型で判定する |
 | P48 | polish | Code / Lint | `scripts`, `src/mobile` のルールを作る |
 | P53 | polish | Code / Lint | `src` 以外もコードコメントを全て消す |
