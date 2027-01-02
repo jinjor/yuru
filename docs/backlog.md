@@ -55,6 +55,7 @@
 | P23 | polish | Files / Preview | diff パネルが表示している内容を 1 つの取得経路にまとめる |
 | P51 | polish | Worktrees | 右ペインで用のない main にフォーカスが当たっていて不便 |
 | F101 | feature | Dependencies | 依存の自動アップデート |
+| F102 | feature | Worktrees / Terminal | 右ペインの worktrees リストからターミナルにパスをドラッグできるようにする |
 
 ## Later
 
