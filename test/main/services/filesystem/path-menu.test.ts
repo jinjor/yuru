@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
 
-import { buildPathMenuItems } from "../../../../src/main/services/worktree-files/path-menu.ts";
+import { buildPathMenuItems } from "../../../../src/main/services/filesystem/path-menu.ts";
 import { copyText } from "../../../../src/main/infra/electron/clipboard.ts";
 import { revealInFileManager } from "../../../../src/main/infra/electron/file-manager.ts";
 import type { MenuItem } from "../../../../src/main/infra/electron/menu.ts";
@@ -32,7 +32,7 @@ function click(items: MenuItem[], label: string): void {
   item.click();
 }
 
-test("worktree 内のファイルは、相対パスと絶対パスのコピーと、ファイルマネージャーでの表示を出す", (t) => {
+test("相対パスがあるときは、相対パスと絶対パスのコピーと、ファイルマネージャーでの表示を出す", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-path-menu-"));
   t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const absolutePath = path.join(dir, "a.txt");
@@ -49,7 +49,7 @@ test("worktree 内のファイルは、相対パスと絶対パスのコピー�
   assert.deepEqual(vi.mocked(revealInFileManager).mock.calls, [[absolutePath]]);
 });
 
-test("worktree 外のファイルには、相対パスのコピーを出さない", () => {
+test("相対パスが null のときは、相対パスのコピーを出さない", () => {
   const items = buildPathMenuItems("/outside/a.txt", null);
 
   assert.deepEqual(labels(items).slice(0, 2), ["Copy Absolute Path", "---"]);

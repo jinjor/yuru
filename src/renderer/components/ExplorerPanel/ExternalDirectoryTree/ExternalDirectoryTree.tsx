@@ -3,12 +3,7 @@ import { ChevronsDownUp, Folder, X } from "lucide-react";
 import type { PreviewSelection } from "../../CodePanel";
 import { Button } from "../../../lib/Button";
 import { IconButton } from "../../../lib/IconButton";
-import {
-  isAbsolutePath,
-  splitDirectoryPath,
-  resolveAbsolutePath,
-  resolveRootRelativePath,
-} from "../../../lib/filePath";
+import { isAbsolutePath, splitDirectoryPath, resolveRootRelativePath } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "../FileTreeList";
 import { invoke } from "../../../lib/ipc";
 import styles from "./ExternalDirectoryTree.module.css";
@@ -21,7 +16,6 @@ interface ExternalDirectoryTreeProps {
   onPreviewSelectionChange: (selection: PreviewSelection | null) => void;
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
-  worktreeId: string;
 }
 
 export function ExternalDirectoryTree({
@@ -32,7 +26,6 @@ export function ExternalDirectoryTree({
   onPreviewSelectionChange,
   previewSelection,
   ref,
-  worktreeId,
 }: ExternalDirectoryTreeProps) {
   const previewPath = previewSelection?.path ?? null;
   const { name, parent } = splitDirectoryPath(directoryPath);
@@ -67,19 +60,15 @@ export function ExternalDirectoryTree({
       onRootMissing={onClose}
       ref={ref}
       rootPath={directoryPath}
-      getRowOptions={(node) => {
-        const absolutePath = resolveAbsolutePath(directoryPath, node.path);
-        return {
-          absolutePath,
-          isSelected: previewPath === absolutePath,
-          onContextMenu: (event) => {
-            event.preventDefault();
-            void invoke("worktreeFiles:showPathMenu", worktreeId, absolutePath);
-          },
-          onFileClick: () => onPreviewSelectionChange({ path: absolutePath }),
-          pastePath: absolutePath,
-        };
-      }}
+      getRowOptions={(node) => ({
+        isSelected: previewPath === node.absolutePath,
+        onContextMenu: (event) => {
+          event.preventDefault();
+          void invoke("filesystem:showPathMenu", node.absolutePath, null);
+        },
+        onFileClick: () => onPreviewSelectionChange({ path: node.absolutePath }),
+        pastePath: node.absolutePath,
+      })}
       selectedPath={
         previewPath && isAbsolutePath(previewPath)
           ? resolveRootRelativePath(directoryPath, previewPath)

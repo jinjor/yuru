@@ -20,6 +20,7 @@ process.env.YURU_HOME = yuruHome;
 const { Errors } = await import("../../../../src/main/services/errors/errors.ts");
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
+const { Filesystem } = await import("../../../../src/main/services/filesystem/filesystem.ts");
 const { WorktreeFiles } =
   await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
@@ -62,7 +63,8 @@ function createHarness() {
     { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub: new GitHub({ errors }), errors },
   );
-  const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+  const filesystem = new Filesystem({ errors });
+  const worktreeFiles = new WorktreeFiles({ worktrees, filesystem });
   let changes = 0;
   const topics = new Topics(
     {

@@ -10,6 +10,7 @@ export function createWorktreesChannels(
 ): {
   "worktrees:repoList": ChannelSource<ChannelTypes["worktrees:repoList"]>;
   "worktrees:pullRequest": ChannelSource<ChannelTypes["worktrees:pullRequest"]>;
+  "worktrees:rootPath": ChannelSource<ChannelTypes["worktrees:rootPath"]>;
 } {
   return {
     "worktrees:repoList": {
@@ -17,5 +18,6 @@ export function createWorktreesChannels(
       poll: { intervalMs: REPO_LIST_REFRESH_INTERVAL_MS, whileFocused: options.saveEnergy },
     },
     "worktrees:pullRequest": { load: (worktreeId) => worktrees.getPullRequest(worktreeId) },
+    "worktrees:rootPath": { load: (worktreeId) => worktrees.resolveRoot(worktreeId) },
   };
 }

@@ -37,10 +37,11 @@ import { GitHub } from "./services/github/index.js";
 import { Layout, createLayoutHandlers, createLayoutChannels } from "./services/layout/index.js";
 import { Topics, createTopicsHandlers, createTopicsChannels } from "./services/topics/index.js";
 import {
-  WorktreeFiles,
-  createFilesHandlers,
-  createFilesChannels,
-} from "./services/worktree-files/index.js";
+  Filesystem,
+  createFilesystemHandlers,
+  createFilesystemChannels,
+} from "./services/filesystem/index.js";
+import { WorktreeFiles, createWorktreeFilesHandlers } from "./services/worktree-files/index.js";
 import { CodeSearch, createSearchHandlers } from "./services/code-search/index.js";
 import { CodeNavigation, createCodeNavigationHandlers } from "./services/code-navigation/index.js";
 import {
@@ -146,7 +147,9 @@ const worktrees = new Worktrees(
   { repos, gitHub, errors },
 );
 
-const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+const filesystem = new Filesystem({ errors });
+
+const worktreeFiles = new WorktreeFiles({ worktrees, filesystem });
 
 const topics = new Topics(
   {
@@ -279,7 +282,7 @@ const live = new Live<ChannelTypes>(
     ...createWorktreesChannels(worktrees, { saveEnergy }),
     ...createTopicsChannels(topics),
     ...createLayoutChannels(layout),
-    ...createFilesChannels(worktreeFiles),
+    ...createFilesystemChannels(filesystem),
     ...createYuruUpdateChannels(yuruUpdate),
     ...createBookmarkChannels(bookmarks),
     ...createSessionsChannels(sessions),
@@ -410,7 +413,8 @@ function createIpcHandlers(): IpcHandlers {
     ...createMobileTerminalsHandlers(mobileTerminals),
     ...createBookmarkHandlers(bookmarks),
     ...createReviewHandlers(review),
-    ...createFilesHandlers(worktreeFiles),
+    ...createFilesystemHandlers(filesystem),
+    ...createWorktreeFilesHandlers(worktreeFiles),
     ...createSearchHandlers(codeSearch),
     ...createCodeNavigationHandlers(codeNavigation),
     ...createPreviewHandlers(preview),

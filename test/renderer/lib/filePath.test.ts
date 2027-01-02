@@ -4,7 +4,6 @@ import { test } from "vitest";
 import {
   isAbsolutePath,
   splitDirectoryPath,
-  resolveAbsolutePath,
   resolveRootRelativePath,
 } from "../../../src/renderer/lib/filePath.ts";
 
@@ -20,12 +19,6 @@ test("resolveRootRelativePath はルートの下のパスだけを相対パス�
   assert.equal(resolveRootRelativePath("/tmp/out", "/tmp/output/a.md"), null);
   assert.equal(resolveRootRelativePath("/tmp/out", "/tmp"), null);
   assert.equal(resolveRootRelativePath("/", "/tmp/a.md"), "tmp/a.md");
-});
-
-test("resolveAbsolutePath はルートからの相対パスを絶対パスに戻す", () => {
-  assert.equal(resolveAbsolutePath("/tmp/out", ""), "/tmp/out");
-  assert.equal(resolveAbsolutePath("/tmp/out", "logs/run.log"), "/tmp/out/logs/run.log");
-  assert.equal(resolveAbsolutePath("/", "tmp"), "/tmp");
 });
 
 test("splitDirectoryPath はディレクトリ名と親のパスに分ける", () => {

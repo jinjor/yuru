@@ -1,10 +1,10 @@
 import fs from "fs";
 import { isErrnoException } from "../../infra/errno.js";
-import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
+import { normalizeRelativePath, resolvePathUnderRoot } from "../../infra/path.js";
 
 const CHANGE_BATCH_MS = 120;
 
-export function watchTreeDirectory(
+export function watchDirectory(
   rootPath: string,
   relativePath: string,
   onChange: () => void,

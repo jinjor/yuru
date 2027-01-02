@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { test, vi, type TestContext } from "vitest";
 
-import { watchTreeDirectory } from "../../../../src/main/services/worktree-files/tree-watcher.ts";
+import { watchDirectory } from "../../../../src/main/services/filesystem/directory-watcher.ts";
 
 function makeTempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-tree-watcher-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "yuru-directory-watcher-"));
 }
 
 interface Change {
@@ -19,7 +19,7 @@ function createRecordingWatcher(t: TestContext) {
   const changes: Change[] = [];
   // 変更を、ルートとそこからの相対パスで記録する監視を始める。返す関数でやめる。
   const watch = (rootPath: string, relativePath: string) => {
-    const stop = watchTreeDirectory(rootPath, relativePath, () => {
+    const stop = watchDirectory(rootPath, relativePath, () => {
       changes.push({ rootPath, relativePath });
     });
     t.onTestFinished(stop);
@@ -59,7 +59,7 @@ function waitPastDebounce() {
   return new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-test("watchTreeDirectory は監視しているディレクトリの変更を、そのディレクトリに知らせる", async (t) => {
+test("watchDirectory は監視しているディレクトリの変更を、そのディレクトリに知らせる", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
   const { changes, watch } = createRecordingWatcher(t);
@@ -71,7 +71,7 @@ test("watchTreeDirectory は監視しているディレクトリの変更を、�
   await writeUntilNotified(changes, root, "", root);
 });
 
-test("watchTreeDirectory はやめた監視の変更を知らせない", async (t) => {
+test("watchDirectory はやめた監視の変更を知らせない", async (t) => {
   const root = makeTempDir();
   fs.mkdirSync(path.join(root, "sub"));
   const { changes, watch } = createRecordingWatcher(t);
@@ -85,14 +85,14 @@ test("watchTreeDirectory はやめた監視の変更を知らせない", async (
   assert.ok(!hasChange(changes, root, "sub"), JSON.stringify(changes));
 });
 
-test("watchTreeDirectory は無いディレクトリを監視しない", (t) => {
+test("watchDirectory は無いディレクトリを監視しない", (t) => {
   const root = makeTempDir();
   const { watch } = createRecordingWatcher(t);
 
   assert.doesNotThrow(() => watch(root, "missing")());
 });
 
-test("watchTreeDirectory は EMFILE 等の監視失敗を onWatchFailure へ通知して例外を投げない", (t) => {
+test("watchDirectory は EMFILE 等の監視失敗を onWatchFailure へ通知して例外を投げない", (t) => {
   const root = makeTempDir();
   t.onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   const emfile = Object.assign(new Error("too many open files"), { code: "EMFILE" });
@@ -102,7 +102,7 @@ test("watchTreeDirectory は EMFILE 等の監視失敗を onWatchFailure へ通�
   t.onTestFinished(() => watchSpy.mockRestore());
 
   const failures: unknown[] = [];
-  const stop = watchTreeDirectory(
+  const stop = watchDirectory(
     root,
     "",
     () => {},

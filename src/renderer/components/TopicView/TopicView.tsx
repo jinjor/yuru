@@ -295,7 +295,6 @@ function TopicExplorer({
         previewSelection={explorerSelection}
         ref={explorerPanelRef}
         worktreeId={selectedWorktree.worktreeId}
-        worktreePath={selectedWorktree.worktreePath}
       />
     </>
   );

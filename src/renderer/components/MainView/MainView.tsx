@@ -11,7 +11,6 @@ import { ViewColumns } from "../ViewColumns";
 interface MainViewProps {
   repoId: string;
   worktreeId: string;
-  worktreePath: string;
   githubRepoSlug: string | null;
   paneResize: PaneResize;
 }
@@ -19,7 +18,6 @@ interface MainViewProps {
 export const MainView = memo(function MainView({
   repoId,
   worktreeId,
-  worktreePath,
   githubRepoSlug,
   paneResize,
 }: MainViewProps) {
@@ -85,7 +83,6 @@ export const MainView = memo(function MainView({
             previewSelection={previewSelection}
             ref={explorerPanelRef}
             worktreeId={worktreeId}
-            worktreePath={worktreePath}
           />
         }
       />

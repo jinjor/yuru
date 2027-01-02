@@ -1,7 +1,7 @@
 import { Activity, act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { FileTreeNode } from "../../../../../src/shared/worktree-files.ts";
+import type { DirectoryEntry } from "../../../../../src/shared/filesystem.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -43,13 +43,12 @@ function latestWatch(topic: string): ActiveWatch {
   return entry;
 }
 
-function makeFiles(count: number): FileTreeNode[] {
+function makeFiles(count: number): DirectoryEntry[] {
   return Array.from({ length: count }, (_, index) => ({
-    id: `file-${index}`,
     name: `file-${index}.ts`,
     path: `file-${index}.ts`,
+    absolutePath: `/repo/file-${index}.ts`,
     kind: "file",
-    children: [],
   }));
 }
 
@@ -62,7 +61,6 @@ function renderTree(mode: "visible" | "hidden") {
       label: "Files",
       rootPath: "/repo",
       getRowOptions: (node) => ({
-        absolutePath: `/repo/${node.path}`,
         isSelected: false,
         onContextMenu: () => {},
         onFileClick: () => {},
@@ -102,7 +100,7 @@ test("FileTreeList は初回読み込み中は Loading を出し、Activity 復�
 
   const files = makeFiles(120);
   await act(async () => {
-    latestWatch("worktreeFiles:directory").listener({ kind: "value", value: files });
+    latestWatch("filesystem:directory").listener({ kind: "value", value: files });
   });
   const tree = activeHost?.querySelector('[role="tree"]');
   expect(tree).not.toBeNull();
@@ -126,7 +124,7 @@ test("FileTreeList は初回読み込み中は Loading を出し、Activity 復�
 
   // 再購読の応答で空になったら No files に切り替わる。
   await act(async () => {
-    latestWatch("worktreeFiles:directory").listener({ kind: "value", value: [] });
+    latestWatch("filesystem:directory").listener({ kind: "value", value: [] });
   });
   expect(activeHost?.textContent).toContain("No files");
 });

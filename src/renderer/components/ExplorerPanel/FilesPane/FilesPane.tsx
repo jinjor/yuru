@@ -21,7 +21,6 @@ interface FilesPaneProps {
   previewSelection: PreviewSelection | null;
   ref?: Ref<FilesPaneHandle>;
   worktreeId: string;
-  worktreePath: string;
 }
 
 export function FilesPane({
@@ -34,7 +33,6 @@ export function FilesPane({
   previewSelection,
   ref,
   worktreeId,
-  worktreePath,
 }: FilesPaneProps) {
   const [externalDirectoryPath, setExternalDirectoryPath] = useState<string | null>(null);
   const worktreeTreeRef = useRef<FileTreeHandle>(null);
@@ -91,7 +89,6 @@ export function FilesPane({
           previewSelection={previewSelection}
           ref={worktreeTreeRef}
           worktreeId={worktreeId}
-          worktreePath={worktreePath}
         />
       </Activity>
       {externalDirectoryPath !== null && (
@@ -104,7 +101,6 @@ export function FilesPane({
           onPreviewSelectionChange={onPreviewSelectionChange}
           previewSelection={previewSelection}
           ref={externalTreeRef}
-          worktreeId={worktreeId}
         />
       )}
     </>

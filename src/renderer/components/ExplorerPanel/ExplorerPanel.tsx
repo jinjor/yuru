@@ -149,7 +149,6 @@ interface ExplorerPanelProps {
   previewSelection: PreviewSelection | null;
   ref?: Ref<ExplorerPanelHandle>;
   worktreeId: string;
-  worktreePath: string;
 }
 
 export function ExplorerPanel({
@@ -160,7 +159,6 @@ export function ExplorerPanel({
   previewSelection,
   ref,
   worktreeId,
-  worktreePath,
 }: ExplorerPanelProps) {
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const selectTab = useCallback(
@@ -299,7 +297,6 @@ export function ExplorerPanel({
           previewSelection={previewSelection}
           ref={filesPaneRef}
           worktreeId={worktreeId}
-          worktreePath={worktreePath}
         />
       </Activity>
     </section>

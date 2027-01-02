@@ -66,5 +66,9 @@ export const worktreesContract = {
       params: Type.Tuple([WorktreeId]),
       value: Type.Unsafe<GitHubPullRequest | null>({}),
     },
+    "worktrees:rootPath": {
+      params: Type.Tuple([WorktreeId]),
+      value: Type.Union([Type.String(), Type.Null()]),
+    },
   },
 };

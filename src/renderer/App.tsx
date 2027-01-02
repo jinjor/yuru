@@ -244,7 +244,6 @@ export function App() {
           <MainView
             repoId={repo.id}
             worktreeId={repo.mainWorktree.worktreeId}
-            worktreePath={repo.mainWorktree.worktreePath}
             githubRepoSlug={repo.githubRepoSlug ?? null}
             paneResize={paneResize}
           />

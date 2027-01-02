@@ -5,9 +5,10 @@ import { isTestFile } from "../testFile";
 import type { PreviewSelection } from "../../CodePanel";
 import { buildIgnoredPathSet, buildTreeStatusMap, isIgnoredPath, getTreeStatus } from "./gitStatus";
 import { Button } from "../../../lib/Button";
-import { isAbsolutePath, resolveAbsolutePath } from "../../../lib/filePath";
+import { isAbsolutePath } from "../../../lib/filePath";
 import { type FileTreeHandle, FileTreeList } from "../FileTreeList";
 import { invoke } from "../../../lib/ipc";
+import { useLive } from "../../../lib/useLive";
 import styles from "./WorktreeFileTree.module.css";
 
 interface WorktreeFileTreeProps {
@@ -20,7 +21,6 @@ interface WorktreeFileTreeProps {
   previewSelection: PreviewSelection | null;
   ref?: Ref<FileTreeHandle>;
   worktreeId: string;
-  worktreePath: string;
 }
 
 export function WorktreeFileTree({
@@ -33,8 +33,8 @@ export function WorktreeFileTree({
   previewSelection,
   ref,
   worktreeId,
-  worktreePath,
 }: WorktreeFileTreeProps) {
+  const rootPath = useLive("worktrees:rootPath", worktreeId).value ?? null;
   const previewPath = previewSelection?.path ?? null;
   const treeStatusByPath = buildTreeStatusMap(gitPathStates);
   const treeIgnoredPaths = buildIgnoredPathSet(gitPathStates);
@@ -75,12 +75,11 @@ export function WorktreeFileTree({
       height={height}
       label="Files"
       ref={ref}
-      rootPath={worktreePath}
+      rootPath={rootPath}
       getRowOptions={(node) => {
         const status = getTreeStatus(treeStatusByPath.get(node.path));
         const isIgnored = isIgnoredPath(node.path, treeIgnoredPaths);
         return {
-          absolutePath: resolveAbsolutePath(worktreePath, node.path),
           ariaDescription: isIgnored ? "Ignored" : undefined,
           isSelected: previewPath === node.path,
           isTestFile: isTestFile(node.path),

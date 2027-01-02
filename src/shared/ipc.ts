@@ -5,6 +5,7 @@ import { bookmarksContract } from "./bookmarks.js";
 import { changesContract } from "./changes.js";
 import { codeNavigationContract } from "./code-navigation.js";
 import { codeSearchContract } from "./code-search.js";
+import { filesystemContract } from "./filesystem.js";
 import { errorsContract } from "./errors.js";
 import { externalUrlContract } from "./external-url.js";
 import { layoutContract } from "./layout.js";
@@ -30,6 +31,7 @@ export const invokes = {
   ...bookmarksContract.invokes,
   ...codeNavigationContract.invokes,
   ...codeSearchContract.invokes,
+  ...filesystemContract.invokes,
   ...errorsContract.invokes,
   ...externalUrlContract.invokes,
   ...layoutContract.invokes,
@@ -66,6 +68,7 @@ export const sends = {
 export const channels = {
   ...bookmarksContract.channels,
   ...changesContract.channels,
+  ...filesystemContract.channels,
   ...errorsContract.channels,
   ...layoutContract.channels,
   ...mobileTerminalsContract.channels,
@@ -75,7 +78,6 @@ export const channels = {
   ...sessionsContract.channels,
   ...planUsageContract.channels,
   ...topicsContract.channels,
-  ...worktreeFilesContract.channels,
   ...worktreesContract.channels,
   ...yuruUpdateContract.channels,
 } satisfies Record<string, { params: TSchema; value: TSchema }>;

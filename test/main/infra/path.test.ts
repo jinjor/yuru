@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 
-import { expandHomePath, isPathWithin } from "../../../src/main/infra/path.ts";
+import {
+  expandHomePath,
+  isPathWithin,
+  normalizeRelativePath,
+  resolvePathUnderRoot,
+} from "../../../src/main/infra/path.ts";
 
 test("expandHomePath は先頭の ~ と ~/ をホームディレクトリへ展開する", () => {
   const home = os.homedir();
@@ -35,4 +41,17 @@ test("isPathWithin は .. で始まる名前の子を配下とみなす", () => 
 
   assert.equal(isPathWithin(parent, `${parent}/..foo`), true);
   assert.equal(isPathWithin(parent, `${parent}/..foo/app.ts`), true);
+});
+
+test("normalizeRelativePath は OS 区切り文字を / に揃える", () => {
+  assert.equal(normalizeRelativePath(path.join("a", "b", "c.ts")), "a/b/c.ts");
+});
+
+test("resolvePathUnderRoot はルートの下のパスを絶対パスにし、外に出るパスを拒否する", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "yuru-path-utils-"));
+
+  assert.equal(resolvePathUnderRoot(root), root);
+  assert.equal(resolvePathUnderRoot(root, "a/b.txt"), path.join(root, "a", "b.txt"));
+  assert.throws(() => resolvePathUnderRoot(root, ".."), /Invalid path/);
+  assert.throws(() => resolvePathUnderRoot(root, "a/../../b"), /Invalid path/);
 });

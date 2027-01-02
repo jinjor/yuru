@@ -1,30 +1,14 @@
 import fs from "fs";
 import path from "path";
-import type {
-  FileTreeNode,
-  ResolvedPathLink,
-  ResolvedWorktreePathLink,
-} from "../../../shared/worktree-files.js";
+import type { ResolvedPathLink, ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
 import { execBuffer } from "../../infra/exec.js";
-import { isErrnoException } from "../../infra/errno.js";
 import { statPathKind } from "../../infra/fs.js";
-import { expandHomePath, isPathWithin } from "../../infra/path.js";
-import { normalizeRelativePath, resolvePathUnderRoot } from "./utils.js";
-
-async function detectDirectory(entryPath: string, dirent: fs.Dirent): Promise<boolean> {
-  if (dirent.isDirectory()) {
-    return true;
-  }
-  if (!dirent.isSymbolicLink()) {
-    return false;
-  }
-  try {
-    const stats = await fs.promises.stat(entryPath);
-    return stats.isDirectory();
-  } catch {
-    return false;
-  }
-}
+import {
+  expandHomePath,
+  isPathWithin,
+  normalizeRelativePath,
+  resolvePathUnderRoot,
+} from "../../infra/path.js";
 
 async function resolvePathLinkInWorktree(
   worktreePath: string,
@@ -141,52 +125,4 @@ function splitNulSeparated(text: string): string[] {
     parts.pop();
   }
   return parts;
-}
-
-export async function listDirectory(
-  rootPath: string,
-  relativePath: string,
-): Promise<FileTreeNode[] | null> {
-  const targetPath = resolvePathUnderRoot(rootPath, relativePath);
-  const entries = await readDirectoryEntries(targetPath);
-  if (!entries) {
-    return null;
-  }
-
-  const nodes = await Promise.all(
-    entries
-      .filter((entry) => entry.name !== ".git")
-      .map(async (entry) => {
-        const entryPath = path.join(targetPath, entry.name);
-        const entryRelativePath = normalizeRelativePath(path.relative(rootPath, entryPath));
-        const isDirectory = await detectDirectory(entryPath, entry);
-        return {
-          id: entryRelativePath,
-          path: entryRelativePath,
-          name: entry.name,
-          kind: isDirectory ? "directory" : "file",
-          children: isDirectory ? [] : null,
-        } satisfies FileTreeNode;
-      }),
-  );
-
-  nodes.sort((a, b) => {
-    if (a.kind !== b.kind) {
-      return a.kind === "directory" ? -1 : 1;
-    }
-    return a.name.localeCompare(b.name);
-  });
-
-  return nodes;
-}
-
-async function readDirectoryEntries(directoryPath: string): Promise<fs.Dirent[] | null> {
-  try {
-    return await fs.promises.readdir(directoryPath, { withFileTypes: true });
-  } catch (error) {
-    if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
-      return null;
-    }
-    throw error;
-  }
 }

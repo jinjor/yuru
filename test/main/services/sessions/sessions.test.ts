@@ -27,6 +27,7 @@ const { Errors } = await import("../../../../src/main/services/errors/errors.ts"
 const { GitHub } = await import("../../../../src/main/services/github/github.ts");
 const { Repos } = await import("../../../../src/main/services/repos/repos.ts");
 const { Sessions } = await import("../../../../src/main/services/sessions/sessions.ts");
+const { Filesystem } = await import("../../../../src/main/services/filesystem/filesystem.ts");
 const { WorktreeFiles } =
   await import("../../../../src/main/services/worktree-files/worktree-files.ts");
 const { Worktrees } = await import("../../../../src/main/services/worktrees/worktrees.ts");
@@ -112,7 +113,8 @@ function createHarness() {
     { onRepoListChanged: async () => {}, onPullRequestChanged: () => {} },
     { repos, gitHub, errors },
   );
-  const worktreeFiles = new WorktreeFiles({ errors, worktrees });
+  const filesystem = new Filesystem({ errors });
+  const worktreeFiles = new WorktreeFiles({ worktrees, filesystem });
   const topics = new Topics(
     { onTopicsChanged: async () => {} },
     { repos, worktrees, worktreeFiles, errors },
