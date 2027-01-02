@@ -30,7 +30,6 @@
 | F74 | feature | Dependencies | ライブラリの GitHub Issue / PR を長期にわたって監視する |
 | P41 | investigate | Code / Types | brand type の導入を検討する |
 | I24 | investigate | App / Live | 画面への更新の知らせを、操作の返事の前に待つかのポリシーを決める |
-| I26 | investigate | Code / Metrics | renderer のディレクトリの分け方と、ディレクトリのモジュール性の測り方を考え直す |
 | F91 | feature | Sessions / Rate Limits | Antigravity の session も、rate limit で止まったら解除時に続けられるようにする |
 | B20 | bug | API / Sessions | `yuru session create` が成功したか頼んだ側がわからない |
 | F86 | feature | Sessions / Usage | モデルグループ（Antigravity の Argon / Claude・GPT 枠や Claude のモデル別枠など）別の usage 枠を表示する |
