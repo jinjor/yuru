@@ -463,14 +463,24 @@ app.whenReady().then(async () => {
       socketPath: apiSocketPath,
       handleRequest: createApiRequestHandler({
         "session.create": (args) =>
-          sessions.createSessionFromApi({
-            topicId: args.topicId ?? null,
-            topicName: args.topicName,
-            repoPath: args.repoPath ?? null,
-            provider: args.provider,
-            initialPrompt: args.prompt,
-            model: args.model,
-          }),
+          sessions.createSessionFromApi(
+            args.topicId !== undefined
+              ? {
+                  kind: "existing-topic",
+                  topicId: args.topicId,
+                  provider: args.provider,
+                  initialPrompt: args.prompt,
+                  model: args.model,
+                }
+              : {
+                  kind: "new-topic",
+                  repoPath: args.repoPath,
+                  topicName: args.topicName,
+                  provider: args.provider,
+                  initialPrompt: args.prompt,
+                  model: args.model,
+                },
+          ),
         "review.mark": (args) => review.markFilesReviewed(args),
         "review.unmark": (args) => review.unmarkFilesReviewed(args),
       }),

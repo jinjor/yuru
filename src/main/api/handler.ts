@@ -32,7 +32,7 @@ const apiCommands = {
       Type.Object({
         ...sessionCreateCommon,
         topicId: Type.Optional(Type.Never()),
-        topicName: Type.Optional(NonBlankString),
+        topicName: NonBlankString,
         repoPath: AbsolutePath,
       }),
     ]),

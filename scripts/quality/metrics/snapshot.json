@@ -1,12 +1,12 @@
 {
-  "directoryModularity": 0.2936,
-  "unitModularity": 0.375,
-  "featureModularity": 0.769,
-  "files": 414,
-  "lines": 30041,
-  "functions": 1311,
-  "cognitiveTotal": 4384,
-  "cyclomaticTotal": 4716,
+  "directoryModularity": 0.293,
+  "unitModularity": 0.3744,
+  "featureModularity": 0.7685,
+  "files": 413,
+  "lines": 30034,
+  "functions": 1310,
+  "cognitiveTotal": 4379,
+  "cyclomaticTotal": 4708,
   "fileLinesMax": 590,
   "fileLinesOver": 19,
   "functionLinesMax": 136,
@@ -23,7 +23,7 @@
   "componentCallbacksOver": 5,
   "paramBranchesMax": 6,
   "paramBranchesOver": 8,
-  "functionIdWithAttribute": 3,
+  "functionIdWithAttribute": 1,
   "componentIdWithAttribute": 1,
   "fanOutMax": 33,
   "fanOutOver": 4,
@@ -42,6 +42,6 @@
   "backlogItems": 48,
   "stringBuilds": 39,
   "stringSeparatorParses": 56,
-  "stringRegexParses": 63,
-  "stringFormatFiles": 75
+  "stringRegexParses": 62,
+  "stringFormatFiles": 74
 }

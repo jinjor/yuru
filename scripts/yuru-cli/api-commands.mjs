@@ -68,7 +68,7 @@ async function createSession(args) {
   } = parseSessionCreateArgs(args);
   apiSocketPath();
   // --new-topic や --repo があれば新しい topic を作る。無ければ、topic の session の端末からなら
-  // その topic に session を加え、topic の外からなら端末の repo に新しい topic を作る。
+  // その topic に session を加える。新しい topic を作るときは --new-topic が必要。
   const topicId =
     topicName === undefined && explicitRepoPath === undefined
       ? process.env.YURU_TOPIC_ID || undefined
@@ -79,6 +79,9 @@ async function createSession(args) {
       : undefined;
   if (!topicId && !repoPath) {
     fail("No session target is available. Pass --repo <absolute-repo-path>.");
+  }
+  if (!topicId && topicName === undefined) {
+    fail("Pass --new-topic <name> when creating a new topic.");
   }
 
   let response;

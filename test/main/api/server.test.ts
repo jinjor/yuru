@@ -142,12 +142,13 @@ test("createApiRequestHandler は session.create の不正な引数を拒否す�
   const handler = createApiRequestHandler(apiHandlers({}));
 
   for (const args of [
-    { repoPath: "/repo", provider: "other" },
-    { repoPath: "/repo", provider: "claude", prompt: 42 },
-    { repoPath: "/repo", provider: "claude", model: "" },
-    { repoPath: "relative/repo", provider: "claude" },
+    { repoPath: "/repo", topicName: "New feature", provider: "other" },
+    { repoPath: "/repo", topicName: "New feature", provider: "claude", prompt: 42 },
+    { repoPath: "/repo", topicName: "New feature", provider: "claude", model: "" },
+    { repoPath: "relative/repo", topicName: "New feature", provider: "claude" },
     { provider: "claude" },
     { topicId: "", provider: "claude" },
+    { repoPath: "/repo", provider: "claude" },
     { repoPath: "/repo", topicName: "", provider: "claude" },
     { repoPath: "/repo", topicName: "   ", provider: "claude" },
     { topicId: "topic-1", topicName: "New feature", provider: "claude" },

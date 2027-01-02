@@ -359,28 +359,11 @@ test("reorderTopicSessions は顔ぶれが同じときだけ並びを書く", as
   );
 });
 
-test("createSessionFromApi は topic の外からなら、prompt の 1 行目を名前にした topic を repo に作る", async () => {
+test("createSessionFromApi は新しい topic を指定した名前で作り session を始める", async () => {
   const { sessions, topics, terminalRuntimes } = createHarness();
 
   const result = await sessions.createSessionFromApi({
-    topicId: null,
-    repoPath,
-    provider: "codex",
-    initialPrompt: "Fix the flaky test\nDetails follow.",
-  });
-
-  assert.ok(result.ok);
-  const topic = topics.findTopic(result.data.topicId);
-  assert.equal(topic?.name, "Fix the flaky test");
-  assert.equal(topic?.sessions.length, 1);
-  assert.equal(terminalRuntimes.started[0].request.env.YURU_TOPIC_ID, result.data.topicId);
-});
-
-test("createSessionFromApi は topicName があれば、prompt より優先してその名前で新しい topic を作る", async () => {
-  const { sessions, topics, terminalRuntimes } = createHarness();
-
-  const result = await sessions.createSessionFromApi({
-    topicId: null,
+    kind: "new-topic",
     topicName: "  Release prep  ",
     repoPath,
     provider: "codex",
@@ -399,8 +382,8 @@ test("createSessionFromApi は topic の端末からなら同じ topic に sessi
   const topicId = await createTopic(topics);
 
   const result = await sessions.createSessionFromApi({
+    kind: "existing-topic",
     topicId,
-    repoPath: null,
     provider: "claude",
   });
 
@@ -413,8 +396,9 @@ test("createSessionFromApi は登録されていない repo の path を拒否�
   const { sessions, errors } = createHarness();
 
   const result = await sessions.createSessionFromApi({
-    topicId: null,
+    kind: "new-topic",
     repoPath: path.join(tempDir, "unknown"),
+    topicName: "New feature",
     provider: "claude",
   });
 

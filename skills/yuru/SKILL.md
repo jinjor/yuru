@@ -34,9 +34,9 @@ When run from a session that belongs to a Yuru topic, this adds the new session 
 --new-topic <name>
 ```
 
-When run outside a topic (for example from a repository's `main` terminal), Yuru creates a new topic automatically; `--new-topic <name>` sets its name explicitly instead of deriving one from `--prompt`.
+When run outside a topic (for example from a repository's `main` terminal) or when passing `--repo`, `--new-topic <name>` is required.
 
-The session starts in the repository root. To create a new topic in a specific registered repository (for example, another repository), add:
+The session starts in the repository root. To create a new topic in a specific registered repository (for example, another repository), pass both `--new-topic <name>` and:
 
 ```sh
 --repo <absolute-repo-path>

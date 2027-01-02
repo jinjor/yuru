@@ -19,7 +19,6 @@ import type {
 } from "../terminal-runtimes/index.js";
 import type { StoredTopic, Topics } from "../topics/index.js";
 import { createTerminalEnv } from "./terminal-env.js";
-import { deriveTopicNameFromPrompt } from "./topic-name.js";
 import {
   consumeRestartResumeTargets,
   saveRestartResumeTargets,
@@ -39,14 +38,15 @@ interface SessionsServices {
   errors: Errors;
 }
 
-interface ApiSessionRequest {
-  topicId: string | null;
-  topicName?: string;
-  repoPath: string | null;
+interface ApiSessionCommon {
   provider: AgentId;
   initialPrompt?: string;
   model?: string;
 }
+
+type ApiSessionRequest =
+  | (ApiSessionCommon & { kind: "existing-topic"; topicId: string })
+  | (ApiSessionCommon & { kind: "new-topic"; repoPath: string; topicName: string });
 
 export class Sessions {
   private readonly activatingSessionIds = new Set<string>();
@@ -258,19 +258,17 @@ export class Sessions {
   private async resolveApiTopic(
     request: ApiSessionRequest,
   ): Promise<Result<StoredTopic, { message: string }>> {
-    if (request.topicId !== null) {
+    if (request.kind === "existing-topic") {
       const topic = this.services.topics.findTopic(request.topicId);
       return topic ? ok(topic) : fail({ message: "The topic of this session no longer exists." });
     }
-    const repo = request.repoPath ? this.services.repos.findByPath(request.repoPath) : null;
+    const repo = this.services.repos.findByPath(request.repoPath);
     if (!repo) {
       return fail({
-        message: `"${request.repoPath ?? ""}" is not a repository registered in Yuru.`,
+        message: `"${request.repoPath}" is not a repository registered in Yuru.`,
       });
     }
-    const name =
-      request.topicName?.trim() || deriveTopicNameFromPrompt(request.initialPrompt) || "New topic";
-    const created = await this.services.topics.createTopic(repo.id, name);
+    const created = await this.services.topics.createTopic(repo.id, request.topicName.trim());
     const topic = created.ok ? this.services.topics.findTopic(created.data.topicId) : null;
     return topic ? ok(topic) : fail({ message: "Could not create a topic for this session." });
   }
