@@ -235,7 +235,7 @@ test("closeTopic は topic が作った worktree を未コミットの変更ご�
   const borrowed = await createWorktree(topics, null, "borrowed");
   linkStoredWorktreeToTopic(topicId, borrowed, false);
   fs.writeFileSync(path.join(own, "dirty.txt"), "change");
-  topics.saveSelection({ kind: "topic", topicId });
+  topics.saveSelectedTopic(topicId);
   const stopped: string[] = [];
   const closed: string[] = [];
   topics.addTopicCloseListener({
@@ -254,13 +254,39 @@ test("closeTopic は topic が作った worktree を未コミットの変更ご�
   assert.deepEqual(stopped, [topicId]);
   assert.deepEqual(closed, [topicId]);
   assert.equal(topics.findTopic(topicId), null);
-  assert.deepEqual(topics.getState().selection, {
-    kind: "topic",
-    topicId: otherTopicId,
-  });
+  assert.equal(topics.getState().selectedTopicId, null);
+  assert.notEqual(topics.findTopic(otherTopicId), null);
   assert.deepEqual(
     (await worktrees.listRepos())[0].taskWorktrees.map((worktree) => worktree.name),
     ["borrowed"],
+  );
+});
+
+test("saveSelectedTopic で選んだ topic を読み直せる", async () => {
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+
+  topics.saveSelectedTopic(topicId);
+
+  assert.equal(createHarness().topics.getState().selectedTopicId, topicId);
+});
+
+test("main カードを選んでいた旧形式の topics.json は、topic を残して未選択として読む", async () => {
+  const { topics } = createHarness();
+  const topicId = await createTopic(topics, "Topic");
+  const topicsPath = path.join(process.env.YURU_HOME!, "topics.json");
+  const stored = JSON.parse(fs.readFileSync(topicsPath, "utf8"));
+  fs.writeFileSync(
+    topicsPath,
+    JSON.stringify({ ...stored, selection: { kind: "main", repoId: "repo" } }),
+  );
+
+  const state = topics.getState();
+
+  assert.equal(state.selectedTopicId, null);
+  assert.deepEqual(
+    state.topics.map((topic) => topic.topicId),
+    [topicId],
   );
 });
 

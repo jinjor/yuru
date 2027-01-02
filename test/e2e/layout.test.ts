@@ -7,7 +7,7 @@ import {
   seedTopics,
   explorerPanel,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   sidebar,
   writeFiles,
@@ -22,7 +22,7 @@ test("初期表示ではターミナルの幅を保ったまま右ペインが�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await expect(explorerPanel(window)).toBeVisible();
     expect(await elementWidth(explorerPanel(window))).toBe(375);
@@ -102,7 +102,7 @@ test("Changes パネルのリサイズで幅が変わる", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const changesPanel = explorerPanel(window);
     const before = await elementWidth(changesPanel);
@@ -126,7 +126,7 @@ test("右ペインを最小まで縮めても 3 つのタブがはみ出さな�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const changesPanel = explorerPanel(window);
     const tabs = explorerPanel(window).getByRole("tab");
@@ -155,7 +155,7 @@ test("ラベルは本当に入らなくなるまで残る", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     // 件数が 1 つも出ていなければ、340px ではまだラベルが入る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 35, 0);
@@ -179,7 +179,7 @@ test("ラベルを落としても件数は残り、入らなくなって初め�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
     await expect(changesTab.getByLabel(/ changed files$/)).toHaveText("1");
@@ -215,7 +215,7 @@ test("プレビュー分割のリサイズで preview の高さが変わる", as
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "README.md" }).click();
     await expect(codePanel(window)).toBeVisible();
@@ -243,7 +243,7 @@ test("HTML プレビューの上までドラッグしても分割を動かせ、
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "mock", exact: true }).click();

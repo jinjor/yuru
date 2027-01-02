@@ -44,6 +44,7 @@ export interface TopicSeed {
   selectedWorktreeId?: string | null;
 }
 
+// kind: "main" は、廃止したターミナル専用カードを選んでいた頃の旧形式。
 export type SelectionSeed = { kind: "main"; repoId: string } | { kind: "topic"; topicId: string };
 
 export interface StoredTopicsFile {
@@ -492,9 +493,35 @@ async function seedCodexVersionCheck(codexDir: string): Promise<void> {
   );
 }
 
-export async function openMainTerminal(window: Page): Promise<void> {
-  await mainCard(window).click();
+// 最初の repo に素のターミナルを開いた topic を用意して選ぶ。
+// 2 回目からは、その topic を選び直すだけで新しいターミナルは開かない。
+export async function openTopicTerminal(window: Page): Promise<void> {
+  const name = "Shell work";
+  if ((await topicCard(window, name).count()) > 0) {
+    await topicCard(window, name).click();
+    await expect(visibleWorktreeView(window).locator(".xterm")).toBeVisible({ timeout: 10_000 });
+    return;
+  }
+  await createTopic(window, repoGroups(window).first(), name);
+  await openTerminalFromHome(window);
+}
+
+export async function createTopic(window: Page, repo: Locator, name: string): Promise<void> {
+  await repo.getByRole("button", { name: "New topic" }).click();
+  await createTopicDialog(window).getByRole("textbox", { name: "Topic name" }).fill(name);
+  await createTopicDialog(window).getByRole("button", { name: "Create" }).click();
+  await expect(createTopicDialog(window)).toHaveCount(0);
+  await expect(topicCard(window, name)).toHaveAttribute("aria-selected", "true");
+}
+
+// 表示中の topic の Home から素のターミナルを開き、そのタブが表示されるまで待つ。
+export async function openTerminalFromHome(window: Page): Promise<void> {
+  await openTerminalButton(window).click();
   await expect(visibleWorktreeView(window).locator(".xterm")).toBeVisible({ timeout: 10_000 });
+}
+
+export function openTerminalButton(window: Page): Locator {
+  return homeSection(window, "Terminal").getByRole("button", { name: "Open Terminal", exact: true });
 }
 
 // ヘッダはファイル名とディレクトリを分けて出すので、両者をまとめて検証する。
@@ -516,7 +543,7 @@ export function sessionHome(window: Page): Locator {
   return window.getByRole("region", { name: "Home" });
 }
 
-// Home の見出し付きのまとまり (Sessions / Suggested / New session / Terminal)。
+// Home の見出し付きのまとまり (Sessions / New session / Terminal)。
 export function homeSection(window: Page, label: string): Locator {
   return sessionHome(window).getByRole("group", { name: label, exact: true });
 }
@@ -555,7 +582,7 @@ export function explorerPanel(window: Page): Locator {
   return window.getByRole("region", { name: "Explorer" });
 }
 
-// 右ペイン。topic なら WORKTREES と Explorer、main なら Explorer だけを持つ。
+// 右ペイン。Bookmarks と WORKTREES と Explorer を持つ。
 export function rightPane(window: Page): Locator {
   return window.getByRole("complementary", { name: "Right pane" });
 }
@@ -569,7 +596,7 @@ export function worktreeRow(window: Page, label: string): Locator {
   return worktreeList(window).getByRole("option", { name: label, exact: true });
 }
 
-// 右ペインの Bookmarks 欄。topic を選んでいるときだけ出る。
+// 右ペインの Bookmarks 欄。
 export function bookmarksPane(window: Page): Locator {
   return rightPane(window).getByRole("region", { name: "Bookmarks" });
 }
@@ -599,7 +626,7 @@ export function fileSearch(window: Page): Locator {
   return window.getByRole("dialog", { name: "Search files" });
 }
 
-// Activity で hidden な topic と main の画面の DOM も残る。role で探すと hidden な要素は
+// Activity で hidden な topic の画面の DOM も残る。role で探すと hidden な要素は
 // 外れるので、表示中の画面 (中央の列と右ペイン) だけに scope できる。
 export function visibleWorktreeView(window: Page): Locator {
   return window.getByRole("main").or(rightPane(window));
@@ -654,15 +681,9 @@ export function repoGroups(window: Page): Locator {
     .getByRole("listitem", { name: /^\// });
 }
 
-// サイドバーのカード (main と topic)。選ばれているカードが aria-selected になる。
+// サイドバーの topic カード。選ばれているカードが aria-selected になる。
 export function sidebarCards(window: Page): Locator {
   return sidebar(window).getByRole("option");
-}
-
-// repo の main のカード。repoPath を省くと最初の repo の main。
-export function mainCard(window: Page, repoPath?: string): Locator {
-  const scope = repoPath ? repoGroup(window, repoPath) : sidebar(window);
-  return scope.getByRole("option", { name: "main", exact: true }).first();
 }
 
 export function topicCard(window: Page, name: string): Locator {

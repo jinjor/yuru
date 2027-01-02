@@ -8,7 +8,7 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import type { TopicSessionItem } from "../../../../shared/sessions";
+import type { TopicSessionItem, TopicSessions } from "../../../../shared/sessions";
 import type { TopicListItem, TopicPullRequestCounts } from "../../../../shared/topics";
 import { SessionProviderDot } from "../../SessionProviderDot";
 import { IconButton } from "../../../lib/IconButton";
@@ -28,6 +28,15 @@ interface TopicCardProps {
   onClose: () => void;
 }
 
+function formatTopicHint({ sessions, terminals }: TopicSessions): string | null {
+  const count = terminals.length;
+  if (count === 0) {
+    return sessions.length > 0 ? null : "no session";
+  }
+  const terminalsLabel = count === 1 ? "terminal" : `${count} terminals`;
+  return sessions.length > 0 ? `+ ${terminalsLabel}` : `${terminalsLabel} only`;
+}
+
 export function TopicCard({
   topic,
   selected,
@@ -38,20 +47,18 @@ export function TopicCard({
   onRename,
   onClose,
 }: TopicCardProps) {
-  const sessions = useLive("sessions:topicSessions", topic.topicId).value?.sessions;
+  const topicSessions = useLive("sessions:topicSessions", topic.topicId).value;
   const pullRequests = useLive("topics:pullRequests", topic.topicId).value;
-  const hasSessions = sessions !== undefined && sessions.length > 0;
+  const sessions = topicSessions?.sessions ?? [];
+  const hint = topicSessions ? formatTopicHint(topicSessions) : "";
   return (
     <SidebarCard
       reorderId={topic.topicId}
-      label={topic.name}
-      title={topic.name}
+      name={topic.name}
       selected={selected}
       busy={closing}
       menuOpen={menuOpen}
       onSelect={onSelect}
-      name={topic.name}
-      hasOverflow
       overflow={
         !closing && (
           <ReorderIgnore>
@@ -74,20 +81,24 @@ export function TopicCard({
           </ReorderIgnore>
         )
       }
-      hint={!closing && !hasSessions ? (sessions ? "no session" : "") : undefined}
     >
       {closing ? (
         <span className={styles.cardProgress}>
           <LoaderCircle size={12} strokeWidth={2} aria-hidden="true" />
           Closing…
         </span>
-      ) : hasSessions ? (
-        <div className={styles.topicSessions} role="list" aria-label="Sessions">
-          {sessions.map((session) => (
-            <TopicSessionRow key={session.sessionId} session={session} />
-          ))}
-        </div>
-      ) : null}
+      ) : (
+        <>
+          {sessions.length > 0 && (
+            <div className={styles.topicSessions} role="list" aria-label="Sessions">
+              {sessions.map((session) => (
+                <TopicSessionRow key={session.sessionId} session={session} />
+              ))}
+            </div>
+          )}
+          {hint !== null && <span className={styles.topicHint}>{hint}</span>}
+        </>
+      )}
       {pullRequests && <PullRequestSummary counts={pullRequests} />}
     </SidebarCard>
   );

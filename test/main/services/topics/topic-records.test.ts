@@ -46,24 +46,20 @@ test("reorderStoredTopics は顔ぶれが食い違えば書き換えない", () 
   );
 });
 
-test("removeStoredTopic は選んでいた topic を閉じたら、同じ repo の topic、別の repo の topic、main の順に選び直す", () => {
-  const sameRepo = {
-    topics: [topic("a1", "a"), topic("b1", "b"), topic("a2", "a")],
+test("removeStoredTopic は選んでいた topic を閉じたら未選択にし、別の topic を選んでいれば選択を保つ", () => {
+  const selected = {
+    topics: [topic("a1", "a"), topic("a2", "a")],
     selection: { kind: "topic" as const, topicId: "a1" },
   };
-  removeStoredTopic(sameRepo, "a1");
-  assert.deepEqual(sameRepo.selection, { kind: "topic", topicId: "a2" });
+  removeStoredTopic(selected, "a1");
+  assert.equal(selected.selection, null);
 
-  const otherRepo = {
-    topics: [topic("a1", "a"), topic("b1", "b")],
-    selection: { kind: "topic" as const, topicId: "a1" },
+  const unselected = {
+    topics: [topic("a1", "a"), topic("a2", "a")],
+    selection: { kind: "topic" as const, topicId: "a2" },
   };
-  removeStoredTopic(otherRepo, "a1");
-  assert.deepEqual(otherRepo.selection, { kind: "topic", topicId: "b1" });
-
-  const none = { topics: [topic("a1", "a")], selection: { kind: "topic" as const, topicId: "a1" } };
-  removeStoredTopic(none, "a1");
-  assert.deepEqual(none.selection, { kind: "main", repoId: "a" });
+  removeStoredTopic(unselected, "a1");
+  assert.deepEqual(unselected.selection, { kind: "topic", topicId: "a2" });
 });
 
 test("linkStoredWorktree は二重に紐づけず、作成元の印だけを強める", () => {

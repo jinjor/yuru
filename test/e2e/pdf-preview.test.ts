@@ -11,7 +11,7 @@ import {
   fileSearch,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
 } from "./helpers";
 import { makePdf } from "./pdf-fixture";
@@ -37,7 +37,7 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       const launched = await launchWindow(context);
       app = launched.app;
       const window = launched.window;
-      await openMainTerminal(window);
+      await openTopicTerminal(window);
       if (entry === "Search") {
         await window.keyboard.press("Meta+P");
         await window.getByPlaceholder("Search files by name").fill("sample.PDF");
@@ -85,7 +85,7 @@ test("PDF の更新に追従し、削除された PDF は元の版を表示す�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("option", { name: "live.pdf" }).click();
     let viewer = await nativeViewer(window);
     await expect(viewer.getByText("/ 2", { exact: true })).toBeVisible();
@@ -148,7 +148,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
         (globalThis as any).__pdfOpened.push(url);
       };
     });
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("option", { name: "unsafe.pdf" }).click();
     await nativeViewer(window);
     await expect
@@ -227,7 +227,7 @@ test("大きすぎる PDF は読み込む前に理由を表示する", async () 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("option", { name: "large.pdf" }).click();
     await expect(
       window.getByText("PDF files larger than 50 MiB cannot be previewed"),

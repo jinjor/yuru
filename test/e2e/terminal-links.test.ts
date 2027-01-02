@@ -2,7 +2,6 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { existsSync } from "node:fs";
 import { createFakeAgentBin, fakeAgentEnv, fakePrintCommand } from "./fake-agents";
 import {
   bookmarksPane,
@@ -16,7 +15,7 @@ import {
   launchWindow,
   newSessionButton,
   openedExternalUrls,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   seedTopics,
   sidebar,
@@ -100,7 +99,7 @@ test("OSC 8 ハイパーリンクのクリックは確認ダイアログなし�
     await stubOpenExternal(app);
     const dialogs = collectDialogs(window);
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.locator(".xterm").click();
     // リンクテキストをシェル変数で組み立て、echo された入力行が出力行と
     // 同じテキストにならないようにする（クリック対象の行を一意にするため）。
@@ -132,7 +131,7 @@ test("OSC 8 ハイパーリンクのクリックは確認ダイアログなし�
   }
 });
 
-test("main の素のターミナルの URL は開くだけで、どこにもブックマークしない", async () => {
+test("topic の素のターミナルの URL をクリックすると、開いて topic のブックマークに登録する", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -143,7 +142,7 @@ test("main の素のターミナルの URL は開くだけで、どこにもブ�
     const window = launched.window;
     await stubOpenExternal(app);
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.locator(".xterm").click();
     await window.keyboard.type("H=http; printf '%s://127.0.0.1:1/from-terminal\\n' \"$H\"");
     await window.keyboard.press("Enter");
@@ -154,8 +153,9 @@ test("main の素のターミナルの URL は開くだけで、どこにもブ�
     await clickTerminalRowStart(linkRow, window);
 
     await expect.poll(() => openedExternalUrls(app!)).toEqual(["http://127.0.0.1:1/from-terminal"]);
-    await expect(bookmarksPane(window)).toHaveCount(0);
-    expect(existsSync(path.join(context.yuruHome, "topic-bookmarks.json"))).toBe(false);
+    await expect(bookmarkList(window).getByRole("listitem")).toHaveText([
+      /127\.0\.0\.1:1\/from-terminal/,
+    ]);
   } finally {
     await closeYuru(app);
     await context.cleanup();
@@ -389,7 +389,7 @@ test("TUI が文中から複数行に描画したファイルパスの先頭行�
     app = launched.app;
     const window = launched.window;
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.locator(".xterm").click();
     await window.keyboard.type(
       `P=${filePath}; W=$((COLUMNS/2)); W1=$((W-5)); WN=$((W-2)); printf 'open %s\\n' "\${P:0:$W1}"; R="\${P:$W1}"; while (( \${#R} > WN )); do printf '  %s\\n' "\${R:0:$WN}"; R="\${R:$WN}"; done; printf '  %s\\n' "$R"`,
@@ -428,7 +428,7 @@ test("ターミナルのディレクトリパスをクリックすると Files �
     app = launched.app;
     const window = launched.window;
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
     const filesTab = sessionView.getByRole("tab", { name: "Files", exact: true });
     const treeRow = (name: string) => sessionView.getByRole("treeitem", { name, exact: true });
@@ -489,7 +489,7 @@ test("ターミナルで worktree 外のディレクトリをクリックする�
     app = launched.app;
     const window = launched.window;
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
     const filesTab = sessionView.getByRole("tab", { name: "Files", exact: true });
     const treeRow = (name: string) => sessionView.getByRole("treeitem", { name, exact: true });

@@ -205,8 +205,6 @@ const sessions = new Sessions(
   {
     onTopicSessionsChanged: (topicId) =>
       live.invalidate("sessions:topicSessions", (watchedTopicId) => watchedTopicId === topicId),
-    onMainTerminalsChanged: (repoId) =>
-      live.invalidate("sessions:mainTerminals", (watchedRepoId) => watchedRepoId === repoId),
   },
   {
     apiSocketPath,

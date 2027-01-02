@@ -4,7 +4,7 @@ interface TerminalEnvOptions {
   apiSocketPath: string;
   yuruCliPath: string;
   repoPath: string;
-  topicId: string | null;
+  topicId: string;
   gitTraceEndpoint: string | null;
 }
 
@@ -36,10 +36,7 @@ export function createTerminalEnv(
   env.YURU_CLI = options.yuruCliPath;
   env.YURU_REPO_PATH = options.repoPath;
   delete env.YURU_WORKTREE_PATH;
-  delete env.YURU_TOPIC_ID;
-  if (options.topicId !== null) {
-    env.YURU_TOPIC_ID = options.topicId;
-  }
+  env.YURU_TOPIC_ID = options.topicId;
   delete env.GIT_TRACE2_EVENT;
   if (options.gitTraceEndpoint !== null) {
     env.GIT_TRACE2_EVENT = options.gitTraceEndpoint;

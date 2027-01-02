@@ -83,7 +83,7 @@ function createHarness(options: {
         listener.onExited?.(terminalRuntimeId, {
           provider: null,
           agentSessionId: null,
-          owner: { kind: "main", repoId: "repo" },
+          owner: { kind: "terminal", topicId: "topic", number: 1 },
           startedAt: 0,
         });
       }

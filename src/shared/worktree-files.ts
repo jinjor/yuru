@@ -1,13 +1,10 @@
 import Type from "typebox";
 import { FilePath, WorktreeId } from "./arg-names.js";
 
-export interface ResolvedPathLink {
+export interface ResolvedWorktreePathLink {
+  worktreeId: string;
   kind: "file" | "directory";
   path: string;
-}
-
-export interface ResolvedWorktreePathLink extends ResolvedPathLink {
-  worktreeId: string;
 }
 
 const FileContent = Type.String();
@@ -25,10 +22,6 @@ export const worktreeFilesContract = {
     "worktreeFiles:recordRecent": {
       args: Type.Tuple([WorktreeId, FilePath]),
       result: Type.Unsafe<void>({}),
-    },
-    "worktreeFiles:resolvePathLink": {
-      args: Type.Tuple([WorktreeId, FilePath]),
-      result: Type.Unsafe<ResolvedPathLink | null>({}),
     },
     "worktreeFiles:showPathMenu": {
       args: Type.Tuple([WorktreeId, FilePath]),

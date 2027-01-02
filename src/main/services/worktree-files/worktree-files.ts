@@ -1,5 +1,5 @@
 import path from "path";
-import type { ResolvedPathLink, ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
+import type { ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
 import { isErrnoException } from "../../infra/errno.js";
 import { resolvePathUnderRoot } from "../../infra/path.js";
 import type { Filesystem } from "../filesystem/index.js";
@@ -61,18 +61,6 @@ export class WorktreeFiles {
       }
       throw error;
     }
-  }
-
-  async resolvePathLink(worktreeId: string, rawPath: string): Promise<ResolvedPathLink | null> {
-    const worktreePath = await this.worktrees.resolveRoot(worktreeId);
-    if (!worktreePath) {
-      return null;
-    }
-    const [resolved] = await resolvePathLinkAcrossWorktrees(
-      [{ worktreeId, worktreePath }],
-      rawPath,
-    );
-    return resolved ? { kind: resolved.kind, path: resolved.path } : null;
   }
 
   async resolvePathLinkAcrossWorktrees(

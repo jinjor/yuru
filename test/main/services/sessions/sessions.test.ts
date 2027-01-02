@@ -121,14 +121,10 @@ function createHarness() {
   );
   const terminalRuntimes = new FakeTerminalRuntimes();
   const changedTopics: string[] = [];
-  const changedMainRepos: string[] = [];
   const sessions = new Sessions(
     {
       onTopicSessionsChanged: async (topicId) => {
         changedTopics.push(topicId);
-      },
-      onMainTerminalsChanged: async (repoId) => {
-        changedMainRepos.push(repoId);
       },
     },
     { apiSocketPath: "/tmp/test.sock", yuruCliPath: "/tmp/yuru" },
@@ -171,7 +167,6 @@ function createHarness() {
     agents,
     terminalRuntimes,
     changedTopics,
-    changedMainRepos,
     resolveSessionId: async (agentSessionId: string) => {
       const resolve = pendingSessionIds.shift();
       assert.ok(resolve);
@@ -338,7 +333,7 @@ test("detachTopicSession は動いている session を外させず、止まっ�
   assert.deepEqual(storedSessions(topics, topicId), []);
 });
 
-test("reorderTopicSessions は顔ぶれが同じときだけ並びを書く", async () => {
+test("reorderTopicTabs は顔ぶれが同じときだけ並びを書く", async () => {
   const { sessions, topics, resolveSessionId } = createHarness();
   const topicId = await createTopic(topics);
   for (const provider of ["claude", "codex"] satisfies AgentId[]) {
@@ -347,12 +342,12 @@ test("reorderTopicSessions は顔ぶれが同じときだけ並びを書く", as
   }
   const [first, second] = storedSessions(topics, topicId).map((session) => session.sessionId);
 
-  await sessions.reorderTopicSessions(topicId, [second]);
+  await sessions.reorderTopicTabs(topicId, [second]);
   assert.deepEqual(
     storedSessions(topics, topicId).map((session) => session.sessionId),
     [first, second],
   );
-  await sessions.reorderTopicSessions(topicId, [second, first]);
+  await sessions.reorderTopicTabs(topicId, [second, first]);
   assert.deepEqual(
     storedSessions(topics, topicId).map((session) => session.sessionId),
     [second, first],
@@ -406,31 +401,81 @@ test("createSessionFromApi は登録されていない repo の path を拒否�
   assert.equal(errors.listErrorNotices().length, 1);
 });
 
-test("openMainTerminal は topic を持たない素のターミナルを repo のルートで開く", async () => {
-  const { sessions, terminalRuntimes, changedMainRepos } = createHarness();
+test("openTopicTerminal は素のシェルを repo のルートで topic の端末として開く", async () => {
+  const { sessions, topics, terminalRuntimes, changedTopics } = createHarness();
+  const topicId = await createTopic(topics);
 
-  await sessions.openMainTerminal("repo");
-  await sessions.openMainTerminal("repo");
+  const started = await sessions.openTopicTerminal(topicId);
 
-  assert.deepEqual(sessions.listMainTerminals("repo"), ["runtime-1", "runtime-2"]);
   const [runtime] = terminalRuntimes.started;
+  assert.equal(started.terminalRuntimeId, runtime.terminalRuntimeId);
   assert.equal(runtime.request.cwd, repoPath);
-  assert.equal(runtime.request.env.YURU_TOPIC_ID, undefined);
+  assert.equal(runtime.request.env.YURU_TOPIC_ID, topicId);
+  assert.equal(runtime.request.env.YURU_REPO_PATH, repoPath);
+  assert.match(runtime.request.env.GIT_TRACE2_EVENT, /^af_unix:/);
   assert.equal(runtime.request.startupCommand, undefined);
-  assert.deepEqual(changedMainRepos, ["repo", "repo"]);
+  assert.deepEqual(changedTopics, [topicId]);
+  assert.deepEqual(storedSessions(topics, topicId), []);
+  await assert.rejects(() => sessions.openTopicTerminal("gone"), /no longer exists/);
 });
 
-test("topic を閉じると、その topic の session の runtime だけを止める", async () => {
+test("素のターミナルの番号は topic ごとに増え続け、閉じても戻らない", async () => {
+  const { sessions, topics, terminalRuntimes } = createHarness();
+  const topicId = await createTopic(topics);
+  const otherTopicId = await createTopic(topics, "Other");
+  const listNumbers = async (id: string) =>
+    (await sessions.getTopicSessions(id)).terminals.map((terminal) => terminal.number);
+
+  await sessions.openTopicTerminal(topicId);
+  await sessions.openTopicTerminal(topicId);
+  await sessions.openTopicTerminal(otherTopicId);
+  assert.deepEqual(await listNumbers(topicId), [1, 2]);
+  assert.deepEqual(await listNumbers(otherTopicId), [1]);
+
+  terminalRuntimes.exit("runtime-1");
+  terminalRuntimes.exit("runtime-2");
+  assert.deepEqual(await listNumbers(topicId), []);
+  await sessions.openTopicTerminal(topicId);
+  assert.deepEqual(await listNumbers(topicId), [3]);
+});
+
+test("タブの並びは開いた順に増え、素のターミナルを混ぜた並べ替えは session の順だけを永続化する", async () => {
+  const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
+  const listTabs = async () => (await sessions.getTopicSessions(topicId)).tabOrder;
+  await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session");
+  const { terminalRuntimeId } = await sessions.openTopicTerminal(topicId);
+  await sessions.createTopicSession(topicId, "codex");
+  await resolveSessionId("codex-session");
+  const [first, second] = storedSessions(topics, topicId).map((session) => session.sessionId);
+  assert.deepEqual(await listTabs(), [first, terminalRuntimeId, second]);
+
+  await sessions.reorderTopicTabs(topicId, [terminalRuntimeId, second, first]);
+  assert.deepEqual(await listTabs(), [terminalRuntimeId, second, first]);
+  assert.deepEqual(
+    storedSessions(topics, topicId).map((session) => session.sessionId),
+    [second, first],
+  );
+
+  // 既に終わったターミナルを含む並びは受け付けない。
+  terminalRuntimes.exit(terminalRuntimeId);
+  await sessions.reorderTopicTabs(topicId, [terminalRuntimeId, first, second]);
+  assert.deepEqual(await listTabs(), [second, first]);
+});
+
+test("topic を閉じると、その topic の session と素のターミナルの runtime だけを止める", async () => {
   const { sessions, topics, terminalRuntimes } = createHarness();
   const closingTopicId = await createTopic(topics, "Closing");
   const keptTopicId = await createTopic(topics, "Kept");
   await sessions.createTopicSession(closingTopicId, "claude");
   await sessions.createTopicSession(keptTopicId, "claude");
-  await sessions.openMainTerminal("repo");
+  await sessions.openTopicTerminal(closingTopicId);
+  await sessions.openTopicTerminal(keptTopicId);
 
   await topics.closeTopic(closingTopicId);
 
-  assert.deepEqual(terminalRuntimes.killed, ["runtime-1"]);
+  assert.deepEqual(terminalRuntimes.killed, ["runtime-1", "runtime-3"]);
   assert.equal(topics.findTopic(closingTopicId), null);
 });
 
@@ -447,7 +492,7 @@ test("saveActiveSessionsForRestart は全 topic の稼働中かつ ID 確定済�
   await first.sessions.createTopicSession(topicB, "codex");
   await first.resolveSessionId("codex-b-active");
   await first.sessions.createTopicSession(topicA, "devin");
-  await first.sessions.openMainTerminal("repo");
+  await first.sessions.openTopicTerminal(topicA);
   first.terminalRuntimes.exit("runtime-2");
 
   first.sessions.saveActiveSessionsForRestart();

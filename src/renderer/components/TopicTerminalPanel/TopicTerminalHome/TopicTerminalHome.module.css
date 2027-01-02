@@ -42,13 +42,13 @@
       gap: 6px;
     }
 
-    .newSessionActions {
+    .homeActions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
 
-    .newSessionAction {
+    .homeAction {
       min-width: 0;
       width: 100%;
       min-height: 36px;
@@ -74,7 +74,7 @@
       }
     }
 
-    .newSessionActionLabel {
+    .homeActionLabel {
       min-width: 0;
       font-size: 12px;
       line-height: 1.15;

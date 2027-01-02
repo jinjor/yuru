@@ -5,16 +5,16 @@ import type {
   SessionStartError,
   StartedTerminalRuntime,
   TopicSessions,
+  TopicTerminalItem,
 } from "../../../shared/sessions.js";
-import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
 import { watchWorktreeAdds, type WorktreeAddWatcher } from "../../infra/git/trace2.js";
 import { fail, ok } from "../../result.js";
-import type { Agent, Agents, Launch, SessionLaunch, StartedAgent } from "../agents/index.js";
+import type { Agent, Agents, SessionLaunch, StartedAgent } from "../agents/index.js";
 import type { Errors } from "../errors/index.js";
 import type { Repos } from "../repos/index.js";
 import type {
+  TerminalLaunchRequest,
   TerminalRuntimeInfo,
-  TerminalRuntimeOwner,
   TerminalRuntimes,
 } from "../terminal-runtimes/index.js";
 import type { StoredTopic, Topics } from "../topics/index.js";
@@ -24,10 +24,10 @@ import {
   saveRestartResumeTargets,
   type RestartResumeTarget,
 } from "./restart-resume-store.js";
+import { TopicTabs } from "./topic-tabs.js";
 
 interface SessionsEvents {
   onTopicSessionsChanged(topicId: string): Promise<void>;
-  onMainTerminalsChanged(repoId: string): Promise<void>;
 }
 
 interface SessionsServices {
@@ -48,9 +48,20 @@ type ApiSessionRequest =
   | (ApiSessionCommon & { kind: "existing-topic"; topicId: string })
   | (ApiSessionCommon & { kind: "new-topic"; repoPath: string; topicName: string });
 
+function listTabIds(
+  sessions: readonly { sessionId: string }[],
+  terminals: readonly TopicTerminalItem[],
+): string[] {
+  return [
+    ...sessions.map((session) => session.sessionId),
+    ...terminals.map((terminal) => terminal.terminalRuntimeId),
+  ];
+}
+
 export class Sessions {
   private readonly activatingSessionIds = new Set<string>();
   private readonly worktreeAddWatchers = new Map<string, WorktreeAddWatcher>();
+  private readonly topicTabs = new TopicTabs();
   private readonly events: SessionsEvents;
   private readonly terminalEnv: { apiSocketPath: string; yuruCliPath: string };
   private readonly services: SessionsServices;
@@ -65,7 +76,7 @@ export class Sessions {
     this.services = services;
     services.terminalRuntimes.addTerminalRuntimeListener({
       onActivityOrPreviewChanged: (info) => {
-        this.emitOwnerChanged(info.owner);
+        void this.events.onTopicSessionsChanged(info.owner.topicId);
       },
       onExited: (terminalRuntimeId, info) => {
         this.stopWatchingWorktreeAdds(terminalRuntimeId);
@@ -74,6 +85,7 @@ export class Sessions {
     });
     services.topics.addTopicCloseListener({
       stopProcesses: (topicId) => this.stopTopicRuntimes(topicId),
+      onClosed: (topicId) => this.topicTabs.forget(topicId),
     });
   }
 
@@ -88,8 +100,11 @@ export class Sessions {
               .loadStoredSessionPreview(session.agentSessionId),
       ),
     );
+    const terminals = this.listTopicTerminals(topicId);
     return {
       topicId,
+      terminals,
+      tabOrder: this.topicTabs.getOrder(topicId, listTabIds(sessions, terminals)),
       sessions: sessions.map((session, index) => {
         const runtime = this.services.terminalRuntimes.findSessionRuntime(
           topicId,
@@ -105,12 +120,6 @@ export class Sessions {
         };
       }),
     };
-  }
-
-  listMainTerminals(repoId: string): TerminalRuntimeId[] {
-    return [...this.services.terminalRuntimes.getInfos()]
-      .filter(([, info]) => info.owner.kind === "main" && info.owner.repoId === repoId)
-      .map(([terminalRuntimeId]) => terminalRuntimeId);
   }
 
   async createTopicSession(topicId: string, provider: AgentId): Promise<StartedTerminalRuntime> {
@@ -225,34 +234,58 @@ export class Sessions {
     await this.events.onTopicSessionsChanged(topicId);
   }
 
-  async reorderTopicSessions(topicId: string, sessionIds: string[]): Promise<void> {
+  async reorderTopicTabs(topicId: string, tabOrder: string[]): Promise<void> {
+    const terminals = this.listTopicTerminals(topicId);
     this.services.topics.updateTopicSessions(topicId, (sessions) => {
+      if (!this.topicTabs.reorder(topicId, tabOrder, listTabIds(sessions, terminals))) {
+        return null;
+      }
       const byId = new Map(sessions.map((session) => [session.sessionId, session]));
-      const reordered = sessionIds.flatMap((sessionId) => byId.get(sessionId) ?? []);
-      return reordered.length === sessions.length && new Set(sessionIds).size === sessionIds.length
-        ? reordered
-        : null;
+      return tabOrder.flatMap((tabId) => byId.get(tabId) ?? []);
     });
     await this.events.onTopicSessionsChanged(topicId);
   }
 
-  async openMainTerminal(repoId: string): Promise<StartedTerminalRuntime> {
-    const repo = this.services.repos.findById(repoId);
-    if (!repo) {
-      throw new Error("This repository is no longer registered in Yuru.");
+  async openTopicTerminal(topicId: string): Promise<StartedTerminalRuntime> {
+    const topic = this.services.topics.findTopic(topicId);
+    if (!topic) {
+      throw new Error("This topic no longer exists.");
     }
-    const { terminalRuntimeId } = this.services.terminalRuntimes.startTerminal({
+    const repo = this.findTopicRepo(topic);
+    const { terminalRuntimeId } = await this.startTopicRuntime(repo, {
       cwd: repo.repoPath,
-      env: this.createEnv(repo.repoPath, null, null),
       info: {
-        owner: { kind: "main", repoId },
+        owner: {
+          kind: "terminal",
+          topicId,
+          number: this.topicTabs.takeTerminalNumber(topicId),
+        },
         provider: null,
         agentSessionId: null,
         startedAt: Date.now(),
       },
     });
-    await this.events.onMainTerminalsChanged(repoId);
+    const sessions = this.services.topics.findTopic(topicId)?.sessions ?? [];
+    this.topicTabs.rememberOrder(topicId, listTabIds(sessions, this.listTopicTerminals(topicId)));
+    await this.events.onTopicSessionsChanged(topicId);
     return { terminalRuntimeId };
+  }
+
+  private listTopicTerminals(topicId: string): TopicTerminalItem[] {
+    return [...this.services.terminalRuntimes.getInfos()].flatMap(
+      ([terminalRuntimeId, { owner }]) =>
+        owner.kind === "terminal" && owner.topicId === topicId
+          ? [{ terminalRuntimeId, number: owner.number }]
+          : [],
+    );
+  }
+
+  private findTopicRepo(topic: StoredTopic): { repoPath: string } {
+    const repo = this.services.repos.findById(topic.repoId);
+    if (!repo) {
+      throw new Error("This repository is no longer registered in Yuru.");
+    }
+    return repo;
   }
 
   private async resolveApiTopic(
@@ -278,10 +311,7 @@ export class Sessions {
     provider: AgentId,
     options: { initialPrompt?: string; model?: string },
   ): Promise<string> {
-    const repo = this.services.repos.findById(topic.repoId);
-    if (!repo) {
-      throw new Error("This repository is no longer registered in Yuru.");
-    }
+    const repo = this.findTopicRepo(topic);
     const agent = this.services.agents.getAgent(provider);
     const sessionId = randomUUID();
     const launch = await agent.createSessionLaunch({
@@ -301,13 +331,15 @@ export class Sessions {
     };
     let started;
     try {
-      started = await this.startProviderTerminal(
-        agent,
-        launch,
-        "Failed to start session",
-        repo,
+      started = await this.startTopicRuntime(repo, {
+        cwd: launch.cwd,
+        startupCommand: {
+          command: agent.command,
+          args: launch.args,
+          launchLabel: "Failed to start session",
+        },
         info,
-      );
+      });
     } catch (error) {
       this.forgetSession(topic.id, sessionId);
       throw error;
@@ -370,53 +402,42 @@ export class Sessions {
         cwd: session.cwd,
         repoPath: repo.repoPath,
       });
-      const { terminalRuntimeId } = await this.startProviderTerminal(
-        agent,
-        launch,
-        "Failed to resume session",
-        repo,
-        {
+      const { terminalRuntimeId } = await this.startTopicRuntime(repo, {
+        cwd: launch.cwd,
+        startupCommand: {
+          command: agent.command,
+          args: launch.args,
+          launchLabel: "Failed to resume session",
+        },
+        info: {
           owner: { kind: "session", topicId, sessionId },
           provider: session.provider,
           agentSessionId: session.agentSessionId,
           startedAt: Date.now(),
         },
-      );
+      });
       return ok({ terminalRuntimeId });
     } finally {
       this.activatingSessionIds.delete(sessionId);
     }
   }
 
-  private createEnv(
-    repoPath: string,
-    topicId: string | null,
-    gitTraceEndpoint: string | null,
-  ): Record<string, string> {
-    return createTerminalEnv(process.env, this.services.agents.listAgents(), {
-      ...this.terminalEnv,
-      repoPath,
-      topicId,
-      gitTraceEndpoint,
-    });
-  }
-
-  private async startProviderTerminal(
-    agent: Agent,
-    launch: Launch,
-    launchLabel: string,
+  private async startTopicRuntime(
     repo: { repoPath: string },
-    info: TerminalRuntimeInfo,
+    request: Omit<TerminalLaunchRequest, "env">,
   ) {
-    const topicId = info.owner.kind === "session" ? info.owner.topicId : null;
-    const watcher = topicId === null ? null : await this.watchWorktreeAdds(topicId);
+    const { topicId } = request.info.owner;
+    const watcher = await this.watchWorktreeAdds(topicId);
     let started;
     try {
       started = this.services.terminalRuntimes.startTerminal({
-        cwd: launch.cwd,
-        env: this.createEnv(repo.repoPath, topicId, watcher?.endpoint ?? null),
-        startupCommand: { command: agent.command, args: launch.args, launchLabel },
-        info,
+        ...request,
+        env: createTerminalEnv(process.env, this.services.agents.listAgents(), {
+          ...this.terminalEnv,
+          repoPath: repo.repoPath,
+          topicId,
+          gitTraceEndpoint: watcher?.endpoint ?? null,
+        }),
       });
     } catch (error) {
       watcher?.stop();
@@ -507,7 +528,7 @@ export class Sessions {
       ),
     );
     this.services.terminalRuntimes.setAgentSessionId(terminalRuntimeId, agentSessionId);
-    this.emitOwnerChanged(info.owner);
+    void this.events.onTopicSessionsChanged(topicId);
   }
 
   private handleRuntimeExited(info: TerminalRuntimeInfo): void {
@@ -522,7 +543,7 @@ export class Sessions {
         this.forgetSession(topicId, sessionId);
       }
     }
-    this.emitOwnerChanged(info.owner);
+    void this.events.onTopicSessionsChanged(info.owner.topicId);
   }
 
   private forgetSession(topicId: string, sessionId: string): void {
@@ -534,18 +555,10 @@ export class Sessions {
   private async stopTopicRuntimes(topicId: string): Promise<void> {
     await Promise.all(
       [...this.services.terminalRuntimes.getInfos()]
-        .filter(([, info]) => info.owner.kind === "session" && info.owner.topicId === topicId)
+        .filter(([, info]) => info.owner.topicId === topicId)
         .map(([terminalRuntimeId]) =>
           this.services.terminalRuntimes.killTerminalRuntime(terminalRuntimeId),
         ),
     );
-  }
-
-  private emitOwnerChanged(owner: TerminalRuntimeOwner): void {
-    if (owner.kind === "session") {
-      void this.events.onTopicSessionsChanged(owner.topicId);
-    } else {
-      void this.events.onMainTerminalsChanged(owner.repoId);
-    }
   }
 }

@@ -1,7 +1,11 @@
 import { act, createElement as h, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TopicSessionItem, TopicSessions } from "../../../../src/shared/sessions.ts";
+import type {
+  TopicSessionItem,
+  TopicSessions,
+  TopicTerminalItem,
+} from "../../../../src/shared/sessions.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -19,6 +23,9 @@ const { invoke } = vi.hoisted(() => ({
   invoke: vi.fn(async (channel: string, ..._args: unknown[]) => {
     if (channel === "agents:listInstalled") {
       return { ok: true, data: ["claude", "codex"] };
+    }
+    if (channel === "sessions:openTerminal") {
+      return { ok: true, data: { terminalRuntimeId: "shell-2" } };
     }
     return { ok: true, data: undefined };
   }),
@@ -90,14 +97,21 @@ function makeActiveSession(
   };
 }
 
-async function deliverSessions(sessions: TopicSessionItem[]): Promise<void> {
+async function deliverSessions(
+  sessions: TopicSessionItem[],
+  terminals: TopicTerminalItem[] = [],
+  tabOrder = [
+    ...sessions.map((session) => session.sessionId),
+    ...terminals.map((terminal) => terminal.terminalRuntimeId),
+  ],
+): Promise<void> {
   const entry = [...watches]
     .reverse()
     .find((item) => item.channel === "sessions:topicSessions" && !item.stopped);
   if (!entry) {
     throw new Error("No active watch for sessions:topicSessions");
   }
-  const value: TopicSessions = { topicId: "topic-1", sessions };
+  const value: TopicSessions = { topicId: "topic-1", sessions, terminals, tabOrder };
   await act(async () => {
     entry.listener({ kind: "value", value });
   });
@@ -118,6 +132,22 @@ function tab(name: string): HTMLButtonElement {
   );
   if (!button) {
     throw new Error(`Tab not found: ${name}`);
+  }
+  return button;
+}
+
+function tabLabels(): string[] {
+  return [...(host?.querySelectorAll('[role="tab"]') ?? [])]
+    .map((candidate) => candidate.textContent?.trim() ?? "")
+    .filter((label) => label !== "");
+}
+
+function homeButton(name: string): HTMLButtonElement {
+  const button = [...(homeRegion()?.querySelectorAll("button") ?? [])].find(
+    (candidate) => candidate.textContent?.trim() === name,
+  );
+  if (!button) {
+    throw new Error(`Home button not found: ${name}`);
   }
   return button;
 }
@@ -227,4 +257,45 @@ test("自動選択されたタブが終了したら、他の active なタブが
   await deliverSessions([second]);
   expect(tab("Home").getAttribute("aria-selected")).toBe("true");
   expect(homeRegion()).not.toBeNull();
+});
+
+test("先頭のタブが素のターミナルなら、初期表示でそのターミナルを選ぶ", async () => {
+  await renderPanel();
+  await deliverSessions(
+    [makeActiveSession("s1", "rt-1", "First session")],
+    [{ terminalRuntimeId: "shell-1", number: 1 }],
+    ["shell-1", "s1"],
+  );
+
+  expect(tabLabels()).toEqual(["Terminal 1", "First session"]);
+  expect(tab("Terminal 1").getAttribute("aria-selected")).toBe("true");
+  expect(terminalView("shell-1")).not.toBeNull();
+});
+
+test("Home の Open Terminal は素のターミナルを起動してそのタブを選び、Sessions には並べない", async () => {
+  await renderPanel();
+  const inactive: TopicSessionItem = {
+    ...makeActiveSession("s1", "rt-1", "Old session"),
+    state: "inactive",
+    terminalRuntimeId: null,
+  };
+  await deliverSessions([inactive]);
+  expect(invoke).not.toHaveBeenCalledWith("sessions:openTerminal", "topic-1");
+
+  await act(async () => {
+    homeButton("Open Terminal").click();
+  });
+  expect(invoke).toHaveBeenCalledWith("sessions:openTerminal", "topic-1");
+  await deliverSessions([inactive], [{ terminalRuntimeId: "shell-2", number: 2 }]);
+  expect(tab("Terminal 2").getAttribute("aria-selected")).toBe("true");
+  expect(terminalView("shell-2")).not.toBeNull();
+
+  await act(async () => {
+    tab("Home").click();
+  });
+  expect(
+    [...(homeRegion()?.querySelectorAll('[role="listitem"]') ?? [])].map((row) =>
+      row.getAttribute("aria-label"),
+    ),
+  ).toEqual(["Old session"]);
 });

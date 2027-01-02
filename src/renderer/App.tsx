@@ -9,13 +9,12 @@ import {
   useState,
 } from "react";
 import type { LayoutState } from "../shared/layout";
-import type { TopicListItem, SidebarSelection } from "../shared/topics";
+import type { TopicListItem } from "../shared/topics";
 import type { RepoListItem } from "../shared/worktrees";
 import { ErrorsRow } from "./components/ErrorsRow";
 import { ProviderPlanUsageRows } from "./components/ProviderPlanUsageRows";
 import { RepoList } from "./components/RepoList";
 import { YuruUpdateRow } from "./components/YuruUpdateRow";
-import { MainView } from "./components/MainView";
 import { TopicView } from "./components/TopicView";
 import type { PaneResize } from "./components/ViewColumns";
 import { EmptyState } from "./lib/EmptyState";
@@ -33,29 +32,6 @@ const MIN_PANE_WIDTH_PX = 220;
 const MIN_CENTER_COLUMN_WIDTH_PX = 520;
 const MIN_EMPTY_CENTER_COLUMN_WIDTH_PX = 640;
 
-function getFallbackSelection(
-  repos: readonly RepoListItem[],
-  topics: readonly TopicListItem[],
-  repoId: string | null,
-): SidebarSelection | null {
-  const topic = topics.find((entry) => entry.repoId === repoId) ?? topics.at(0);
-  if (topic) {
-    return { kind: "topic", topicId: topic.topicId };
-  }
-  const repo = repos.find((entry) => entry.id === repoId) ?? repos.at(0);
-  return repo ? { kind: "main", repoId: repo.id } : null;
-}
-
-function isAvailable(
-  selection: SidebarSelection,
-  repos: readonly RepoListItem[],
-  topics: readonly TopicListItem[],
-): boolean {
-  return selection.kind === "main"
-    ? repos.some((repo) => repo.id === selection.repoId)
-    : topics.some((topic) => topic.topicId === selection.topicId);
-}
-
 export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const reposLive = useLive("worktrees:repoList");
@@ -68,42 +44,27 @@ export function App() {
     topicsLive.value !== undefined &&
     !topicsLive.failed;
 
-  const [selection, setSelection] = useState<SidebarSelection | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [selectionRestored, setSelectionRestored] = useState(false);
   if (!selectionRestored && loaded) {
     setSelectionRestored(true);
-    const saved = topicsLive.value?.selection ?? null;
-    setSelection(saved && isAvailable(saved, repos, topics) ? saved : null);
+    setSelectedTopicId(topicsLive.value?.selectedTopicId ?? null);
   }
-  if (loaded && selection !== null && !isAvailable(selection, repos, topics)) {
-    setSelection(getFallbackSelection(repos, topics, null));
+  if (
+    loaded &&
+    selectedTopicId !== null &&
+    !topics.some((topic) => topic.topicId === selectedTopicId)
+  ) {
+    setSelectedTopicId(null);
   }
 
-  const select = useCallback((next: SidebarSelection): void => {
-    setSelection(next);
-    void invoke("topics:saveSelection", next);
+  const selectTopic = useCallback((topicId: string): void => {
+    setSelectedTopicId(topicId);
+    void invoke("topics:saveSelectedTopic", topicId);
   }, []);
-  const selectMain = useCallback((repoId: string) => select({ kind: "main", repoId }), [select]);
-  const selectTopic = useCallback(
-    (topicId: string) => select({ kind: "topic", topicId }),
-    [select],
-  );
-  const handleTopicClosing = useCallback(
-    (topic: TopicListItem): void => {
-      if (selection?.kind !== "topic" || selection.topicId !== topic.topicId) {
-        return;
-      }
-      const next = getFallbackSelection(
-        repos,
-        topics.filter((entry) => entry.topicId !== topic.topicId),
-        topic.repoId,
-      );
-      if (next) {
-        select(next);
-      }
-    },
-    [repos, select, selection, topics],
-  );
+  const handleTopicClosing = useCallback((topicId: string): void => {
+    setSelectedTopicId((prev) => (prev === topicId ? null : prev));
+  }, []);
 
   const [layout, setLayout] = useState(DEFAULT_LAYOUT);
   const layoutRef = useRef(layout);
@@ -168,9 +129,6 @@ export function App() {
     [saveLayout, updateLayout],
   );
 
-  const selectedMainRepoId = selection?.kind === "main" ? selection.repoId : null;
-  const selectedTopicId = selection?.kind === "topic" ? selection.topicId : null;
-
   const handleSidebarResizeStart = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {
       event.preventDefault();
@@ -183,7 +141,7 @@ export function App() {
       runPointerDrag(
         "col-resize",
         (moveEvent) => {
-          const reservedViewWidth = selection
+          const reservedViewWidth = selectedTopicId
             ? MIN_CENTER_COLUMN_WIDTH_PX
             : MIN_EMPTY_CENTER_COLUMN_WIDTH_PX;
           const maxWidth = Math.max(MIN_PANE_WIDTH_PX, appWidth - reservedViewWidth);
@@ -198,7 +156,7 @@ export function App() {
         saveLayout,
       );
     },
-    [saveLayout, selection, updateLayout],
+    [saveLayout, selectedTopicId, updateLayout],
   );
 
   return (
@@ -224,8 +182,7 @@ export function App() {
           <RepoList
             repos={repos}
             topics={topics}
-            selection={selection}
-            onSelectMain={selectMain}
+            selectedTopicId={selectedTopicId}
             onSelectTopic={selectTopic}
             onTopicClosing={handleTopicClosing}
           />
@@ -239,16 +196,6 @@ export function App() {
         label="Resize sidebar"
         onResizeStart={handleSidebarResizeStart}
       />
-      {repos.map((repo) => (
-        <Activity key={repo.id} mode={repo.id === selectedMainRepoId ? "visible" : "hidden"}>
-          <MainView
-            repoId={repo.id}
-            worktreeId={repo.mainWorktree.worktreeId}
-            githubRepoSlug={repo.githubRepoSlug ?? null}
-            paneResize={paneResize}
-          />
-        </Activity>
-      ))}
       {topics.map((topic) => {
         const repo = repos.find((entry) => entry.id === topic.repoId);
         return (
@@ -267,7 +214,7 @@ export function App() {
           )
         );
       })}
-      {!selectedMainRepoId && !selectedTopicId && (
+      {!selectedTopicId && (
         <main className={styles.appEmpty}>
           <EmptyState>Select a topic</EmptyState>
         </main>

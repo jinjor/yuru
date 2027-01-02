@@ -4,7 +4,7 @@ import {
   createCommittedRepo,
   createE2eContext,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   visibleWorktreeView,
   writeFiles,
@@ -25,7 +25,7 @@ test("Files のファイルとディレクトリ、Changes のファイルを Te
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const sessionView = visibleWorktreeView(window);
     // 落とした先は xterm の要素。drop はその外側の Yuru の要素が受け取る。

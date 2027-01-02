@@ -9,7 +9,7 @@ import {
   createGitWorktree,
   expectPreviewPath,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   seedTopics,
   topicCard,
@@ -69,7 +69,7 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
       // 実ブラウザの代わりに OS に渡された URL を記録する。
       const openedUrls = await stubOpenExternal(app);
       const appUrl = window.url();
-      await openMainTerminal(window);
+      await openTopicTerminal(window);
 
       await window.getByRole("tab", { name: entry, exact: true }).click();
       if (entry === "Files") {
@@ -169,7 +169,7 @@ test("HTML の自動処理・偽クリック・通常のボタンから外部ブ
     app = launched.app;
     const window = launched.window;
     const openedUrls = await stubOpenExternal(app);
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /).contentFrame();
@@ -220,7 +220,7 @@ test("相対リンクで移動した HTML でもリンク操作を確認し、�
     app = launched.app;
     const window = launched.window;
     const openedUrls = await stubOpenExternal(app);
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /).contentFrame();
@@ -268,7 +268,7 @@ test("コードパネルヘッダーのブラウザで開くボタンは HTML �
         throw new Error("stubbed in e2e");
       };
     });
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "README.md", exact: true }).click();

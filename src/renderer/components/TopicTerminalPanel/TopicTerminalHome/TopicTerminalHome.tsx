@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { Unlink } from "lucide-react";
+import { Terminal as TerminalIcon, Unlink } from "lucide-react";
 import { AGENT_LABELS, type AgentId } from "../../../../shared/agents";
 import type { TopicSessionItem } from "../../../../shared/sessions";
 import type { TerminalRuntimeId } from "../../../../shared/terminal-runtimes";
@@ -18,6 +18,7 @@ interface TopicTerminalHomeProps {
   onDetachSession: (sessionId: string) => void;
   onReorderSessions: (sessionIds: string[]) => void;
   onCreateSession: (provider: AgentId) => void;
+  onOpenTerminal: () => void;
 }
 
 export function TopicTerminalHome({
@@ -27,6 +28,7 @@ export function TopicTerminalHome({
   onDetachSession,
   onReorderSessions,
   onCreateSession,
+  onOpenTerminal,
 }: TopicTerminalHomeProps) {
   const [installedAgents, setInstalledAgents] = useState(noInstalledAgents);
   useEffect(() => {
@@ -65,19 +67,26 @@ export function TopicTerminalHome({
           </ReorderGroup>
         )}
         <HomeSection label="New session">
-          <div className={styles.newSessionActions}>
+          <div className={styles.homeActions}>
             {installedAgents.map((provider) => (
-              <button
-                type="button"
+              <HomeAction
                 key={provider}
-                className={styles.newSessionAction}
-                onClick={() => onCreateSession(provider)}
+                icon={<ProviderDot provider={provider} />}
+                label={AGENT_LABELS[provider]}
                 title={`Start new ${AGENT_LABELS[provider]} session`}
-              >
-                <ProviderDot provider={provider} />
-                <span className={styles.newSessionActionLabel}>{AGENT_LABELS[provider]}</span>
-              </button>
+                onClick={() => onCreateSession(provider)}
+              />
             ))}
+          </div>
+        </HomeSection>
+        <HomeSection label="Terminal">
+          <div className={styles.homeActions}>
+            <HomeAction
+              icon={<TerminalIcon size={14} strokeWidth={2} aria-hidden="true" />}
+              label="Open Terminal"
+              title="Open a terminal at the repository root"
+              onClick={onOpenTerminal}
+            />
           </div>
         </HomeSection>
       </div>
@@ -94,6 +103,22 @@ function HomeSection({ label, children }: { label: string; children: ReactNode }
       </div>
       {children}
     </div>
+  );
+}
+
+interface HomeActionProps {
+  icon: ReactNode;
+  label: string;
+  title: string;
+  onClick: () => void;
+}
+
+function HomeAction({ icon, label, title, onClick }: HomeActionProps) {
+  return (
+    <button type="button" className={styles.homeAction} onClick={onClick} title={title}>
+      {icon}
+      <span className={styles.homeActionLabel}>{label}</span>
+    </button>
   );
 }
 

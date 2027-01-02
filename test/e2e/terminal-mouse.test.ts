@@ -4,15 +4,14 @@ import {
   closeYuru,
   createCommittedRepo,
   createE2eContext,
+  createTopic,
   launchWindow,
+  openTerminalFromHome,
   repoGroup,
+  topicCard,
   visibleWorktreeView,
   writeMetadata,
 } from "./helpers";
-
-function mainTerminalCard(window: Page, repo: string) {
-  return repoGroup(window, repo).getByRole("option", { name: "main", exact: true });
-}
 
 async function exerciseMouse(window: Page): Promise<void> {
   const view = visibleWorktreeView(window);
@@ -79,8 +78,10 @@ for (const encoding of ["sgr", "legacy"]) {
       await app.evaluate(({ BrowserWindow }) => {
         BrowserWindow.getAllWindows()[0]!.setSize(1800, 1000);
       });
-      await mainTerminalCard(window, first).click();
-      await expect(visibleWorktreeView(window).locator(".xterm")).toBeVisible();
+      await createTopic(window, repoGroup(window, second), "second");
+      await openTerminalFromHome(window);
+      await createTopic(window, repoGroup(window, first), "first");
+      await openTerminalFromHome(window);
       await visibleWorktreeView(window).locator(".xterm").click();
       const fixture = path.join(context.repoRoot, "test/e2e/fixtures/mouse-tui.mjs");
       const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -88,14 +89,14 @@ for (const encoding of ["sgr", "legacy"]) {
       await window.keyboard.press("Enter");
       await exerciseMouse(window);
 
-      // 別 worktree を表示して戻ると、PTY の画面と入力モードが復元される。
+      // 別の topic を表示して戻ると、PTY の画面と入力モードが復元される。
       // 同じ TUI プロセスへのドラッグ・ホイール入力が続くことを確認する。
       for (let i = 0; i < 2; i++) {
-        await mainTerminalCard(window, second).click();
+        await topicCard(window, "second").click();
         await expect(visibleWorktreeView(window).locator(".xterm-rows")).toContainText(
           path.basename(second),
         );
-        await mainTerminalCard(window, first).click();
+        await topicCard(window, "first").click();
         await exerciseMouse(window);
       }
 

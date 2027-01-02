@@ -12,7 +12,7 @@ import {
   createCommittedRepo,
   createE2eContext,
   launchWindow,
-  mainCard,
+  openTerminalFromHome,
   newSessionButton,
   pushLiveValue,
   readLiveValue,
@@ -89,6 +89,16 @@ async function waitForResolvedSessions(context: E2eContext, count: number): Prom
     .toHaveLength(count);
 }
 
+async function dragTab(window: Page, tab: Locator, target: Locator): Promise<void> {
+  const tabBox = await tab.boundingBox();
+  const targetBox = await target.boundingBox();
+  const y = tabBox!.y + tabBox!.height / 2;
+  await window.mouse.move(tabBox!.x + tabBox!.width / 2, y);
+  await window.mouse.down();
+  await window.mouse.move(targetBox!.x + targetBox!.width / 2, y, { steps: 8 });
+  await window.mouse.up();
+}
+
 function cardSessionRows(window: Page, topicName: string): Locator {
   return topicCard(window, topicName).getByRole("list", { name: "Sessions" }).getByRole("listitem");
 }
@@ -99,7 +109,7 @@ test("Home から別々の provider の session を作って並べて動かせ�
   try {
     fixture = await launchWithTopic(context);
     const { window, repoDir, topicId } = fixture;
-    await expect(sessionHome(window).getByRole("heading")).toHaveText(["New session"]);
+    await expect(sessionHome(window).getByRole("heading")).toHaveText(["New session", "Terminal"]);
 
     await startSession(window, "Codex");
     await startSession(window, "Claude");
@@ -281,13 +291,7 @@ test("タブをドラッグすると Home とカードの session の並びも�
       (session) => session.sessionId,
     );
 
-    const firstBox = await tabs.nth(0).boundingBox();
-    const secondBox = await tabs.nth(1).boundingBox();
-    const y = secondBox!.y + secondBox!.height / 2;
-    await window.mouse.move(secondBox!.x + secondBox!.width / 2, y);
-    await window.mouse.down();
-    await window.mouse.move(firstBox!.x + firstBox!.width / 2, y, { steps: 8 });
-    await window.mouse.up();
+    await dragTab(window, tabs.nth(1), tabs.nth(0));
 
     await expect(tabs).toHaveText(["second session", "first session"]);
     await expect(cardSessionRows(window, "Sessions")).toHaveText(["second session", "first session"]);
@@ -298,6 +302,87 @@ test("タブをドラッグすると Home とカードの session の並びも�
         (await readTopics(context)).topics[0].sessions.map((session) => session.sessionId),
       )
       .toEqual([...sessionIdsBefore].reverse());
+  } finally {
+    await closeYuru(fixture?.app ?? null);
+    await context.cleanup();
+  }
+});
+
+test("素のターミナルのタブは session と混ぜて並べ替えられ、session の並びとカードの構造は変えない", async () => {
+  test.setTimeout(60_000);
+  const context = await createE2eContext();
+  let fixture: SessionsFixture | null = null;
+  try {
+    fixture = await launchWithTopic(context);
+    const { window } = fixture;
+    const tabs = terminalRuntimeTabs(window);
+    const card = topicCard(window, "Sessions");
+    await startSession(window, "Codex");
+    await waitForResolvedSessions(context, 1);
+    await typeLine(window, "say first session");
+    await terminalHomeTab(window).click();
+    await openTerminalFromHome(window);
+    await startSession(window, "Codex");
+    await waitForResolvedSessions(context, 2);
+    await typeLine(window, "say second session");
+    await expect(tabs).toHaveText(["first session", "Terminal 1", "second session"], {
+      timeout: 10_000,
+    });
+    await expect(card.getByText("+ terminal", { exact: true })).toBeVisible();
+    const sessionIds = (await readTopics(context)).topics[0].sessions.map(
+      (session) => session.sessionId,
+    );
+    const storedSessionIds = async () =>
+      (await readTopics(context)).topics[0].sessions.map((session) => session.sessionId);
+
+    await dragTab(window, tabs.nth(1), tabs.nth(0));
+    await expect(tabs).toHaveText(["Terminal 1", "first session", "second session"]);
+    await expect(cardSessionRows(window, "Sessions")).toHaveText(["first session", "second session"]);
+    await expect(card).toHaveText(/first session.*second session.*\+ terminal$/s);
+    expect(await storedSessionIds()).toEqual(sessionIds);
+
+    await dragTab(window, tabs.nth(2), tabs.nth(0));
+    await expect(tabs).toHaveText(["second session", "Terminal 1", "first session"]);
+    await expect(cardSessionRows(window, "Sessions")).toHaveText(["second session", "first session"]);
+    await expect(card).toHaveText(/second session.*first session.*\+ terminal$/s);
+    await expect.poll(storedSessionIds).toEqual([...sessionIds].reverse());
+    await terminalHomeTab(window).click();
+    await expect(sessionRows(window)).toHaveText([/^second session/, /^first session/]);
+
+    await openTerminalFromHome(window);
+    await expect(card.getByText("+ 2 terminals", { exact: true })).toBeVisible();
+    await dragTab(window, tabs.nth(3), tabs.nth(0));
+    const reordered = ["Terminal 2", "second session", "Terminal 1", "first session"];
+    await expect(tabs).toHaveText(reordered);
+
+    // 画面を読み込み直しても、アプリが動いている間は並びが残り、先頭のタブが選ばれる。
+    await window.reload();
+    await expect(tabs).toHaveText(reordered);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(terminal(window)).toBeVisible();
+  } finally {
+    await closeYuru(fixture?.app ?? null);
+    await context.cleanup();
+  }
+});
+
+test("素のターミナルから yuru CLI で始めた session は、その topic に加わる", async () => {
+  const context = await createE2eContext();
+  let fixture: SessionsFixture | null = null;
+  try {
+    fixture = await launchWithTopic(context);
+    const { window, topicId } = fixture;
+    await openTerminalFromHome(window);
+    await typeLine(
+      window,
+      `${JSON.stringify(process.execPath)} "$YURU_CLI" session create --provider codex`,
+    );
+    await expect(cardSessionRows(window, "Sessions")).toHaveCount(1, { timeout: 15_000 });
+    await expect(terminalRuntimeTabs(window)).toHaveCount(2);
+    await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
+    const [launched] = await waitForLaunches(context.tmpHome, 1);
+    expect(launched).toMatchObject({ kind: "start", provider: "codex", topicId });
+    expect((await readTopics(context)).topics).toHaveLength(1);
   } finally {
     await closeYuru(fixture?.app ?? null);
     await context.cleanup();
@@ -322,7 +407,7 @@ test("yuru CLI で始めた子 session は同じ topic に加わり、yuru を�
     // 子 session のタブは増えるが、表示中のタブは変わらない。
     await expect(terminalRuntimeTabs(window)).toHaveCount(2);
     await expect(terminalRuntimeTabs(window).first()).toHaveAttribute("aria-selected", "true");
-    await expect(sidebar(window).getByRole("option")).toHaveCount(2);
+    await expect(sidebar(window).getByRole("option")).toHaveCount(1);
     const launches = await waitForLaunches(context.tmpHome, 2);
     expect(launches[1]).toMatchObject({ kind: "start", topicId });
     expect(launches[1].args).toContain("Write the release notes");
@@ -363,14 +448,16 @@ test("yuru CLI で始めた子 session は同じ topic に加わり、yuru を�
     await expect(terminalHomeTab(window)).toHaveAttribute("aria-selected", "false");
     await expect(terminal(window)).toContainText("FAKE_CLAUDE started", { timeout: 10_000 });
 
-    // main の素のターミナルで agent の CLI を直接起動しても、どの topic の session にもならない。
-    await mainCard(window).click();
-    await expect(terminal(window)).toBeVisible({ timeout: 10_000 });
+    // topic の素のターミナルで agent の CLI を直接起動しても、topic の session にはならない。
+    await topicCard(window, "Sessions").click();
+    await terminalHomeTab(window).click();
+    await openTerminalFromHome(window);
     await typeLine(window, "codex");
     await waitForLaunches(context.tmpHome, 4);
-    await topicCard(window, "Sessions").click();
     await expect(cardSessionRows(window, "Sessions")).toHaveCount(2);
-    await expect(terminalRuntimeTabs(window)).toHaveCount(2);
+    await expect(terminalRuntimeTabs(window)).toHaveCount(3);
+    await terminalHomeTab(window).click();
+    await expect(sessionRows(window)).toHaveCount(2);
     expect((await readTopics(context)).topics).toHaveLength(2);
   } finally {
     await closeYuru(fixture?.app ?? null);

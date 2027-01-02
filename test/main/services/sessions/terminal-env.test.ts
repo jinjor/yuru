@@ -10,7 +10,7 @@ const terminalEnvOptions = {
   apiSocketPath: "/tmp/yuru/run/123.sock",
   repoPath: "/repo",
   yuruCliPath: "/app/scripts/yuru-cli/index.mjs",
-  topicId: null,
+  topicId: "topic-1",
   gitTraceEndpoint: null,
 };
 
@@ -141,7 +141,7 @@ test("createTerminalEnv は親 agent の AI_AGENT マーカーを渡さない", 
 });
 
 test("createTerminalEnv は Yuru API と CLI と repo の位置、topic の ID を注入する", () => {
-  const env = createTerminalEnv({}, agents, { ...terminalEnvOptions, topicId: "topic-1" });
+  const env = createTerminalEnv({}, agents, terminalEnvOptions);
 
   assert.equal(env.YURU_API_SOCKET, terminalEnvOptions.apiSocketPath);
   assert.equal(env.YURU_CLI, terminalEnvOptions.yuruCliPath);
@@ -162,19 +162,18 @@ test("createTerminalEnv は親の Yuru の端末から受け継いだ repo・wor
 
   assert.equal(env.YURU_REPO_PATH, "/repo");
   assert.equal(env.YURU_WORKTREE_PATH, undefined);
-  assert.equal(env.YURU_TOPIC_ID, undefined);
+  assert.equal(env.YURU_TOPIC_ID, "topic-1");
 });
 
-test("createTerminalEnv は topic の session の端末にだけ Trace2 の送り先を渡し、受け継いだ値は残さない", () => {
+test("createTerminalEnv は Trace2 の送り先を渡し、送り先が無ければ受け継いだ値も残さない", () => {
   const inherited = { GIT_TRACE2_EVENT: "af_unix:stream:/tmp/parent.sock" };
 
-  const session = createTerminalEnv(inherited, agents, {
+  const watched = createTerminalEnv(inherited, agents, {
     ...terminalEnvOptions,
-    topicId: "topic-1",
     gitTraceEndpoint: "af_unix:stream:/tmp/session.sock",
   });
-  const shell = createTerminalEnv(inherited, agents, terminalEnvOptions);
+  const unwatched = createTerminalEnv(inherited, agents, terminalEnvOptions);
 
-  assert.equal(session.GIT_TRACE2_EVENT, "af_unix:stream:/tmp/session.sock");
-  assert.equal(shell.GIT_TRACE2_EVENT, undefined);
+  assert.equal(watched.GIT_TRACE2_EVENT, "af_unix:stream:/tmp/session.sock");
+  assert.equal(unwatched.GIT_TRACE2_EVENT, undefined);
 });

@@ -9,7 +9,7 @@ import {
   expectPreviewPath,
   fileSearch,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
@@ -28,7 +28,7 @@ test("Cmd+P でファイル検索パレットを開き選択したファイル�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+P");
     await expect(window.getByPlaceholder("Search files by name")).toBeVisible();
@@ -61,7 +61,7 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await expect(
@@ -106,7 +106,7 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
 
     let launched = await launchWindow(context);
     app = launched.app;
-    await openMainTerminal(launched.window);
+    await openTopicTerminal(launched.window);
 
     await openFromPalette(launched.window, "recent-one", "src/recent-one.ts");
     await openFromPalette(launched.window, "recent-two", "src/recent-two.ts");
@@ -160,7 +160,7 @@ test("ファイル検索パレットは Enter で先頭候補を開ける", asyn
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+P");
     await window.getByPlaceholder("Search files by name").fill("target");
@@ -189,7 +189,7 @@ test("code search は複数結果から別の一致行を開ける", async () =>
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("YURU_MULTI_MATCH");
@@ -225,7 +225,7 @@ test("code search は空クエリと no results を表示する", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
@@ -262,7 +262,7 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     const input = window.getByPlaceholder("Search code");
@@ -309,7 +309,7 @@ test("code search は大文字と小文字の区別を切り替えられる", as
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     const input = window.getByPlaceholder("Search code");

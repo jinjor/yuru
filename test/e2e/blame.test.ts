@@ -7,7 +7,7 @@ import {
   expectPreviewPath,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   visibleWorktreeView,
   writeFiles,
@@ -28,7 +28,7 @@ test("閲覧モードで行をクリックすると行末に blame が出て、�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -83,7 +83,7 @@ test("クリックした場所に注記が出ても、マウスを動かすま�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -136,7 +136,7 @@ test("注記が行に入りきらなくても、行は折り返さず右端で�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -169,7 +169,7 @@ test("ファイルの中身を変えずに commit を作り直すと、blame を
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -203,7 +203,7 @@ test("行指定で開くとその行の blame が出て、別の行をクリッ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await window.keyboard.press("Meta+Shift+F");

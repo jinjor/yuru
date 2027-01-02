@@ -16,7 +16,7 @@ import {
   fileSearch,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
@@ -36,7 +36,7 @@ test("Files タブで追跡ファイルを表示しクリックしたファイ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(window.getByRole("treeitem", { name: "README.md", exact: true })).toBeVisible();
@@ -81,7 +81,7 @@ test("gitignore されたファイルのプレビューも書き換えに追従�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "out", exact: true }).click();
@@ -121,7 +121,7 @@ test("Files / Search から開いた差分でも Reviewed を切り替えられ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "stable.ts", exact: true }).click();
@@ -171,7 +171,7 @@ test("Changes タブで変更ファイルと未追跡ファイルを表示し di
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await expect(
       window.getByRole("tab", { name: "Changes", exact: true, selected: true }),
@@ -225,7 +225,7 @@ test("Markdown プレビューの内容が変わらない定期更新では選�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "README.md" }).click();
     await window
@@ -274,7 +274,7 @@ tags:
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "README.md", exact: true }).click();
@@ -347,7 +347,7 @@ status.textContent =
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "mock", exact: true }).click();
@@ -385,7 +385,7 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const sessionView = visibleWorktreeView(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -410,12 +410,12 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
       sessionView.getByRole("treeitem", { name: "task-only.txt", exact: true }),
     ).toBeVisible();
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(
       sessionView.getByRole("treeitem", { name: "main-dir", exact: true }),
     ).toBeVisible();
-    // main worktree は keep-alive されるので、切り替え前の展開状態も残る。
+    // topic の画面は keep-alive されるので、切り替え前の展開状態も残る。
     await expect(
       sessionView.getByRole("treeitem", { name: "main-only.txt", exact: true }),
     ).toBeVisible();
@@ -443,7 +443,7 @@ test("Changed dirs で変更ファイルのディレクトリだけを展開し 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("button", { name: "Changed dirs" }).click();
@@ -480,7 +480,7 @@ test("開いたファイルを Files ツリーで展開して表示し、手動�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const filesTab = window.getByRole("tab", { name: "Files", exact: true });
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
@@ -535,7 +535,7 @@ test("Files が hidden の間に追加されたファイルを古い directory c
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const filesTab = window.getByRole("tab", { name: "Files", exact: true });
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
@@ -583,7 +583,7 @@ test("Changes タブは staged と unstaged を別セクションで表示し、
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     // header: label + 合計行数 (file 数は Changes badge にだけ出す)
     const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
@@ -628,7 +628,7 @@ test("Changes タブは変更が無いと No changes を表示する", async () 
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await expect(
       visibleWorktreeView(window).getByText("No changes", { exact: true }),
@@ -654,7 +654,7 @@ test("default branch が無ければ Committed に明示する", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const committedSection = window.getByRole("group", { name: "Committed", exact: true });
     await expect(
@@ -817,7 +817,7 @@ test("Changes タブは削除ファイルを D として表示し diff を開く
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const changeItem = window.getByRole("option", { name: "delete-me.txt" });
     await expect(changeItem).toContainText("D", { timeout: 10_000 });

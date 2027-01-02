@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Terminal as TerminalIcon } from "lucide-react";
 import type { Result, UnexpectedError } from "../../../shared/result";
 import type { StartedTerminalRuntime } from "../../../shared/sessions";
 import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes";
@@ -12,7 +13,7 @@ import { TerminalPanel, type TerminalTab } from "../TerminalPanel";
 import { RateLimitStopBar } from "./RateLimitStopBar";
 import { SessionProviderDot } from "../SessionProviderDot";
 import { TopicTerminalHome } from "./TopicTerminalHome";
-import { sortSessionsByIds, reorderSessionsByTabDrop } from "./sessionOrder";
+import { dropSession, dropTab, sortByIds } from "./tabOrder";
 
 type StartResult = Result<StartedTerminalRuntime, { kind: "already-starting" } | UnexpectedError>;
 
@@ -51,14 +52,16 @@ export function TopicTerminalPanel({
   githubRepoSlug,
 }: TopicTerminalPanelProps) {
   const showErrorToast = useErrorToast();
-  const liveSessions = useLive("sessions:topicSessions", topicId).value?.sessions;
+  const live = useLive("sessions:topicSessions", topicId).value;
   const [pendingOrder, setPendingOrder] = useState<{ token: object; ids: string[] } | null>(null);
-  const sessions =
-    liveSessions && pendingOrder ? sortSessionsByIds(liveSessions, pendingOrder.ids) : liveSessions;
-  const tabs: TerminalTab[] = (sessions ?? []).flatMap((session) =>
+  const tabOrder = pendingOrder?.ids ?? live?.tabOrder ?? [];
+  const sessions = live && sortByIds(live.sessions, (session) => session.sessionId, tabOrder);
+  const sessionIds = (sessions ?? []).map((session) => session.sessionId);
+  const sessionTabs: TerminalTab[] = (sessions ?? []).flatMap((session) =>
     session.state === "active" && session.terminalRuntimeId
       ? [
           {
+            tabId: session.sessionId,
             terminalRuntimeId: session.terminalRuntimeId,
             label: session.preview || "(no messages)",
             leading: (
@@ -68,14 +71,21 @@ export function TopicTerminalPanel({
                 activityState={session.activityState}
               />
             ),
-            reorderId: session.sessionId,
           },
         ]
       : [],
   );
+  const shellTabs: TerminalTab[] = (live?.terminals ?? []).map(({ terminalRuntimeId, number }) => ({
+    tabId: terminalRuntimeId,
+    terminalRuntimeId,
+    label: `Terminal ${number}`,
+    leading: <TerminalIcon size={13} strokeWidth={2} aria-hidden="true" />,
+  }));
+  const tabs = sortByIds([...sessionTabs, ...shellTabs], (tab) => tab.tabId, tabOrder);
+  const tabIds = tabs.map((tab) => tab.tabId);
 
   const [selection, setSelection] = useState<TerminalSelection>({ kind: "initial" });
-  if (selection.kind === "initial" && liveSessions !== undefined) {
+  if (selection.kind === "initial" && live !== undefined) {
     setSelection(updateTerminalSelection(selection, tabs[0]?.terminalRuntimeId ?? null));
   }
   const selectedTerminalRuntimeId =
@@ -98,7 +108,7 @@ export function TopicTerminalPanel({
     }
   };
 
-  const startSession = (start: () => Promise<StartResult>): Promise<void> =>
+  const startRuntime = (start: () => Promise<StartResult>): Promise<void> =>
     runExclusive(async () => {
       const result = await start();
       if (!result.ok) {
@@ -112,10 +122,10 @@ export function TopicTerminalPanel({
       selectTerminalRuntime(result.data.terminalRuntimeId);
     });
 
-  const reorderSessions = (sessionIds: string[]): void => {
+  const reorderTabs = (ids: string[]): void => {
     const token = {};
-    setPendingOrder({ token, ids: sessionIds });
-    void invoke("sessions:reorder", topicId, sessionIds).then(() => {
+    setPendingOrder({ token, ids });
+    void invoke("sessions:reorderTabs", topicId, ids).then(() => {
       setPendingOrder((prev) => (prev?.token === token ? null : prev));
     });
   };
@@ -125,10 +135,9 @@ export function TopicTerminalPanel({
       tabs={tabs}
       selectedTerminalRuntimeId={selectedTerminalRuntimeId}
       onSelectTerminalRuntime={selectTerminalRuntime}
-      onReorderTabs={(tabSessionIds, movedSessionId) => {
-        const sessionIds = (sessions ?? []).map((session) => session.sessionId);
-        reorderSessions(reorderSessionsByTabDrop(sessionIds, tabSessionIds, movedSessionId));
-      }}
+      onReorderTabs={(droppedTabIds, movedTabId) =>
+        reorderTabs(dropTab(sessionIds, droppedTabIds, movedTabId))
+      }
       renderActions={(terminalRuntimeId) => (
         <OpenOnMobileButton terminalRuntimeId={terminalRuntimeId} />
       )}
@@ -154,16 +163,21 @@ export function TopicTerminalPanel({
           sessions={sessions}
           onSelectSession={selectTerminalRuntime}
           onResumeSession={(sessionId) => {
-            void startSession(() => invoke("sessions:resume", topicId, sessionId));
+            void startRuntime(() => invoke("sessions:resume", topicId, sessionId));
           }}
           onDetachSession={(sessionId) => {
             void runExclusive(async () => {
               await invoke("sessions:detach", topicId, sessionId);
             });
           }}
-          onReorderSessions={reorderSessions}
+          onReorderSessions={(droppedSessionIds) =>
+            reorderTabs(dropSession(droppedSessionIds, tabIds))
+          }
           onCreateSession={(provider) => {
-            void startSession(() => invoke("sessions:create", topicId, provider));
+            void startRuntime(() => invoke("sessions:create", topicId, provider));
+          }}
+          onOpenTerminal={() => {
+            void startRuntime(() => invoke("sessions:openTerminal", topicId));
           }}
         />
       )}

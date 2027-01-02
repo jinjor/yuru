@@ -5,9 +5,9 @@ import {
   createCommittedRepo,
   createE2eContext,
   createEmptyRepo,
-  gitOutput,
+  createTopic,
   launchWindow,
-  mainCard,
+  openTopicTerminal,
   readMetadata,
   readTopics,
   registerRepo,
@@ -16,6 +16,7 @@ import {
   seedTopics,
   sidebar,
   sidebarCards,
+  terminalRuntimeTabs,
   topicCard,
   writeMetadata,
 } from "./helpers";
@@ -54,7 +55,7 @@ test("repo 未登録なら空状態とセッション未選択メッセージが
 });
 
 
-test("登録済み repo は名前と path と main terminal カードを表示する", async () => {
+test("登録済み repo は名前と path を表示し、topic が無ければカードを出さない", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -69,32 +70,18 @@ test("登録済み repo は名前と path と main terminal カードを表示�
     ]);
     await expect(sidebar(window).getByText(repoDir, { exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "New topic" })).toBeEnabled();
+    await expect(sidebarCards(window)).toHaveCount(0);
+    await expect(window.getByRole("main")).toContainText("Select a topic");
 
-    const main = mainCard(window);
-    await expect(main).toContainText("main");
-    await expect(main).toContainText("terminal");
-    // main は削除も並び替えもできないので、メニューを持たない。
-    await expect(main.getByRole("button", { name: "More actions" })).toHaveCount(0);
-    const headCommittedAt =
-      Number(gitOutput(["show", "-s", "--format=%ct", "HEAD"], repoDir).trim()) * 1000;
-    await expect(main.getByRole("time")).toHaveText(formatHeadCommittedAt(headCommittedAt));
-    await expect(sidebarCards(window)).toHaveCount(1);
+    await createTopic(window, repoGroup(window, repoDir), "first topic");
+    await expect(sidebarCards(window)).toHaveText([/^first topic/]);
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
 
-
-function formatHeadCommittedAt(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(
-    date.getMinutes(),
-  )}`;
-}
-
-test("コミット無し repo は main worktree を no commits 表示にする", async () => {
+test("コミット無し repo も登録でき、topic を作ってターミナルを開ける", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -107,14 +94,13 @@ test("コミット無し repo は main worktree を no commits 表示にする",
     await expect(sidebar(window).getByRole("heading", { level: 3 })).toHaveText([
       path.basename(repoDir),
     ]);
-    await expect(mainCard(window)).toContainText("(no commits)");
-    await expect(mainCard(window)).toContainText("terminal");
+    await openTopicTerminal(window);
+    await expect(terminalRuntimeTabs(window)).toHaveText(["Terminal 1"]);
   } finally {
     await closeYuru(app);
     await context.cleanup();
   }
 });
-
 
 test("複数 repo を登録するとそれぞれの repo 行を表示する", async () => {
   const context = await createE2eContext();
@@ -205,7 +191,7 @@ test("repo 行を HTML プレビューの上までドラッグして離しても
     app = launched.app;
     const window = launched.window;
 
-    await repoGroup(window, firstRepo).getByRole("option", { name: "main" }).click();
+    await createTopic(window, repoGroup(window, firstRepo), "preview");
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "index.html", exact: true }).click();
     const preview = window.getByTitle(/^Preview of /);
@@ -326,10 +312,10 @@ test("topic カードをドラッグすると同じ repo の中で並びが変�
     app = launched.app;
     const window = launched.window;
 
-    await expect(sidebarCards(window)).toHaveText([/^main/, /^first/, /^second/, /^third/]);
+    await expect(sidebarCards(window)).toHaveText([/^first/, /^second/, /^third/]);
     await dragCard(window, topicCard(window, "third"), topicCard(window, "first"));
 
-    await expect(sidebarCards(window)).toHaveText([/^main/, /^third/, /^first/, /^second/]);
+    await expect(sidebarCards(window)).toHaveText([/^third/, /^first/, /^second/]);
     // 並び替えは選択を変えない。
     await expect(sidebar(window).getByRole("option", { selected: true })).toHaveCount(0);
     await expect.poll(() => topicNames(context)).toEqual(["third", "first", "second"]);
@@ -339,7 +325,7 @@ test("topic カードをドラッグすると同じ repo の中で並びが変�
   }
 });
 
-test("topic カードは main より上にも、別の repo にも動かせない", async () => {
+test("topic カードは repo の行より上にも、別の repo にも動かせない", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -361,22 +347,22 @@ test("topic カードは main より上にも、別の repo にも動かせな�
     const window = launched.window;
     const firstCards = repoGroup(window, firstRepo).getByRole("option");
     const secondCards = repoGroup(window, secondRepo).getByRole("option");
-    await expect(firstCards).toHaveText([/^main/, /^a-first/, /^a-second/]);
+    await expect(firstCards).toHaveText([/^a-first/, /^a-second/]);
 
-    // main の位置まで上げても、main の後ろに留まる。
-    const mainBox = await mainCard(window, firstRepo).boundingBox();
+    // repo の行まで上げても、その repo の先頭に留まる。
+    const groupBox = await repoGroup(window, firstRepo).boundingBox();
     const cardBox = await topicCard(window, "a-second").boundingBox();
     const startX = cardBox!.x + cardBox!.width / 2;
     await window.mouse.move(startX, cardBox!.y + cardBox!.height / 2);
     await window.mouse.down();
-    await window.mouse.move(startX, mainBox!.y, { steps: 8 });
+    await window.mouse.move(startX, groupBox!.y, { steps: 8 });
     await window.mouse.up();
-    await expect(firstCards).toHaveText([/^main/, /^a-second/, /^a-first/]);
+    await expect(firstCards).toHaveText([/^a-second/, /^a-first/]);
 
     // 別の repo のカードの上で離しても、元の repo から出ない。
     await dragCard(window, topicCard(window, "a-first"), topicCard(window, "b-first"));
-    await expect(firstCards).toHaveText([/^main/, /^a-second/, /^a-first/]);
-    await expect(secondCards).toHaveText([/^main/, /^b-first/]);
+    await expect(firstCards).toHaveText([/^a-second/, /^a-first/]);
+    await expect(secondCards).toHaveText([/^b-first/]);
     await expect
       .poll(async () => (await readTopics(context)).topics.map((topic) => [topic.repoId, topic.name]))
       .toEqual([
@@ -402,10 +388,15 @@ test("repo を掴んで動かしている間は配下のカードの操作が発
         { id: "repo-2", repoPath: secondRepo },
       ],
     });
+    await seedTopics(context, [
+      { repoId: "repo-1", name: "a-topic" },
+      { repoId: "repo-2", name: "b-topic" },
+    ]);
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
 
+    await expect(sidebarCards(window)).toHaveCount(2);
     const heading = repoGroup(window, secondRepo).getByRole("heading", {
       name: path.basename(secondRepo),
       exact: true,
@@ -414,7 +405,7 @@ test("repo を掴んで動かしている間は配下のカードの操作が発
     await window.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await window.mouse.down();
     await window.mouse.move(box!.x + box!.width / 2, box!.y - 20, { steps: 4 });
-    // ドラッグ中に通り過ぎた main カードは選ばれない。
+    // ドラッグ中に通り過ぎた topic カードは選ばれない。
     await window.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + 40, { steps: 4 });
     await window.mouse.up();
     await expect(sidebar(window).getByRole("option", { selected: true })).toHaveCount(0);
@@ -430,7 +421,10 @@ test("カードはキーボードの Enter と Space で選べる", async () => 
   try {
     const repoDir = await createCommittedRepo(context);
     const repoId = await registerRepo(context, repoDir);
-    await seedTopics(context, [{ repoId, name: "keyboard" }]);
+    await seedTopics(context, [
+      { repoId, name: "keyboard" },
+      { repoId, name: "other" },
+    ]);
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
@@ -438,9 +432,9 @@ test("カードはキーボードの Enter と Space で選べる", async () => 
     await topicCard(window, "keyboard").focus();
     await window.keyboard.press("Enter");
     await expect(topicCard(window, "keyboard")).toHaveAttribute("aria-selected", "true");
-    await mainCard(window).focus();
+    await topicCard(window, "other").focus();
     await window.keyboard.press(" ");
-    await expect(mainCard(window)).toHaveAttribute("aria-selected", "true");
+    await expect(topicCard(window, "other")).toHaveAttribute("aria-selected", "true");
     await expect(topicCard(window, "keyboard")).toHaveAttribute("aria-selected", "false");
   } finally {
     await closeYuru(app);

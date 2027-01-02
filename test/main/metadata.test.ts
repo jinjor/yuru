@@ -60,7 +60,7 @@ function answerWorktrees(
 // GitHub の repository 名は引かない (origin が GitHub でない repo と同じ)。
 const noGitHubRepoSlug = async () => null;
 
-function runGit(args: string[], cwd: string, envOverrides: NodeJS.ProcessEnv = {}): void {
+function runGit(args: string[], cwd: string): void {
   // git hook 経由でテストが走ると GIT_DIR / GIT_WORK_TREE が設定されており、
   // そのまま継承すると一時リポジトリではなく本物のリポジトリを操作してしまう
   const env: NodeJS.ProcessEnv = {
@@ -69,7 +69,6 @@ function runGit(args: string[], cwd: string, envOverrides: NodeJS.ProcessEnv = {
     GIT_AUTHOR_EMAIL: "yuru@example.test",
     GIT_COMMITTER_NAME: "Yuru Test",
     GIT_COMMITTER_EMAIL: "yuru@example.test",
-    ...envOverrides,
   };
   delete env.GIT_DIR;
   delete env.GIT_WORK_TREE;
@@ -187,7 +186,6 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
         name: path.basename(repoA),
         branch: "main",
         headSha: null,
-        headCommittedAt: undefined,
         isMainWorktree: true,
       },
       taskWorktrees: [
@@ -197,7 +195,6 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
           name: "task-a",
           branch: "task-a",
           headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
-          headCommittedAt: undefined,
         },
         {
           worktreeId: buildWorktreeId("repo-1", taskB),
@@ -205,7 +202,6 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
           name: "task-b",
           branch: "task-b",
           headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
-          headCommittedAt: undefined,
         },
         {
           worktreeId: buildWorktreeId("repo-1", gitOnly),
@@ -213,7 +209,6 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
           name: "git-only",
           branch: "git-only",
           headSha: "abc1234abc1234abc1234abc1234abc1234abc12",
-          headCommittedAt: undefined,
         },
       ],
     },
@@ -226,7 +221,6 @@ test("loadRepoList は metadata の repo と Git worktree を一覧にして返�
         name: path.basename(repoB),
         branch: "main",
         headSha: null,
-        headCommittedAt: undefined,
         isMainWorktree: true,
       },
       taskWorktrees: [],
@@ -239,10 +233,7 @@ test("loadRepoList は main worktree を repo item に返す", async () => {
   fs.mkdirSync(repoPath);
   runGit(["init"], repoPath);
   runGit(["checkout", "-B", "main"], repoPath);
-  const committedAt = "2026-07-19T12:34:56+09:00";
-  runGit(["commit", "--allow-empty", "-m", "init"], repoPath, {
-    GIT_COMMITTER_DATE: committedAt,
-  });
+  runGit(["commit", "--allow-empty", "-m", "init"], repoPath);
   seed({
     repos: [{ id: "repo-1", repoPath }],
     taskWorktrees: [],
@@ -254,7 +245,6 @@ test("loadRepoList は main worktree を repo item に返す", async () => {
   assert.equal(result[0].mainWorktree.worktreeId, buildWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.worktreePath, repoPath);
   assert.equal(result[0].mainWorktree.branch, "main");
-  assert.equal(result[0].mainWorktree.headCommittedAt, Date.parse(committedAt));
   assert.equal(result[0].mainWorktree.isMainWorktree, true);
 });
 
@@ -295,7 +285,6 @@ test("loadRepoList は HEAD がない main worktree も返す", async () => {
   assert.equal(result[0].mainWorktree.worktreeId, buildWorktreeId("repo-1", repoPath));
   assert.equal(result[0].mainWorktree.branch, "main");
   assert.equal(result[0].mainWorktree.headSha, null);
-  assert.equal(result[0].mainWorktree.headCommittedAt, undefined);
   assert.equal(result[0].mainWorktree.isMainWorktree, true);
 });
 

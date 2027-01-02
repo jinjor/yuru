@@ -1,4 +1,3 @@
-import type { SidebarSelection } from "../../../shared/topics.js";
 import type { StoredTopic, StoredTopicsFile } from "./store.js";
 
 export function findStoredTopic(stored: StoredTopicsFile, topicId: string): StoredTopic | null {
@@ -30,22 +29,13 @@ export function reorderStoredTopics(
   return true;
 }
 
-function getFallbackSelection(
-  topics: readonly StoredTopic[],
-  closed: StoredTopic,
-): SidebarSelection {
-  const next = topics.find((topic) => topic.repoId === closed.repoId) ?? topics.at(0) ?? null;
-  return next ? { kind: "topic", topicId: next.id } : { kind: "main", repoId: closed.repoId };
-}
-
 export function removeStoredTopic(stored: StoredTopicsFile, topicId: string): boolean {
-  const closed = findStoredTopic(stored, topicId);
-  if (!closed) {
+  if (!findStoredTopic(stored, topicId)) {
     return false;
   }
   stored.topics = stored.topics.filter((topic) => topic.id !== topicId);
-  if (stored.selection?.kind === "topic" && stored.selection.topicId === topicId) {
-    stored.selection = getFallbackSelection(stored.topics, closed);
+  if (stored.selection?.topicId === topicId) {
+    stored.selection = null;
   }
   return true;
 }

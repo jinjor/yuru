@@ -11,7 +11,7 @@ import {
   createE2eContext,
   launchWindow,
   newSessionButton,
-  openMainTerminal,
+  openTopicTerminal,
   PROMPT_TYPE_DELAY_MS,
   readTopics,
   registerRepo,
@@ -225,9 +225,9 @@ for (const provider of providers) {
           timeout: 10_000,
         });
 
-        // repo の main ターミナルへ切り替えてから topic へ戻る。再選択では新規起動せず
+        // 別の topic のターミナルへ切り替えてから topic へ戻る。再選択では新規起動せず
         // 既存の PTY に接続し直す必要がある。
-        await openMainTerminal(window);
+        await openTopicTerminal(window);
         await topicCard(window, TOPIC_NAME).click();
 
         await expect(sessionView.locator(".xterm")).toBeVisible({ timeout: 30_000 });

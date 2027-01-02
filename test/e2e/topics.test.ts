@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from "playwright/test";
+import { expect, test, type ElectronApplication } from "playwright/test";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,10 +11,11 @@ import {
   createCommittedRepo,
   createE2eContext,
   createGitWorktree,
+  createTopic,
   createTopicDialog,
+  errorsRow,
   gitOutput,
   launchWindow,
-  mainCard,
   newSessionButton,
   openTopicMenuItem,
   readTopics,
@@ -31,13 +32,6 @@ import {
   writeMetadata,
   type E2eContext,
 } from "./helpers";
-
-async function createTopicFromSidebar(window: Page, repoPath: string, name: string) {
-  await repoGroup(window, repoPath).getByRole("button", { name: "New topic" }).click();
-  await createTopicDialog(window).getByRole("textbox", { name: "Topic name" }).fill(name);
-  await createTopicDialog(window).getByRole("button", { name: "Create" }).click();
-  await expect(createTopicDialog(window)).toHaveCount(0);
-}
 
 function listedWorktrees(repoDir: string): string[] {
   return gitOutput(["worktree", "list", "--porcelain"], repoDir)
@@ -59,7 +53,7 @@ function launch(context: E2eContext, env?: NodeJS.ProcessEnv) {
   return launchWindow(context, env ? { env } : {});
 }
 
-test("+ で開く Create Topic で topic を作ると repo に加わって選ばれ、main だけの空の topic になる", async () => {
+test("+ で開く Create Topic で topic を作ると repo に加わって選ばれ、worktree が main だけの空の topic になる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -80,10 +74,9 @@ test("+ で開く Create Topic で topic を作ると repo に加わって選ば
     const card = topicCard(window, "Fix CI");
     await expect(card).toHaveAttribute("aria-selected", "true");
     await expect(card).toContainText("no session");
-    await expect(mainCard(window)).toHaveAttribute("aria-selected", "false");
     await expect(worktreeList(window).getByRole("option")).toHaveText(["main"]);
     await expect(worktreeRow(window, "main")).toHaveAttribute("aria-selected", "true");
-    await expect(sessionHome(window).getByRole("heading")).toHaveText(["New session"]);
+    await expect(sessionHome(window).getByRole("heading")).toHaveText(["New session", "Terminal"]);
     await expect.poll(async () => (await readTopics(context)).topics).toEqual([
       expect.objectContaining({ name: "Fix CI", sessions: [], worktrees: [] }),
     ]);
@@ -125,7 +118,7 @@ test("Create Topic は空白だけの名前では作れず、Cancel・Esc・背�
     await window.mouse.click(5, 5);
     await expect(dialog).toHaveCount(0);
 
-    await expect(sidebar(window).getByRole("option")).toHaveText([/^main/]);
+    await expect(sidebar(window).getByRole("option")).toHaveCount(0);
     expect(existsSync(path.join(context.yuruHome, "topics.json"))).toBe(false);
   } finally {
     await closeYuru(app);
@@ -192,15 +185,13 @@ test("repo ごとに別々の topic を作れる", async () => {
     app = launched.app;
     const window = launched.window;
 
-    await createTopicFromSidebar(window, firstRepo, "first-repo topic");
-    await createTopicFromSidebar(window, secondRepo, "second-repo topic");
+    await createTopic(window, repoGroup(window, firstRepo), "first-repo topic");
+    await createTopic(window, repoGroup(window, secondRepo), "second-repo topic");
 
     await expect(repoGroup(window, firstRepo).getByRole("option")).toHaveText([
-      /^main/,
       /^first-repo topic/,
     ]);
     await expect(repoGroup(window, secondRepo).getByRole("option")).toHaveText([
-      /^main/,
       /^second-repo topic/,
     ]);
     await expect(topicCard(window, "second-repo topic")).toHaveAttribute("aria-selected", "true");
@@ -273,8 +264,9 @@ test("Close topic… は topic が作った worktree だけを並べ、閉じる
     await dialog.getByRole("button", { name: "Close and remove 2 worktrees" }).click();
 
     await expect(topicCard(window, "Closing")).toHaveCount(0);
-    // 選んでいた topic を閉じたので、同じ repo の topic へ移る。
-    await expect(topicCard(window, "Other")).toHaveAttribute("aria-selected", "true");
+    // 選んでいた topic を閉じても、同じ repo の topic へは移らず未選択になる。
+    await expect(topicCard(window, "Other")).toHaveAttribute("aria-selected", "false");
+    await expect(window.getByRole("main")).toContainText("Select a topic");
     // git worktree list の main 以外の並びは決まっていないので、順序を問わずに比べる。
     await expect
       .poll(() => listedWorktrees(repoDir).sort())
@@ -324,7 +316,10 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
   try {
     const repoDir = await createCommittedRepo(context);
     const repoId = await registerRepo(context, repoDir);
-    const [topicId] = await seedTopics(context, [{ repoId, name: "Running" }]);
+    const [topicId] = await seedTopics(context, [
+      { repoId, name: "Running" },
+      { repoId, name: "Other" },
+    ]);
     const binDir = await createFakeAgentBin(context.tmpHome);
     const launched = await launch(context, fakeAgentEnv(binDir));
     app = launched.app;
@@ -350,9 +345,10 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
     await expect(topicCard(window, "Running")).toHaveCount(0);
 
     await expect.poll(() => isRunning(started.pid)).toBe(false);
-    // 選んでいた topic が無くなったので main へ移る。
-    await expect(mainCard(window)).toHaveAttribute("aria-selected", "true");
-    await expect(window.getByRole("main").getByRole("tab", { name: "Terminal" })).toHaveCount(1);
+    // 選んでいた topic が無くなっても、他の topic へは移らず未選択になる。
+    await expect(topicCard(window, "Other")).toHaveAttribute("aria-selected", "false");
+    await expect(window.getByRole("main")).toContainText("Select a topic");
+    await expect.poll(async () => (await readTopics(context)).selection).toBeNull();
     await expect.poll(async () => (await readFile(bookmarksPath, "utf8")).includes(topicId)).toBe(false);
     // codex の会話ログは消さない。
     const sessionsDir = path.join(context.tmpHome, ".codex", "sessions");
@@ -363,7 +359,7 @@ test("topic を閉じると session の runtime を止め、ブックマーク�
   }
 });
 
-test("main は他の選択を外して選ばれ、Open Terminal だけの Home と Explorer だけの右ペインを出す", async () => {
+test("topic を切り替えると、その topic の repo のルートの Explorer になる", async () => {
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
   try {
@@ -375,35 +371,55 @@ test("main は他の選択を外して選ばれ、Open Terminal だけの Home �
         { id: "repo-2", repoPath: secondRepo },
       ],
     });
-    await seedTopics(context, [{ repoId: "repo-1", name: "Topic" }]);
+    await seedTopics(context, [
+      { repoId: "repo-1", name: "First" },
+      { repoId: "repo-2", name: "Second" },
+    ]);
     const launched = await launch(context);
     app = launched.app;
     const window = launched.window;
-    await topicCard(window, "Topic").click();
-    await expect(worktreeList(window)).toBeVisible();
 
-    await mainCard(window, firstRepo).click();
-    await expect(mainCard(window, firstRepo)).toHaveAttribute("aria-selected", "true");
-    await expect(topicCard(window, "Topic")).toHaveAttribute("aria-selected", "false");
-    await expect(worktreeList(window)).toHaveCount(0);
-    await expect(bookmarksPane(window)).toHaveCount(0);
-    await expect(window.getByRole("main").getByRole("tab", { name: "Home" })).toBeVisible();
-    await expect(window.getByRole("main").getByRole("tab", { name: "Terminal" })).toHaveCount(1);
+    await topicCard(window, "First").click();
     await expect(
       window.getByRole("region", { name: "Explorer" }).getByRole("tab"),
     ).toHaveText(["Changes", "Files", "Search"]);
-
     await window.getByRole("region", { name: "Explorer" }).getByRole("tab", { name: "Files" }).click();
     await window.getByRole("treeitem", { name: "first.txt", exact: true }).click();
     await expect(
       window.getByRole("region", { name: "Code panel" }).getByLabel("Worktree: main"),
     ).toHaveText("main");
 
-    // 別の repo の main に切り替えると、その repo のルートの Explorer になる。
-    await mainCard(window, secondRepo).click();
+    await topicCard(window, "Second").click();
+    await expect(topicCard(window, "First")).toHaveAttribute("aria-selected", "false");
     await window.getByRole("region", { name: "Explorer" }).getByRole("tab", { name: "Files" }).click();
     await expect(window.getByRole("treeitem", { name: "second.txt", exact: true })).toBeVisible();
     await expect(window.getByRole("treeitem", { name: "first.txt", exact: true })).toHaveCount(0);
+  } finally {
+    await closeYuru(app);
+    await context.cleanup();
+  }
+});
+
+test("main カードを選んだ旧形式の選択が残っていても、未選択で起動する", async () => {
+  const context = await createE2eContext();
+  let app: ElectronApplication | null = null;
+  try {
+    const repoDir = await createCommittedRepo(context);
+    const repoId = await registerRepo(context, repoDir);
+    await seedTopics(context, [{ repoId, name: "Topic" }], { kind: "main", repoId });
+    const launched = await launch(context);
+    app = launched.app;
+    const window = launched.window;
+
+    await expect(topicCard(window, "Topic")).toHaveAttribute("aria-selected", "false");
+    await expect(window.getByRole("main")).toContainText("Select a topic");
+    await expect(errorsRow(window).getByLabel(/ errors?$/)).toHaveCount(0);
+
+    await topicCard(window, "Topic").click();
+    await expect(sessionHome(window)).toBeVisible();
+    await expect.poll(async () => (await readTopics(context)).selection).toMatchObject({
+      kind: "topic",
+    });
   } finally {
     await closeYuru(app);
     await context.cleanup();

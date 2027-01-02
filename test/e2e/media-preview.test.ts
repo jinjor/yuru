@@ -9,7 +9,7 @@ import {
   expectPreviewPath,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   visibleWorktreeView,
 } from "./helpers";
@@ -28,7 +28,7 @@ test("変更した音声は前後を並べ、長さとサイズで比べられ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "theme.wav" }).click();
     await expectPreviewPath(window, "theme.wav");
@@ -60,7 +60,7 @@ test("開いている間に音声が書き換わったら表示も追従する",
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "live.wav" }).click();
     const sessionView = visibleWorktreeView(window);
@@ -88,7 +88,7 @@ test("追加された音声と worktree の音声は 1 面で表示する", asyn
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない

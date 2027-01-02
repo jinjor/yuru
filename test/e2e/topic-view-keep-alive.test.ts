@@ -14,9 +14,8 @@ import {
   expectPreviewPath,
   explorerPanel,
   launchWindow,
-  mainCard,
   newSessionButton,
-  openMainTerminal,
+  openTopicTerminal,
   openTopicMenuItem,
   pushLiveValue,
   readLiveValue,
@@ -145,7 +144,7 @@ test("同一 worktree 内で Files ⇄ Changes ⇄ Search を往復しても展�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // Files: src を展開する
@@ -212,10 +211,10 @@ test("訪問済みの topic に外から始めた session は、表示中のタ�
     const window = launched.window;
     const view = visibleWorktreeView(window);
 
-    // session がない状態で一度訪問し、TopicView を keep-alive の対象にしてから main を開く。
+    // session がない状態で一度訪問し、TopicView を keep-alive の対象にしてから別の topic を開く。
     await topicCard(window, "External").click();
     await expect(sessionHome(window)).toBeVisible();
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const runDir = path.join(context.yuruHome, "run");
     await expect
@@ -260,7 +259,7 @@ test("訪問済みの topic に外から始めた session は、表示中のタ�
   }
 });
 
-test("topic と main を行き来しても、動いている PTY と表示中のバッファは作り直さない", async () => {
+test("topic を行き来しても、動いている PTY と表示中のバッファは作り直さない", async () => {
   test.setTimeout(60_000);
   const context = await createE2eContext();
   let app: ElectronApplication | null = null;
@@ -282,18 +281,18 @@ test("topic と main を行き来しても、動いている PTY と表示中の
     await window.keyboard.type("UNSENT_DRAFT_PROBE");
     await expect(terminal).toContainText("UNSENT_DRAFT_PROBE");
 
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await terminal.click();
-    await window.keyboard.type("printf 'MAIN_%s\\n' KEPT");
+    await window.keyboard.type("printf 'SHELL_%s\\n' KEPT");
     await window.keyboard.press("Enter");
-    await expect(terminal).toContainText("MAIN_KEPT", { timeout: 10_000 });
+    await expect(terminal).toContainText("SHELL_KEPT", { timeout: 10_000 });
 
     await topicCard(window, "Running").click();
     await expect(terminal).toContainText("UNSENT_DRAFT_PROBE");
     expect(await readFakeAgentLaunches(context.tmpHome)).toHaveLength(1);
 
-    await mainCard(window).click();
-    await expect(terminal).toContainText("MAIN_KEPT");
+    await openTopicTerminal(window);
+    await expect(terminal).toContainText("SHELL_KEPT");
     await expect(terminalRuntimeTabs(window)).toHaveCount(1);
   } finally {
     await closeYuru(app);

@@ -1,12 +1,7 @@
 import path from "path";
 import type { RepoListItem, WorktreeListItem } from "../../../shared/worktrees.js";
 import type { RepoMetadata } from "../../metadata.js";
-import {
-  getCurrentBranch,
-  getHeadCommittedAt,
-  getHeadSha,
-  isSupportedGitRepo,
-} from "../../infra/git/repo.js";
+import { getCurrentBranch, getHeadSha, isSupportedGitRepo } from "../../infra/git/repo.js";
 import { listWorktrees, type WorktreeInfo } from "../../infra/git/worktree.js";
 import { buildWorktreeId } from "./worktree-identity.js";
 
@@ -16,7 +11,6 @@ interface WorktreeListSource {
   path: string;
   branch: string | null;
   headSha: string | null;
-  headCommittedAt?: number;
 }
 
 interface RepoListSource {
@@ -59,16 +53,11 @@ export async function loadRepoList(
 }
 
 async function loadMainWorktree(repoPath: string): Promise<WorktreeListSource> {
-  const [branch, headSha, headCommittedAt] = await Promise.all([
-    getCurrentBranch(repoPath),
-    getHeadSha(repoPath),
-    getHeadCommittedAt(repoPath),
-  ]);
+  const [branch, headSha] = await Promise.all([getCurrentBranch(repoPath), getHeadSha(repoPath)]);
   return {
     path: repoPath,
     branch,
     headSha,
-    headCommittedAt: headCommittedAt ?? undefined,
   };
 }
 
@@ -83,7 +72,6 @@ function buildWorktreeListItem(
     name: path.basename(gitWorktree.path),
     branch: gitWorktree.branch,
     headSha: gitWorktree.headSha,
-    headCommittedAt: gitWorktree.headCommittedAt,
   };
   if (isMainWorktree) {
     item.isMainWorktree = true;

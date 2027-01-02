@@ -10,7 +10,7 @@ import {
   expectPreviewPath,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   visibleWorktreeView,
 } from "./helpers";
@@ -29,7 +29,7 @@ test("変更した画像は前後を同じ倍率で並べてプレビューす�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "logo.png" }).click();
     await expectPreviewPath(window, "logo.png");
@@ -68,7 +68,7 @@ test("開いている間に画像が書き換わったら表示も追従する",
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "live.png" }).click();
     const sessionView = visibleWorktreeView(window);
@@ -96,7 +96,7 @@ test("追加された画像と worktree の画像は 1 枚で表示する", asyn
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない

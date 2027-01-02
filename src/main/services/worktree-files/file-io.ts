@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { ResolvedPathLink, ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
+import type { ResolvedWorktreePathLink } from "../../../shared/worktree-files.js";
 import { execBuffer } from "../../infra/exec.js";
 import { statPathKind } from "../../infra/fs.js";
 import {
@@ -13,7 +13,7 @@ import {
 async function resolvePathLinkInWorktree(
   worktreePath: string,
   rawPath: string,
-): Promise<ResolvedPathLink | null> {
+): Promise<Omit<ResolvedWorktreePathLink, "worktreeId"> | null> {
   const basePath = path.resolve(worktreePath);
   const absolutePath = path.resolve(basePath, expandHomePath(rawPath));
   const kind = await statPathKind(absolutePath);

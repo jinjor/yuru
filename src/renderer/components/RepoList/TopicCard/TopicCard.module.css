@@ -41,6 +41,15 @@
     }
   }
 
+  .topicHint {
+    font-size: 11px;
+    line-height: 1.15;
+    color: var(--text-subtle);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .pullRequestSummary {
     display: flex;
     align-items: center;

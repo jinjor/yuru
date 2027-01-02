@@ -5,9 +5,9 @@ import type { AgentTerminal } from "../agents/index.js";
 
 export type TerminalRuntimeKind = AgentId | "standalone";
 
-export type TerminalRuntimeOwner =
+type TerminalRuntimeOwner =
   | { kind: "session"; topicId: string; sessionId: string }
-  | { kind: "main"; repoId: string };
+  | { kind: "terminal"; topicId: string; number: number };
 
 interface TerminalRuntimeBase {
   owner: TerminalRuntimeOwner;

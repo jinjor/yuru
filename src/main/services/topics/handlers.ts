@@ -7,7 +7,7 @@ type TopicsIpcName =
   | "topics:reorder"
   | "topics:listCloseTargets"
   | "topics:close"
-  | "topics:saveSelection"
+  | "topics:saveSelectedTopic"
   | "topics:saveSelectedWorktree"
   | "topics:resolvePathLink";
 
@@ -20,8 +20,8 @@ export function createTopicsHandlers(topics: Topics): {
     "topics:reorder": (repoId, topicIds) => topics.reorderTopics(repoId, topicIds),
     "topics:listCloseTargets": (topicId) => topics.listTopicCloseTargets(topicId),
     "topics:close": (topicId) => topics.closeTopic(topicId),
-    "topics:saveSelection": (selection) => {
-      topics.saveSelection(selection);
+    "topics:saveSelectedTopic": (topicId) => {
+      topics.saveSelectedTopic(topicId);
     },
     "topics:saveSelectedWorktree": (topicId, worktreeId) => {
       topics.saveSelectedWorktree(topicId, worktreeId);

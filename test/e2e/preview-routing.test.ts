@@ -8,7 +8,7 @@ import {
   createE2eContext,
   expectPreviewPath,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
 } from "./helpers";
 import { makePdf } from "./pdf-fixture";
@@ -45,7 +45,7 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     // テキスト差分が届かない状態でも各プレビューが表示されることを確認する。テキスト差分の
     // 購読は main に渡さずに記録する。ipcMain は登録済みの処理を返さないので、内部の表から取る。
     await app.evaluate(({ ipcMain }) => {
@@ -120,7 +120,7 @@ test("SVG は画像プレビューとテキストの閲覧・編集を切り替�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await window.getByRole("option", { name: "icon.svg" }).click();
     await expectPreviewPath(window, "icon.svg");
     await expect(codePanel(window).locator("img")).toHaveCount(2);

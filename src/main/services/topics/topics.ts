@@ -5,7 +5,6 @@ import type {
   TopicNameError,
   TopicPullRequestCounts,
   TopicWorktree,
-  SidebarSelection,
   TopicsState,
 } from "../../../shared/topics.js";
 import type { RepoListItem } from "../../../shared/worktrees.js";
@@ -101,7 +100,7 @@ export class Topics {
           name: topic.name,
           selectedWorktreeId: topic.selectedWorktreeId,
         })),
-      selection: stored.selection,
+      selectedTopicId: stored.selection?.topicId ?? null,
     };
   }
 
@@ -160,9 +159,9 @@ export class Topics {
     await this.dependencies.onTopicsChanged();
   }
 
-  saveSelection(selection: SidebarSelection): void {
+  saveSelectedTopic(topicId: string): void {
     updateTopicsFile((stored) => {
-      stored.selection = selection;
+      stored.selection = { kind: "topic", topicId };
       return true;
     });
   }

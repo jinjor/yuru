@@ -1,7 +1,7 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TopicListItem, SidebarSelection } from "../../src/shared/topics.ts";
+import type { TopicListItem } from "../../src/shared/topics.ts";
 import type { RepoListItem } from "../../src/shared/worktrees.ts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -15,10 +15,9 @@ interface ActiveWatch {
 
 const watches: ActiveWatch[] = [];
 let latestRepoListProps: {
-  selection: SidebarSelection | null;
-  onSelectMain: (repoId: string) => void;
+  selectedTopicId: string | null;
   onSelectTopic: (topicId: string) => void;
-  onTopicClosing: (topic: TopicListItem) => void;
+  onTopicClosing: (topicId: string) => void;
 } | null = null;
 
 const { invoke } = vi.hoisted(() => ({
@@ -47,11 +46,6 @@ vi.mock("../../src/renderer/components/RepoList/index.ts", () => ({
     latestRepoListProps = props;
     return h("div", { "data-testid": "repo-list" });
   },
-}));
-
-vi.mock("../../src/renderer/components/MainView/index.ts", () => ({
-  MainView: ({ repoId }: { repoId: string }) =>
-    h("div", { "data-testid": `main-view-${repoId}` }, repoId),
 }));
 
 vi.mock("../../src/renderer/components/TopicView/index.ts", () => ({
@@ -100,11 +94,11 @@ function makeTopic(topicId: string, repoId: string): TopicListItem {
 async function deliver(
   repos: RepoListItem[],
   topics: TopicListItem[],
-  selection: SidebarSelection | null,
+  selectedTopicId: string | null,
 ): Promise<void> {
   await act(async () => {
     latestWatch("worktrees:repoList").listener({ kind: "value", value: repos });
-    latestWatch("topics:state").listener({ kind: "value", value: { topics, selection } });
+    latestWatch("topics:state").listener({ kind: "value", value: { topics, selectedTopicId } });
     latestWatch("layout:state").listener({ kind: "value", value: null });
   });
 }
@@ -141,80 +135,68 @@ test("App は保存してあった選択を選び直し、選んだ topic の画
   await deliver(
     [makeRepo("repo-1")],
     [makeTopic("topic-a", "repo-1"), makeTopic("topic-b", "repo-1")],
-    { kind: "topic", topicId: "topic-b" },
+    "topic-b",
   );
 
-  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "topic-b" });
+  expect(latestRepoListProps?.selectedTopicId).toBe("topic-b");
   expect(view("topic-view-topic-b")?.style.display).not.toBe("none");
   expect(view("topic-view-topic-a")?.style.display).toBe("none");
-  expect(view("main-view-repo-1")?.style.display).toBe("none");
 
   await act(async () => {
-    latestRepoListProps?.onSelectMain("repo-1");
+    latestRepoListProps?.onSelectTopic("topic-a");
   });
-  expect(view("main-view-repo-1")?.style.display).not.toBe("none");
+  expect(view("topic-view-topic-a")?.style.display).not.toBe("none");
   expect(view("topic-view-topic-b")?.style.display).toBe("none");
-  expect(invoke).toHaveBeenCalledWith("topics:saveSelection", { kind: "main", repoId: "repo-1" });
+  expect(invoke).toHaveBeenCalledWith("topics:saveSelectedTopic", "topic-a");
 });
 
 test("App は保存してあった選択が無くなっていれば何も選ばない", async () => {
   await act(async () => {
     root?.render(h(App));
   });
-  await deliver([makeRepo("repo-1")], [makeTopic("topic-a", "repo-1")], {
-    kind: "topic",
-    topicId: "gone",
-  });
+  await deliver([makeRepo("repo-1")], [makeTopic("topic-a", "repo-1")], "gone");
 
-  expect(latestRepoListProps?.selection).toBeNull();
+  expect(latestRepoListProps?.selectedTopicId).toBeNull();
   expect(host?.textContent).toContain("Select a topic");
 });
 
-test("App は選んでいる topic を閉じる前に、同じ repo の topic、無ければ別の repo の topic、無ければ main へ移る", async () => {
-  const repos = [makeRepo("repo-1"), makeRepo("repo-2")];
+test("App は選んでいる topic を閉じ始めたら、他の topic があっても未選択にする", async () => {
   await act(async () => {
     root?.render(h(App));
   });
   await deliver(
-    repos,
-    [makeTopic("a1", "repo-1"), makeTopic("b1", "repo-2"), makeTopic("a2", "repo-1")],
-    { kind: "topic", topicId: "a1" },
+    [makeRepo("repo-1")],
+    [makeTopic("topic-a", "repo-1"), makeTopic("topic-b", "repo-1")],
+    "topic-a",
   );
 
   await act(async () => {
-    latestRepoListProps?.onTopicClosing(makeTopic("a1", "repo-1"));
+    latestRepoListProps?.onTopicClosing("topic-b");
   });
-  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "a2" });
+  expect(latestRepoListProps?.selectedTopicId).toBe("topic-a");
 
-  await deliver(repos, [makeTopic("b1", "repo-2"), makeTopic("a2", "repo-1")], null);
   await act(async () => {
-    latestRepoListProps?.onTopicClosing(makeTopic("a2", "repo-1"));
+    latestRepoListProps?.onTopicClosing("topic-a");
   });
-  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "b1" });
-
-  await deliver(repos, [makeTopic("b1", "repo-2")], null);
-  await act(async () => {
-    latestRepoListProps?.onTopicClosing(makeTopic("b1", "repo-2"));
-  });
-  expect(latestRepoListProps?.selection).toEqual({ kind: "main", repoId: "repo-2" });
+  expect(latestRepoListProps?.selectedTopicId).toBeNull();
+  expect(host?.textContent).toContain("Select a topic");
 });
 
-test("App は選んでいた topic が外から消えたら、残っているものへ移る", async () => {
+test("App は選んでいた topic が外から消えたら、他の topic があっても未選択にする", async () => {
   await act(async () => {
     root?.render(h(App));
   });
-  await deliver([makeRepo("repo-1")], [makeTopic("topic-a", "repo-1")], {
-    kind: "topic",
-    topicId: "topic-a",
-  });
+  const topics = [makeTopic("topic-a", "repo-1"), makeTopic("topic-b", "repo-1")];
+  await deliver([makeRepo("repo-1")], topics, "topic-a");
 
   // 一時的な一覧取得の失敗では選択を変えない。
   await act(async () => {
     latestWatch("topics:state").listener({ kind: "failed" });
   });
-  expect(latestRepoListProps?.selection).toEqual({ kind: "topic", topicId: "topic-a" });
+  expect(latestRepoListProps?.selectedTopicId).toBe("topic-a");
 
-  await deliver([makeRepo("repo-1")], [], null);
-  expect(latestRepoListProps?.selection).toEqual({ kind: "main", repoId: "repo-1" });
+  await deliver([makeRepo("repo-1")], topics.slice(1), null);
+  expect(latestRepoListProps?.selectedTopicId).toBeNull();
   expect(view("topic-view-topic-a")).toBeNull();
+  expect(host?.textContent).toContain("Select a topic");
 });

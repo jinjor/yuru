@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { RepoId, TopicId } from "./arg-names.js";
+import { TopicId } from "./arg-names.js";
 import { AgentId } from "./agents.js";
 import type { AgentActivityState, TerminalRuntimeId } from "./terminal-runtimes.js";
 
@@ -16,9 +16,16 @@ export interface TopicSessionItem {
   terminalRuntimeId: TerminalRuntimeId | null;
 }
 
+export interface TopicTerminalItem {
+  terminalRuntimeId: TerminalRuntimeId;
+  number: number;
+}
+
 export interface TopicSessions {
   topicId: string;
   sessions: TopicSessionItem[];
+  terminals: TopicTerminalItem[];
+  tabOrder: string[];
 }
 
 export interface StartedTerminalRuntime {
@@ -26,6 +33,7 @@ export interface StartedTerminalRuntime {
 }
 
 const SessionId = Type.String();
+const TabId = Type.String();
 
 export const sessionsContract = {
   invokes: {
@@ -42,12 +50,12 @@ export const sessionsContract = {
       args: Type.Tuple([TopicId, SessionId]),
       result: Type.Unsafe<void>({}),
     },
-    "sessions:reorder": {
-      args: Type.Tuple([TopicId, Type.Array(SessionId)]),
+    "sessions:reorderTabs": {
+      args: Type.Tuple([TopicId, Type.Array(TabId)]),
       result: Type.Unsafe<void>({}),
     },
-    "sessions:openMainTerminal": {
-      args: Type.Tuple([RepoId]),
+    "sessions:openTerminal": {
+      args: Type.Tuple([TopicId]),
       result: Type.Unsafe<StartedTerminalRuntime>({}),
     },
   },
@@ -55,10 +63,6 @@ export const sessionsContract = {
     "sessions:topicSessions": {
       params: Type.Tuple([TopicId]),
       value: Type.Unsafe<TopicSessions>({}),
-    },
-    "sessions:mainTerminals": {
-      params: Type.Tuple([RepoId]),
-      value: Type.Unsafe<TerminalRuntimeId[]>({}),
     },
   },
 };

@@ -28,16 +28,17 @@ const StoredTopic = Type.Object({
 });
 export type StoredTopic = Static<typeof StoredTopic>;
 
-const StoredSelection = Type.Union([
-  Type.Object({ kind: Type.Literal("main"), repoId: Type.String() }),
-  Type.Object({ kind: Type.Literal("topic"), topicId: Type.String() }),
-]);
+const StoredSelection = Type.Object({ kind: Type.Literal("topic"), topicId: Type.String() });
+const LegacyMainSelection = Type.Object({ kind: Type.Literal("main"), repoId: Type.String() });
 
 const StoredTopicsFile = Type.Object({
   topics: Type.Array(StoredTopic),
-  selection: Type.Union([StoredSelection, Type.Null()]),
+  selection: Type.Union([StoredSelection, LegacyMainSelection, Type.Null()]),
 });
-export type StoredTopicsFile = Static<typeof StoredTopicsFile>;
+export interface StoredTopicsFile {
+  topics: StoredTopic[];
+  selection: Static<typeof StoredSelection> | null;
+}
 
 const storedTopicsFileValidator = Compile(StoredTopicsFile);
 
@@ -61,7 +62,7 @@ export function loadTopicsFile(): StoredTopicsFile {
         worktreePath: path.resolve(worktree.worktreePath),
       })),
     })),
-    selection: value.selection,
+    selection: value.selection?.kind === "topic" ? value.selection : null,
   };
 }
 

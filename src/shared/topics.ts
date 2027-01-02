@@ -6,10 +6,6 @@ export type { ResolvedWorktreePathLink };
 
 export type TopicNameError = { kind: "empty-name" } | { kind: "topic-not-found" };
 
-export type SidebarSelection =
-  | { kind: "main"; repoId: string }
-  | { kind: "topic"; topicId: string };
-
 export interface TopicListItem {
   topicId: string;
   repoId: string;
@@ -19,7 +15,7 @@ export interface TopicListItem {
 
 export interface TopicsState {
   topics: TopicListItem[];
-  selection: SidebarSelection | null;
+  selectedTopicId: string | null;
 }
 
 export interface TopicWorktree {
@@ -50,10 +46,6 @@ export interface TopicCloseTarget {
 }
 
 const TopicName = Type.String();
-const Selection = Type.Union([
-  Type.Object({ kind: Type.Literal("main"), repoId: RepoId }),
-  Type.Object({ kind: Type.Literal("topic"), topicId: TopicId }),
-]);
 
 export const topicsContract = {
   invokes: {
@@ -79,8 +71,8 @@ export const topicsContract = {
       args: Type.Tuple([TopicId]),
       result: Type.Unsafe<void>({}),
     },
-    "topics:saveSelection": {
-      args: Type.Tuple([Selection]),
+    "topics:saveSelectedTopic": {
+      args: Type.Tuple([TopicId]),
       result: Type.Unsafe<void>({}),
     },
     "topics:saveSelectedWorktree": {

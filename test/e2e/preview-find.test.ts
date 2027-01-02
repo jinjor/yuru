@@ -6,7 +6,7 @@ import {
   createE2eContext,
   expectPreviewPath,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   visibleWorktreeView,
 } from "./helpers";
@@ -39,7 +39,7 @@ test("Markdown プレビューを Cmd+F で検索できる", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -92,7 +92,7 @@ test("一致が数万件ある Markdown でも検索できる", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -125,7 +125,7 @@ test("閲覧モードのファイル内検索も Cmd+F で使える", async () =
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -159,7 +159,7 @@ test("ファイル内検索は Preview・View・Edit のすべてで大文字と
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // Markdown Preview

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { House, X } from "lucide-react";
 import type { TerminalRuntimeId } from "../../../../shared/terminal-runtimes";
 import { IconButton } from "../../../lib/IconButton";
@@ -7,10 +7,10 @@ import { Tab } from "../../../lib/Tab";
 import styles from "./TerminalTabs.module.css";
 
 export interface TerminalTab {
+  tabId: string;
   terminalRuntimeId: TerminalRuntimeId;
   label: string;
-  leading?: ReactNode;
-  reorderId?: string;
+  leading: ReactNode;
 }
 
 interface TerminalTabsProps {
@@ -18,7 +18,7 @@ interface TerminalTabsProps {
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
   onKillTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId) => void;
-  onReorderTabs?: (tabIds: string[], movedId: string) => void;
+  onReorderTabs: (tabIds: string[], movedId: string) => void;
 }
 
 export function TerminalTabs({
@@ -28,17 +28,11 @@ export function TerminalTabs({
   onKillTerminalRuntime,
   onReorderTabs,
 }: TerminalTabsProps) {
-  const reorderIds = onReorderTabs
-    ? tabs.flatMap((tab) => (tab.reorderId !== undefined ? [tab.reorderId] : []))
-    : [];
-
   return (
     <ReorderGroup
-      itemIds={reorderIds}
+      itemIds={tabs.map((tab) => tab.tabId)}
       axis="horizontal"
-      onReorder={(nextIds, movedId) => {
-        onReorderTabs?.(nextIds, movedId);
-      }}
+      onReorder={onReorderTabs}
     >
       <div className={styles.terminalTabs} role="tablist">
         <Tab
@@ -50,8 +44,8 @@ export function TerminalTabs({
         >
           <House size={14} strokeWidth={2} aria-hidden="true" />
         </Tab>
-        {tabs.map(({ terminalRuntimeId, label, leading, reorderId }) => {
-          const tab = (
+        {tabs.map(({ tabId, terminalRuntimeId, label, leading }) => (
+          <ReorderItem key={tabId} id={tabId} draggingClassName={styles.terminalTabDragging}>
             <Tab
               className={styles.terminalTab}
               label={label}
@@ -74,19 +68,8 @@ export function TerminalTabs({
               {leading}
               <span className={styles.terminalTabLabel}>{label}</span>
             </Tab>
-          );
-          return reorderId !== undefined && onReorderTabs ? (
-            <ReorderItem
-              key={terminalRuntimeId}
-              id={reorderId}
-              draggingClassName={styles.terminalTabDragging}
-            >
-              {tab}
-            </ReorderItem>
-          ) : (
-            <Fragment key={terminalRuntimeId}>{tab}</Fragment>
-          );
-        })}
+          </ReorderItem>
+        ))}
       </div>
     </ReorderGroup>
   );

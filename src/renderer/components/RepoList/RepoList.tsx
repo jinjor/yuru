@@ -1,13 +1,12 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TopicListItem, SidebarSelection } from "../../../shared/topics";
+import type { TopicListItem } from "../../../shared/topics";
 import type { RepoListItem } from "../../../shared/worktrees";
 import { EmptyState } from "../../lib/EmptyState";
 import { IconButton } from "../../lib/IconButton";
 import { ReorderGroup, ReorderHandle, ReorderIgnore, ReorderItem } from "../../lib/Reorder";
 import { invoke } from "../../lib/ipc";
 import { CloseTopicModal } from "./CloseTopicModal";
-import { MainCard } from "./MainCard";
 import { TopicCard } from "./TopicCard";
 import { TopicNameModal } from "./TopicNameModal";
 import { sortReposByIds, sortTopicsByIds } from "./sidebarOrder";
@@ -16,10 +15,9 @@ import styles from "./RepoList.module.css";
 interface RepoListProps {
   repos: RepoListItem[];
   topics: TopicListItem[];
-  selection: SidebarSelection | null;
-  onSelectMain: (repoId: string) => void;
+  selectedTopicId: string | null;
   onSelectTopic: (topicId: string) => void;
-  onTopicClosing: (topic: TopicListItem) => void;
+  onTopicClosing: (topicId: string) => void;
 }
 
 interface PendingList<T> {
@@ -42,8 +40,7 @@ function showUntilSettled<T>(
 export function RepoList({
   repos: liveRepos,
   topics: liveTopics,
-  selection,
-  onSelectMain,
+  selectedTopicId,
   onSelectTopic,
   onTopicClosing,
 }: RepoListProps) {
@@ -82,7 +79,7 @@ export function RepoList({
 
   const closeTopic = (topic: TopicListItem): void => {
     setCloseTargetTopicId(null);
-    onTopicClosing(topic);
+    onTopicClosing(topic.topicId);
     setClosingTopicIds((prev) => new Set(prev).add(topic.topicId));
     void invoke("topics:close", topic.topicId).finally(() => {
       setClosingTopicIds((prev) => {
@@ -146,17 +143,13 @@ export function RepoList({
                   </div>
                 </ReorderHandle>
                 <RepoCards
-                  repo={repo}
+                  repoId={repo.id}
                   topics={topics.filter((topic) => topic.repoId === repo.id)}
-                  selection={selection}
+                  selectedTopicId={selectedTopicId}
                   closingTopicIds={closingTopicIds}
                   openMenuTopicId={openMenuTopicId}
                   onToggleMenu={(topicId) => {
                     setOpenMenuTopicId((prev) => (prev === topicId ? null : topicId));
-                  }}
-                  onSelectMain={(repoId) => {
-                    setOpenMenuTopicId(null);
-                    onSelectMain(repoId);
                   }}
                   onSelectTopic={(topicId) => {
                     setOpenMenuTopicId(null);
@@ -220,13 +213,12 @@ export function RepoList({
 }
 
 interface RepoCardsProps {
-  repo: RepoListItem;
+  repoId: string;
   topics: TopicListItem[];
-  selection: SidebarSelection | null;
+  selectedTopicId: string | null;
   closingTopicIds: ReadonlySet<string>;
   openMenuTopicId: string | null;
   onToggleMenu: (topicId: string) => void;
-  onSelectMain: (repoId: string) => void;
   onSelectTopic: (topicId: string) => void;
   onRenameTopic: (topicId: string) => void;
   onCloseTopic: (topicId: string) => void;
@@ -234,34 +226,31 @@ interface RepoCardsProps {
 }
 
 function RepoCards({
-  repo,
+  repoId,
   topics,
-  selection,
+  selectedTopicId,
   closingTopicIds,
   openMenuTopicId,
   onToggleMenu,
-  onSelectMain,
   onSelectTopic,
   onRenameTopic,
   onCloseTopic,
   onReorderTopics,
 }: RepoCardsProps) {
+  if (topics.length === 0) {
+    return null;
+  }
   return (
     <ReorderGroup
       itemIds={topics.map((topic) => topic.topicId)}
-      onReorder={(topicIds) => onReorderTopics(repo.id, topicIds)}
+      onReorder={(topicIds) => onReorderTopics(repoId, topicIds)}
     >
       <div className={styles.repoCards} role="listbox" aria-label="Topics">
-        <MainCard
-          worktree={repo.mainWorktree}
-          selected={selection?.kind === "main" && selection.repoId === repo.id}
-          onSelect={() => onSelectMain(repo.id)}
-        />
         {topics.map((topic) => (
           <TopicCard
             key={topic.topicId}
             topic={topic}
-            selected={selection?.kind === "topic" && selection.topicId === topic.topicId}
+            selected={topic.topicId === selectedTopicId}
             closing={closingTopicIds.has(topic.topicId)}
             menuOpen={openMenuTopicId === topic.topicId}
             onSelect={() => onSelectTopic(topic.topicId)}

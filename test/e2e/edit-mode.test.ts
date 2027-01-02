@@ -11,7 +11,7 @@ import {
   expectPreviewPath,
   git,
   launchWindow,
-  openMainTerminal,
+  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
@@ -38,7 +38,7 @@ test("編集モードで編集するとディスクへ自動保存され、ガ�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "src", exact: true }).click();
@@ -85,7 +85,7 @@ test("編集モードでも Cmd+F で文字列を検索できる", async () => {
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "find.txt", exact: true }).click();
@@ -127,7 +127,7 @@ test("staged 差分では編集が無効で、unstaged からは作業ツリー�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
     const unstagedSection = window.getByRole("group", { name: "Unstaged", exact: true });
@@ -161,7 +161,7 @@ test("種類が不明なバイナリファイルは編集時に拒否する", as
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "logo.bin", exact: true }).click();
@@ -188,7 +188,7 @@ test("削除済みファイルは編集に入れず、保存でも復活しな�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
 
     const changeItem = window.getByRole("option", { name: "gone.txt" });
     await expect(changeItem).toContainText("D", { timeout: 10_000 });
@@ -219,7 +219,7 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("treeitem", { name: "app.ts", exact: true }).click();
@@ -229,7 +229,7 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     await selectTopicWorktree(window, "edit-hidden", "edit-hidden");
     await expect(sessionView.locator(".cm-content")).toHaveCount(0);
     writeFileSync(path.join(repoDir, "app.ts"), "export const value = 'after';\n");
-    await openMainTerminal(window);
+    await openTopicTerminal(window);
     await expect(sessionView.locator(".cm-content")).toContainText("'after'");
     expect(readFileSync(path.join(repoDir, "app.ts"), "utf8")).toContain("'after'");
   } finally {
