@@ -8,9 +8,7 @@ import {
   createE2eContext,
   expectPreviewPath,
   git,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
   visibleWorktreeView,
 } from "./helpers";
 
@@ -24,11 +22,9 @@ test("変更した音声は前後を並べ、長さとサイズで比べられ�
     git(["commit", "-m", "add theme"], repoDir);
     // 長さを変える (並んだメタ情報で差が読めることを確認する)
     await writeFile(path.join(repoDir, "theme.wav"), makeWav(2));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "theme.wav" }).click();
     await expectPreviewPath(window, "theme.wav");
@@ -56,11 +52,9 @@ test("開いている間に音声が書き換わったら表示も追従する",
     git(["add", "live.wav"], repoDir);
     git(["commit", "-m", "add live"], repoDir);
     await writeFile(path.join(repoDir, "live.wav"), makeWav(2));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "live.wav" }).click();
     const sessionView = visibleWorktreeView(window);
@@ -84,11 +78,9 @@ test("追加された音声と worktree の音声は 1 面で表示する", asyn
   try {
     const repoDir = await createCommittedRepo(context);
     await writeFile(path.join(repoDir, "sting.wav"), makeWav(1));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない

@@ -51,7 +51,7 @@ export function CloseTopicModal({ topic, onCancel, onConfirm }: CloseTopicModalP
           ) : (
             <>
               <p className={styles.topicDialogText}>
-                The following {worktreeNoun} created by sessions in this topic will be removed (
+                The following {worktreeNoun} created in this topic will be removed (
                 <code>main</code>, external worktrees, and session history are kept).
               </p>
               <ul className={styles.closeTargetList} aria-label="Worktrees to remove">

@@ -1,7 +1,7 @@
 import Type from "typebox";
 import { TopicId } from "./arg-names.js";
 import { AgentId } from "./agents.js";
-import type { AgentActivityState, TerminalRuntimeId } from "./terminal-runtimes.js";
+import { TerminalRuntimeId, type AgentActivityState } from "./terminal-runtimes.js";
 
 export type SessionStartError = { kind: "already-starting" };
 
@@ -25,7 +25,7 @@ export interface TopicSessions {
   topicId: string;
   sessions: TopicSessionItem[];
   terminals: TopicTerminalItem[];
-  tabOrder: string[];
+  tabRuntimeIds: TerminalRuntimeId[];
 }
 
 export interface StartedTerminalRuntime {
@@ -33,7 +33,6 @@ export interface StartedTerminalRuntime {
 }
 
 const SessionId = Type.String();
-const TabId = Type.String();
 
 export const sessionsContract = {
   invokes: {
@@ -50,8 +49,12 @@ export const sessionsContract = {
       args: Type.Tuple([TopicId, SessionId]),
       result: Type.Unsafe<void>({}),
     },
+    "sessions:reorder": {
+      args: Type.Tuple([TopicId, Type.Array(SessionId)]),
+      result: Type.Unsafe<void>({}),
+    },
     "sessions:reorderTabs": {
-      args: Type.Tuple([TopicId, Type.Array(TabId)]),
+      args: Type.Tuple([TopicId, Type.Array(TerminalRuntimeId)]),
       result: Type.Unsafe<void>({}),
     },
     "sessions:openTerminal": {

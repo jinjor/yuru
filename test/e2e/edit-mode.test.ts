@@ -9,12 +9,14 @@ import {
   createE2eContext,
   createGitWorktree,
   expectPreviewPath,
+  explorerPanel,
   git,
+  launchTopicWindow,
   launchWindow,
-  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
+  topicCard,
   visibleWorktreeView,
   writeFiles,
 } from "./helpers";
@@ -34,11 +36,9 @@ test("編集モードで編集するとディスクへ自動保存され、ガ�
       "README.md": "# e2e\n",
       "src/app.ts": "export const a = 1;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "src", exact: true }).click();
@@ -81,11 +81,9 @@ test("編集モードでも Cmd+F で文字列を検索できる", async () => {
         "last NEEDLE",
       ].join("\n"),
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "find.txt", exact: true }).click();
@@ -123,11 +121,9 @@ test("staged 差分では編集が無効で、unstaged からは作業ツリー�
     await writeFiles(repoDir, { "note.txt": "v2\n" });
     git(["add", "note.txt"], repoDir);
     await writeFiles(repoDir, { "note.txt": "v3\n" });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
     const unstagedSection = window.getByRole("group", { name: "Unstaged", exact: true });
@@ -157,11 +153,9 @@ test("種類が不明なバイナリファイルは編集時に拒否する", as
       path.join(repoDir, "logo.bin"),
       Buffer.from([0x89, 0x50, 0x00, 0x4e, 0x00, 0x47]),
     );
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "logo.bin", exact: true }).click();
@@ -184,11 +178,9 @@ test("削除済みファイルは編集に入れず、保存でも復活しな�
   try {
     const repoDir = await createCommittedRepo(context, { "gone.txt": "bye\n" });
     await rm(path.join(repoDir, "gone.txt"));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const changeItem = window.getByRole("option", { name: "gone.txt" });
     await expect(changeItem).toContainText("D", { timeout: 10_000 });
@@ -215,11 +207,18 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     });
     const otherWorktree = await createGitWorktree(context, repoDir, "edit-hidden");
     const repoId = await registerRepo(context, repoDir);
-    await seedTopics(context, [{ repoId, name: "edit-hidden", worktrees: [{ worktreePath: otherWorktree }] }]);
+    await seedTopics(
+      context,
+      [
+        { id: "work-topic", repoId, name: "Work" },
+        { repoId, name: "edit-hidden", worktrees: [{ worktreePath: otherWorktree }] },
+      ],
+      { kind: "topic", topicId: "work-topic" },
+    );
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
+    await expect(explorerPanel(window)).toBeVisible();
     const sessionView = visibleWorktreeView(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await sessionView.getByRole("treeitem", { name: "app.ts", exact: true }).click();
@@ -229,7 +228,7 @@ test("編集モードは worktree の再表示時に非表示中のファイル�
     await selectTopicWorktree(window, "edit-hidden", "edit-hidden");
     await expect(sessionView.locator(".cm-content")).toHaveCount(0);
     writeFileSync(path.join(repoDir, "app.ts"), "export const value = 'after';\n");
-    await openTopicTerminal(window);
+    await topicCard(window, "Work").click();
     await expect(sessionView.locator(".cm-content")).toContainText("'after'");
     expect(readFileSync(path.join(repoDir, "app.ts"), "utf8")).toContain("'after'");
   } finally {

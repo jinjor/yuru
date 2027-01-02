@@ -5,6 +5,7 @@ type SessionsIpcName =
   | "sessions:create"
   | "sessions:resume"
   | "sessions:detach"
+  | "sessions:reorder"
   | "sessions:reorderTabs"
   | "sessions:openTerminal";
 
@@ -15,7 +16,9 @@ export function createSessionsHandlers(sessions: Sessions): {
     "sessions:create": (topicId, provider) => sessions.createTopicSession(topicId, provider),
     "sessions:resume": (topicId, sessionId) => sessions.resumeTopicSession(topicId, sessionId),
     "sessions:detach": (topicId, sessionId) => sessions.detachTopicSession(topicId, sessionId),
-    "sessions:reorderTabs": (topicId, tabOrder) => sessions.reorderTopicTabs(topicId, tabOrder),
+    "sessions:reorder": (topicId, sessionIds) => sessions.reorderTopicSessions(topicId, sessionIds),
+    "sessions:reorderTabs": (topicId, terminalRuntimeIds) =>
+      sessions.reorderTopicTabs(topicId, terminalRuntimeIds),
     "sessions:openTerminal": (topicId) => sessions.openTopicTerminal(topicId),
   };
 }

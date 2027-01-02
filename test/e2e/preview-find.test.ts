@@ -5,9 +5,7 @@ import {
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
   visibleWorktreeView,
 } from "./helpers";
 
@@ -35,11 +33,9 @@ test("Markdown プレビューを Cmd+F で検索できる", async () => {
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context, { "find.md": findMarkdown });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -88,11 +84,9 @@ test("一致が数万件ある Markdown でも検索できる", async () => {
   try {
     // 1 文字で探すと一致が数万件になる。まとめて Highlight に渡す作りだと、この数で落ちる。
     const repoDir = await createCommittedRepo(context, { "huge.md": `${"a".repeat(100_000)}\n` });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -121,11 +115,9 @@ test("閲覧モードのファイル内検索も Cmd+F で使える", async () =
     const repoDir = await createCommittedRepo(context, {
       "app.ts": "export const needle = 1;\nexport const other = needle + 1;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -155,11 +147,9 @@ test("ファイル内検索は Preview・View・Edit のすべてで大文字と
       "find.md": "alpha needle and NEEDLE and nee**dle**.\n",
       "app.ts": "export const a = 'needle';\nexport const b = 'NEEDLE';\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // Markdown Preview

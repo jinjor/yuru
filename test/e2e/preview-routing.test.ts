@@ -7,9 +7,7 @@ import {
   createCommittedRepo,
   createE2eContext,
   expectPreviewPath,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
 } from "./helpers";
 import { makePdf } from "./pdf-fixture";
 
@@ -41,11 +39,9 @@ test("画像・音声・PDF はテキスト差分 API を呼ばずに表示す�
     wav.write("data", 36);
     wav.writeUInt32LE(8000, 40);
     await writeFile(path.join(repoDir, "sound.wav"), wav);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     // テキスト差分が届かない状態でも各プレビューが表示されることを確認する。テキスト差分の
     // 購読は main に渡さずに記録する。ipcMain は登録済みの処理を返さないので、内部の表から取る。
     await app.evaluate(({ ipcMain }) => {
@@ -116,11 +112,9 @@ test("SVG は画像プレビューとテキストの閲覧・編集を切り替�
       `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="${color}"/></svg>\n`;
     const repoDir = await createCommittedRepo(context, { "icon.svg": svg("red") });
     await writeFile(path.join(repoDir, "icon.svg"), svg("blue"));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     await window.getByRole("option", { name: "icon.svg" }).click();
     await expectPreviewPath(window, "icon.svg");
     await expect(codePanel(window).locator("img")).toHaveCount(2);

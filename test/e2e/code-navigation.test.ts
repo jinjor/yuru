@@ -17,8 +17,8 @@ import {
   expectPreviewPath,
   explorerPanel,
   git,
+  launchTopicWindow,
   launchWindow,
-  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
@@ -61,8 +61,7 @@ async function withYuru(
   try {
     const repoDir = await createCommittedRepo(context, files);
     await prepare(repoDir, context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     await run({ app, context, repoDir, window: launched.window });
   } finally {
@@ -173,7 +172,6 @@ function languageServerPids(appPid: number): number[] {
 
 test("Cmd+ホバーで識別子に下線を引き、Cmd+クリックで定義へ移る", async () => {
   await withYuru(projectFiles, async ({ window }) => {
-    await openTopicTerminal(window);
     await openFile(window, "src", "app.ts");
 
     const { x, y } = await locateText(codeLine(window, 2), "target");
@@ -223,7 +221,6 @@ test("Cmd+ホバーで識別子に下線を引き、Cmd+クリックで定義へ
 
 test("import のパスから移り、検索の強調や同じ行への移り直しでもずれない", async () => {
   await withYuru(projectFiles, async ({ window }) => {
-    await openTopicTerminal(window);
     await openFile(window, "src", "app.ts");
 
     // 強調で文字の要素が分かれていても、語の全体が起点になる
@@ -254,7 +251,6 @@ test("import のパスから移り、検索の強調や同じ行への移り直�
 test("参照の一覧から続けて開き、閉じると元の検索に戻る", async () => {
   await withYuru(projectFiles, async ({ app, window }) => {
     await stubContextMenu(app, "Find References");
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("filler");
@@ -324,7 +320,6 @@ test("識別子の無いところでは参照検索を選べず、対象外の�
     { ...projectFiles, "src/unused.ts": "const unused = 1;\n", "src/notes.txt": "target\n" },
     async ({ app, window }) => {
       await stubContextMenu(app, "Find References");
-      await openTopicTerminal(window);
       await openFile(window, "src", "unused.ts");
 
       await findReferences(window, codeLine(window, 1), "const");
@@ -354,7 +349,6 @@ test("staged の差分では、その本文から探し、同じファイルの�
   await withYuru(
     projectFiles,
     async ({ window }) => {
-      await openTopicTerminal(window);
       const view = visibleWorktreeView(window);
       await view.getByRole("tab", { name: /^Changes/ }).click();
       await view
@@ -416,7 +410,6 @@ test("Topic の worktree でも、その worktree の中で定義と参照を探
 test("アプリを終了すると解析サーバーも終わる", async () => {
   let serverPid: number | undefined;
   await withYuru(projectFiles, async ({ app, window }) => {
-    await openTopicTerminal(window);
     await openFile(window, "src", "app.ts");
     const appPid = app.process().pid ?? 0;
     // ファイルを見るだけ、また識別子上で Cmd+F などのショートカットを押しただけでは起動しない

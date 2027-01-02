@@ -11,7 +11,7 @@ interface TerminalPanelProps {
   tabs: readonly TerminalTab[];
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
-  onReorderTabs: (tabIds: string[], movedId: string) => void;
+  onReorderTabs: (terminalRuntimeIds: TerminalRuntimeId[]) => void;
   renderActions: (terminalRuntimeId: TerminalRuntimeId) => ReactNode;
   renderTerminal: (terminalRuntimeId: TerminalRuntimeId) => ReactNode;
   renderHome: () => ReactNode;

@@ -259,6 +259,24 @@ export class TerminalRuntimes {
     );
   }
 
+  reorderTerminalRuntimes(terminalRuntimeIds: readonly TerminalRuntimeId[]): boolean {
+    const unique = new Set(terminalRuntimeIds);
+    if (
+      unique.size !== terminalRuntimeIds.length ||
+      !terminalRuntimeIds.every((id) => this.runtimes.has(id))
+    ) {
+      return false;
+    }
+    for (const id of terminalRuntimeIds) {
+      const runtime = this.runtimes.get(id);
+      if (runtime) {
+        this.runtimes.delete(id);
+        this.runtimes.set(id, runtime);
+      }
+    }
+    return true;
+  }
+
   findSessionRuntime(
     topicId: string,
     sessionId: string,

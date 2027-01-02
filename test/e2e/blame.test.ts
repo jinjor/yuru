@@ -6,9 +6,7 @@ import {
   createE2eContext,
   expectPreviewPath,
   git,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
   visibleWorktreeView,
   writeFiles,
 } from "./helpers";
@@ -24,11 +22,9 @@ test("閲覧モードで行をクリックすると行末に blame が出て、�
     await writeFiles(repoDir, {
       "src/app.ts": "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -79,11 +75,9 @@ test("クリックした場所に注記が出ても、マウスを動かすま�
     const repoDir = await createCommittedRepo(context, {
       "src/app.ts": "export const one = 1;\nexport const two = 2;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -132,11 +126,9 @@ test("注記が行に入りきらなくても、行は折り返さず右端で�
     const repoDir = await createCommittedRepo(context, { "src/app.ts": "export const one = 1;\n" });
     // 注記がパネルの幅に入りきらないよう、長いメッセージで作り直す。
     git(["commit", "--amend", "-m", "long message ".repeat(30).trim()], repoDir);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -165,11 +157,9 @@ test("ファイルの中身を変えずに commit を作り直すと、blame を
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context, { "src/app.ts": "export const one = 1;\n" });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -199,11 +189,9 @@ test("行指定で開くとその行の blame が出て、別の行をクリッ�
     const repoDir = await createCommittedRepo(context, {
       "src/app.ts": "export const first = 1;\nexport const searchNeedle = 'YURU_NEEDLE';\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     await window.keyboard.press("Meta+Shift+F");

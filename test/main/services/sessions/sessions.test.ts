@@ -64,6 +64,22 @@ class FakeTerminalRuntimes {
     return new Map(this.running);
   }
 
+  reorderTerminalRuntimes(terminalRuntimeIds: readonly string[]): boolean {
+    const unique = new Set(terminalRuntimeIds);
+    if (
+      unique.size !== terminalRuntimeIds.length ||
+      !terminalRuntimeIds.every((id) => this.running.has(id))
+    ) {
+      return false;
+    }
+    for (const id of terminalRuntimeIds) {
+      const info = this.running.get(id)!;
+      this.running.delete(id);
+      this.running.set(id, info);
+    }
+    return true;
+  }
+
   findSessionRuntime(topicId: string, sessionId: string) {
     for (const [terminalRuntimeId, info] of this.running) {
       if (
@@ -333,25 +349,31 @@ test("detachTopicSession は動いている session を外させず、止まっ�
   assert.deepEqual(storedSessions(topics, topicId), []);
 });
 
-test("reorderTopicTabs は顔ぶれが同じときだけ並びを書く", async () => {
+test("reorderTopicSessions は顔ぶれが同じときだけ並びを書き、稼働中セッションのタブ枠も連動させる", async () => {
   const { sessions, topics, resolveSessionId } = createHarness();
   const topicId = await createTopic(topics);
-  for (const provider of ["claude", "codex"] satisfies AgentId[]) {
-    await sessions.createTopicSession(topicId, provider);
-    await resolveSessionId(`${provider}-session`);
-  }
+  const firstRun = await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session");
+  const terminal = await sessions.openTopicTerminal(topicId);
+  const secondRun = await sessions.createTopicSession(topicId, "codex");
+  await resolveSessionId("codex-session");
   const [first, second] = storedSessions(topics, topicId).map((session) => session.sessionId);
 
-  await sessions.reorderTopicTabs(topicId, [second]);
+  await sessions.reorderTopicSessions(topicId, [second]);
   assert.deepEqual(
     storedSessions(topics, topicId).map((session) => session.sessionId),
     [first, second],
   );
-  await sessions.reorderTopicTabs(topicId, [second, first]);
+  await sessions.reorderTopicSessions(topicId, [second, first]);
   assert.deepEqual(
     storedSessions(topics, topicId).map((session) => session.sessionId),
     [second, first],
   );
+  assert.deepEqual((await sessions.getTopicSessions(topicId)).tabRuntimeIds, [
+    secondRun.terminalRuntimeId,
+    terminal.terminalRuntimeId,
+    firstRun.terminalRuntimeId,
+  ]);
 });
 
 test("createSessionFromApi は新しい topic を指定した名前で作り session を始める", async () => {
@@ -439,29 +461,79 @@ test("素のターミナルの番号は topic ごとに増え続け、閉じて�
   assert.deepEqual(await listNumbers(topicId), [3]);
 });
 
-test("タブの並びは開いた順に増え、素のターミナルを混ぜた並べ替えは session の順だけを永続化する", async () => {
+test("タブの並びは開いた順に増え、素のターミナルを混ぜた並べ替えは inactive の位置を保ちつつ session 順を永続化する", async () => {
   const { sessions, topics, terminalRuntimes, resolveSessionId } = createHarness();
   const topicId = await createTopic(topics);
-  const listTabs = async () => (await sessions.getTopicSessions(topicId)).tabOrder;
-  await sessions.createTopicSession(topicId, "claude");
+  const listTabs = async () => (await sessions.getTopicSessions(topicId)).tabRuntimeIds;
+  const firstRun = await sessions.createTopicSession(topicId, "claude");
   await resolveSessionId("claude-session");
+  const middleRun = await sessions.createTopicSession(topicId, "devin");
+  await resolveSessionId("devin-session");
+  terminalRuntimes.exit(middleRun.terminalRuntimeId);
   const { terminalRuntimeId } = await sessions.openTopicTerminal(topicId);
-  await sessions.createTopicSession(topicId, "codex");
+  const secondRun = await sessions.createTopicSession(topicId, "codex");
   await resolveSessionId("codex-session");
-  const [first, second] = storedSessions(topics, topicId).map((session) => session.sessionId);
-  assert.deepEqual(await listTabs(), [first, terminalRuntimeId, second]);
+  const [first, middle, second] = storedSessions(topics, topicId).map(
+    (session) => session.sessionId,
+  );
+  assert.deepEqual(await listTabs(), [
+    firstRun.terminalRuntimeId,
+    terminalRuntimeId,
+    secondRun.terminalRuntimeId,
+  ]);
 
-  await sessions.reorderTopicTabs(topicId, [terminalRuntimeId, second, first]);
-  assert.deepEqual(await listTabs(), [terminalRuntimeId, second, first]);
+  await sessions.reorderTopicTabs(topicId, [
+    terminalRuntimeId,
+    secondRun.terminalRuntimeId,
+    firstRun.terminalRuntimeId,
+  ]);
+  assert.deepEqual(await listTabs(), [
+    terminalRuntimeId,
+    secondRun.terminalRuntimeId,
+    firstRun.terminalRuntimeId,
+  ]);
   assert.deepEqual(
     storedSessions(topics, topicId).map((session) => session.sessionId),
-    [second, first],
+    [second, middle, first],
   );
 
   // 既に終わったターミナルを含む並びは受け付けない。
   terminalRuntimes.exit(terminalRuntimeId);
-  await sessions.reorderTopicTabs(topicId, [terminalRuntimeId, first, second]);
-  assert.deepEqual(await listTabs(), [second, first]);
+  await sessions.reorderTopicTabs(topicId, [
+    terminalRuntimeId,
+    firstRun.terminalRuntimeId,
+    secondRun.terminalRuntimeId,
+  ]);
+  assert.deepEqual(await listTabs(), [secondRun.terminalRuntimeId, firstRun.terminalRuntimeId]);
+
+  // inactive を resume すると新しい PTY としてタブの末尾に開き、Home のセッション順は元の位置を保つ。
+  const resumed = await sessions.resumeTopicSession(topicId, middle);
+  assert.ok(resumed.ok);
+  assert.deepEqual(await listTabs(), [
+    secondRun.terminalRuntimeId,
+    firstRun.terminalRuntimeId,
+    resumed.data.terminalRuntimeId,
+  ]);
+  assert.deepEqual(
+    storedSessions(topics, topicId).map((session) => session.sessionId),
+    [second, middle, first],
+  );
+});
+
+test("素のターミナルを先に開いてから AI セッションを足しても開いた順を保つ", async () => {
+  const { sessions, topics, resolveSessionId } = createHarness();
+  const topicId = await createTopic(topics);
+
+  const firstTerminal = await sessions.openTopicTerminal(topicId);
+  const sessionRun = await sessions.createTopicSession(topicId, "claude");
+  await resolveSessionId("claude-session");
+  const secondTerminal = await sessions.openTopicTerminal(topicId);
+
+  assert.deepEqual((await sessions.getTopicSessions(topicId)).tabRuntimeIds, [
+    firstTerminal.terminalRuntimeId,
+    sessionRun.terminalRuntimeId,
+    secondTerminal.terminalRuntimeId,
+  ]);
 });
 
 test("topic を閉じると、その topic の session と素のターミナルの runtime だけを止める", async () => {

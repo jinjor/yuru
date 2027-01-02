@@ -7,6 +7,7 @@ import type {
   TopicSessions,
   TopicTerminalItem,
 } from "../../../shared/sessions.js";
+import type { TerminalRuntimeId } from "../../../shared/terminal-runtimes.js";
 import { watchWorktreeAdds, type WorktreeAddWatcher } from "../../infra/git/trace2.js";
 import { fail, ok } from "../../result.js";
 import type { Agent, Agents, SessionLaunch, StartedAgent } from "../agents/index.js";
@@ -24,7 +25,6 @@ import {
   saveRestartResumeTargets,
   type RestartResumeTarget,
 } from "./restart-resume-store.js";
-import { TopicTabs } from "./topic-tabs.js";
 
 interface SessionsEvents {
   onTopicSessionsChanged(topicId: string): Promise<void>;
@@ -48,20 +48,16 @@ type ApiSessionRequest =
   | (ApiSessionCommon & { kind: "existing-topic"; topicId: string })
   | (ApiSessionCommon & { kind: "new-topic"; repoPath: string; topicName: string });
 
-function listTabIds(
-  sessions: readonly { sessionId: string }[],
-  terminals: readonly TopicTerminalItem[],
-): string[] {
-  return [
-    ...sessions.map((session) => session.sessionId),
-    ...terminals.map((terminal) => terminal.terminalRuntimeId),
-  ];
+function applySubOrder<T>(items: readonly T[], subOrder: readonly T[]): T[] {
+  const members = new Set(subOrder);
+  let index = 0;
+  return items.map((item) => (members.has(item) ? subOrder[index++] : item));
 }
 
 export class Sessions {
   private readonly activatingSessionIds = new Set<string>();
   private readonly worktreeAddWatchers = new Map<string, WorktreeAddWatcher>();
-  private readonly topicTabs = new TopicTabs();
+  private readonly lastTerminalNumbers = new Map<string, number>();
   private readonly events: SessionsEvents;
   private readonly terminalEnv: { apiSocketPath: string; yuruCliPath: string };
   private readonly services: SessionsServices;
@@ -85,7 +81,7 @@ export class Sessions {
     });
     services.topics.addTopicCloseListener({
       stopProcesses: (topicId) => this.stopTopicRuntimes(topicId),
-      onClosed: (topicId) => this.topicTabs.forget(topicId),
+      onClosed: (topicId) => this.lastTerminalNumbers.delete(topicId),
     });
   }
 
@@ -100,11 +96,15 @@ export class Sessions {
               .loadStoredSessionPreview(session.agentSessionId),
       ),
     );
-    const terminals = this.listTopicTerminals(topicId);
+    const topicRuntimes = this.listTopicRuntimes(topicId);
+    const terminals: TopicTerminalItem[] = topicRuntimes.flatMap(
+      ([terminalRuntimeId, { owner }]) =>
+        owner.kind === "terminal" ? [{ terminalRuntimeId, number: owner.number }] : [],
+    );
     return {
       topicId,
       terminals,
-      tabOrder: this.topicTabs.getOrder(topicId, listTabIds(sessions, terminals)),
+      tabRuntimeIds: topicRuntimes.map(([terminalRuntimeId]) => terminalRuntimeId),
       sessions: sessions.map((session, index) => {
         const runtime = this.services.terminalRuntimes.findSessionRuntime(
           topicId,
@@ -217,6 +217,7 @@ export class Sessions {
           await Promise.all(
             sessionIds.map((sessionId) => this.resumeRestartTarget(topicId, sessionId)),
           );
+          this.reorderTopicSessionRuntimes(topicId, sessionIds);
         } finally {
           await this.events.onTopicSessionsChanged(topicId);
         }
@@ -228,20 +229,46 @@ export class Sessions {
     if (this.services.terminalRuntimes.findSessionRuntime(topicId, sessionId)) {
       throw new Error("This session is still running. Exit it in the terminal before detaching.");
     }
-    this.services.topics.updateTopicSessions(topicId, (sessions) =>
-      sessions.filter((session) => session.sessionId !== sessionId),
-    );
+    this.forgetSession(topicId, sessionId);
     await this.events.onTopicSessionsChanged(topicId);
   }
 
-  async reorderTopicTabs(topicId: string, tabOrder: string[]): Promise<void> {
-    const terminals = this.listTopicTerminals(topicId);
-    this.services.topics.updateTopicSessions(topicId, (sessions) => {
-      if (!this.topicTabs.reorder(topicId, tabOrder, listTabIds(sessions, terminals))) {
-        return null;
-      }
+  async reorderTopicSessions(topicId: string, sessionIds: string[]): Promise<void> {
+    const updated = this.services.topics.updateTopicSessions(topicId, (sessions) => {
       const byId = new Map(sessions.map((session) => [session.sessionId, session]));
-      return tabOrder.flatMap((tabId) => byId.get(tabId) ?? []);
+      const reordered = sessionIds.flatMap((sessionId) => byId.get(sessionId) ?? []);
+      return reordered.length === sessions.length && new Set(sessionIds).size === sessionIds.length
+        ? reordered
+        : null;
+    });
+    if (!updated) {
+      return;
+    }
+    this.reorderTopicSessionRuntimes(topicId, sessionIds);
+    await this.events.onTopicSessionsChanged(topicId);
+  }
+
+  async reorderTopicTabs(topicId: string, terminalRuntimeIds: TerminalRuntimeId[]): Promise<void> {
+    const infoByRuntimeId = new Map(this.listTopicRuntimes(topicId));
+    if (
+      terminalRuntimeIds.length !== infoByRuntimeId.size ||
+      new Set(terminalRuntimeIds).size !== terminalRuntimeIds.length ||
+      !terminalRuntimeIds.every((id) => infoByRuntimeId.has(id))
+    ) {
+      return;
+    }
+    this.services.terminalRuntimes.reorderTerminalRuntimes(terminalRuntimeIds);
+    const nextActiveSessionIds = terminalRuntimeIds.flatMap((id) => {
+      const info = infoByRuntimeId.get(id);
+      return info?.owner.kind === "session" ? [info.owner.sessionId] : [];
+    });
+    this.services.topics.updateTopicSessions(topicId, (sessions) => {
+      const byId = new Map(sessions.map((session) => [session.sessionId, session]));
+      const nextSessionIds = applySubOrder(
+        sessions.map((session) => session.sessionId),
+        nextActiveSessionIds,
+      );
+      return nextSessionIds.flatMap((id) => byId.get(id) ?? []);
     });
     await this.events.onTopicSessionsChanged(topicId);
   }
@@ -252,31 +279,42 @@ export class Sessions {
       throw new Error("This topic no longer exists.");
     }
     const repo = this.findTopicRepo(topic);
+    const number = (this.lastTerminalNumbers.get(topicId) ?? 0) + 1;
+    this.lastTerminalNumbers.set(topicId, number);
     const { terminalRuntimeId } = await this.startTopicRuntime(repo, {
       cwd: repo.repoPath,
       info: {
-        owner: {
-          kind: "terminal",
-          topicId,
-          number: this.topicTabs.takeTerminalNumber(topicId),
-        },
+        owner: { kind: "terminal", topicId, number },
         provider: null,
         agentSessionId: null,
         startedAt: Date.now(),
       },
     });
-    const sessions = this.services.topics.findTopic(topicId)?.sessions ?? [];
-    this.topicTabs.rememberOrder(topicId, listTabIds(sessions, this.listTopicTerminals(topicId)));
     await this.events.onTopicSessionsChanged(topicId);
     return { terminalRuntimeId };
   }
 
-  private listTopicTerminals(topicId: string): TopicTerminalItem[] {
-    return [...this.services.terminalRuntimes.getInfos()].flatMap(
-      ([terminalRuntimeId, { owner }]) =>
-        owner.kind === "terminal" && owner.topicId === topicId
-          ? [{ terminalRuntimeId, number: owner.number }]
-          : [],
+  private listTopicRuntimes(topicId: string): Array<[TerminalRuntimeId, TerminalRuntimeInfo]> {
+    return [...this.services.terminalRuntimes.getInfos()].filter(
+      ([, { owner }]) => owner.topicId === topicId,
+    );
+  }
+
+  private reorderTopicSessionRuntimes(topicId: string, sessionIds: readonly string[]): void {
+    const topicRuntimes = this.listTopicRuntimes(topicId);
+    const runtimeIdBySessionId = new Map(
+      topicRuntimes.flatMap(([terminalRuntimeId, { owner }]) =>
+        owner.kind === "session" ? [[owner.sessionId, terminalRuntimeId] as const] : [],
+      ),
+    );
+    const orderedSessionRuntimes = sessionIds.flatMap(
+      (sessionId) => runtimeIdBySessionId.get(sessionId) ?? [],
+    );
+    this.services.terminalRuntimes.reorderTerminalRuntimes(
+      applySubOrder(
+        topicRuntimes.map(([terminalRuntimeId]) => terminalRuntimeId),
+        orderedSessionRuntimes,
+      ),
     );
   }
 

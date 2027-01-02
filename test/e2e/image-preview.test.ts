@@ -9,9 +9,7 @@ import {
   createE2eContext,
   expectPreviewPath,
   git,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
   visibleWorktreeView,
 } from "./helpers";
 
@@ -25,11 +23,9 @@ test("変更した画像は前後を同じ倍率で並べてプレビューす�
     git(["commit", "-m", "add logo"], repoDir);
     // 色も寸法も変える (2 枚が同じ倍率で並ぶことと、寸法差の表示を同時に確認する)
     await writeFile(path.join(repoDir, "logo.png"), makePng(60, 20, [80, 120, 220]));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "logo.png" }).click();
     await expectPreviewPath(window, "logo.png");
@@ -64,11 +60,9 @@ test("開いている間に画像が書き換わったら表示も追従する",
     git(["add", "live.png"], repoDir);
     git(["commit", "-m", "add live"], repoDir);
     await writeFile(path.join(repoDir, "live.png"), makePng(60, 20, [80, 120, 220]));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "live.png" }).click();
     const sessionView = visibleWorktreeView(window);
@@ -92,11 +86,9 @@ test("追加された画像と worktree の画像は 1 枚で表示する", asyn
   try {
     const repoDir = await createCommittedRepo(context);
     await writeFile(path.join(repoDir, "shot.png"), makePng(30, 30, [120, 200, 140]));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     const sessionView = visibleWorktreeView(window);
 
     // 未追跡ファイル = 追加なので、比較する元がない

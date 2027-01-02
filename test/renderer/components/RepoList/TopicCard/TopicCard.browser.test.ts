@@ -44,7 +44,7 @@ function renderCard(
     topicId: "topic-1",
     sessions,
     terminals,
-    tabOrder: [...terminals.map((terminal) => terminal.terminalRuntimeId), "s1"],
+    tabRuntimeIds: terminals.map((terminal) => terminal.terminalRuntimeId),
   } satisfies TopicSessions;
   const card = h(TopicCard, {
     topic: { topicId: "topic-1", repoId: "repo", name: "Topic", selectedWorktreeId: null },

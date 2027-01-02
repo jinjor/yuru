@@ -100,8 +100,10 @@ function makeActiveSession(
 async function deliverSessions(
   sessions: TopicSessionItem[],
   terminals: TopicTerminalItem[] = [],
-  tabOrder = [
-    ...sessions.map((session) => session.sessionId),
+  tabRuntimeIds = [
+    ...sessions.flatMap((session) =>
+      session.state === "active" && session.terminalRuntimeId ? [session.terminalRuntimeId] : [],
+    ),
     ...terminals.map((terminal) => terminal.terminalRuntimeId),
   ],
 ): Promise<void> {
@@ -111,7 +113,7 @@ async function deliverSessions(
   if (!entry) {
     throw new Error("No active watch for sessions:topicSessions");
   }
-  const value: TopicSessions = { topicId: "topic-1", sessions, terminals, tabOrder };
+  const value: TopicSessions = { topicId: "topic-1", sessions, terminals, tabRuntimeIds };
   await act(async () => {
     entry.listener({ kind: "value", value });
   });
@@ -264,7 +266,7 @@ test("先頭のタブが素のターミナルなら、初期表示でそのタ�
   await deliverSessions(
     [makeActiveSession("s1", "rt-1", "First session")],
     [{ terminalRuntimeId: "shell-1", number: 1 }],
-    ["shell-1", "s1"],
+    ["shell-1", "rt-1"],
   );
 
   expect(tabLabels()).toEqual(["Terminal 1", "First session"]);

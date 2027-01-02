@@ -13,13 +13,15 @@ import {
   createE2eContext,
   createGitWorktree,
   expectPreviewPath,
+  explorerPanel,
   fileSearch,
   git,
+  launchTopicWindow,
   launchWindow,
-  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
+  topicCard,
   visibleWorktreeView,
   writeFiles,
 } from "./helpers";
@@ -32,11 +34,9 @@ test("Files タブで追跡ファイルを表示しクリックしたファイ�
       "README.md": "# e2e\n",
       "src/app.ts": "export const needle = 1;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(window.getByRole("treeitem", { name: "README.md", exact: true })).toBeVisible();
@@ -77,11 +77,9 @@ test("gitignore されたファイルのプレビューも書き換えに追従�
       "README.md": "# e2e\n",
     });
     await writeFiles(repoDir, { "out/result.txt": "first build\n" });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "out", exact: true }).click();
@@ -117,11 +115,9 @@ test("Files / Search から開いた差分でも Reviewed を切り替えられ�
     await writeFiles(repoDir, {
       "app.ts": "export const scopeToggleNeedle = 3;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "stable.ts", exact: true }).click();
@@ -167,11 +163,9 @@ test("Changes タブで変更ファイルと未追跡ファイルを表示し di
       "README.md": "# changed\n",
       "notes.txt": "untracked\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await expect(
       window.getByRole("tab", { name: "Changes", exact: true, selected: true }),
@@ -221,11 +215,9 @@ test("Markdown プレビューの内容が変わらない定期更新では選�
     await writeFiles(repoDir, {
       "README.md": "# after\n\ncopy this text\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "README.md" }).click();
     await window
@@ -270,11 +262,9 @@ tags:
 # Heading
 `,
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "README.md", exact: true }).click();
@@ -343,11 +333,9 @@ status.textContent =
 `,
       "mock/style.css": "#status { color: rgb(12, 34, 56); }\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "mock", exact: true }).click();
@@ -379,13 +367,18 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
     const taskWorktreePath = await createGitWorktree(context, repoDir, "task-files-only");
     await writeFiles(taskWorktreePath, { "task-dir/task-only.txt": "task\n" });
     const repoId = await registerRepo(context, repoDir);
-    await seedTopics(context, [
-      { repoId, name: "task-files-only", worktrees: [{ worktreePath: taskWorktreePath }] },
-    ]);
+    await seedTopics(
+      context,
+      [
+        { id: "work-topic", repoId, name: "Work" },
+        { repoId, name: "task-files-only", worktrees: [{ worktreePath: taskWorktreePath }] },
+      ],
+      { kind: "topic", topicId: "work-topic" },
+    );
     const launched = await launchWindow(context);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
+    await expect(explorerPanel(window)).toBeVisible();
 
     const sessionView = visibleWorktreeView(window);
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
@@ -410,7 +403,7 @@ test("Files タブには選択中 worktree のファイルだけが出る", asyn
       sessionView.getByRole("treeitem", { name: "task-only.txt", exact: true }),
     ).toBeVisible();
 
-    await openTopicTerminal(window);
+    await topicCard(window, "Work").click();
     await sessionView.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(
       sessionView.getByRole("treeitem", { name: "main-dir", exact: true }),
@@ -439,11 +432,9 @@ test("Changed dirs で変更ファイルのディレクトリだけを展開し 
     await writeFiles(repoDir, {
       "src/nested/app.ts": "export const value = 2;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("button", { name: "Changed dirs" }).click();
@@ -476,11 +467,9 @@ test("開いたファイルを Files ツリーで展開して表示し、手動�
     await writeFiles(repoDir, {
       "z-target/nested/selected.ts": "export const value = 2;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const filesTab = window.getByRole("tab", { name: "Files", exact: true });
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
@@ -531,11 +520,9 @@ test("Files が hidden の間に追加されたファイルを古い directory c
     const repoDir = await createCommittedRepo(context, {
       "existing/old.txt": "old\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const filesTab = window.getByRole("tab", { name: "Files", exact: true });
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
@@ -579,11 +566,9 @@ test("Changes タブは staged と unstaged を別セクションで表示し、
       "README.md": "# unstaged\n",
       "src/app.ts": "export const value = 2;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     // header: label + 合計行数 (file 数は Changes badge にだけ出す)
     const stagedSection = window.getByRole("group", { name: "Staged", exact: true });
@@ -624,11 +609,9 @@ test("Changes タブは変更が無いと No changes を表示する", async () 
     const repoDir = await createCommittedRepo(context);
     git(["update-ref", "refs/remotes/origin/main", "HEAD"], repoDir);
     git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], repoDir);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await expect(
       visibleWorktreeView(window).getByText("No changes", { exact: true }),
@@ -650,11 +633,9 @@ test("default branch が無ければ Committed に明示する", async () => {
     const repoDir = await createCommittedRepo(context);
     git(["switch", "-c", "feature"], repoDir);
     git(["branch", "-D", "main"], repoDir);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const committedSection = window.getByRole("group", { name: "Committed", exact: true });
     await expect(
@@ -813,11 +794,9 @@ test("Changes タブは削除ファイルを D として表示し diff を開く
       "delete-me.txt": "deleted content\n",
     });
     await rm(`${repoDir}/delete-me.txt`);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const changeItem = window.getByRole("option", { name: "delete-me.txt" });
     await expect(changeItem).toContainText("D", { timeout: 10_000 });

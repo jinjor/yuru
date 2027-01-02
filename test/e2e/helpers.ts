@@ -493,6 +493,24 @@ async function seedCodexVersionCheck(codexDir: string): Promise<void> {
   );
 }
 
+// 1 つ目の repo に topic を 1 つ用意して選んだ状態でウィンドウを開く。
+export async function launchTopicWindow(
+  context: E2eContext,
+  repoPath: string,
+): Promise<{ app: ElectronApplication; window: Page }> {
+  const repoId = await registerRepo(context, repoPath);
+  const topicId = randomUUID();
+  await seedTopics(context, [{ id: topicId, repoId, name: "Work" }], { kind: "topic", topicId });
+  const launched = await launchWindow(context);
+  try {
+    await expect(explorerPanel(launched.window)).toBeVisible();
+    return launched;
+  } catch (error) {
+    await closeYuru(launched.app);
+    throw error;
+  }
+}
+
 // 最初の repo に素のターミナルを開いた topic を用意して選ぶ。
 // 2 回目からは、その topic を選び直すだけで新しいターミナルは開かない。
 export async function openTopicTerminal(window: Page): Promise<void> {

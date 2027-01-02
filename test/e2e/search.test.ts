@@ -7,9 +7,10 @@ import {
   createE2eContext,
   createGitWorktree,
   expectPreviewPath,
+  explorerPanel,
   fileSearch,
+  launchTopicWindow,
   launchWindow,
-  openTopicTerminal,
   registerRepo,
   seedTopics,
   selectTopicWorktree,
@@ -24,11 +25,9 @@ test("Cmd+P でファイル検索パレットを開き選択したファイル�
       "README.md": "# e2e\n",
       "src/app.ts": "export const paletteTarget = true;\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+P");
     await expect(window.getByPlaceholder("Search files by name")).toBeVisible();
@@ -57,11 +56,9 @@ test("Cmd+Shift+F で code search を開き結果をプレビューする", asyn
       "README.md": "# e2e\n",
       "src/app.ts": "export const searchNeedle = 'YURU_NEEDLE';\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await expect(
@@ -102,11 +99,18 @@ test("ファイル検索パレットは空入力のとき最近開いたファ�
       "src/recent-one.ts": "export const label = 'from other worktree';\n",
     });
     const repoId = await registerRepo(context, repoDir);
-    await seedTopics(context, [{ repoId, name: "recent-other", worktrees: [{ worktreePath: otherWorktree }] }]);
+    await seedTopics(
+      context,
+      [
+        { id: "work-topic", repoId, name: "Work" },
+        { repoId, name: "recent-other", worktrees: [{ worktreePath: otherWorktree }] },
+      ],
+      { kind: "topic", topicId: "work-topic" },
+    );
 
     let launched = await launchWindow(context);
     app = launched.app;
-    await openTopicTerminal(launched.window);
+    await expect(explorerPanel(launched.window)).toBeVisible();
 
     await openFromPalette(launched.window, "recent-one", "src/recent-one.ts");
     await openFromPalette(launched.window, "recent-two", "src/recent-two.ts");
@@ -156,11 +160,9 @@ test("ファイル検索パレットは Enter で先頭候補を開ける", asyn
       "README.md": "# e2e\n",
       "docs/target-note.md": "target\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+P");
     await window.getByPlaceholder("Search files by name").fill("target");
@@ -185,11 +187,9 @@ test("code search は複数結果から別の一致行を開ける", async () =>
       "src/first.ts": "export const token = 'YURU_MULTI_MATCH';\n",
       "src/second.ts": "export const token = 'YURU_MULTI_MATCH';\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await window.getByPlaceholder("Search code").fill("YURU_MULTI_MATCH");
@@ -221,11 +221,9 @@ test("code search は空クエリと no results を表示する", async () => {
     const repoDir = await createCommittedRepo(context, {
       "src/app.ts": "export const value = 'present';\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     await expect(codeSearch(window).getByRole("status", { name: "Search status" })).toHaveText(
@@ -258,11 +256,9 @@ test("code search は入力を続けた時に直前の大量の結果を残さ�
     );
     files["src/narrow.ts"] = "ab\n";
     const repoDir = await createCommittedRepo(context, files);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     const input = window.getByPlaceholder("Search code");
@@ -305,11 +301,9 @@ test("code search は大文字と小文字の区別を切り替えられる", as
         "",
       ].join("\n"),
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.keyboard.press("Meta+Shift+F");
     const input = window.getByPlaceholder("Search code");

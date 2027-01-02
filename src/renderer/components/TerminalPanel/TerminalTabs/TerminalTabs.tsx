@@ -7,7 +7,6 @@ import { Tab } from "../../../lib/Tab";
 import styles from "./TerminalTabs.module.css";
 
 export interface TerminalTab {
-  tabId: string;
   terminalRuntimeId: TerminalRuntimeId;
   label: string;
   leading: ReactNode;
@@ -18,7 +17,7 @@ interface TerminalTabsProps {
   selectedTerminalRuntimeId: TerminalRuntimeId | null;
   onSelectTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId | null) => void;
   onKillTerminalRuntime: (terminalRuntimeId: TerminalRuntimeId) => void;
-  onReorderTabs: (tabIds: string[], movedId: string) => void;
+  onReorderTabs: (terminalRuntimeIds: TerminalRuntimeId[]) => void;
 }
 
 export function TerminalTabs({
@@ -30,9 +29,9 @@ export function TerminalTabs({
 }: TerminalTabsProps) {
   return (
     <ReorderGroup
-      itemIds={tabs.map((tab) => tab.tabId)}
+      itemIds={tabs.map((tab) => tab.terminalRuntimeId)}
       axis="horizontal"
-      onReorder={onReorderTabs}
+      onReorder={(orderedIds) => onReorderTabs(orderedIds)}
     >
       <div className={styles.terminalTabs} role="tablist">
         <Tab
@@ -44,8 +43,12 @@ export function TerminalTabs({
         >
           <House size={14} strokeWidth={2} aria-hidden="true" />
         </Tab>
-        {tabs.map(({ tabId, terminalRuntimeId, label, leading }) => (
-          <ReorderItem key={tabId} id={tabId} draggingClassName={styles.terminalTabDragging}>
+        {tabs.map(({ terminalRuntimeId, label, leading }) => (
+          <ReorderItem
+            key={terminalRuntimeId}
+            id={terminalRuntimeId}
+            draggingClassName={styles.terminalTabDragging}
+          >
             <Tab
               className={styles.terminalTab}
               label={label}

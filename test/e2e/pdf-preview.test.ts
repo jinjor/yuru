@@ -10,9 +10,7 @@ import {
   expectPreviewPath,
   fileSearch,
   git,
-  launchWindow,
-  openTopicTerminal,
-  registerRepo,
+  launchTopicWindow,
 } from "./helpers";
 import { makePdf } from "./pdf-fixture";
 
@@ -33,11 +31,9 @@ for (const entry of ["Files", "Changes", "Search"] as const) {
     try {
       const repoDir = await createCommittedRepo(context);
       await writeFile(path.join(repoDir, "sample.PDF"), makePdf(2));
-      await registerRepo(context, repoDir);
-      const launched = await launchWindow(context);
+      const launched = await launchTopicWindow(context, repoDir);
       app = launched.app;
       const window = launched.window;
-      await openTopicTerminal(window);
       if (entry === "Search") {
         await window.keyboard.press("Meta+P");
         await window.getByPlaceholder("Search files by name").fill("sample.PDF");
@@ -81,11 +77,9 @@ test("PDF の更新に追従し、削除された PDF は元の版を表示す�
     git(["add", "live.pdf"], repoDir);
     git(["commit", "-m", "add pdf"], repoDir);
     await writeFile(path.join(repoDir, "live.pdf"), makePdf(2));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     await window.getByRole("option", { name: "live.pdf" }).click();
     let viewer = await nativeViewer(window);
     await expect(viewer.getByText("/ 2", { exact: true })).toBeVisible();
@@ -137,8 +131,7 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
   try {
     const repoDir = await createCommittedRepo(context);
     await writeFile(path.join(repoDir, "unsafe.pdf"), makePdf(1, endpoint));
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
     const appUrl = window.url();
@@ -148,7 +141,6 @@ test("PDF のスクリプト・通信・画面遷移を拒否し、表示終了�
         (globalThis as any).__pdfOpened.push(url);
       };
     });
-    await openTopicTerminal(window);
     await window.getByRole("option", { name: "unsafe.pdf" }).click();
     await nativeViewer(window);
     await expect
@@ -223,11 +215,9 @@ test("大きすぎる PDF は読み込む前に理由を表示する", async () 
     const file = await open(path.join(repoDir, "large.pdf"), "w");
     await file.truncate(51 * 1024 * 1024);
     await file.close();
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
     await window.getByRole("option", { name: "large.pdf" }).click();
     await expect(
       window.getByText("PDF files larger than 50 MiB cannot be previewed"),

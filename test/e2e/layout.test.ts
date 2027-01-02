@@ -6,8 +6,8 @@ import {
   createE2eContext,
   seedTopics,
   explorerPanel,
+  launchTopicWindow,
   launchWindow,
-  openTopicTerminal,
   registerRepo,
   sidebar,
   writeFiles,
@@ -18,11 +18,9 @@ test("初期表示ではターミナルの幅を保ったまま右ペインが�
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await expect(explorerPanel(window)).toBeVisible();
     expect(await elementWidth(explorerPanel(window))).toBe(375);
@@ -98,11 +96,9 @@ test("Changes パネルのリサイズで幅が変わる", async () => {
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const changesPanel = explorerPanel(window);
     const before = await elementWidth(changesPanel);
@@ -122,11 +118,9 @@ test("右ペインを最小まで縮めても 3 つのタブがはみ出さな�
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const changesPanel = explorerPanel(window);
     const tabs = explorerPanel(window).getByRole("tab");
@@ -151,11 +145,9 @@ test("ラベルは本当に入らなくなるまで残る", async () => {
   let app: ElectronApplication | null = null;
   try {
     const repoDir = await createCommittedRepo(context);
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     // 件数が 1 つも出ていなければ、340px ではまだラベルが入る。
     await dragHandle(window, window.getByRole("separator", { name: "Resize explorer" }), 35, 0);
@@ -175,11 +167,9 @@ test("ラベルを落としても件数は残り、入らなくなって初め�
   try {
     const repoDir = await createCommittedRepo(context, { "README.md": "# original\n" });
     await writeFiles(repoDir, { "README.md": "# changed\n" });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     const changesTab = window.getByRole("tab", { name: "Changes", exact: true });
     await expect(changesTab.getByLabel(/ changed files$/)).toHaveText("1");
@@ -211,11 +201,9 @@ test("プレビュー分割のリサイズで preview の高さが変わる", as
     await writeFiles(repoDir, {
       "README.md": "# changed\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("option", { name: "README.md" }).click();
     await expect(codePanel(window)).toBeVisible();
@@ -239,11 +227,9 @@ test("HTML プレビューの上までドラッグしても分割を動かせ、
       "README.md": "# e2e\n",
       "mock/index.html": "<!doctype html>\n<html><body><p>mock</p></body></html>\n",
     });
-    await registerRepo(context, repoDir);
-    const launched = await launchWindow(context);
+    const launched = await launchTopicWindow(context, repoDir);
     app = launched.app;
     const window = launched.window;
-    await openTopicTerminal(window);
 
     await window.getByRole("tab", { name: "Files", exact: true }).click();
     await window.getByRole("treeitem", { name: "mock", exact: true }).click();

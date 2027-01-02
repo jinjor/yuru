@@ -24,6 +24,7 @@ import {
   createE2eContext,
   launchWindow,
   newSessionButton,
+  openTerminalFromHome,
   readLiveValue,
   registerRepo,
   seedTopics,
@@ -117,19 +118,23 @@ function pairingDialog(window: Page): Locator {
 async function openQrCode({ window, topicId }: MobileFixture): Promise<string> {
   await visibleWorktreeView(window).getByRole("button", { name: "Open on mobile" }).click();
   await expect(pairingDialog(window).getByRole("img", { name: "QR code" })).toBeVisible();
-  const { sessions } = await readLiveValue<TopicSessions>(window, "sessions:topicSessions", [
-    topicId,
-  ]);
-  for (const session of sessions) {
-    if (session.state === "active" && session.terminalRuntimeId) {
-      const state = await readLiveValue<MobileTerminalState | null>(
-        window,
-        "mobileTerminals:state",
-        [session.terminalRuntimeId],
-      );
-      if (state?.kind === "pairing") {
-        return state.url;
-      }
+  const { sessions, terminals } = await readLiveValue<TopicSessions>(
+    window,
+    "sessions:topicSessions",
+    [topicId],
+  );
+  const runtimeIds = [
+    ...sessions.flatMap((session) =>
+      session.state === "active" && session.terminalRuntimeId ? [session.terminalRuntimeId] : [],
+    ),
+    ...terminals.map((terminal) => terminal.terminalRuntimeId),
+  ];
+  for (const terminalRuntimeId of runtimeIds) {
+    const state = await readLiveValue<MobileTerminalState | null>(window, "mobileTerminals:state", [
+      terminalRuntimeId,
+    ]);
+    if (state?.kind === "pairing") {
+      return state.url;
     }
   }
   throw new Error("No session is waiting for a mobile device");
@@ -199,6 +204,21 @@ function controlBar(window: Page): Locator {
 function takeBackButton(window: Page): Locator {
   return visibleWorktreeView(window).getByRole("button", { name: "Take back" });
 }
+
+test("素のターミナルをモバイルから操作し、Mac に取り戻せる", async () => {
+  await withMobile(async (fixture) => {
+    const { window } = fixture;
+    await openTerminalFromHome(window);
+    const page = await openOnMobile(fixture);
+    await expect(controlBar(window)).toBeVisible();
+    await reply(page).fill("echo MOBILE_''SHELL");
+    await reply(page).press("Enter");
+    await expect(page.locator(".xterm-rows")).toContainText("MOBILE_SHELL");
+    await takeBackButton(window).click();
+    await expect(controlBar(window)).toHaveCount(0);
+    await expect(terminal(window)).toContainText("MOBILE_SHELL");
+  });
+});
 
 test("QR コードから開いたモバイルに履歴と新しい出力が出て、幅がモバイルに合い、取り戻すと Mac に戻る", async () => {
   await withMobile(async (fixture) => {
